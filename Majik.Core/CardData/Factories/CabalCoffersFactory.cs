@@ -80,6 +80,7 @@ public static class CabalCoffersFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -112,7 +113,7 @@ public static class CabalCoffersFactory
             controller: owner,
             manaGenerator: () => BuildBlackMana(DefileFactory.CountSwamps(owner)),
             canActivateCheck: () =>
-                !land.IsTapped
+                !abilitySource.IsTapped
                 && owner.ManaPool.CanPay(TapAdditionalCost),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 

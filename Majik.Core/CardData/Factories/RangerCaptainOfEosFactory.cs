@@ -125,6 +125,7 @@ public static class RangerCaptainOfEosFactory
                 CardSubtype.Soldier,
                 CardSubtype.Ranger,
             });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -188,19 +189,19 @@ public static class RangerCaptainOfEosFactory
             ctx =>
             {
                 // ---- Sacrifice self (CR 701.16) ----
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(card);
-                    var sacOwner = card.Owner ?? owner;
-                    sacOwner.Zones.Graveyard.AddCard(card);
-                    card.SetZone(ZoneType.Graveyard);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    var sacOwner = abilitySource.Owner ?? owner;
+                    sacOwner.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
 
                 // ---- Register the turn-scoped noncreature restriction ----
                 // "Your opponents" — read from the LIVE resolution context
                 // (ContextOpponents.Of, CR 102.1). No captured resolver, so
                 // correct on the routed prod build.
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 514.2 — ends in the cleanup step.

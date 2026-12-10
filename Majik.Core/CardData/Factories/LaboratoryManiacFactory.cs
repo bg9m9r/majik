@@ -158,11 +158,11 @@ public sealed class LaboratoryManiacDrawReplacement : IReplacementEffect<DrawCar
 
     public string? Instead(DrawCardIntent intent) => $"{_source.Controller?.Name} wins the game";
 
-    private readonly Creature _source;
+    private readonly Permanent _source;
     private readonly IReadOnlyList<Player>? _opponents;
 
     public LaboratoryManiacDrawReplacement(
-        Creature source,
+        Permanent source,
         IReadOnlyList<Player>? opponents)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));

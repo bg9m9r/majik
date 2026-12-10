@@ -82,6 +82,7 @@ public static class RestlessApparitionFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {W/B}{W/B}{W/B}: This creature gets +3/+3 until end of turn.
@@ -97,7 +98,7 @@ public static class RestlessApparitionFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
-                effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         card.AddAbility(new ActivatedAbility(

@@ -190,12 +190,17 @@ public static class GameBuilder
     /// take what that build registers (CR 707.2). It has its own services and ids, so the build touches
     /// nothing of the game the copy is in; its registrations are made again for the copy.
     /// </summary>
-    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat)
+    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat, GameOptions options)
     {
         ArgumentNullException.ThrowIfNull(cards);
         var player = new Player(seat);
         var players = new[] { player };
-        return (new Game(players, ComposeServices(() => players.ToArray(), cards), new GameOptions()), player);
+        var buildOptions = new GameOptions
+        {
+            RouteThroughNamedFactories = options.RouteThroughNamedFactories,
+            LandsBuiltFromText = options.LandsBuiltFromText,
+        };
+        return (new Game(players, ComposeServices(() => players.ToArray(), cards), buildOptions), player);
     }
 
     private static GameOptions OptionsForACopy(Game? sourceGame) =>

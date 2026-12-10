@@ -80,6 +80,7 @@ public static class BellowingCrierFactory
         // loot is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "When this creature enters, draw a card, then discard a card."
@@ -90,7 +91,7 @@ public static class BellowingCrierFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: draw a card, then discard a card",
-            ctx => ResolveLootAsync(card, owner, agent, ctx));
+            ctx => ResolveLootAsync(abilitySource, owner, agent, ctx));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -114,7 +115,7 @@ public static class BellowingCrierFactory
     /// (<see cref="BotIntent.Discard"/>); agent-less / off-hand picks fall
     /// back to the last card in hand.
     /// </summary>
-    private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
+    private static async ValueTask ResolveLootAsync(Permanent card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = ctx.You(card);
         var decisions = ctx.DecisionsOf(controller, agent);

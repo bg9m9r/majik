@@ -125,6 +125,7 @@ public static class DenOfTheBugbearFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -169,12 +170,12 @@ public static class DenOfTheBugbearFactory
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Goblin }));
 
                 // Layer 7b — set base P/T 3/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -199,7 +200,7 @@ public static class DenOfTheBugbearFactory
             $"{CardName}: create a tapped and attacking 1/1 red Goblin token",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 await EntersAttacking.CreateTokensAsync(ctx, controller, GoblinSpec).ConfigureAwait(false);
             });
 

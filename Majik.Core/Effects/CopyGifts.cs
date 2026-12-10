@@ -45,6 +45,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void Stamp(Timestamp since)
     {
         Since = since;
+        foreach (var ability in _abilities)
+        {
+            if (ability is TriggeredAbility trigger) trigger.CopyEffect = since;
+            if (ability is ActivatedAbility activated) activated.CopyEffect = since;
+        }
         foreach (var effect in _effects) StampStaticAbility(effect);
     }
 
@@ -64,10 +69,12 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     }
 
     internal static DefinedEffect? Latest(ContinuousEffectsService service, Permanent permanent, bool asEntering = false) =>
-        On(service, permanent)
-            // Rule 614.12: the entering object's replacements must already participate in its move.
-            .Where(e => asEntering ? e.IsActive() && !e.TrackedObjectGone() : e.IsLive())
-            .MaxBy(e => e.Timestamp);
+        service.HasRegisteredCopyEffect
+            ? On(service, permanent)
+                // Rule 614.12: the entering object's replacements must already participate in its move.
+                .Where(e => asEntering ? e.IsActive() && !e.TrackedObjectGone() : e.IsLive())
+                .MaxBy(e => e.Timestamp)
+            : null;
 
     private static IEnumerable<DefinedEffect> On(ContinuousEffectsService service, Permanent permanent) =>
         service.RegisteredEffects.OfType<DefinedEffect>()

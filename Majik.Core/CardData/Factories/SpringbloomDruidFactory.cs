@@ -94,6 +94,7 @@ public static class SpringbloomDruidFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class SpringbloomDruidFactory
             $"{CardName}: may sac a land -> tutor up to two basics to battlefield tapped",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return MaybeSacLandThenTutorAsync(controller, ctx);
             });
 

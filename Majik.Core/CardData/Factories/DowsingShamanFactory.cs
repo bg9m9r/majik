@@ -97,7 +97,7 @@ public static class DowsingShamanFactory
     // AdditionalCost that RebindTo re-homes (Stage 1), so Agatha's Soul Cauldron
     // re-homes the REAL ability to a bearer. Marked rebindSafe: true.
     // -----------------------------------------------------------------------
-    private static void AddRecursionAbility(Creature card, Player owner)
+    private static void AddRecursionAbility(Permanent card, Player owner)
     {
         // CR 601.2c — the chosen target is read at resolution from
         // ResolutionContext.ChosenTargets[0][0]; the candidate pool is the
@@ -159,7 +159,7 @@ public static class DowsingShamanFactory
     /// graveyard" so a re-homed ability recurs from the BEARER's controller's
     /// graveyard, never the exiled imprinted card's.
     /// </summary>
-    private static Player ResolveController(ResolutionContext ctx, Creature card, Player owner) =>
+    private static Player ResolveController(ResolutionContext ctx, Permanent card, Player owner) =>
         (ctx.Source as Permanent)?.Controller ?? card.Controller ?? owner;
 
     /// <summary>

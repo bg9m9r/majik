@@ -119,6 +119,7 @@ public static class SaiOfTheShinobiFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -157,8 +158,8 @@ public static class SaiOfTheShinobiFactory
             controller: owner,
             condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
             {
-                if (card.Zone != ZoneType.Battlefield) return false;
-                var equipped = card.AttachedTo;
+                if (abilitySource.Zone != ZoneType.Battlefield) return false;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 if (e.SourceCard == null) return false;
                 return ReferenceEquals(e.SourceCard, equipped);

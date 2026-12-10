@@ -81,6 +81,7 @@ public static class SunbondFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -90,7 +91,7 @@ public static class SunbondFactory
         // redirects whose life gains matter (and an unattached aura yields a
         // null controller → no life gain ever qualifies).
         // ----------------------------------------------------------------
-        Player? EnchantedController() => card.AttachedTo?.Controller;
+        Player? EnchantedController() => abilitySource.AttachedTo?.Controller;
 
         // ----------------------------------------------------------------
         // Granted lifegain trigger — CR 603.1 / 119.3 / 603.7.
@@ -112,7 +113,7 @@ public static class SunbondFactory
 
                 // "this creature" — the enchanted creature. Recheck it is still
                 // attached and on the battlefield (CR 608.2).
-                if (rc.SourceView(card).Status.AttachedTo is not Creature enchanted) return;
+                if (rc.SourceView(abilitySource).Status.AttachedTo is not Creature enchanted) return;
                 if (enchanted.Zone != ZoneType.Battlefield) return;
 
                 CountersService.Add(enchanted, CounterType.PlusOnePlusOne, amount);

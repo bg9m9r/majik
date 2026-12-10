@@ -77,6 +77,7 @@ public static class BloodthirstyConquerorFactory
         // keyword markers) comes from the embedded JSON definition.
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Opponent-loss → controller-gain triggered ability —
@@ -92,14 +93,14 @@ public static class BloodthirstyConquerorFactory
             {
                 var amount = trigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
-                if (card.Controller == null) return;
-                if (card.Controller.HasLost) return; // CR 614 — can't gain after loss
+                if (abilitySource.Controller == null) return;
+                if (abilitySource.Controller.HasLost) return; // CR 614 — can't gain after loss
 
-                Fx.GainLife(card.Controller, amount);
+                Fx.GainLife(abilitySource.Controller, amount);
             });
 
         // "an opponent loses life" (CR 102.2).
-        var condition = Triggers.OnLifeLost(p => !ReferenceEquals(p, card.Controller));
+        var condition = Triggers.OnLifeLost(p => !ReferenceEquals(p, abilitySource.Controller));
 
         trigger = new TriggeredAbility(
             source: card,

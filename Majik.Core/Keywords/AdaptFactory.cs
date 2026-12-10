@@ -80,7 +80,7 @@ public static class AdaptFactory
     /// (the factory does not call AddAbility so callers can compose
     /// further before mounting).</returns>
     public static ActivatedAbility Build(
-        Creature source,
+        Permanent source,
         string cost,
         int amount,
         ReplacementBus? replacements = null,
@@ -147,7 +147,7 @@ public static class AdaptFactory
             effects: new IEffect[] { effect },
             rebindSafe: true)
         {
-            // CR 701.46a — with +1/+1 counters already on the creature (or off the
+            // CR 701.46a ï¿½ with +1/+1 counters already on the creature (or off the
             // battlefield) resolving Adapt changes nothing; the bot does not
             // propose it. Reads the live source so a bearer re-homed by Agatha's
             // Soul Cauldron (which has a counter by definition) is judged by its

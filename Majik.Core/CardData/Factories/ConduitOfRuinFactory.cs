@@ -120,6 +120,7 @@ public static class ConduitOfRuinFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -159,7 +160,7 @@ public static class ConduitOfRuinFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) =>
             {
-                if (!ReferenceEquals(e.Spell.Card, card)) return false;
+                if (!ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 capturedCaster = e.Spell.Controller;
                 return true;
             });
@@ -168,7 +169,7 @@ public static class ConduitOfRuinFactory
             $"{CardName}: tutor colorless creature mv >= {TutorManaValueThreshold} -> top of library",
             async ctx =>
             {
-                var caster = capturedCaster ?? ctx.You(card);
+                var caster = capturedCaster ?? ctx.You(abilitySource);
                 if (caster == null) return;
 
                 var candidates = caster.Zones.Library.GetCards()

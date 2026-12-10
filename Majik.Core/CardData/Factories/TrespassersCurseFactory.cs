@@ -78,7 +78,7 @@ public static class TrespassersCurseFactory
     /// player"). Returns null if no enchanted player has been stamped
     /// yet (e.g. the Curse was built directly, not via the cast flow).
     /// </summary>
-    public static Player? GetEnchantedPlayer(Enchantment curse)
+    public static Player? GetEnchantedPlayer(Permanent curse)
     {
         ArgumentNullException.ThrowIfNull(curse);
         return curse.Enchanted as Player;
@@ -118,6 +118,7 @@ public static class TrespassersCurseFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura, CardSubtype.Curse });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,12 +134,12 @@ public static class TrespassersCurseFactory
             rc =>
             {
                 // CR 608.2h — the player it enchanted, if it has left since.
-                var enchanted = rc.SourceView(card).Status.Enchanted as Player;
+                var enchanted = rc.SourceView(abilitySource).Status.Enchanted as Player;
                 if (enchanted == null) return;
-                if (card.Controller == null) return;
+                if (abilitySource.Controller == null) return;
 
                 if (!enchanted.HasLost) Fx.LoseLife(enchanted, LifeSwing);
-                if (!card.Controller.HasLost) Fx.GainLife(card.Controller, LifeSwing);
+                if (!abilitySource.Controller.HasLost) Fx.GainLife(abilitySource.Controller, LifeSwing);
             });
 
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
@@ -146,7 +147,7 @@ public static class TrespassersCurseFactory
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
 
-            var enchanted = GetEnchantedPlayer(card);
+            var enchanted = GetEnchantedPlayer(abilitySource);
             if (enchanted == null) return false;
             return ReferenceEquals(e.Card.Controller, enchanted);
         });

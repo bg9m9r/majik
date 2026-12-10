@@ -113,6 +113,7 @@ public static class TirelessProvisionerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -129,7 +130,7 @@ public static class TirelessProvisionerFactory
             $"{CardName}: choose one — create a Treasure token; or create a Food token",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeFood)
                 {

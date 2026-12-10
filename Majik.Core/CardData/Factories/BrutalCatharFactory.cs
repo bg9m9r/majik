@@ -170,7 +170,7 @@ public static class BrutalCatharFactory
     /// trigger in the engine).
     /// </summary>
     private static void WireExileUntilLeavesTriggers(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

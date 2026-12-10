@@ -167,7 +167,7 @@ public static class MishrasResearchDeskFactory
     /// CR 514.2 duration.
     /// </summary>
     private static void AddImpulseAbility(
-        Artifact card, Player owner, IEventBus? eventBus, IPlayerAgent? agent)
+        Permanent card, Player owner, IEventBus? eventBus, IPlayerAgent? agent)
     {
         var impulseEffect = new Effect(
             $"{CardName}: exile top two, choose one, may play it until end of your next turn",
@@ -195,7 +195,7 @@ public static class MishrasResearchDeskFactory
     /// (CR 514.2 — second controller-owned Cleanup after the stamp).
     /// </summary>
     private static async ValueTask ResolveImpulseAsync(
-        Artifact card, Player owner, IEventBus? eventBus, IPlayerAgent? agent, ResolutionContext ctx)
+        Permanent card, Player owner, IEventBus? eventBus, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
         var decisions = ctx.DecisionsOf(controller, agent);

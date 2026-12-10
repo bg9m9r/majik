@@ -104,7 +104,7 @@ public static class MischievousMysticFactory
     // creature token with flying." (CR 603.2 / 603.3 / 121.1.)
     // -----------------------------------------------------------------------
     private static void AddSecondDrawTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,

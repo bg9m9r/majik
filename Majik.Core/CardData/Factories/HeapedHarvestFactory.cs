@@ -104,6 +104,7 @@ public static class HeapedHarvestFactory
         // "{2}, {T}, Sacrifice this artifact: You gain 3 life." activated
         // ability are materialised from the embedded JSON definition.
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -114,7 +115,7 @@ public static class HeapedHarvestFactory
             {
                 // CR 109.5, 603.3a — the resolving ability's controller; a sacrificed
                 // Harvest is in its owner's graveyard (no controller).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -150,7 +151,7 @@ public static class HeapedHarvestFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<PermanentSacrificedEvent>(
-                (e, _) => ReferenceEquals(e.SacrificedCard, card)),
+                (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource)),
             effects: new IEffect[] { MakeTutorEffect("when you sacrifice it") },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
 

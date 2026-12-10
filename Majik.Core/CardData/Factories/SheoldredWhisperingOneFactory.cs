@@ -113,6 +113,7 @@ public static class SheoldredWhisperingOneFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Praetor });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -140,7 +141,7 @@ public static class SheoldredWhisperingOneFactory
             rc =>
             {
                 // CR 603.3a (#4225) — "your graveyard" / "you": the resolving ability's controller.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 var pick = you.Zones.Graveyard.GetCards()
                     .OfType<Creature>()
                     .FirstOrDefault();
@@ -183,7 +184,7 @@ public static class SheoldredWhisperingOneFactory
             if (e.StepType != StepStateType.Upkeep) return false;
             // CR 102.1 — an opponent is any player other than the controller
             // (the current controller, #4225).
-            if (ReferenceEquals(e.Player, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(e.Player, abilitySource.Controller ?? owner)) return false;
             triggeringOpponent = e.Player;
             return true;
         });

@@ -112,6 +112,7 @@ public static class GrayMerchantOfAsphodelFactory
         // devotion drain is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB devotion drain — CR 603.1 (ETB trigger) / CR 700.5 (devotion) /
@@ -136,7 +137,7 @@ public static class GrayMerchantOfAsphodelFactory
             $"{CardName}: each opponent loses X (devotion to black); you gain that much life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var x = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Black);
                 if (x <= 0) return ValueTask.CompletedTask; // CR 119.4 — losing 0 life is not losing life.

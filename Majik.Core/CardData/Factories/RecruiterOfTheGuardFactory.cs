@@ -78,6 +78,7 @@ public static class RecruiterOfTheGuardFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -97,7 +98,7 @@ public static class RecruiterOfTheGuardFactory
             $"{CardName}: tutor a creature (toughness ≤ 2) to hand",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Creature>()

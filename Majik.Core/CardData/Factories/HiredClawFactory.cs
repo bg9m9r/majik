@@ -102,7 +102,7 @@ public static class HiredClawFactory
 
     // --- Attack-with-Lizards trigger (CR 508.1f / 119.3) -------------------
 
-    private static void BuildAttackTrigger(Creature card, Player owner)
+    private static void BuildAttackTrigger(Permanent card, Player owner)
     {
         // CR 603.1 / CR 508.1f — "Whenever you attack with one or more Lizards,
         // this creature deals 1 damage to target opponent." Fires on
@@ -136,7 +136,7 @@ public static class HiredClawFactory
         card.AddAbility(attackTrigger);
     }
 
-    private static bool IsAttackWithLizardsMatch(AttackersDeclaredEvent e, Creature card, Player owner)
+    private static bool IsAttackWithLizardsMatch(AttackersDeclaredEvent e, Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
@@ -152,7 +152,7 @@ public static class HiredClawFactory
 
     // --- {1}{R}: +1/+1 counter (CR 602.1 / 121.1 / 602.5c / 602.5e) --------
 
-    private static void BuildCounterAbility(Creature card, Player owner)
+    private static void BuildCounterAbility(Permanent card, Player owner)
     {
         // CR 602.5b — "Activate only if an opponent lost life this turn": a
         // context-aware gate, so the opponent set is read off the live game.

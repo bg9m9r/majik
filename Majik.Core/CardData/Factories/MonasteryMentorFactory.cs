@@ -102,6 +102,7 @@ public static class MonasteryMentorFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Monk });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -141,7 +142,7 @@ public static class MonasteryMentorFactory
             $"{CardName}: create 1/1 Monk token (whenever you cast a noncreature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateMonkToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

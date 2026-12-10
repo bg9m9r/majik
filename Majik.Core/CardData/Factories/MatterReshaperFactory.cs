@@ -121,6 +121,7 @@ public static class MatterReshaperFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -144,7 +145,7 @@ public static class MatterReshaperFactory
         // ----------------------------------------------------------------
         var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
-            if (!ReferenceEquals(e.DepartedCard, card) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
+            if (!ReferenceEquals(e.DepartedCard, abilitySource) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
                 return false;
             if (ability is TriggeredAbility ta) ta.SetTriggeringPlayer(e.LkiController ?? owner);
             return true;

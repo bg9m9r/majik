@@ -112,6 +112,7 @@ public static class KazanduMammothFactory
         // the MDFC face tracker + landfall are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 712.3 / 712.4 — attach the MDFC face tracker WITH a castable
         // back-face descriptor (real cast-either-face). The back face is the
@@ -141,8 +142,8 @@ public static class KazanduMammothFactory
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Plated Geopede.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

@@ -113,6 +113,7 @@ public static class EverflowingChaliceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var chalice = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = chalice;
 
         // ----------------------------------------------------------------
         // ETB — "This artifact enters with a charge counter on it for each
@@ -127,7 +128,7 @@ public static class EverflowingChaliceFactory
         {
             replacements.Register<ZoneMoveIntent>(
                 new EntersWithCountersReplacement(
-                    chalice, CounterType.Charge, () => chalice.TimesKicked));
+                    chalice, CounterType.Charge, () => abilitySource.TimesKicked));
         }
 
         // ----------------------------------------------------------------
@@ -143,9 +144,9 @@ public static class EverflowingChaliceFactory
         chalice.AddAbility(new Abilities.ManaAbility(
             source: chalice,
             controller: owner,
-            manaGenerator: () => ChargeCounterMana(chalice),
-            canActivateCheck: () => chalice.Zone == ZoneType.Battlefield
-                                    && !chalice.IsTapped));
+            manaGenerator: () => ChargeCounterMana(abilitySource),
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped));
 
         return chalice;
     }
@@ -155,7 +156,7 @@ public static class EverflowingChaliceFactory
     /// counter currently on it. Folds into the generic bucket via
     /// <see cref="ManaCost"/> (CR 107.4c). Zero counters = no mana.
     /// </summary>
-    private static ManaCost ChargeCounterMana(Artifact chalice)
+    private static ManaCost ChargeCounterMana(Permanent chalice)
     {
         var n = chalice.Counters.Count(CounterType.Charge);
         return n <= 0 ? ManaCost.Zero : ManaCost.Parse(new string('C', n));

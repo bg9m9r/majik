@@ -220,9 +220,9 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
     public string? Instead(DamageIntent intent) =>
         intent.TargetCreature is not null && intent.Amount > 0 ? "as -1/-1 counters instead" : null;
 
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public SoulScarMageDamageReplacement(Creature source)
+    public SoulScarMageDamageReplacement(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -231,7 +231,7 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
     public object? Tag => this;
 
     /// <summary>The Soul-Scar Mage instance this replacement is keyed to.</summary>
-    public Creature Source => _source;
+    public Permanent Source => _source;
 
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history)
     {

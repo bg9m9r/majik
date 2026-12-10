@@ -123,7 +123,7 @@ public static class AvatarRokuFactory
     /// empties it as the combat phase ends (CR 500.4).
     /// </summary>
     public static void AttachFirebending(
-        Creature creature,
+        Permanent creature,
         Player owner,
         int amount,
         TriggerManager? triggers)
@@ -159,7 +159,7 @@ public static class AvatarRokuFactory
     /// attack trigger via <see cref="AttachFirebending"/>.
     /// </summary>
     public static void AddDragonTokenAbility(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService,
         TriggerManager? triggers)

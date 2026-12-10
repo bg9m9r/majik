@@ -119,6 +119,7 @@ public static class OriginSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -134,8 +135,8 @@ public static class OriginSpellbombFactory
             rc =>
             {
                 // Sacrifice payment stub: move spellbomb Battlefield → Graveyard.
-                SacrificeSelf(spellbomb, owner);
-                CreateMyrToken(spellbomb, owner, ResolvingGame.Zones(rc, zones));
+                SacrificeSelf(abilitySource, owner);
+                CreateMyrToken(abilitySource, owner, ResolvingGame.Zones(rc, zones));
             });
 
         var tokenAbility = new ActivatedAbility(
@@ -168,13 +169,13 @@ public static class OriginSpellbombFactory
             async ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
-                var you = ctx.You(spellbomb);
+                var you = ctx.You(abilitySource);
                 // "You may pay {W}. If you do, draw a card."
                 // v1 auto-accepts when the pool has the mana.
                 var cost = ManaCost.Parse("{W}");
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, abilitySource, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
                 await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
@@ -201,7 +202,7 @@ public static class OriginSpellbombFactory
     /// additively for the artifact-creature multi-type (same multi-type stamp
     /// as <see cref="ServoSchematicFactory"/>'s Servo).
     /// </summary>
-    private static void CreateMyrToken(Artifact source, Player owner, ZoneService? zones)
+    private static void CreateMyrToken(Permanent source, Player owner, ZoneService? zones)
     {
         var controller = source.Controller ?? owner;
 
@@ -221,7 +222,7 @@ public static class OriginSpellbombFactory
     /// Move <paramref name="spellbomb"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if the card is already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

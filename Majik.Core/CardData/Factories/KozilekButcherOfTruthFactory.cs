@@ -128,6 +128,7 @@ public static class KozilekButcherOfTruthFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Cast trigger — CR 603.6a / CR 603.10.
@@ -142,7 +143,7 @@ public static class KozilekButcherOfTruthFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) =>
             {
-                if (!ReferenceEquals(e.Spell.Card, card)) return false;
+                if (!ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 capturedController = e.Spell.Controller;
                 return true;
             });
@@ -151,7 +152,7 @@ public static class KozilekButcherOfTruthFactory
             $"{CardName}: draw four cards (cast trigger)",
             rc =>
             {
-                var controller = capturedController ?? rc.You(card);
+                var controller = capturedController ?? rc.You(abilitySource);
 
                 // CR 120 — draw one card at a time. Empty-library halts the
                 // loop and stamps the CR 704.5b / 120.3 loss condition
@@ -199,7 +200,7 @@ public static class KozilekButcherOfTruthFactory
         // target) so there is no TargetRequest.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.ArrivedCard, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, abilitySource)
                       && e.ToZone == ZoneType.Graveyard);
 
         var shuffleEffect = new Effect(

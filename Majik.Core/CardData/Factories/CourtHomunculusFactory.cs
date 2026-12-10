@@ -162,9 +162,9 @@ public static class CourtHomunculusFactory
     /// </summary>
     public sealed class ConditionalSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public ConditionalSelfPumpStaticEffect(Creature source)
+        public ConditionalSelfPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -179,7 +179,9 @@ public static class CourtHomunculusFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Court Homunculus itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -201,14 +203,12 @@ public static class CourtHomunculusFactory
         /// Sim-only: reconstruct an identical <see cref="ConditionalSelfPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The "controls another artifact" predicate reads clonedSource.Controller live.
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new ConditionalSelfPumpStaticEffect(clonedCreature)
-                : null;
+            => new ConditionalSelfPumpStaticEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -224,7 +224,7 @@ public static class CourtHomunculusFactory
     /// </summary>
     private sealed class ConditionalPumpLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -232,7 +232,7 @@ public static class CourtHomunculusFactory
         private bool _attached;
 
         public ConditionalPumpLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

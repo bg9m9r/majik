@@ -78,6 +78,7 @@ public static class DeathcapMarionetteFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -91,7 +92,7 @@ public static class DeathcapMarionetteFactory
             async ctx =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" declines.
 

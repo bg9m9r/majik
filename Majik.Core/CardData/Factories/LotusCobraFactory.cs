@@ -91,6 +91,7 @@ public static class LotusCobraFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Snake });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -106,9 +107,9 @@ public static class LotusCobraFactory
             $"{CardName}: landfall — add one mana of any color",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var chosen = colorPicker?.Invoke() ?? DefaultColor;
-                controller.AddManaToPool(BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller.AddManaToPool(BuildOneManaOfColor(chosen), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var landfallTrigger = new TriggeredAbility(

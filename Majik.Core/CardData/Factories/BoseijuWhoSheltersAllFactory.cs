@@ -85,6 +85,7 @@ public static class BoseijuWhoSheltersAllFactory
 
         // Identity (Legendary Land) comes from the JSON definition.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}, Pay 2 life: Add {C}.
@@ -97,7 +98,7 @@ public static class BoseijuWhoSheltersAllFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, LifeCost),
+            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, LifeCost),
             additionalCostPayer: ManaAbilityCosts.PayLife(LifeCost));
 
         // ----------------------------------------------------------------

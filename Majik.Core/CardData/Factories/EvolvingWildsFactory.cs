@@ -54,6 +54,7 @@ public static class EvolvingWildsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -64,13 +65,13 @@ public static class EvolvingWildsFactory
             {
                 if (fetchAbility == null) return;
 
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 // Self-sacrifice — move this land from battlefield to owner's
                 // graveyard (CR 701.16). Must happen before the library search
                 // so the land is no longer on the battlefield during the tutor.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -86,7 +87,7 @@ public static class EvolvingWildsFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

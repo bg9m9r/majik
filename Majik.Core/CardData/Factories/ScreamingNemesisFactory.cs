@@ -105,6 +105,7 @@ public static class ScreamingNemesisFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         // Haste keyword marker (CR 702.10). Read by combat / summoning-sickness
         // checks via CombatAbilities.HasHaste.
@@ -125,20 +126,20 @@ public static class ScreamingNemesisFactory
             {
                 if (rc.TriggeringAmount is not (> 0 and var amount)) return;
 
-                var trig = card.Abilities.OfType<ScreamingNemesisTrigger>().FirstOrDefault();
+                var trig = abilitySource.Abilities.OfType<ScreamingNemesisTrigger>().FirstOrDefault();
                 var target = trig?.RedirectTarget;
                 if (target == null) return;
 
                 // "any OTHER target" — defensively refuse to redirect onto
                 // Screaming Nemesis itself (CR 115.4 — "other" exclusion).
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
 
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
                 ICard? targetCard = target as ICard;
 
                 // Deal the damage (Player / Creature / Planeswalker).
-                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: ResolvingGame.EventBus(rc, eventBus));
+                Majik.Core.Effects.DamageFunnel.Deal(target, amount, abilitySource, events: ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 614 / CR 119.6 — "If a player is dealt damage this way,
                 // they can't gain life for the rest of the game." Register a
@@ -160,7 +161,7 @@ public static class ScreamingNemesisFactory
             condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
-                if (!ReferenceEquals(recv, card)) return false;
+                if (!ReferenceEquals(recv, abilitySource)) return false;
                 if (e.Amount <= 0) return false;
                 (ability as TriggeredAbility)?.SetTriggeringAmount(e.Amount);
                 return true;

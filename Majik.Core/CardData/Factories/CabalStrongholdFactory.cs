@@ -87,6 +87,7 @@ public static class CabalStrongholdFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {3}, {T}: Add {B} for each basic Swamp you control. (CR 605.1a)
@@ -100,7 +101,7 @@ public static class CabalStrongholdFactory
             controller: owner,
             manaGenerator: () => BuildBlackMana(CountBasicSwamps(owner)),
             canActivateCheck: () =>
-                !land.IsTapped
+                !abilitySource.IsTapped
                 && owner.ManaPool.CanPay(TapAdditionalCost),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 

@@ -113,6 +113,7 @@ public static class UginTheSpiritDragonFactory
             startingLoyalty: StartingLoyalty,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Ugin });
+        Permanent source = ugin;
 
         ugin.SetOwner(owner);
         ugin.SetController(owner);
@@ -152,8 +153,8 @@ public static class UginTheSpiritDragonFactory
                     // X is applied here, reading PendingCastX off the source
                     // (the captured planeswalker IS the loyalty ability's
                     // Source on both the prod and legacy paths).
-                    var x = ugin.PendingCastX ?? 0;
-                    if (x > 0) ugin.RemoveLoyalty(Math.Min(x, ugin.Loyalty));
+                    var x = source.PendingCastX ?? 0;
+                    if (x > 0) source.RemoveTransientLoyalty(Math.Min(x, (source.GetEffectiveLoyalty() ?? 0)));
 
                     // Read every battlefield off the live game context (CR 105 —
                     // colour is determined from the printed mana cost). Snapshot
@@ -161,7 +162,7 @@ public static class UginTheSpiritDragonFactory
                     var players = rc.Game?.AllPlayers;
                     if (players == null)
                     {
-                        ugin.ClearPendingCastX();
+                        source.ClearPendingCastX();
                         return default;
                     }
 
@@ -191,7 +192,7 @@ public static class UginTheSpiritDragonFactory
                     // Clear PendingCastX after the effect consumes it (parallels
                     // Chalice's clear-on-resolve so a later reactivation doesn't
                     // see stale state).
-                    ugin.ClearPendingCastX();
+                    source.ClearPendingCastX();
                     return default;
                 }),
             }));
@@ -213,7 +214,7 @@ public static class UginTheSpiritDragonFactory
                 {
                     // 1. Life — CR 119.3. The controller is the planeswalker's
                     // controller at resolution time.
-                    var controller = rc.Controller ?? ugin.Controller ?? owner;
+                    var controller = rc.Controller ?? source.Controller ?? owner;
                     Fx.GainLife(controller, UltimateLifeGain);
 
                     // 2. Return up to 7 permanent cards from controller's

@@ -169,6 +169,7 @@ public static class AnimationModuleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -191,7 +192,7 @@ public static class AnimationModuleFactory
                 if (trigger is null) return;
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = ctx.You(card);
+                var triggerController = ctx.You(abilitySource);
 
                 // "You may pay {1}" — consult the controller's agent.
                 // v1 falls back to "auto-pay if able" (Daze / Lightning
@@ -200,7 +201,7 @@ public static class AnimationModuleFactory
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(triggerController, oneGeneric, card, "create a 1/1 Servo artifact creature token", BotIntent.Token), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(triggerController, oneGeneric, abilitySource, "create a 1/1 Servo artifact creature token", BotIntent.Token), ctx)
                     .ConfigureAwait(false)) return;
 
                 // CR 111.1 / CR 111.4 — create a 1/1 colourless Servo

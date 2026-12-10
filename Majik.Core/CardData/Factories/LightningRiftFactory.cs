@@ -92,6 +92,7 @@ public static class LightningRiftFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -116,11 +117,11 @@ public static class LightningRiftFactory
                 // falls back to "auto-pay if able" (Daze / Mana Leak
                 // posture) when no agent is registered.
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                var rifController = ctx.You(card);
+                var rifController = ctx.You(abilitySource);
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        PaymentOffer.MayPay(rifController, oneGeneric, card, "deal 2 damage to any target", BotIntent.Burn), ctx)
+                        PaymentOffer.MayPay(rifController, oneGeneric, abilitySource, "deal 2 damage to any target", BotIntent.Burn), ctx)
                     .ConfigureAwait(false)) return;
 
                 // Resolve target → 2 damage. v1 deterministic-no-op when

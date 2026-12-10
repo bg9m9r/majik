@@ -109,6 +109,7 @@ public static class KrosanTuskerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Boar, CardSubtype.Beast });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,7 +155,7 @@ public static class KrosanTuskerFactory
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) =>
-                ReferenceEquals(e.Card, card)
+                ReferenceEquals(e.Card, abilitySource)
                 && ReferenceEquals(e.Player, owner));
 
         var cycleTrigger = new TriggeredAbility(

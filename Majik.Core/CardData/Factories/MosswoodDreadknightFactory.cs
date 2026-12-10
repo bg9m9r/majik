@@ -139,6 +139,7 @@ public static class MosswoodDreadknightFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Knight });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -170,9 +171,9 @@ public static class MosswoodDreadknightFactory
                 // Trigger fires on B → G move; the card now lives in the
                 // owner's graveyard. Move it from graveyard → hand.
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
 
-                PutIntoHand(card.Owner!, card, ZoneType.Graveyard, capturedZones);
+                PutIntoHand(abilitySource.Owner!, abilitySource, ZoneType.Graveyard, capturedZones);
             });
 
         var diesTrigger = new TriggeredAbility(

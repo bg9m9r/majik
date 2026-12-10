@@ -93,6 +93,7 @@ public static class KessigFlamebreatherFactory
         // abilities — the damage trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever you cast a noncreature spell, this creature
         // deals 1 damage to each opponent."
@@ -113,7 +114,7 @@ public static class KessigFlamebreatherFactory
                 // read from the LIVE resolution context — NOT a captured
                 // resolver, which was null on the routed prod build and made the
                 // damage INERT in real games (resolver-null bug class).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, Damage);

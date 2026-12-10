@@ -124,6 +124,7 @@ public static class ScrapworkMuttFactory
         // printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "When this creature enters, you may discard a card. If you do,
@@ -133,7 +134,7 @@ public static class ScrapworkMuttFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: you may discard a card; if you do, draw a card",
-            ctx => ResolveLootAsync(card, owner, agent, ctx));
+            ctx => ResolveLootAsync(abilitySource, owner, agent, ctx));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -159,7 +160,7 @@ public static class ScrapworkMuttFactory
     /// ChooseFromHandAsync, last-card fallback). The draw is gated on the
     /// discard actually occurring; an empty hand → no loot.
     /// </summary>
-    private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
+    private static async ValueTask ResolveLootAsync(Permanent card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
         var decisions = ctx.DecisionsOf(controller, agent);

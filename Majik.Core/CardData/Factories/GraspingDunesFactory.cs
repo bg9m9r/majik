@@ -101,6 +101,7 @@ public static class GraspingDunesFactory
         // expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}, {T}, Sacrifice this land:
@@ -123,7 +124,7 @@ public static class GraspingDunesFactory
                 // Sacrifice this land — battlefield → owner's graveyard.
                 // Performed as part of the already-paid cost; runs regardless
                 // of target legality. Mirrors the Ifnir Deadlands closure.
-                SacrificeSelf(land);
+                SacrificeSelf(abilitySource);
 
                 // Counter half — gate the chosen target (CR 608.2b — illegal
                 // target → the counter half does nothing).
@@ -166,7 +167,7 @@ public static class GraspingDunesFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Ifnir Deadlands / Ramunap Ruins.
     /// </summary>
-    private static void SacrificeSelf(Land land)
+    private static void SacrificeSelf(Permanent land)
     {
         var ownerOfSelf = land.Owner;
         if (ownerOfSelf == null) return;

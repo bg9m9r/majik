@@ -108,6 +108,7 @@ public static class KilnFiendFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Beast });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -126,13 +127,13 @@ public static class KilnFiendFactory
             // the card types of the spell as cast (CR 112.1) — same shape as
             // Young Pyromancer's token trigger.
             var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-                ReferenceEquals(e.Spell.Controller, card.Controller)
+                ReferenceEquals(e.Spell.Controller, abilitySource.Controller)
                 && (e.Spell.Card.HasType(CardType.Instant)
                     || e.Spell.Card.HasType(CardType.Sorcery)));
 
             var pump = Effect.WithContext(
                 $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
-                rc => ResolvingGame.Effects(rc, effects).Register(new KilnFiendPumpEffect(card)));
+                rc => ResolvingGame.Effects(rc, effects).Register(new KilnFiendPumpEffect(abilitySource)));
 
             var trigger = new TriggeredAbility(
                 source: card,

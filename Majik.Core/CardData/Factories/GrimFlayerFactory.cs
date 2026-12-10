@@ -175,10 +175,10 @@ public static class GrimFlayerFactory
     /// </summary>
     private sealed class DeliriumPumpEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
 
-        public DeliriumPumpEffect(Creature source, Player controller)
+        public DeliriumPumpEffect(Permanent source, Player controller)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -192,7 +192,9 @@ public static class GrimFlayerFactory
             _source.Zone == ZoneType.Battlefield
             && IsDeliriumActive(_controller);
 
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _source);
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+
+        public override bool AppliesTo(Permanent c) => ReferenceEquals(c, _source);
 
         public override void Apply(CreatureCharacteristics chars)
         {
@@ -205,16 +207,15 @@ public static class GrimFlayerFactory
         /// <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The controller is captured as a field; the cloned controller is obtained from
         /// clonedSource.Controller (remapped by RelinkReferences).
-        /// preserves: nothing scalar beyond source/controller; source → clonedSource (as Creature).
+        /// preserves: nothing scalar beyond source/controller; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
         {
-            if (clonedSource is not Majik.Core.Cards.Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new DeliriumPumpEffect(clonedCreature, clonedController);
+            return new DeliriumPumpEffect(clonedSource, clonedController);
         }
     }
 
@@ -226,7 +227,7 @@ public static class GrimFlayerFactory
     /// </summary>
     private sealed class DeliriumLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -235,7 +236,7 @@ public static class GrimFlayerFactory
         private bool _attached;
 
         public DeliriumLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

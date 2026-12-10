@@ -109,6 +109,7 @@ public static class KembaKhaRegentFactory
         // the upkeep trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // Your-upkeep trigger — CR 603.1 / CR 500.4.
@@ -123,10 +124,10 @@ public static class KembaKhaRegentFactory
             rc =>
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 301.5 — count Equipment currently attached to Kemba.
-                var count = CountEquipmentAttachedTo(card);
+                var count = CountEquipmentAttachedTo(abilitySource);
                 if (count <= 0) return; // no Equipment → no tokens (CR 111.4)
 
                 // CR 111.4 — 2/2 white Cat creature token.

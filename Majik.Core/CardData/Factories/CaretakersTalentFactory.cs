@@ -134,6 +134,7 @@ public static class CaretakersTalentFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Class });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,14 +155,14 @@ public static class CaretakersTalentFactory
         classState.OnLevelUp = (from, to) =>
         {
             // Publish for the becomes-level-2 copy trigger + UI/bots.
-            eventBus?.Publish(new ClassLevelUpEvent(card, card.Controller ?? owner, from, to));
+            eventBus?.Publish(new ClassLevelUpEvent(abilitySource, abilitySource.Controller ?? owner, from, to));
 
             // CR 716.2c — the Level-3 static anthem exists only while at
             // level 3. Register the lord effect the instant the Class reaches
             // level 3 (Classes never lose levels — CR 716, so it stays valid).
             if (to == 3 && continuousEffects != null)
             {
-                RegisterLevelThreeAnthem(card, continuousEffects);
+                RegisterLevelThreeAnthem(abilitySource, continuousEffects);
             }
         };
 
@@ -180,7 +181,7 @@ public static class CaretakersTalentFactory
             if (e.ToZone != ZoneType.Battlefield) return false;     // entering the battlefield
             if (e.Card is not Permanent perm || !perm.IsToken) return false; // CR 111 — a token
             // CR 603.1 "you control" — the post-ETB controller is the correct read.
-            return ReferenceEquals(e.Card.Controller, card.Controller ?? owner);
+            return ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner);
         });
 
         var drawTrigger = new TriggeredAbility(
@@ -196,7 +197,7 @@ public static class CaretakersTalentFactory
                         // CR 603.2c — mark fired BEFORE drawing so a same-turn
                         // re-entry can't re-arm it; reset on TurnStartedEvent.
                         firedThisTurn = true;
-                        Fx.DrawCards(card.Controller ?? owner, 1);
+                        Fx.DrawCards(abilitySource.Controller ?? owner, 1);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -224,11 +225,11 @@ public static class CaretakersTalentFactory
         TriggeredAbility? copyTrigger = null;
 
         var copyCondition = new EventTriggerCondition<ClassLevelUpEvent>((e, _) =>
-            ReferenceEquals(e.Source, card) && e.ToLevel == 2);
+            ReferenceEquals(e.Source, abilitySource) && e.ToLevel == 2);
 
         var copyEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
-            rc => CreateCopyOfTargetToken(rc.You(card), copyTrigger, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateCopyOfTargetToken(rc.You(abilitySource), copyTrigger, ResolvingGame.Zones(rc, zoneService)));
 
         copyTrigger = new TriggeredAbility(
             source: card,
@@ -252,7 +253,7 @@ public static class CaretakersTalentFactory
     /// path registers it via the level-up hook when the Class reaches level 3.
     /// </summary>
     public static void RegisterLevelThreeAnthem(
-        Enchantment card, ContinuousEffectsService continuousEffects)
+        Permanent card, ContinuousEffectsService continuousEffects)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(continuousEffects);

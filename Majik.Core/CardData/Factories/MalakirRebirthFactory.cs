@@ -254,7 +254,7 @@ public static class MalakirRebirthFactory
     /// and enters TAPPED (CR 701.20 / the printed "tapped").
     /// </summary>
     private static TriggeredAbility BuildReturnTappedDeathTrigger(
-        Creature creature,
+        Permanent creature,
         ZoneService? zoneService)
     {
         var owner = creature.Owner

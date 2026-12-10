@@ -129,6 +129,7 @@ public static class IdyllicGrangeFactory
         // embedded JSON definition.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
         land.SetController(owner);
 
         // ----------------------------------------------------------------
@@ -164,7 +165,7 @@ public static class IdyllicGrangeFactory
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!ReferenceEquals(target.Controller, land.Controller)) return;
+                if (!ReferenceEquals(target.Controller, abilitySource.Controller)) return;
                 if (!target.HasType(CardType.Creature)) return;
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
@@ -177,9 +178,9 @@ public static class IdyllicGrangeFactory
             // the enters-tapped intent applied by the time CardMovedEvent
             // publishes, so IsTapped distinguishes the untapped entry.
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, land)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.ToZone == ZoneType.Battlefield
-                && land is Permanent p && !p.IsTapped),
+                && abilitySource is Permanent p && !p.IsTapped),
             effects: new IEffect[] { etbEffect },
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]

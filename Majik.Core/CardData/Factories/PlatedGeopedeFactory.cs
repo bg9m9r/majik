@@ -86,6 +86,7 @@ public static class PlatedGeopedeFactory
         // First strike + landfall are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.7 — First strike marker. Combat-damage step enforces
         // first-strike damage assignment before regular combat damage.
@@ -106,8 +107,8 @@ public static class PlatedGeopedeFactory
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Steppe Lynx.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

@@ -93,11 +93,12 @@ public static class BoonReflectionFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, replacements: null);
-        ctx.WhileOnBattlefield(card, () => Doubler(ctx.Services.Replacements, card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => Doubler(ctx.Services.Replacements, source));
         return card;
     }
 
-    private static Action Doubler(ReplacementBus replacements, Enchantment card)
+    private static Action Doubler(ReplacementBus replacements, Permanent card)
     {
         var doubler = new LambdaReplacement<LifeGainIntent>(
             applies: (intent, _) =>

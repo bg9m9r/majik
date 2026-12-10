@@ -40,11 +40,11 @@ public class ConclaveTribunalFactoryTests
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
 
-        // One Convoke keyword marker + ETB + LTB triggers.
+        // Convoke and the targeted enters ability.
         c.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Convoke");
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.TargetRequests.Should().ContainSingle("the enters ability targets a permanent");
     }
     [Fact]
     public void ConclaveTribunal_Etb_ExilesOpponentPermanent()
@@ -69,36 +69,6 @@ public class ConclaveTribunalFactoryTests
 
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
         _bob.Zones.Exile.GetCards().Should().Contain(bobsCreature);
-    }
-
-    [Fact]
-    public void ConclaveTribunal_Ltb_ReturnsExiledCardToBattlefield()
-    {
-        var trib = ConclaveTribunalFactory.Create(_alice);
-        trib.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(trib);
-
-        var bobsCreature = new Creature("Death's Shadow", "{B}", 13, 13);
-        bobsCreature.SetOwner(_bob);
-        bobsCreature.SetController(_bob);
-        bobsCreature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobsCreature);
-
-        var etb = trib.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 1);
-        etb.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { bobsCreature },
-        });
-        etb.Resolve();
-
-        var ltb = trib.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        bobsCreature.Zone.Should().Be(ZoneType.Battlefield);
-        bobsCreature.Controller.Should().BeSameAs(_bob,
-            "returned card is under its owner's control (CR 110.2)");
     }
 
     [Fact]

@@ -137,6 +137,7 @@ public static class SaiMasterThopteristFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Artificer });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -162,7 +163,7 @@ public static class SaiMasterThopteristFactory
         // ----------------------------------------------------------------
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -175,7 +176,7 @@ public static class SaiMasterThopteristFactory
             $"{CardName}: create 1/1 colourless Thopter token (flying) on artifact cast",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateThopterToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -221,7 +222,7 @@ public static class SaiMasterThopteristFactory
             $"{CardName}: draw a card",
             ctx =>
             {
-                var controller = ctx.Source?.Controller ?? card.Controller ?? owner;
+                var controller = ctx.Source?.Controller ?? abilitySource.Controller ?? owner;
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
                 return ValueTask.CompletedTask;
             });

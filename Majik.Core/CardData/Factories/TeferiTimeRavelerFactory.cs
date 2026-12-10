@@ -66,14 +66,15 @@ public static class TeferiTimeRavelerFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
-        Planeswalker? teferi = null;
-        Player Me() => teferi is null ? ctx.Owner : CardBuildContext.ControllerOf(teferi);
-        teferi = Create(ctx.Owner,
+        Permanent? source = null;
+        Player Me() => source is null ? ctx.Owner : CardBuildContext.ControllerOf(source);
+        var teferi = Create(ctx.Owner,
             opponentResolver: null,
             targetResolver: () => s.Players().OrderBy(p => p == Me())
                 .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()).ToList(),
             effects: s.Effects,
             eventBus: s.EventBus);
+        source = teferi;
         // CR 307.1 / 117.1a — "Each opponent can cast spells only any time
         // they could cast a sorcery" while Teferi is on the battlefield; the
         // opponents are those of his current controller (CR 108.4).
@@ -129,6 +130,7 @@ public static class TeferiTimeRavelerFactory
             startingLoyalty: StartingLoyalty,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Teferi });
+        Permanent abilitySource = teferi;
 
         teferi.SetOwner(owner);
         teferi.SetController(owner);
@@ -151,7 +153,7 @@ public static class TeferiTimeRavelerFactory
         teferi.AddAbility(new LoyaltyAbility(teferi, +1, (ResolutionContext rc) =>
         {
             if (ResolvingGame.Effects(rc, effects) is not { } game) return;
-            var me = teferi.Controller ?? owner;
+            var me = abilitySource.Controller ?? owner;
             var token = new object();
             Majik.Core.Rules.FlashGrantRegistry.AddGrant(token, c => ReferenceEquals(c.Owner, me) && c.HasType(CardType.Sorcery));
             game.Register(RuleEffects.WhenItEnds(() => Majik.Core.Rules.FlashGrantRegistry.RemoveGrant(token)).UntilNextTurnOf(me));
@@ -187,7 +189,7 @@ public static class TeferiTimeRavelerFactory
 
                 // Draw a card (no shuffle/loss-by-empty-library handling here;
                 // the engine's draw pipeline picks that up elsewhere).
-                var drawer = teferi.Controller ?? owner;
+                var drawer = abilitySource.Controller ?? owner;
                 Fx.DrawCards(drawer, 1);
             },
             () => targetResolver?.Invoke()));

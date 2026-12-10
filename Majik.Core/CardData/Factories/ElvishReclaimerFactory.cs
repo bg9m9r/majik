@@ -114,6 +114,7 @@ public static class ElvishReclaimerFactory
             power: 1,
             toughness: 2,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -142,7 +143,7 @@ public static class ElvishReclaimerFactory
             $"{CardName}: sac a land, tutor a land -> battlefield tapped, shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 117 — sacrifice cost payment (effect-closure stand-in
                 // until AdditionalCost.Sacrifice runs the move itself). v1
@@ -238,9 +239,9 @@ public static class ElvishReclaimerFactory
     /// </summary>
     public sealed class ThreeLandThresholdPumpEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public ThreeLandThresholdPumpEffect(Creature source)
+        public ThreeLandThresholdPumpEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -255,7 +256,9 @@ public static class ElvishReclaimerFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Elvish Reclaimer itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -281,14 +284,12 @@ public static class ElvishReclaimerFactory
         /// <paramref name="clonedSource"/> for the search-sandbox clone. The
         /// graveyard count reads clonedSource.Controller live (correctly
         /// remapped).
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new ThreeLandThresholdPumpEffect(clonedCreature)
-                : null;
+            => new ThreeLandThresholdPumpEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -304,7 +305,7 @@ public static class ElvishReclaimerFactory
     /// </summary>
     private sealed class ReclaimerPumpLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -312,7 +313,7 @@ public static class ElvishReclaimerFactory
         private bool _attached;
 
         public ReclaimerPumpLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

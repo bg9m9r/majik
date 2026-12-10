@@ -80,6 +80,7 @@ public static class ShimmeringGrottoFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // {T}: Add {C}. CR 605.1 — vanilla colourless mana ability, no extra
         // cost (the {1} rider applies only to the any-colour modes). {C}
@@ -102,8 +103,8 @@ public static class ShimmeringGrottoFactory
                 controller: owner,
                 manaGenerated: mana,
                 canActivateCheck: () =>
-                    !land.IsTapped &&
-                    (land.Controller ?? owner).ManaPool.CanPay(oneGeneric),
+                    !abilitySource.IsTapped &&
+                    (abilitySource.Controller ?? owner).ManaPool.CanPay(oneGeneric),
                 additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
         }
 

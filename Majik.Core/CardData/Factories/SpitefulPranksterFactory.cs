@@ -139,6 +139,7 @@ public static class SpitefulPranksterFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -172,7 +173,7 @@ public static class SpitefulPranksterFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
             // "another" — exclude Spiteful Prankster itself (CR 603.1).
-            return !ReferenceEquals(e.DepartedCard, card);
+            return !ReferenceEquals(e.DepartedCard, abilitySource);
         });
 
         TriggeredAbility? diesTrigger = null;
@@ -233,11 +234,11 @@ public static class SpitefulPranksterFactory
     /// </summary>
     public sealed class ConditionalFirstStrikeStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Func<bool> _isControllersTurn;
 
         public ConditionalFirstStrikeStaticEffect(
-            Creature source, Func<bool> isControllersTurn)
+            Permanent source, Func<bool> isControllersTurn)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _isControllersTurn = isControllersTurn
@@ -257,11 +258,15 @@ public static class SpitefulPranksterFactory
             _source.Zone == ZoneType.Battlefield && _isControllersTurn();
 
         /// <summary>The static grants the keyword to its own source only.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>CR 702.7 — grant First strike.</summary>
-        public override void Apply(CreatureCharacteristics chars)
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+        public override void Apply(PermanentCharacteristics chars)
         {
             chars.Keywords.Add(FirstStrike);
         }
@@ -279,7 +284,7 @@ public static class SpitefulPranksterFactory
     /// </summary>
     private sealed class FirstStrikeStaticLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Func<bool> _isControllersTurn;
@@ -288,7 +293,7 @@ public static class SpitefulPranksterFactory
         private bool _attached;
 
         public FirstStrikeStaticLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus,
             Func<bool> isControllersTurn)

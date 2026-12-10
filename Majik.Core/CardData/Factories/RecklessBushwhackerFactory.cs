@@ -110,6 +110,7 @@ public static class RecklessBushwhackerFactory
             toughness: BaseToughness,
             supertypes: null,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior, CardSubtype.Ally });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class RecklessBushwhackerFactory
         // the ETB trigger evaluates).
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(
             $"{CardName}: if surge cost was paid, creatures you control get +{PumpPower}/+{PumpToughness} and gain {GrantedKeyword} until end of turn",
@@ -136,14 +137,14 @@ public static class RecklessBushwhackerFactory
                 // resolve-time no-op for stack-churn reduction; matches
                 // the engine convention used by other "if [cost] was
                 // paid" intervening-ifs).
-                if (!rc.SourceView(card).Cast.WasCastForSurge) return;
+                if (!rc.SourceView(abilitySource).Cast.WasCastForSurge) return;
 
                 // CR 608.2 — snapshot the caster's battlefield creatures
                 // at resolution time and apply the pump+haste rider.
                 // Reuses Violent Outburst's helper since the printed
                 // body is structurally identical (creatures you control
                 // get +1/+0 and gain haste until end of turn).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 ViolentOutburstFactory.ApplyPumpAndHaste(controller);
             });
 

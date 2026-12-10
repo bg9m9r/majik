@@ -117,6 +117,7 @@ public static class ShriekmawFactory
         // Fear / Evoke / the ETB destroy trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Fear — CR 702.36. KeywordAbility marker; the combat system checks
@@ -147,7 +148,7 @@ public static class ShriekmawFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target nonartifact, nonblack creature",

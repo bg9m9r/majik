@@ -95,6 +95,7 @@ public static class StitchersSupplierFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Zombie });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -109,7 +110,7 @@ public static class StitchersSupplierFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller of the ability as it resolves.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 MillAction.Apply(controller, MillCount);
             });
 

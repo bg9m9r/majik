@@ -130,6 +130,7 @@ public static class CryptcallerChariotFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -151,7 +152,7 @@ public static class CryptcallerChariotFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "You discard" — gate to the chariot's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            return ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner);
+            return ReferenceEquals(e.ArrivedCard.Owner, abilitySource.Controller ?? owner);
         }
 
         // Marker triggered ability so factory-shape / dispatch tests can
@@ -165,7 +166,7 @@ public static class CryptcallerChariotFactory
             {
                 Effect.WithContext(
                     $"{CardName}: create a tapped 2/2 black Zombie (you discarded a card)",
-                    rc => CreateTappedZombie(rc.You(card), ResolvingGame.Zones(rc, zoneService))),
+                    rc => CreateTappedZombie(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService))),
             },
             // CR 113.6 — abilities on permanent cards function from the
             // battlefield only. A chariot in hand / graveyard does not fire.
@@ -181,8 +182,8 @@ public static class CryptcallerChariotFactory
                 // CR 113.6 — only fire while the chariot is on the
                 // battlefield (the discarded card itself, in hand→graveyard
                 // transit, is not on the battlefield).
-                if (card.Zone != ZoneType.Battlefield) return;
-                CreateTappedZombie(card.Controller ?? owner, zoneService);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CreateTappedZombie(abilitySource.Controller ?? owner, zoneService);
             });
         }
 

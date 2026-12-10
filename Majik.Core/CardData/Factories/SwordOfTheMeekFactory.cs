@@ -138,6 +138,7 @@ public static class SwordOfTheMeekFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------
         // Static continuous effect — "Equipped creature gets +1/+2."
@@ -188,8 +189,8 @@ public static class SwordOfTheMeekFactory
                 if (enteringCreature == null) return;
 
                 // CR 603.6d — re-check zone at resolution.
-                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
@@ -198,15 +199,15 @@ public static class SwordOfTheMeekFactory
                 {
                     // ZoneService.MoveCard fires the Sword's own ETB triggers
                     // + replacements (CR 603.6a).
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {
                     // Raw zone move — no ETB event published.
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Battlefield.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Battlefield);
+                    abilitySource.SetController(owner);
                 }
 
                 // "then attach it to that creature" — CR 701.3. Only attach
@@ -214,7 +215,7 @@ public static class SwordOfTheMeekFactory
                 // as much as possible if it has since left).
                 if (enteringCreature.Zone == ZoneType.Battlefield)
                 {
-                    card.AttachTo(enteringCreature);
+                    abilitySource.AttachTo(enteringCreature);
                 }
             });
 

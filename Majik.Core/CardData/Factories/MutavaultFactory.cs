@@ -101,6 +101,7 @@ public static class MutavaultFactory
             CardName,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -126,10 +127,10 @@ public static class MutavaultFactory
 
                 // Layer 4 — add Creature type and every creature subtype
                 // (CR 613.1c). Printed Land type stays.
-                effectsInPlay.Register(new MutavaultAnimateEffect(land));
+                effectsInPlay.Register(new MutavaultAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 2/2 (CR 613.7b).
-                effectsInPlay.Register(new MutavaultBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(new MutavaultBecomesPTEffect(abilitySource, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -105,6 +105,7 @@ public static class SwordOfTruthAndJusticeFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -147,7 +148,7 @@ public static class SwordOfTruthAndJusticeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // 1) +1/+1 counter on equipped creature (CR 121.2).
-                var equipped = ctx.SourceView(card).Status.AttachedTo;
+                var equipped = ctx.SourceView(abilitySource).Status.AttachedTo;
                 if (equipped is { Zone: ZoneType.Battlefield })
                 {
                     CountersService.Add(equipped, CounterType.PlusOnePlusOne, 1);
@@ -155,7 +156,7 @@ public static class SwordOfTruthAndJusticeFactory
 
                 // 2) "You may proliferate." (CR 701.34): choosing nothing is
                 //    the "may".
-                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, ctx.You(card));
+                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, ctx.You(abilitySource));
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -164,7 +165,7 @@ public static class SwordOfTruthAndJusticeFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

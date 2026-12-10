@@ -17,7 +17,7 @@ namespace Majik.Core.Keywords;
 /// </summary>
 public static class ProwessFactory
 {
-    public static TriggeredAbility Build(Creature source, ContinuousEffectsService effects)
+    public static TriggeredAbility Build(Permanent source, ContinuousEffectsService effects)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
         if (effects == null) throw new ArgumentNullException(nameof(effects));

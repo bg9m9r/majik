@@ -127,6 +127,7 @@ public static class TheWanderingEmperorFactory
         // the Flash marker + three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var emperor = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = emperor;
 
         // -- Flash (CR 702.8) — keyword marker so the engine treats the card
         //    as castable any time its controller could cast an instant.
@@ -156,7 +157,7 @@ public static class TheWanderingEmperorFactory
         // CR 606 + CR 111 (token creation) + CR 702.20 (vigilance).
         emperor.AddAbility(new LoyaltyAbility(emperor, Minus1Loyalty, rc =>
         {
-            var controller = emperor.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var spec = new TokenFactory.TokenSpec(
                 Name: "Samurai",
                 Power: 2,
@@ -175,7 +176,7 @@ public static class TheWanderingEmperorFactory
             LoyaltyTarget.TappedCreature("Exile target tapped creature. You gain 2 life", BotIntent.Removal),
             (_, targets) =>
             {
-                var controller = emperor.Controller ?? owner;
+                var controller = source.Controller ?? owner;
                 if (targets[0] is Permanent p)
                 {
                     // Raw-zone, owner-routed exile (same posture as Nahiri).

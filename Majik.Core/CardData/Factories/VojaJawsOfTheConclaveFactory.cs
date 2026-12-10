@@ -150,7 +150,7 @@ public static class VojaJawsOfTheConclaveFactory
     // card for each Wolf you control." (CR 508.3.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers,
         ReplacementBus? replacements)
@@ -184,7 +184,7 @@ public static class VojaJawsOfTheConclaveFactory
     }
 
     private static void ResolveAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ResolutionContext ctx,
         ReplacementBus? replacements)

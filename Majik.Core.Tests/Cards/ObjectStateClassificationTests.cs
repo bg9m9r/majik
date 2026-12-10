@@ -31,7 +31,7 @@ public class ObjectStateClassificationTests
     /// and controller, abilities, zone bookkeeping.</summary>
     private static readonly string[] TheCard =
     [
-        "Card.InstanceId", "Card.Definition", "Card.Owner", "Card._controller", "Card.PrintedName",
+        "Card.InstanceId", "Card.Definition", "Card.BuiltFromCardData", "Card.Owner", "Card._controller", "Card.PrintedName",
         "Card._abilities", "Card._abilitiesView", "Card._frontFaceAbilities", "Card._backFaceAbilities",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
@@ -151,6 +151,7 @@ public class ObjectStateClassificationTests
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
                 : type == typeof(int) ? 3
+                : type == typeof(Action) ? (Action)(() => { })
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(IReadOnlyList<Majik.Core.Effects.GrantedTrigger>) ? new Majik.Core.Effects.GrantedTrigger[1]

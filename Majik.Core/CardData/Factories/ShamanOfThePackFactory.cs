@@ -108,6 +108,7 @@ public static class ShamanOfThePackFactory
         // abilities — the ETB drain is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB trigger — "When this creature enters, target opponent loses
@@ -124,7 +125,7 @@ public static class ShamanOfThePackFactory
                 var opponent = ResolveTargetOpponent(etbTrigger);
                 if (opponent is null) return; // CR 608.2b — no target → no-op.
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 608.2h — count determined as the effect resolves.
                 // CR 109.5 — "you control" = controller's battlefield only.

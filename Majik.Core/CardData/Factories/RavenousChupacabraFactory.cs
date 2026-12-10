@@ -94,6 +94,7 @@ public static class RavenousChupacabraFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Beast, CardSubtype.Horror });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class RavenousChupacabraFactory
                 // CR 109.1 — "opponent" = any player other than Chupacabra's
                 // controller. Re-check at resolution time in case control of
                 // either side changed between trigger and resolve.
-                var myController = rc.You(card);
+                var myController = rc.You(abilitySource);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;

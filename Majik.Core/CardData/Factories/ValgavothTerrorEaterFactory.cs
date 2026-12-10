@@ -232,6 +232,7 @@ public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveInten
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         // Rewrite the destination to Exile, with this Valgavoth.
-        return intent with { ToZone = ZoneType.Exile, ExiledWith = (_valgavoth, _valgavoth.Ref) };
+        var copyEffect = (_valgavoth as Permanent)?.ActiveCopyEffect ?? default;
+        return intent with { ToZone = ZoneType.Exile, ExiledWith = (_valgavoth, _valgavoth.Ref, copyEffect) };
     }
 }

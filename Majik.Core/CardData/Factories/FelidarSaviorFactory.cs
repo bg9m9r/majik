@@ -97,6 +97,7 @@ public static class FelidarSaviorFactory
         // {3}{W}, 2/3). The JSON carries no abilities.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Lifelink — CR 702.15. KeywordAbility marker consumed by the
@@ -135,7 +136,7 @@ public static class FelidarSaviorFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — put a +1/+1 counter on each of up to two other target creatures you control",
-            rc => ResolveCounterTrigger(etbTrigger, card, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveCounterTrigger(etbTrigger, abilitySource, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -163,7 +164,7 @@ public static class FelidarSaviorFactory
     /// </summary>
     private static void ResolveCounterTrigger(
         TriggeredAbility? etbTrigger,
-        Creature card,
+        Permanent card,
         ReplacementBus? replacements,
         IEventBus? eventBus)
     {

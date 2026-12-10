@@ -124,6 +124,7 @@ public static class RestlessVinestalkFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -161,13 +162,13 @@ public static class RestlessVinestalkFactory
                 // Layer 4 — add Creature type + Plant subtype + Trample.
                 // Printed Land type stays ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Plant },
                     keywords: new[] { "Trample" }));
 
                 // Layer 7b — set base P/T 5/5.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -201,7 +202,7 @@ public static class RestlessVinestalkFactory
                 var effectsInPlay = ResolvingGame.Effects(resolving, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var target = ResolveTargetCreature(attackTrigger, land);
+                var target = ResolveTargetCreature(attackTrigger, abilitySource);
                 if (target == null) return; // zero targets chosen → no-op
 
                 // CR 613.7b set-base P/T 3/3 with CR 514.2 end-of-turn
@@ -235,7 +236,7 @@ public static class RestlessVinestalkFactory
     /// when zero targets were chosen (legal under "up to one") or the chosen
     /// object is the source land itself (defensive — "other").
     /// </summary>
-    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
+    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Permanent self)
     {
         if (trigger is null
             || trigger.ChosenTargets.Count == 0

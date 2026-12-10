@@ -119,6 +119,7 @@ public static class ExperimentalSynthesizerFactory
         // Base shape from the embedded JSON definition (name, Artifact, {R}).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Enters-or-leaves trigger — CR 603.6a (enters) / CR 603.10b (leaves).
@@ -128,7 +129,7 @@ public static class ExperimentalSynthesizerFactory
         // ----------------------------------------------------------------
         var entersOrLeavesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Card, card)) return false;
+            if (!ReferenceEquals(e.Card, abilitySource)) return false;
             // Enters: anything → Battlefield. Leaves: Battlefield → anything.
             var enters = e.ToZone == ZoneType.Battlefield;
             var leaves = e.FromZone == ZoneType.Battlefield;
@@ -139,7 +140,7 @@ public static class ExperimentalSynthesizerFactory
             $"{CardName}: exile the top card of your library; until end of turn you may play that card",
             rc =>
             {
-                var controller = rc.You(card); // CR 603.10a, 109.5: enters, or leaves as controlled
+                var controller = rc.You(abilitySource); // CR 603.10a, 109.5: enters, or leaves as controlled
 
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — exile finds nothing (CR 701.20)
@@ -190,7 +191,7 @@ public static class ExperimentalSynthesizerFactory
             $"{CardName}: create a 2/2 white Samurai creature token with vigilance",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 CreateSamuraiToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 

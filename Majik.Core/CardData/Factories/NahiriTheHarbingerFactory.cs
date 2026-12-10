@@ -151,6 +151,7 @@ public static class NahiriTheHarbingerFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var nahiri = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = nahiri;
 
         // -- +2: You may discard a card. If you do, draw a card. -----------
         // CR 606 (loyalty) + CR 701.16 (discard) + CR 121 (draw). The "if you
@@ -159,7 +160,7 @@ public static class NahiriTheHarbingerFactory
         // empty hand (zero discarded) skips the draw.
         nahiri.AddAbility(new LoyaltyAbility(nahiri, Plus2Loyalty, async rc =>
         {
-            var controller = rc.You(nahiri);
+            var controller = rc.You(source);
             // "You may discard a card": the controller chooses a card or none.
             var discarded = await DiscardChoice.DiscardAsync(
                 rc, controller, new DiscardRule(1) { UpTo = true }).ConfigureAwait(false);
@@ -230,7 +231,7 @@ public static class NahiriTheHarbingerFactory
         {
             var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
             var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
-            var controller = nahiri.Controller ?? owner;
+            var controller = source.Controller ?? owner;
 
             // "an artifact or creature card" — v1 deterministic first pick
             // (CR 701.19a — "may search" auto-taken; agent opt-out deferred).

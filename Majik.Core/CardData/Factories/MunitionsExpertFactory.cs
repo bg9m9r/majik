@@ -90,6 +90,7 @@ public static class MunitionsExpertFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -106,7 +107,7 @@ public static class MunitionsExpertFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: deal X damage to target creature or planeswalker (X = Goblins you control)",
@@ -123,7 +124,7 @@ public static class MunitionsExpertFactory
                 // CR 608.2 — X read at resolution. Includes Munitions
                 // Expert itself ("Goblins you control" — no "other"
                 // qualifier).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 int x = controller.Zones.Battlefield.GetCards()
                     .Count(c => c.HasSubtype(CardSubtype.Goblin));
 

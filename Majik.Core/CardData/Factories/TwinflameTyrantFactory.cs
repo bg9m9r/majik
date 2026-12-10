@@ -96,6 +96,7 @@ public static class TwinflameTyrantFactory
         // doubling clause are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. Block restrictions enforced by CombatAbilities.
         card.AddAbility(new KeywordAbility("Flying", card, owner));
@@ -108,9 +109,9 @@ public static class TwinflameTyrantFactory
         {
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
-                    card.Zone == ZoneType.Battlefield
-                    && AngrathsMaraudersFactory.SourceControlledBy(intent, card.Controller)
-                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
+                    abilitySource.Zone == ZoneType.Battlefield
+                    && AngrathsMaraudersFactory.SourceControlledBy(intent, abilitySource.Controller)
+                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, abilitySource.Controller), source: card));
         }
 
         return card;

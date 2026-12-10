@@ -133,7 +133,7 @@ public static class RazorkinHordecallerFactory
     // token." (CR 508.1 / 603.1.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers,
         ZoneService? zones)

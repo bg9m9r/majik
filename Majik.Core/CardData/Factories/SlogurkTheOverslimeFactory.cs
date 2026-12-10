@@ -115,6 +115,7 @@ public static class SlogurkTheOverslimeFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Ooze });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -139,7 +140,7 @@ public static class SlogurkTheOverslimeFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             $"{CardName}: place a +1/+1 counter (land hit graveyard)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne));
+            () => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
@@ -181,7 +182,7 @@ public static class SlogurkTheOverslimeFactory
             $"{CardName}: remove three +1/+1 counters → bounce to owner's hand",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
 
                 // Guard the cost half — insufficient counters or
                 // off-battlefield invocations are no-op-shaped while
@@ -227,7 +228,7 @@ public static class SlogurkTheOverslimeFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
-                var lands = rc.You(card).Zones.Graveyard.GetCards()
+                var lands = rc.You(abilitySource).Zones.Graveyard.GetCards()
                     .Where(c => c.HasType(CardType.Land))
                     .Take(LtbMaxLands)
                     .ToList();
@@ -242,7 +243,7 @@ public static class SlogurkTheOverslimeFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, card)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.FromZone == ZoneType.Battlefield),
             effects: new IEffect[] { ltbEffect },
             // LTB active zone is Battlefield — CR 603.6d — so the

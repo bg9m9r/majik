@@ -86,6 +86,7 @@ public static class RoadsideReliquaryFactory
 
         // Base shape (name, Land, {T}: Add {C}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -99,9 +100,9 @@ public static class RoadsideReliquaryFactory
             $"{CardName}: sac self, then draw per controlled artifact/enchantment",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
-                SacrificeSelf(land, owner, controller);
+                SacrificeSelf(abilitySource, owner, controller);
 
                 // Each clause is its own sentence → independent draw (CR 121.1).
                 // Evaluated against the controller's battlefield.
@@ -135,7 +136,7 @@ public static class RoadsideReliquaryFactory
     /// owner's graveyard (sacrifice). Idempotent. Mirrors the closure used by
     /// Hedron Archive / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Land land, Player owner, Player controller)
+    private static void SacrificeSelf(Permanent land, Player owner, Player controller)
     {
         if (land.Zone != ZoneType.Battlefield) return;
         controller.Zones.Battlefield.RemoveCard(land);

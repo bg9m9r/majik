@@ -101,6 +101,7 @@ public static class TravelersAmuletFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var amulet = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = amulet;
         amulet.SetOwner(owner);
         amulet.SetController(owner);
 
@@ -116,8 +117,8 @@ public static class TravelersAmuletFactory
             "Traveler's Amulet: tutor a basic land -> hand + sac self",
             async ctx =>
             {
-                var controller = amulet.Controller ?? owner;
-                SacrificeSelf(amulet, owner, ResolvingGame.EventBus(ctx, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(IsBasicLand)
@@ -174,7 +175,7 @@ public static class TravelersAmuletFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the amulet, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact amulet, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent amulet, Player owner, IEventBus? eventBus)
     {
         if (amulet.Zone != ZoneType.Battlefield) return;
 

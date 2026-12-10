@@ -154,6 +154,15 @@ internal static class ObjectViews
         return card.Memory?.Of(named) is { } gone ? gone : new CurrentObjectView(card);
     }
 
+    // Rules 208.3, 608.2h. A missing P/T cannot win a comparison, on a
+    // current permanent or in the last known information for a named object.
+    internal static (int? Power, int? Toughness) CreatureBodyOf(Card card, ObjectRef? reference)
+    {
+        if (Of(card, reference) is ObjectSnapshot snapshot)
+            return (snapshot.Status.Power, snapshot.Status.Toughness);
+        return card is Permanent permanent ? permanent.CurrentCreatureBody() : (null, null);
+    }
+
     /// <summary>"if at least N mana of a colour was spent to cast it".</summary>
     public static bool SpentAtLeast(this IObjectView view, ManaColor color, int count) =>
         view.Cast.PendingCastColorCounts is { } ledger && ledger.TryGetValue(color, out var spent) && spent >= count;

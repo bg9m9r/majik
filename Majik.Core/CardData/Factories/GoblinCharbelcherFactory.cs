@@ -84,6 +84,7 @@ public static class GoblinCharbelcherFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var belcher = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = belcher;
         belcher.SetOwner(owner);
         belcher.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class GoblinCharbelcherFactory
                     target = belchAbility.ChosenTargets[0][0];
                 }
 
-                var controller = belcher.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 ResolveBelch(controller, target);
             });
 

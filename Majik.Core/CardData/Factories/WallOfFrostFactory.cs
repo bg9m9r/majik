@@ -107,6 +107,7 @@ public static class WallOfFrostFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Wall });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -145,8 +146,8 @@ public static class WallOfFrostFactory
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
             {
                 // CR 509.1g — fires when Wall of Frost is a declared blocker.
-                var isBlocker = e.Combat.IsBlocking(card);
-                if (isBlocker) blocked[0] = e.Combat.AttackersBlockedBy(card);
+                var isBlocker = e.Combat.IsBlocking(abilitySource);
+                if (isBlocker) blocked[0] = e.Combat.AttackersBlockedBy(abilitySource);
                 return isBlocker;
             }),
             effects: new IEffect[]

@@ -94,6 +94,7 @@ public static class SpawningPoolFactory
         // current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." (CR 614.1c) — unconditional.
@@ -122,17 +123,17 @@ public static class SpawningPoolFactory
                 // Layer 4 — add Creature + Skeleton. Printed Land stays
                 // (CR 613.1c — "It's still a land"). No keyword grants.
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Skeleton }));
 
                 // Layer 7b — set base P/T 1/1.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, Power, Toughness));
 
                 // Layer 6 — grant "{B}: Regenerate this creature" until end
                 // of turn (CR 613.1f). EOT-expiring. Resolution adds a
                 // regeneration shield (CR 701.18 / 701.15a) to the bearer,
                 // same primitive as Mortivore's "{B}: Regenerate Mortivore".
-                effectsInPlay.Register(AbilityEffects.Gains(land, GrantedAbility.Activated("{B}: Regenerate this creature.",
+                effectsInPlay.Register(AbilityEffects.Gains(abilitySource, GrantedAbility.Activated("{B}: Regenerate this creature.",
                     bearer => new ActivatedAbility(
                         source: bearer,
                         controller: owner,

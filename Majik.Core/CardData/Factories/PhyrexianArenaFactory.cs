@@ -72,6 +72,7 @@ public static class PhyrexianArenaFactory
         var card = new Enchantment(
             name: "Phyrexian Arena",
             manaCost: "{1}{B}{B}");
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -88,7 +89,7 @@ public static class PhyrexianArenaFactory
             async rc =>
             {
                 // CR 603.3a (#4225): "you" is the ability's controller.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
                 // attempt and resolves the loss-on-empty-draw separately.

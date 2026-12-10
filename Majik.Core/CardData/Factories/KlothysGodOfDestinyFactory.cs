@@ -53,7 +53,7 @@ public static class KlothysGodOfDestinyFactory
         return card;
     }
 
-    private static TriggeredAbility BuildMainPhaseTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildMainPhaseTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? trigger = null;
         var effect = new Effect(

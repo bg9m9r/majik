@@ -120,6 +120,7 @@ public static class NecropedeFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Insect });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType lookups see both types (mirrors
@@ -148,7 +149,7 @@ public static class NecropedeFactory
 
         var diesEffect = Effect.WithContext(
             $"{CardName}: may put a -1/-1 counter on target creature",
-            rc => ResolveDeathCounter(card, rc.You(card), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
+            rc => ResolveDeathCounter(abilitySource, rc.You(abilitySource), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
 
         diesTrigger = new TriggeredAbility(
             source: card,
@@ -190,7 +191,7 @@ public static class NecropedeFactory
     /// apply.
     /// </summary>
     private static void ResolveDeathCounter(
-        Creature necropede,
+        Permanent necropede,
         Player you,
         TriggeredAbility? trigger,
         ReplacementBus? replacements,

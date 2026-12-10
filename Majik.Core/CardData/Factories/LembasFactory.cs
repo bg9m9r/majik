@@ -109,6 +109,7 @@ public static class LembasFactory
         // "{2}, {T}, Sacrifice this artifact: You gain 3 life." activated
         // ability are materialised from the embedded JSON definition.
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -123,7 +124,7 @@ public static class LembasFactory
             $"{CardName}: scry {ScryAmount}, then draw {DrawAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return ExecuteScryThenDrawAsync(controller, ctx);
             });
 
@@ -153,16 +154,16 @@ public static class LembasFactory
             $"{CardName}: its owner shuffles it into their library",
             ctx =>
             {
-                var dest = card.Owner ?? owner;
+                var dest = abilitySource.Owner ?? owner;
 
                 // CR 400.7 / 608.2b — a Lembas that has left the graveyard is a new
                 // object and stays where it is; its owner still shuffles.
-                if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                if (ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
                 {
                     if (capturedZones != null)
                     {
                         capturedZones.MoveCard(
-                            card,
+                            abilitySource,
                             ZoneType.Graveyard,
                             ZoneType.Library,
                             controller: null);
@@ -170,8 +171,8 @@ public static class LembasFactory
                     else
                     {
                         // Raw zone manipulation — shape-only path.
-                        dest.Zones.Graveyard.RemoveCard(card);
-                        dest.Zones.Library.AddCard(card);
+                        dest.Zones.Graveyard.RemoveCard(abilitySource);
+                        dest.Zones.Library.AddCard(abilitySource);
                     }
                 }
 

@@ -102,6 +102,7 @@ public static class GoblinRecruiterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -119,7 +120,7 @@ public static class GoblinRecruiterFactory
             "Goblin Recruiter: stack a Goblin creature card on top of library",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(c => c.HasType(CardType.Creature) && c.HasSubtype(CardSubtype.Goblin))

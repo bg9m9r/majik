@@ -113,7 +113,7 @@ public static class AdelineResplendentCatharFactory
     // (CR 508.1 / 508.3g.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {
@@ -139,7 +139,7 @@ public static class AdelineResplendentCatharFactory
     }
 
     private static async ValueTask ResolveAttackTriggerAsync(
-        Creature card,
+        Permanent card,
         ResolutionContext ctx)
     {
         var controller = ctx.You(card);

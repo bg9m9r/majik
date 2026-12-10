@@ -103,6 +103,7 @@ public static class NaduWingedWisdomFactory
             toughness: 4,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Bird, CardSubtype.Bard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -153,7 +154,7 @@ public static class NaduWingedWisdomFactory
                 if (t is not Target concrete) continue;
                 if (concrete.TargetObject is not ICard targetCard) continue;
                 if (!targetCard.HasType(CardType.Creature)) continue;
-                if (!ReferenceEquals(targetCard.Controller, card.Controller)) continue;
+                if (!ReferenceEquals(targetCard.Controller, abilitySource.Controller)) continue;
 
                 capturedRevealer = targetCard.Controller;
                 triggersThisTurn[0]++;

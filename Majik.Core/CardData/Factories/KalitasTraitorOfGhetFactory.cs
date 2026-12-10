@@ -130,6 +130,7 @@ public static class KalitasTraitorOfGhetFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vampire, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -179,7 +180,7 @@ public static class KalitasTraitorOfGhetFactory
             // Threaten / Act of Treason temporary control changes route
             // correctly per CR 109.5 (the new controller's creature
             // dying counts as theirs).
-            if (ReferenceEquals(e.DepartedCard, card)) return false; // not an opponent's creature
+            if (ReferenceEquals(e.DepartedCard, abilitySource)) return false; // not an opponent's creature
             if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false; // CR 603.2, 109.5, 603.10a
 
             pendingDying[0] = e.ArrivedCard;
@@ -230,7 +231,7 @@ public static class KalitasTraitorOfGhetFactory
                     // CR 105 / CR 111.4 — printed "2/2 black Zombie".
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, rc.You(card), zoneServiceInPlay); // CR 109.5: "you" create it
+                TokenFactory.CreateOnBattlefield(spec, rc.You(abilitySource), zoneServiceInPlay); // CR 109.5: "you" create it
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -281,7 +282,7 @@ public static class KalitasTraitorOfGhetFactory
             $"{CardName}: put two +1/+1 counters on self",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters);
                 return ValueTask.CompletedTask;
             });

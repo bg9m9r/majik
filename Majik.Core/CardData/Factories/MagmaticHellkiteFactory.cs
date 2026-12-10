@@ -116,7 +116,7 @@ public static class MagmaticHellkiteFactory
     // --- ETB: destroy target nonbasic opp land; its controller tutors a basic
     //         to battlefield tapped + stunned ---------------------------------
 
-    private static TriggeredAbility BuildEtbTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildEtbTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? etbTrigger = null;
 

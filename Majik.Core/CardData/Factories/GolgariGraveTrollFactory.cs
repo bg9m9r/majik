@@ -84,6 +84,7 @@ public static class GolgariGraveTrollFactory
             power: BasePower,
             toughness: BaseToughness,
             subtypes: new[] { CardSubtype.Zombie, CardSubtype.Troll });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,18 +102,18 @@ public static class GolgariGraveTrollFactory
             $"{CardName}: enters with a +1/+1 counter for each Creature card in your graveyard",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var creatureCount = controller.Zones.Graveyard.GetCards()
                     .Count(c => c.HasType(CardType.Creature));
                 if (creatureCount <= 0) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, creatureCount);
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, creatureCount);
             });
 
         var etbTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, card)
+                (e, _) => ReferenceEquals(e.Card, abilitySource)
                           && e.ToZone == ZoneType.Battlefield
                           && e.FromZone != ZoneType.Battlefield),
             effects: new IEffect[] { etbEffect },

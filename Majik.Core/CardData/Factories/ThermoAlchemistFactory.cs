@@ -108,6 +108,7 @@ public static class ThermoAlchemistFactory
         // Defender / tap-burn / untap-trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.3 — Defender keyword marker. Wired so
         // CombatAbilities.HasDefender surfaces it for block legality (same
@@ -129,7 +130,7 @@ public static class ThermoAlchemistFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, TapBurnAmount);
@@ -158,14 +159,14 @@ public static class ThermoAlchemistFactory
             $"{CardName}: untap self (whenever you cast an instant or sorcery spell)",
             () =>
             {
-                Majik.Core.Primitives.Fx.Untap(card);
+                Majik.Core.Primitives.Fx.Untap(abilitySource);
             });
 
         var untapTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>((e, _) =>
-                ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)
+                ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)
                 && (e.Spell.Card.HasType(CardType.Instant)
                     || e.Spell.Card.HasType(CardType.Sorcery))),
             effects: new IEffect[] { untapEffect },

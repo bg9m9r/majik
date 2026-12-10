@@ -110,6 +110,7 @@ public static class DevourerOfDestinyFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,7 +138,7 @@ public static class DevourerOfDestinyFactory
         // ----------------------------------------------------------------
         TriggeredAbility? castTrigger = null;
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var castEffect = Effect.WithContext(
             $"{CardName}: exile target colored permanent (cast trigger)",

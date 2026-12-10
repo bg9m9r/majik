@@ -102,6 +102,7 @@ public static class FlagstonesOfTrokairFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -118,7 +119,7 @@ public static class FlagstonesOfTrokairFactory
             $"{CardName}: search a Plains card -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = ctx.You(land); // CR 603.10a, 109.5: its controller as it died
+                var controller = ctx.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
                 await TutorPlainsToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

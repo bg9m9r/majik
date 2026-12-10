@@ -147,11 +147,11 @@ public static class WildfireWickerfolkFactory
     /// </summary>
     private sealed class DeliriumGrantEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly Layer _layer;
 
-        public DeliriumGrantEffect(Creature source, Player controller, Layer layer)
+        public DeliriumGrantEffect(Permanent source, Player controller, Layer layer)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -166,7 +166,9 @@ public static class WildfireWickerfolkFactory
             _source.Zone == Majik.Core.Zones.ZoneType.Battlefield
             && IsDeliriumActive(_controller);
 
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _source);
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+
+        public override bool AppliesTo(Permanent c) => ReferenceEquals(c, _source);
 
         public override void Apply(CreatureCharacteristics chars)
         {
@@ -189,17 +191,16 @@ public static class WildfireWickerfolkFactory
         /// RelinkReferences). Both the PT_Modify and Abilities layer instances
         /// are reconstructed independently by the cloner (one CloneForSim call
         /// per registered effect instance).
-        /// preserves: _layer; source → clonedSource (as Creature); controller →
+        /// preserves: _layer; source → clonedSource; controller →
         /// clonedSource.Controller.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
         {
-            if (clonedSource is not Majik.Core.Cards.Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new DeliriumGrantEffect(clonedCreature, clonedController, _layer);
+            return new DeliriumGrantEffect(clonedSource, clonedController, _layer);
         }
     }
 
@@ -211,7 +212,7 @@ public static class WildfireWickerfolkFactory
     /// </summary>
     private sealed class DeliriumLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -221,7 +222,7 @@ public static class WildfireWickerfolkFactory
         private bool _attached;
 
         public DeliriumLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

@@ -85,6 +85,7 @@ public static class HallOfHeliodsGenerosityFactory
 
         // Base shape (name, Legendary Land, {T}: Add {C}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -105,7 +106,7 @@ public static class HallOfHeliodsGenerosityFactory
 
                 // "your" graveyard / library = the ability's controller's
                 // zones (CR 109.5).
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Graveyard) return;

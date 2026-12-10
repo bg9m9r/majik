@@ -84,6 +84,7 @@ public static class RumblingSentryFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Giant });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -103,7 +104,7 @@ public static class RumblingSentryFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))

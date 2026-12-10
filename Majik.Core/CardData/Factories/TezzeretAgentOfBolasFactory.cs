@@ -161,6 +161,7 @@ public static class TezzeretAgentOfBolasFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var tezzeret = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = tezzeret;
 
         // -- +1: Look at the top five cards of your library. You may reveal an
         //    artifact card from among them and put it into your hand. Put the
@@ -171,7 +172,7 @@ public static class TezzeretAgentOfBolasFactory
         // looked-at order ("in any order" — stable v1 order).
         tezzeret.AddAbility(new LoyaltyAbility(tezzeret, Plus1Loyalty, () =>
         {
-            var controller = tezzeret.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var looked = controller.Zones.Library.GetCards()
                 .Take(Plus1LookCount)
                 .ToList();
@@ -287,7 +288,7 @@ public static class TezzeretAgentOfBolasFactory
             {
                 Fx.Inline("Target player loses X; you gain X (X = twice your artifacts)", rc =>
                 {
-                    var controller = rc.Controller ?? tezzeret.Controller ?? owner;
+                    var controller = rc.Controller ?? source.Controller ?? owner;
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)

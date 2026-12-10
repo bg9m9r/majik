@@ -90,6 +90,7 @@ public static class BriaRiptideRogueFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         var effects = ctx.Services.Effects;
         var triggers = ctx.Services.Triggers;
 
@@ -102,7 +103,7 @@ public static class BriaRiptideRogueFactory
         // leave or change controller (CR 611.3a). Same primitive as Sublime
         // Archangel's "other creatures you control have exalted".
         ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.PermanentsHave(
-            card,
+            source,
             ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
             GrantedAbility.Triggered("Prowess", member =>
             {
@@ -110,7 +111,7 @@ public static class BriaRiptideRogueFactory
                 bearer.ActiveEffects ??= effects;
                 return ProwessFactory.Build(bearer, effects);
             }),
-            candidates: () => ControllerCreatures(card),
+            candidates: () => ControllerCreatures(source),
             triggers: triggers));
         return card;
     }
@@ -141,7 +142,7 @@ public static class BriaRiptideRogueFactory
     /// target: the first creature the controller controls, read LIVE off the
     /// battlefield at resolution (resolver-null-safe).
     /// </summary>
-    private static TriggeredAbility BuildUnblockableCastTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildUnblockableCastTrigger(Permanent card, Player owner)
     {
         var effect = Effect.WithContext(
             $"{CardName}: target creature you control can't be blocked this turn",
@@ -183,7 +184,7 @@ public static class BriaRiptideRogueFactory
     /// <c>scope</c> predicate further excludes Bria herself and filters to the
     /// controller's creatures.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerCreatures(Creature card)
+    private static IEnumerable<Permanent> ControllerCreatures(Permanent card)
     {
         var controller = card.Controller;
         if (controller == null) return Array.Empty<Permanent>();

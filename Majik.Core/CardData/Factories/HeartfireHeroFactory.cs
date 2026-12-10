@@ -56,7 +56,7 @@ public static class HeartfireHeroFactory
         card.AddAbility(BuildDies(card, owner));
     }
 
-    private static TriggeredAbility BuildValiant(Creature card, Player owner, TurnFlag targetedThisTurn)
+    private static TriggeredAbility BuildValiant(Permanent card, Player owner, TurnFlag targetedThisTurn)
     {
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
         {
@@ -84,7 +84,7 @@ public static class HeartfireHeroFactory
             activeZones: new[] { ZoneType.Battlefield });
     }
 
-    private static TriggeredAbility BuildDies(Creature card, Player owner)
+    private static TriggeredAbility BuildDies(Permanent card, Player owner)
     {
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.FromZone == ZoneType.Battlefield && e.ToZone == ZoneType.Graveyard

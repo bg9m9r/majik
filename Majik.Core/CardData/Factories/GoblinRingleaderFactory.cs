@@ -115,6 +115,7 @@ public static class GoblinRingleaderFactory
         // ETB reveal are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.10 — Haste. KeywordAbility marker; CombatAbilities.HasHaste
         // reads it. Same shape as Goblin Chieftain.
@@ -135,7 +136,7 @@ public static class GoblinRingleaderFactory
             $"{CardName}: reveal top {RevealCount}, Goblins to hand, rest to bottom",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var library = controller.Zones.Library;
 
                 // Snapshot the top four (or fewer) — these are the revealed

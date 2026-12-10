@@ -122,10 +122,10 @@ public static class SuperiorSpiderManFactory
         // What it copies changes the object, not the move.
         public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
 
-        private readonly Creature _card;
+        private readonly Permanent _card;
         private readonly ContinuousEffectsService _effects;
 
-        public MindSwapReplacement(Creature card, ContinuousEffectsService effects)
+        public MindSwapReplacement(Permanent card, ContinuousEffectsService effects)
         {
             _card = card ?? throw new ArgumentNullException(nameof(card));
             _effects = effects ?? throw new ArgumentNullException(nameof(effects));

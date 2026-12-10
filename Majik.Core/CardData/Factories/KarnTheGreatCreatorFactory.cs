@@ -94,7 +94,8 @@ public static class KarnTheGreatCreatorFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var karn = Create(ctx.Owner, ctx.Services.Effects, eventBus: null, battlefieldResolver: null, wishSelector: null);
-        ctx.WhileOnBattlefield(karn, () => OpponentArtifactActivatedSuppressionEffect.Register(karn));
+        Permanent source = karn;
+        ctx.WhileOnBattlefield(karn, () => OpponentArtifactActivatedSuppressionEffect.Register(source));
         return karn;
     }
 
@@ -131,6 +132,7 @@ public static class KarnTheGreatCreatorFactory
             startingLoyalty: 5,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Karn });
+        Permanent abilitySource = karn;
 
         karn.SetOwner(owner);
         karn.SetController(owner);
@@ -161,16 +163,16 @@ public static class KarnTheGreatCreatorFactory
 
             // Layer 4 type-add — chars.Types gains Creature for the duration.
             // CR 611.2b: "until your next turn", not end of turn.
-            layers.Register(TypeEffects.AddType(target, CardType.Creature).UntilNextTurnOf(karn.Controller ?? owner));
+            layers.Register(TypeEffects.AddType(target, CardType.Creature).UntilNextTurnOf(abilitySource.Controller ?? owner));
 
             // Layer 7b base-P/T set.
             if (target is Permanent targetCreature && targetCreature.IsEffectivelyCreature())
             {
-                layers.Register(PtEffects.BecomesPt(targetCreature, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
+                layers.Register(PtEffects.BecomesPt(targetCreature, mv, mv).UntilNextTurnOf(abilitySource.Controller ?? owner));
             }
             else
             {
-                layers.Register(new KarnAnimatedShimPTEffect(target, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
+                layers.Register(new KarnAnimatedShimPTEffect(target, mv, mv).UntilNextTurnOf(abilitySource.Controller ?? owner));
             }
         },
             () => PickAnimateTarget(battlefieldResolver) is { } p ? new object[] { p } : null));
@@ -210,7 +212,7 @@ public static class KarnTheGreatCreatorFactory
             // "...or choose a face-up artifact card you own in exile" (CR 406.3): both lists are one choice.
             // CR 109.5: "you" is the resolving ability's controller (no controller only on the
             // context-free direct-activation path).
-            var you = ResolvingGame.PlayerFor(ctx, ctx.Controller ?? karn.Controller ?? owner);
+            var you = ResolvingGame.PlayerFor(ctx, ctx.Controller ?? abilitySource.Controller ?? owner);
             await new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.ArtifactCard,
                     pileLabel: "an artifact card you own from outside the game or face-up in exile",

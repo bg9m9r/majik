@@ -135,6 +135,7 @@ public static class FelidarRetreatFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall trigger — CR 603.1 / 603.6a / CR 702.142.
@@ -145,7 +146,7 @@ public static class FelidarRetreatFactory
             $"{CardName}: landfall — choose one — create a 2/2 white Cat Beast token; or +1/+1 counter on each creature you control + vigilance UEOT",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeCountersVigilance)
                 {

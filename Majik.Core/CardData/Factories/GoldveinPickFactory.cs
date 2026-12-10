@@ -124,6 +124,7 @@ public static class GoldveinPickFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------
         // Static continuous effect — "Equipped creature gets +1/+1."
@@ -160,7 +161,7 @@ public static class GoldveinPickFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

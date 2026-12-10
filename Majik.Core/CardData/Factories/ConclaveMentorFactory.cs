@@ -83,6 +83,7 @@ public static class ConclaveMentorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -104,8 +105,8 @@ public static class ConclaveMentorFactory
             $"{CardName} dies: gain life equal to its power",
             rc =>
             {
-                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
-                var power = rc.SourceView(card).Power; // CR 603.10a
+                var controller = rc.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
+                var power = rc.SourceView(abilitySource).Power; // CR 603.10a
                 if (power > 0)
                 {
                     Fx.GainLife(controller, power); // CR 119.3
@@ -133,9 +134,9 @@ public static class ConclaveMentorFactory
 /// </summary>
 public sealed class ConclaveMentorAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public ConclaveMentorAddReplacement(Creature source)
+    public ConclaveMentorAddReplacement(Permanent source)
         : base(source, CounterAmountChange.PlusOne)
     {
         _source = source;

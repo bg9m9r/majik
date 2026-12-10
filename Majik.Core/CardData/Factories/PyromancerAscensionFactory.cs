@@ -112,6 +112,7 @@ public static class PyromancerAscensionFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -125,15 +126,15 @@ public static class PyromancerAscensionFactory
         // verbatim against the controller's graveyard.
         // ----------------------------------------------------------------
         var questCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            IsQuestTriggerMatch(e, card, owner));
+            IsQuestTriggerMatch(e, abilitySource, owner));
 
         var questEffect = new Effect(
             $"{CardName}: put a quest counter on this enchantment",
             () =>
             {
                 // The counter goes on this enchantment: none once it has left.
-                if (card.Zone != ZoneType.Battlefield) return;
-                Majik.Core.Services.CountersService.Add(card, CounterType.Quest, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                Majik.Core.Services.CountersService.Add(abilitySource, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(
@@ -163,7 +164,7 @@ public static class PyromancerAscensionFactory
 
         var copyCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var matched = IsCopyTriggerMatch(e, card, owner);
+            var matched = IsCopyTriggerMatch(e, abilitySource, owner);
             if (matched) capturedSpell = (Majik.Core.Spells.Spell)e.Spell!;
             return matched;
         });
@@ -197,7 +198,7 @@ public static class PyromancerAscensionFactory
 
     private static bool IsControllerInstantOrSorceryCast(
         SpellCastEvent e,
-        Enchantment card,
+        Permanent card,
         Player owner,
         out Majik.Core.Cards.ICard? spellCard)
     {
@@ -211,7 +212,7 @@ public static class PyromancerAscensionFactory
         return true;
     }
 
-    private static bool IsQuestTriggerMatch(SpellCastEvent e, Enchantment card, Player owner)
+    private static bool IsQuestTriggerMatch(SpellCastEvent e, Permanent card, Player owner)
     {
         if (!IsControllerInstantOrSorceryCast(e, card, owner, out var spellCard)) return false;
         // Same-name match against the controller's graveyard.
@@ -224,7 +225,7 @@ public static class PyromancerAscensionFactory
         return false;
     }
 
-    private static bool IsCopyTriggerMatch(SpellCastEvent e, Enchantment card, Player owner)
+    private static bool IsCopyTriggerMatch(SpellCastEvent e, Permanent card, Player owner)
     {
         if (card.Zone != ZoneType.Battlefield) return false;
         if (!IsControllerInstantOrSorceryCast(e, card, owner, out _)) return false;

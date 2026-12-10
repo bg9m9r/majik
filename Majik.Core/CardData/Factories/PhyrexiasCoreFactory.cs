@@ -78,6 +78,7 @@ public static class PhyrexiasCoreFactory
         // JSON AbilityDefinition schema (same posture as Buried Ruin).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}, {T}, Sacrifice an artifact: You gain 1 life.
@@ -94,7 +95,7 @@ public static class PhyrexiasCoreFactory
             () =>
             {
                 // CR 110.2 / CR 119.3 — "You" is the ability's controller.
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

@@ -135,6 +135,7 @@ public static class StormchasersTalentFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Class });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,7 +155,7 @@ public static class StormchasersTalentFactory
         if (eventBus != null)
         {
             classState.OnLevelUp = (from, to) =>
-                eventBus.Publish(new ClassLevelUpEvent(card, card.Controller ?? owner, from, to));
+                eventBus.Publish(new ClassLevelUpEvent(abilitySource, abilitySource.Controller ?? owner, from, to));
         }
 
         card.AttachClassState(classState);
@@ -174,7 +175,7 @@ public static class StormchasersTalentFactory
             $"{CardName}: create a 1/1 Mercenary creature token with prowess",
             rc =>
             {
-                var token = CreateMercenaryToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
+                var token = CreateMercenaryToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService));
                 mercenaryHolder[0] = token;
             });
 
@@ -217,7 +218,7 @@ public static class StormchasersTalentFactory
                 if (token == null) return;
                 if (token.Zone != ZoneType.Battlefield) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var opponent = await ContextOpponents.ChooseAsync(
                     ctx, controller, $"{CardName}: choose an opponent to damage").ConfigureAwait(false);
                 if (opponent != null) Majik.Core.Primitives.Fx.DealDamageFrom(token, opponent, 1); // CR 120
@@ -243,7 +244,7 @@ public static class StormchasersTalentFactory
             $"{CardName}: Level 3 — draw a card, then discard a card",
             resolution =>
             {
-                var controller = resolution.You(card);
+                var controller = resolution.You(abilitySource);
 
                 // CR 121.1 — draw one card.
                 Fx.DrawCards(controller, 1);

@@ -85,11 +85,12 @@ public static class MistbreathElderFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         var upkeepEffect = new Effect(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            rc => ResolveUpkeepAsync(card, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveUpkeepAsync(abilitySource, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -108,7 +109,7 @@ public static class MistbreathElderFactory
     /// CR 603.1 — resolve the upkeep trigger. Exposed for tests / bots. See the
     /// class remarks for the full "if you do / otherwise" branch (CR 603.6e).
     /// </summary>
-    public static async ValueTask ResolveUpkeepAsync(Creature card, ZoneService? zoneService)
+    public static async ValueTask ResolveUpkeepAsync(Permanent card, ZoneService? zoneService)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller;

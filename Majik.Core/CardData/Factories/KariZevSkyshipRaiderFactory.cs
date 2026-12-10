@@ -88,6 +88,7 @@ public static class KariZevSkyshipRaiderFactory
         // is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.7 — First strike. CR 702.111 — Menace. Marker abilities
         // consumed by CombatValidator / CombatAbilities (same posture as
@@ -102,7 +103,7 @@ public static class KariZevSkyshipRaiderFactory
         // ----------------------------------------------------------------
         var tokenEffect = new Effect(
             $"{CardName}: create Ragavan (legendary 2/1 red Monkey) tapped & attacking, exile EOC",
-            ctx => ResolveRagavanRiderAsync(ctx, card, owner, ResolvingGame.Triggers(ctx, triggers)));
+            ctx => ResolveRagavanRiderAsync(ctx, abilitySource, owner, ResolvingGame.Triggers(ctx, triggers)));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,
@@ -120,7 +121,7 @@ public static class KariZevSkyshipRaiderFactory
     /// <summary>Ragavan enters tapped and attacking (CR 508.4) and is exiled at
     /// end of combat (CR 511.2).</summary>
     private static async ValueTask ResolveRagavanRiderAsync(
-        ResolutionContext ctx, Creature source, Player owner, TriggerManager? triggers)
+        ResolutionContext ctx, Permanent source, Player owner, TriggerManager? triggers)
     {
         var controller = ctx.You(source);
 

@@ -78,6 +78,7 @@ public static class SmugglersCopterFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Vehicle });
+        Permanent abilitySource = card;
         card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
@@ -104,7 +105,7 @@ public static class SmugglersCopterFactory
             $"{CardName}: draw a card, then discard a card",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // "You may draw a card" is asked by the trigger itself as it
                 // resolves (CR 603.5, OptionalTriggerBinder). "If you do":
                 // discard only when a card was drawn, and the controller

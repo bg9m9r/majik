@@ -90,7 +90,7 @@ public static class UnclaimedTerritoryFactory
         return land;
     }
 
-    private static bool IsOfChosenType(ICard card, Land land) =>
+    private static bool IsOfChosenType(ICard card, Permanent land) =>
         Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
             ? card.HasSubtype(written)
             : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
@@ -117,6 +117,7 @@ public static class UnclaimedTerritoryFactory
         // JSON ManaAbilityDefinition schema expresses neither.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = land;
 
         if (typeChooser != null)
         {
@@ -147,7 +148,7 @@ public static class UnclaimedTerritoryFactory
         // the one given at construction.
         var restriction = new SpendRestriction(
             "creature spell of the chosen type",
-            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land));
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, source));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {

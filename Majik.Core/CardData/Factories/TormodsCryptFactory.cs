@@ -57,6 +57,7 @@ public static class TormodsCryptFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var crypt = new Artifact(CardName, "{0}");
+        Permanent abilitySource = crypt;
         crypt.SetOwner(owner);
         crypt.SetController(owner);
 
@@ -77,11 +78,11 @@ public static class TormodsCryptFactory
             {
                 // Self-sacrifice: move Tormod's Crypt from Battlefield →
                 // Graveyard. Guard against double-execution.
-                if (crypt.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(crypt);
-                    owner.Zones.Graveyard.AddCard(crypt);
-                    crypt.SetZone(ZoneType.Graveyard);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    owner.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
 
                 // Resolve the target player from ChosenTargets; fall back

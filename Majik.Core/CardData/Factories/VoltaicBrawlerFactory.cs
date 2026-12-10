@@ -117,6 +117,7 @@ public static class VoltaicBrawlerFactory
         // on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB — CR 603.6a + CR 106.13b.
@@ -129,7 +130,7 @@ public static class VoltaicBrawlerFactory
             $"{CardName}: you get {{E}}{{E}} (two energy counters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 controller.GainEnergy(EtbEnergyGain);
             });
 
@@ -158,7 +159,7 @@ public static class VoltaicBrawlerFactory
             $"{CardName}: may pay {{E}} — if you do, +{PumpAmount}/+{PumpAmount} and gains trample until end of turn",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.
@@ -188,15 +189,15 @@ public static class VoltaicBrawlerFactory
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — grants no-op, mirroring
                 // Plated Geopede.
-                if (card.ActiveEffects == null) return;
+                if (abilitySource.ActiveEffects == null) return;
 
                 // CR 613.1g Layer 7c — +1/+1 until end of turn.
-                card.ActiveEffects.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
 
                 // CR 613.1c Layer 6 — gains Trample until end of turn.
-                card.ActiveEffects.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
+                abilitySource.ActiveEffects.Register(
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, "Trample"));
             });
 
         var attackTrigger = new TriggeredAbility(

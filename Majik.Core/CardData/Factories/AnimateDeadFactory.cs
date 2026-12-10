@@ -65,6 +65,7 @@ public static class AnimateDeadFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -101,12 +102,12 @@ public static class AnimateDeadFactory
         // to its owner's graveyard via ZoneService when supplied.
         // -----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            rc => SacrificeAttached(rc.SourceView(rc.Source ?? card).Status.EnchantOnly?.Current as Permanent, ResolvingGame.Zones(rc, zoneService)));
+            rc => SacrificeAttached(rc.SourceView(abilitySource).Status.EnchantOnly?.Current as Permanent, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -126,7 +127,7 @@ public static class AnimateDeadFactory
 
     /// <summary>Rule 303.4a. The resolving Aura spell enchants its graveyard target.</summary>
     public static SpellDefinition BuildSpellDefinition(
-        Enchantment aura, IEnumerable<Player> graveyardSources, ZoneService? zoneService = null) =>
+        Permanent aura, IEnumerable<Player> graveyardSources, ZoneService? zoneService = null) =>
         AuraEnchant.Definition(OracleText)!;
 
     /// <summary>

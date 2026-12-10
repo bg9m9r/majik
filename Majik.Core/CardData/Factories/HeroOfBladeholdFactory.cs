@@ -103,6 +103,7 @@ public static class HeroOfBladeholdFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Knight });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class HeroOfBladeholdFactory
                 {
                     if (atk == null) continue;
                     // "each OTHER attacking creature" (CR 702.92a) — skip Hero.
-                    if (ReferenceEquals(atk, card)) continue;
+                    if (ReferenceEquals(atk, abilitySource)) continue;
                     // Each creature computes P/T from its own service; without
                     // one the grant silently no-ops (same posture as
                     // LegionLoyalistFactory's Battalion grant).
@@ -147,7 +148,7 @@ public static class HeroOfBladeholdFactory
         // Soldier creature tokens that are tapped and attacking."
         var tokenEffect = new Effect(
             $"{CardName}: create {TokenCount} tapped & attacking 1/1 white Soldiers",
-            ctx => ResolveTokenRiderAsync(ctx, card, owner));
+            ctx => ResolveTokenRiderAsync(ctx, abilitySource, owner));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,
@@ -164,7 +165,7 @@ public static class HeroOfBladeholdFactory
 
     /// <summary>"Create two 1/1 white Soldier creature tokens that are tapped
     /// and attacking" (CR 508.4, through <see cref="EntersAttacking"/>).</summary>
-    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Creature source, Player owner)
+    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Permanent source, Player owner)
     {
         // CR 111.4 — two 1/1 white Soldier creature tokens.
         var spec = new TokenFactory.TokenSpec(

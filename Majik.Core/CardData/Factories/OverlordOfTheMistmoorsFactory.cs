@@ -127,6 +127,7 @@ public static class OverlordOfTheMistmoorsFactory
         // enters-or-attacks trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Impending 4 — marker keyword (mechanic deferred; see class
         // remarks). Arg carries the printed counter count.
@@ -140,7 +141,7 @@ public static class OverlordOfTheMistmoorsFactory
         // effect.
         // ----------------------------------------------------------------
         IEffect BuildTriggerEffect(string label) =>
-            new Effect(label, _ => CreateInsectTokensAsync(card));
+            new Effect(label, _ => CreateInsectTokensAsync(abilitySource));
 
         // ETB trigger — CR 603.1.
         var etbTrigger = new TriggeredAbility(
@@ -170,7 +171,7 @@ public static class OverlordOfTheMistmoorsFactory
     /// controller's battlefield (CR 111). The controller is read off the
     /// Overlord at resolve time.
     /// </summary>
-    public static ValueTask CreateInsectTokensAsync(Creature overlord)
+    public static ValueTask CreateInsectTokensAsync(Permanent overlord)
     {
         ArgumentNullException.ThrowIfNull(overlord);
         var controller = overlord.Controller

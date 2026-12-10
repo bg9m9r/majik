@@ -123,6 +123,7 @@ public static class HorizonSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -141,8 +142,8 @@ public static class HorizonSpellbombFactory
             $"{CardName}: search a basic land -> hand, then shuffle + sac self",
             ctx =>
             {
-                var controller = spellbomb.Controller ?? owner;
-                SacrificeSelf(spellbomb, owner);
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner);
                 return TutorOneBasicToHandAsync(controller, ctx);
             });
 
@@ -179,10 +180,10 @@ public static class HorizonSpellbombFactory
                 // v1 auto-accepts when the pool has the mana (same posture
                 // as Nihil Spellbomb).
                 var cost = ManaCost.Parse("{G}");
-                var you = ctx.You(spellbomb); // CR 603.10a, 109.5: its controller as it died
+                var you = ctx.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, abilitySource, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
                 await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
@@ -256,7 +257,7 @@ public static class HorizonSpellbombFactory
     /// <see cref="AetherSpellbombFactory"/> — the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

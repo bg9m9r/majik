@@ -72,6 +72,7 @@ public static class WildernessReclamationFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -88,7 +89,7 @@ public static class WildernessReclamationFactory
                 // CR 110.2 — read controller at resolve time so a control
                 // change (Confiscate / Threaten) routes the untap to the
                 // current controller, not the original caster.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 701.20 — untap each Land the controller controls.
                 // Permanent.Untap() throws on an already-untapped

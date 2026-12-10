@@ -135,6 +135,7 @@ public static class MaraudingMakoFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -158,7 +159,7 @@ public static class MaraudingMakoFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "You discard" — gate to the Mako's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            return ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner);
+            return ReferenceEquals(e.ArrivedCard.Owner, abilitySource.Controller ?? owner);
         }
 
         // Marker triggered ability so factory-shape / dispatch tests can
@@ -173,7 +174,7 @@ public static class MaraudingMakoFactory
                 Effect.WithContext(
                     $"{CardName}: put a +1/+1 counter on it (you discarded a card)",
                     rc => CountersService.Add(
-                        card, CounterType.PlusOnePlusOne, CountersPerDiscard, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
+                        abilitySource, CounterType.PlusOnePlusOne, CountersPerDiscard, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
             },
             // CR 113.6 — abilities on permanent cards function from the
             // battlefield only. A Mako in hand / graveyard does not fire.
@@ -189,11 +190,11 @@ public static class MaraudingMakoFactory
                 // CR 113.6 — only fire while the Mako is on the
                 // battlefield (the discarded card itself, in hand→
                 // graveyard transit, is not on the battlefield).
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 // CR 122.1 / 614 — route through the replacement bus so
                 // Hardened Scales / Doubling Season can rewrite the count.
                 CountersService.Add(
-                    card, CounterType.PlusOnePlusOne, CountersPerDiscard, replacements, eventBus);
+                    abilitySource, CounterType.PlusOnePlusOne, CountersPerDiscard, replacements, eventBus);
             });
         }
 

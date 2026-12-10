@@ -78,6 +78,7 @@ public static class MurmuringMysticFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -97,7 +98,7 @@ public static class MurmuringMysticFactory
             $"{CardName}: create a 1/1 blue Bird Illusion token with flying (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateBirdIllusionToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

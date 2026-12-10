@@ -82,6 +82,7 @@ public static class RuneScarredDemonFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -97,7 +98,7 @@ public static class RuneScarredDemonFactory
             $"{CardName}: search your library for a card -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorAnyCardToHandAsync(controller, ctx);
             });
 

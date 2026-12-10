@@ -136,6 +136,7 @@ public static class NikoLightOfHopeFactory
         // AbilityDefinition schema — same posture as ShiftingWoodlandFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var niko = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = niko;
 
         // ----------------------------------------------------------------
         // ETB trigger — CR 603.1.
@@ -145,7 +146,7 @@ public static class NikoLightOfHopeFactory
             $"{CardName}: create two Shard tokens",
             rc =>
             {
-                var controller = rc.You(niko);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreatePredefined(PredefinedToken.Shard, controller, 2, ResolvingGame.Zones(rc, zones));
             });
 
@@ -173,7 +174,7 @@ public static class NikoLightOfHopeFactory
             {
                 if (exileAbility == null) return;
 
-                var controller = ctx.You(niko);
+                var controller = ctx.You(abilitySource);
 
                 // CR 608.2b — read the chosen target; do nothing if it's gone /
                 // illegal. Must still be a nonlegendary creature the controller
@@ -233,7 +234,7 @@ public static class NikoLightOfHopeFactory
     /// register the delayed end-step return.
     /// </summary>
     private static void ExecuteExileCopyReturn(
-        Creature target,
+        Permanent target,
         Player controller,
         ContinuousEffectsService? effects,
         TriggerManager? triggers,

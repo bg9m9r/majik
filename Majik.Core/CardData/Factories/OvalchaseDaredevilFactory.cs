@@ -111,6 +111,7 @@ public static class OvalchaseDaredevilFactory
         // Human + Pilot subtypes, {3}{B}, 4/2).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Artifact-enters recursion trigger — CR 603.1, CR 603.3, CR 603.6e.
@@ -130,8 +131,8 @@ public static class OvalchaseDaredevilFactory
                 // CR 603.6d — re-check zone at resolution. If the Daredevil
                 // has left the graveyard since the trigger was put on the
                 // stack, do nothing.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
@@ -140,14 +141,14 @@ public static class OvalchaseDaredevilFactory
                 {
                     // ZoneService.MoveCard fires zone-change events (CR 603.6a)
                     // so portal/log subscribers see the recursion.
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Hand, owner);
                 }
                 else
                 {
                     // Raw zone move — no zone-change event published.
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Hand.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Hand);
                 }
             });
 

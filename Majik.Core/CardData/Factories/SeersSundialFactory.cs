@@ -89,6 +89,7 @@ public static class SeersSundialFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / CR 603.6a / CR 702.142.
@@ -103,7 +104,7 @@ public static class SeersSundialFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // "You may pay {2}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek
@@ -111,7 +112,7 @@ public static class SeersSundialFactory
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(OptionalManaCost), card, "draw a card", BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(OptionalManaCost), abilitySource, "draw a card", BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
                 // CR 120 — "If you do, draw a card." An empty library is a

@@ -104,6 +104,7 @@ public static class FesteringMummyFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Zombie });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,7 +124,7 @@ public static class FesteringMummyFactory
 
         var diesEffect = Effect.WithContext(
             $"{CardName}: may put a -1/-1 counter on target creature",
-            rc => ResolveDeathCounter(rc.You(card), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
+            rc => ResolveDeathCounter(rc.You(abilitySource), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
 
         diesTrigger = new TriggeredAbility(
             source: card,

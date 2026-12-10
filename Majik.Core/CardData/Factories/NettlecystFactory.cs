@@ -129,6 +129,7 @@ public static class NettlecystFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -164,7 +165,7 @@ public static class NettlecystFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var ctrl = rc.You(card);
+                var ctrl = rc.You(abilitySource);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Germ",
@@ -176,7 +177,7 @@ public static class NettlecystFactory
                 var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, ResolvingGame.Zones(rc, zoneService));
                 // CR 702.92a — the Germ is created even if the Equipment has left; it
                 // is attached only if the Equipment is still on the battlefield.
-                if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
+                if (abilitySource.Zone == ZoneType.Battlefield) abilitySource.AttachTo(germ);
             });
 
         var livingWeaponTrigger = new TriggeredAbility(

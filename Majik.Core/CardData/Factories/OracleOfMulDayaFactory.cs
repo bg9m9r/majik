@@ -72,6 +72,7 @@ public static class OracleOfMulDayaFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -88,11 +89,11 @@ public static class OracleOfMulDayaFactory
         card.AddAbility(new StaticAbility(
             source: card, controller: owner,
             description: RevealTopDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
         card.AddAbility(new StaticAbility(
             source: card, controller: owner,
             description: PlayLandsFromTopDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // CR 601.3e / 305.1 / 401.5 — "you may play lands from the top of your library",
         // revealed, while Oracle is on the battlefield.

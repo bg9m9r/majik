@@ -119,6 +119,7 @@ public static class MabelHeirToCragflameFactory
         // the lord static + ETB trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Other Mice you control get +1/+1." CR 613.7c (Layer 7c). Verbatim
@@ -146,7 +147,7 @@ public static class MabelHeirToCragflameFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create the Cragflame Equipment token",
-            rc => CreateCragflame(rc.You(card), ResolvingGame.Effects(rc, effects), ResolvingGame.Zones(rc, zones)));
+            rc => CreateCragflame(rc.You(abilitySource), ResolvingGame.Effects(rc, effects), ResolvingGame.Zones(rc, zones)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

@@ -130,6 +130,7 @@ public static class RestlessCottageFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -160,12 +161,12 @@ public static class RestlessCottageFactory
                 // keywords (the body is a vanilla 4/4). Printed Land type
                 // stays ("It's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Horror }));
 
                 // Layer 7b — set base P/T 4/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -196,7 +197,7 @@ public static class RestlessCottageFactory
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
             ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
 
                 // Always create a Food token (CR 701 token creation). This
                 // half of the trigger is not targeted, so it resolves

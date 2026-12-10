@@ -34,6 +34,7 @@ public static class LedgerShredderFactory
             power: 1,
             toughness: 3,
             subtypes: new[] { CardSubtype.Bird, CardSubtype.Advisor });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -44,7 +45,7 @@ public static class LedgerShredderFactory
 
         var connive = new Effect(
             $"{CardName}: this creature connives",
-            _ => Fx.ConniveAsync(card));
+            _ => Fx.ConniveAsync(abilitySource));
 
         card.AddAbility(new TriggeredAbility(
             source: card,

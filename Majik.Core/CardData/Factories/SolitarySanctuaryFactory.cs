@@ -102,7 +102,7 @@ public static class SolitarySanctuaryFactory
 
     // --- ETB: tap target opponent creature + one stun counter --------------
 
-    private static TriggeredAbility BuildEtbTrigger(Enchantment card, Player owner)
+    private static TriggeredAbility BuildEtbTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? etbTrigger = null;
 
@@ -150,7 +150,7 @@ public static class SolitarySanctuaryFactory
 
     // --- Whenever you tap an opponent's creature: +1/+1 on your creature ----
 
-    private static TriggeredAbility BuildTapPayoffTrigger(Enchantment card, Player owner)
+    private static TriggeredAbility BuildTapPayoffTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? payoffTrigger = null;
 

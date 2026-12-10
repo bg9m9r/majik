@@ -65,6 +65,7 @@ public static class RakdosSignetFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var signet = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = signet;
 
         // {1}, {T}: Add {B}{R}. CR 605.1 — mana ability, never on the
         // stack; the {1} extra cost is paid atomically with the {T} tap.
@@ -75,7 +76,7 @@ public static class RakdosSignetFactory
             source: signet,
             controller: owner,
             manaGenerated: output,
-            canActivateCheck: () => !signet.IsTapped && owner.ManaPool.CanPay(oneGeneric),
+            canActivateCheck: () => !abilitySource.IsTapped && owner.ManaPool.CanPay(oneGeneric),
             additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
 
         return signet;

@@ -82,6 +82,7 @@ public static class HeliodsPilgrimFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,7 +102,7 @@ public static class HeliodsPilgrimFactory
             $"{CardName}: tutor an Aura to hand (CR 701.19a)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 var pick = controller.Zones.Library.GetCards()
                     .FirstOrDefault(c => c.HasSubtype(CardSubtype.Aura));

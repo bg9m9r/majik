@@ -53,6 +53,27 @@ public sealed class ExileUntilSourceLeavesTests
         return (source, enters, until, bears);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAuraCannotEnchantACreatureReturningInTheSameDepartureEvent(bool twoSources)
+    {
+        var first = Setup();
+        var second = twoSources ? Setup() : first;
+        if (twoSources) _game.Services.Zones.MoveCardTo(second.Bears, ZoneType.Hand);
+        var aura = (Permanent)_game.Enter(_alice, "Pacifism");
+        aura.AttachedTo.Should().BeSameAs(first.Bears);
+        first.Until.Exile(first.Enters, first.Bears).Should().BeTrue();
+        second.Until.Exile(second.Enters, aura).Should().BeTrue();
+
+        if (twoSources)
+            _game.Services.Zones.MoveCardsTo([new(first.Source, ZoneType.Graveyard), new(second.Source, ZoneType.Graveyard)]);
+        else Leave(first.Source, ZoneType.Graveyard);
+
+        first.Bears.Zone.Should().Be(ZoneType.Battlefield);
+        aura.Zone.Should().Be(ZoneType.Exile);
+    }
+
     private void Leave(Enchantment source, ZoneType to) =>
         _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, to);
 

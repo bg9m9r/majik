@@ -85,6 +85,7 @@ public static class CultivatorColossusFactory
         // Base P/T = 0/0 (CR 208.2c — printed */* treated as 0; the Layer 7a
         // CDA overwrites on every Compute).
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -106,7 +107,7 @@ public static class CultivatorColossusFactory
             $"{CardName}: ETB — loop (put a land from hand tapped; if you do, draw and repeat)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return PutLandLoopAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 

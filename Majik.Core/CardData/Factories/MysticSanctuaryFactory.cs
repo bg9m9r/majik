@@ -92,6 +92,7 @@ public static class MysticSanctuaryFactory
             CardName,
             supertypes: null,
             subtypes: new[] { CardSubtype.Island });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -123,7 +124,7 @@ public static class MysticSanctuaryFactory
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(abilitySource))) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 
                 target.Owner.Zones.Graveyard.RemoveCard(target);
@@ -135,7 +136,7 @@ public static class MysticSanctuaryFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(land),
             effects: new IEffect[] { etbEffect },
-            interveningIf: () => CountOtherIslands(land.Controller ?? owner, land) >= 3,
+            interveningIf: () => CountOtherIslands(abilitySource.Controller ?? owner, abilitySource) >= 3,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -168,6 +169,7 @@ public static class MysticSanctuaryFactory
             CardName,
             supertypes: null,
             subtypes: new[] { CardSubtype.Island });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -184,7 +186,7 @@ public static class MysticSanctuaryFactory
                 if (etb.ChosenTargets[0][0] is not Card target) return;
 
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(abilitySource))) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 
                 target.Owner.Zones.Graveyard.RemoveCard(target);
@@ -196,7 +198,7 @@ public static class MysticSanctuaryFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(land),
             effects: new IEffect[] { etbEffect },
-            interveningIf: () => islandCountProvider(land) >= 3,
+            interveningIf: () => islandCountProvider(abilitySource) >= 3,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {

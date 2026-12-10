@@ -60,6 +60,7 @@ public static class StaticOrbFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -72,7 +73,7 @@ public static class StaticOrbFactory
                 // "As long as Static Orb is untapped" — re-checked at cap
                 // consultation time so mid-game tap/untap of the orb itself
                 // toggles the restriction without an event surface.
-                isActive: () => !card.IsTapped,
+                isActive: () => !abilitySource.IsTapped,
                 eventBus: eventBus).Attach();
         }
 

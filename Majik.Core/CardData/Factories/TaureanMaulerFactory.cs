@@ -101,6 +101,7 @@ public static class TaureanMaulerFactory
         // opponent-cast trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.73a — Changeling: this card is every creature type. Stamp the
         // engine's currently-modelled creature subtype set on the printed body
@@ -134,13 +135,13 @@ public static class TaureanMaulerFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             var caster = e.Spell.Controller;
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             return caster != null && !ReferenceEquals(caster, controller);
         });
 
         var growEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var growTrigger = new TriggeredAbility(
             source: card,

@@ -168,6 +168,7 @@ public static class KappaCannoneerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Turtle, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Kappa Cannoneer is an Artifact Creature. The
         // base Creature constructor only registers CardType.Creature, so
@@ -231,19 +232,19 @@ public static class KappaCannoneerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Artifact)
-            && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
+            && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));
 
         var counterAndUnblockableEffect = Effect.WithContext(
             $"{CardName}: +1/+1 counter + can't be blocked this turn",
             rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
 
                 // CR 122.1c — counter placement (routed through
                 // CountersService so Hardened Scales / Doubling Season
                 // replacements observe the intent — CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
 
                 // CR 702.x — "can't be blocked this turn" registered as a
                 // per-turn combat restriction. Consulted by the combat
@@ -254,7 +255,7 @@ public static class KappaCannoneerFactory
                 {
                     continuousEffectsInPlay.Register(RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked,
-                        target: card,
+                        target: abilitySource,
                         untilEndOfTurn: true));
                 }
             });

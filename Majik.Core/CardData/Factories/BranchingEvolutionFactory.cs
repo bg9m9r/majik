@@ -104,9 +104,9 @@ public static class BranchingEvolutionFactory
 /// </summary>
 public sealed class BranchingEvolutionReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    private readonly Enchantment _source;
+    private readonly Permanent _source;
 
-    public BranchingEvolutionReplacement(Enchantment source)
+    public BranchingEvolutionReplacement(Permanent source)
         : base(source, CounterAmountChange.Twice)
     {
         _source = source;

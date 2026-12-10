@@ -60,6 +60,7 @@ public static class ExquisiteBloodFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -77,14 +78,14 @@ public static class ExquisiteBloodFactory
             {
                 var amount = trigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
-                if (card.Controller == null) return;
-                if (card.Controller.HasLost) return; // CR 614 — can't gain after loss
+                if (abilitySource.Controller == null) return;
+                if (abilitySource.Controller.HasLost) return; // CR 614 — can't gain after loss
 
-                Fx.GainLife(card.Controller, amount);
+                Fx.GainLife(abilitySource.Controller, amount);
             });
 
         // "an opponent loses life" (CR 102.2).
-        var condition = Triggers.OnLifeLost(p => !ReferenceEquals(p, card.Controller));
+        var condition = Triggers.OnLifeLost(p => !ReferenceEquals(p, abilitySource.Controller));
 
         trigger = new TriggeredAbility(
             source: card,

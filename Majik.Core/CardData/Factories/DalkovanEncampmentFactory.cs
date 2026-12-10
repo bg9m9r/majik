@@ -109,6 +109,7 @@ public static class DalkovanEncampmentFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -144,7 +145,7 @@ public static class DalkovanEncampmentFactory
         // ----------------------------------------------------------------
         var activateEffect = Effect.WithContext(
             $"{CardName}: install this-turn attack trigger → 2 red Warrior tokens per attack",
-            rc => InstallAttackTrigger(land, owner, ResolvingGame.Triggers(rc, triggers)));
+            rc => InstallAttackTrigger(abilitySource, owner, ResolvingGame.Triggers(rc, triggers)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -167,7 +168,7 @@ public static class DalkovanEncampmentFactory
     /// end step to unregister it.
     /// </summary>
     private static void InstallAttackTrigger(
-        Land land,
+        Permanent land,
         Player owner,
         TriggerManager? triggers)
     {

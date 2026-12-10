@@ -97,6 +97,7 @@ public static class MetallicMimicFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, replacementBus: null, eventBus: null, typeChooser: null);
+        Permanent source = card;
         var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
         // The counter replacement reads the choice when another creature
         // enters. It is registered only while Mimic is on the battlefield, by
@@ -111,7 +112,7 @@ public static class MetallicMimicFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
+            var isType = TypeEffects.AddSubtype(source, chosen, tracking: ObjectTracking.None);
             s.Effects.Register(isType);
             return () => s.Effects.Unregister(isType);
         });
@@ -150,6 +151,7 @@ public static class MetallicMimicFactory
         // Shapeshifter, {2}, 2/1).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         if (typeChooser != null)
         {
@@ -177,7 +179,7 @@ public static class MetallicMimicFactory
             var lifecycle = new MetallicMimicEntersWithCounterEffect(
                 source: card,
                 replacementBus: replacementBus,
-                chosenType: () => GetChosenType(card),
+                chosenType: () => GetChosenType(abilitySource),
                 eventBus: eventBus);
             lifecycle.Attach();
         }
@@ -190,7 +192,7 @@ public static class MetallicMimicFactory
     /// construction time, else null. Per-card (not per-factory) — a
     /// flickered Metallic Mimic is a new object and chooses again.
     /// </summary>
-    public static CardSubtype? GetChosenType(Creature metallicMimic)
+    public static CardSubtype? GetChosenType(Permanent metallicMimic)
     {
         ArgumentNullException.ThrowIfNull(metallicMimic);
         return CreatureTypes.WrittenOn(metallicMimic);

@@ -139,7 +139,7 @@ public static class TersaLightshatterFactory
     // ETB trigger — "When Tersa Lightshatter enters, discard up to two cards,
     // then draw that many cards." (CR 603.1 / 603.6a.)
     // -----------------------------------------------------------------------
-    private static void AddEtbTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void AddEtbTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         var etbEffect = new Effect(
             $"{CardName}: discard up to two cards, then draw that many",
@@ -157,7 +157,7 @@ public static class TersaLightshatterFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
     }
 
-    private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ResolutionContext ctx)
+    private static async ValueTask ResolveEtbTriggerAsync(Permanent card, Player owner, ResolutionContext ctx)
     {
         var controller = ctx.You(card);
         // CR 608.2d — "discard up to two cards": the player chooses how many
@@ -197,7 +197,7 @@ public static class TersaLightshatterFactory
     // graveyard. You may play that card this turn." (CR 508.1 / 603.1 / 603.4.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -227,7 +227,7 @@ public static class TersaLightshatterFactory
         triggers?.RegisterTriggeredAbility(attackTrigger);
     }
 
-    private static bool IsSelfAmongAttackers(AttackersDeclaredEvent e, Creature card)
+    private static bool IsSelfAmongAttackers(AttackersDeclaredEvent e, Permanent card)
     {
         foreach (var atk in e.Combat.AttackingCreatures())
         {
@@ -236,13 +236,13 @@ public static class TersaLightshatterFactory
         return false;
     }
 
-    private static int GraveyardCount(Creature card, Player owner)
+    private static int GraveyardCount(Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
         return controller.Zones.Graveyard.GetCards().Count();
     }
 
-    private static void ResolveAttackTrigger(Creature card, Player owner, IEventBus? eventBus)
+    private static void ResolveAttackTrigger(Permanent card, Player owner, IEventBus? eventBus)
     {
         var controller = card.Controller ?? owner;
 

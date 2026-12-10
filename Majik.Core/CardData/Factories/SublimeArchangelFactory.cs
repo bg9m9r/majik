@@ -132,6 +132,7 @@ public static class SublimeArchangelFactory
 
         // Stats, Angel subtype, and Flying come from the JSON definition.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent source = card;
 
         // CR 702.91 — Exalted on the Archangel itself. Keyword marker so
         // data-side tools see it, plus the exalted triggered ability.
@@ -157,8 +158,8 @@ public static class SublimeArchangelFactory
             card,
             ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
             GrantedAbility.Triggered("Exalted", member =>
-                BuildExaltedTrigger((Creature)member, card.Controller!, attackingCreaturesSource)),
-            candidates: () => ControllerCreatures(card),
+                BuildExaltedTrigger((Creature)member, source.Controller!, attackingCreaturesSource)),
+            candidates: () => ControllerCreatures(source),
             triggers: triggers));
 
         return card;
@@ -178,7 +179,7 @@ public static class SublimeArchangelFactory
     /// battlefield. The <c>scope</c> predicate further excludes the Archangel
     /// itself and filters to the controller's creatures.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerCreatures(Creature card)
+    private static IEnumerable<Permanent> ControllerCreatures(Permanent card)
     {
         var controller = card.Controller;
         if (controller == null) return Array.Empty<Permanent>();

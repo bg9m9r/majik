@@ -242,15 +242,25 @@ public static class TokenFactory
         copied ??= CopyEffects.CopiableValuesOf(token);
         if (donor is not null) token.CopiedCardName = copied.Spec.Origin;
 
-        // Rules 111.4, 613.2a, 707.2: the token's initial copiable values own the build itself.
-        // Its replacements and abilities must already be available during entry (Rule 614.12).
         var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);
         build.Collect(token, game, gifts);
         gifts.OwnTokenBuild();
         // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
-        CopyEffects.RegisterValues(game.Services.Effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
-            auraEntry: auraEntry, onEntered: onEntered);
+        var effects = game.Services.Effects;
+        var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
+        try
+        {
+            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
+                auraEntry: auraEntry, onEntered: onEntered);
+        }
+        finally
+        {
+            if (token.Zone != ZoneType.Battlefield)
+                (zones ?? game.Services.Zones).AfterTheseMoves(() =>
+                {
+                    if (token.Zone != ZoneType.Battlefield) effects.Unregister(copy);
+                });
+        }
     }
 
     /// <summary>
@@ -596,6 +606,7 @@ public static class TokenFactory
             IsToken = true,
             HasSummoningSickness = true,
         };
+        Permanent abilitySource = token;
         // CR 111.10 — Eldrazi Spawn tokens are colourless creatures.
         token.SetTokenColors(Array.Empty<ManaColor>());
 
@@ -609,8 +620,8 @@ public static class TokenFactory
             source: token,
             controller: controller,
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
-            canActivateCheck: () => token.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(token),
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+            additionalCostPayer: _ => SacrificeToken(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).

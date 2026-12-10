@@ -82,14 +82,15 @@ public static class DragonsRageChannelerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, s.EventBus, s.Triggers, effects: null);
+        Permanent source = card;
         card.ActiveEffects = s.Effects;
         // CR 702.105 / 611.3a — the delirium static (+2/+2, flying) applies
         // only while DRC is on the battlefield, for its current controller.
         ctx.WhileOnBattlefield(card, () =>
         {
-            var controller = CardBuildContext.ControllerOf(card);
-            var pump = new DeliriumPumpEffect(card, controller, Layer.PT_Modify);
-            var flying = new DeliriumPumpEffect(card, controller, Layer.Abilities);
+            var controller = CardBuildContext.ControllerOf(source);
+            var pump = new DeliriumPumpEffect(source, controller, Layer.PT_Modify);
+            var flying = new DeliriumPumpEffect(source, controller, Layer.Abilities);
             s.Effects.Register(pump);
             s.Effects.Register(flying);
             return () => { s.Effects.Unregister(pump); s.Effects.Unregister(flying); };
@@ -190,11 +191,11 @@ public static class DragonsRageChannelerFactory
     /// </summary>
     private sealed class DeliriumPumpEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly Layer _layer;
 
-        public DeliriumPumpEffect(Creature source, Player controller, Layer layer)
+        public DeliriumPumpEffect(Permanent source, Player controller, Layer layer)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -209,7 +210,9 @@ public static class DragonsRageChannelerFactory
             _source.Zone == Majik.Core.Zones.ZoneType.Battlefield
             && IsDeliriumActive(_controller);
 
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _source);
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+
+        public override bool AppliesTo(Permanent c) => ReferenceEquals(c, _source);
 
         public override void Apply(CreatureCharacteristics chars)
         {
@@ -231,16 +234,15 @@ public static class DragonsRageChannelerFactory
         /// clonedSource.Controller (remapped by RelinkReferences). Both the PT_Modify and
         /// Abilities layer instances are reconstructed independently by the cloner (one
         /// CloneForSim call per registered effect instance).
-        /// preserves: _layer; source → clonedSource (as Creature); controller → clonedSource.Controller.
+        /// preserves: _layer; source → clonedSource; controller → clonedSource.Controller.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
         {
-            if (clonedSource is not Majik.Core.Cards.Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new DeliriumPumpEffect(clonedCreature, clonedController, _layer);
+            return new DeliriumPumpEffect(clonedSource, clonedController, _layer);
         }
     }
 
@@ -252,7 +254,7 @@ public static class DragonsRageChannelerFactory
     /// </summary>
     private sealed class DeliriumLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -262,7 +264,7 @@ public static class DragonsRageChannelerFactory
         private bool _attached;
 
         public DeliriumLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

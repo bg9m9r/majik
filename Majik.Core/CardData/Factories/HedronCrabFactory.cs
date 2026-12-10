@@ -80,6 +80,7 @@ public static class HedronCrabFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Crab });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -113,7 +114,7 @@ public static class HedronCrabFactory
                 }
                 else
                 {
-                    targetPlayer = rc.You(card);
+                    targetPlayer = rc.You(abilitySource);
                 }
 
                 MillAction.Apply(targetPlayer, MillCount);

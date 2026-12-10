@@ -109,6 +109,7 @@ public static class OutcasterTrailblazerFactory
         // — both triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Trigger 1 — ETB add one mana of any color (CR 603.1).
@@ -123,7 +124,7 @@ public static class OutcasterTrailblazerFactory
             $"{CardName}: add one mana of any color (enters)",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 105.2 — the five colours; colourless is not a colour, so
                 // it is excluded from "any color".
@@ -135,7 +136,7 @@ public static class OutcasterTrailblazerFactory
                         .ConfigureAwait(false);
                 }
 
-                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)), ctx.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var manaTrigger = new TriggeredAbility(
@@ -164,7 +165,7 @@ public static class OutcasterTrailblazerFactory
         var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
-            && !ReferenceEquals(e.Card, card)
+            && !ReferenceEquals(e.Card, abilitySource)
             && ReferenceEquals(e.Card.Controller, owner)
             && e.Card is Creature entering
             && entering.Power >= PowerThreshold);
@@ -173,7 +174,7 @@ public static class OutcasterTrailblazerFactory
             $"{CardName}: draw a card (another creature you control with power {PowerThreshold}+ entered)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 

@@ -117,7 +117,7 @@ public static class FloodpitsDrownerFactory
 
     // --- ETB: tap target opponent creature + one stun counter --------------
 
-    private static TriggeredAbility BuildEtbTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildEtbTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? etbTrigger = null;
 
@@ -162,7 +162,7 @@ public static class FloodpitsDrownerFactory
 
     // --- {1}{U}, {T}: shuffle self + stunned target into owners' libraries --
 
-    private static ActivatedAbility BuildShuffleAbility(Creature card, Player owner)
+    private static ActivatedAbility BuildShuffleAbility(Permanent card, Player owner)
     {
         // RE-SOURCE-SAFE (agatha-bespoke-factory-tail-source-migration-batch):
         // "Shuffle THIS CREATURE and target stunned creature into their owners'

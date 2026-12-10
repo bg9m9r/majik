@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -23,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// with mana value 3 or less, on a {1}{W} Artifact.
 ///
 /// Covers:
-/// - Identity (Artifact {1}{W}, owner / controller wired, two triggered abilities).
+/// - Identity (Artifact {1}{W}, owner / controller wired, one entry ability).
 /// - NamedCardFactory dispatch.
 /// - ETB exiles a target creature (mv ≤ 3) an opponent controls.
 /// - ETB rejects noncreature permanents (oracle: "target creature").
@@ -33,16 +34,15 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB no-ops cleanly when nothing was exiled.
 /// </summary>
 [Trait("Color", "W")]
-public class GlassCasketFactoryTests
+public class GlassCasketFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     private static TriggeredAbility Etb(Permanent card) =>
         card.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
-
-    private static TriggeredAbility Ltb(Permanent card) =>
-        card.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 0);
 
     [Fact]
     public void GlassCasket_Identity()
@@ -54,8 +54,7 @@ public class GlassCasketFactoryTests
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void GlassCasket_Etb_ExilesOpponentLowMvCreature()
@@ -185,8 +184,7 @@ public class GlassCasketFactoryTests
         foreach (var e in etb.Effects) e.Execute();
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
-        var ltb = Ltb(casket);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(casket, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -203,8 +201,7 @@ public class GlassCasketFactoryTests
         casket.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(casket);
 
-        var ltb = Ltb(casket);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(casket, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

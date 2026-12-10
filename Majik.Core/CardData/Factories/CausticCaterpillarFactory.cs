@@ -121,6 +121,7 @@ public static class CausticCaterpillarFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Insect });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -158,7 +159,7 @@ public static class CausticCaterpillarFactory
             {
                 // The re-homed bearer under Agatha (ctx.Source), else this card
                 // on the context-less legacy sync path.
-                var self = (ctx.Source as Creature) ?? card;
+                var self = (ctx.Source as Creature) ?? abilitySource;
                 SacrificeSelf(self, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0)
@@ -218,7 +219,7 @@ public static class CausticCaterpillarFactory
     /// guard means a stale resolve re-entry (cost already paid the sac) is a
     /// no-op, so the cost-seam publish and this resolve publish never both fire.
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, Events.IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;

@@ -111,6 +111,7 @@ public static class ArtistsTalentFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Class });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -130,7 +131,7 @@ public static class ArtistsTalentFactory
         if (eventBus != null)
         {
             classState.OnLevelUp = (from, to) =>
-                eventBus.Publish(new ClassLevelUpEvent(card, card.Controller ?? owner, from, to));
+                eventBus.Publish(new ClassLevelUpEvent(abilitySource, abilitySource.Controller ?? owner, from, to));
         }
 
         card.AttachClassState(classState);
@@ -144,7 +145,7 @@ public static class ArtistsTalentFactory
             $"{CardName}: Level 1 — you may discard a card; if you do, draw a card",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 701.16 — discard. v1 deterministic "may": always discard
                 // when the hand is non-empty (last in hand, matching Faithless
@@ -206,7 +207,7 @@ public static class ArtistsTalentFactory
     /// Controller read live so control-change effects repoint the clause.
     /// </summary>
     public static void RegisterLevelThreeDamage(
-        Enchantment card, ClassState classState, ReplacementBus replacements)
+        Permanent card, ClassState classState, ReplacementBus replacements)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(classState);

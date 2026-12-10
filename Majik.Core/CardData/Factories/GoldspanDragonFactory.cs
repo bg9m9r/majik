@@ -98,6 +98,7 @@ public static class GoldspanDragonFactory
             power: 4,
             toughness: 4,
             subtypes: new[] { CardSubtype.Dragon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class GoldspanDragonFactory
             $"{CardName}: create a Treasure token (attack / becomes-target trigger)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -147,7 +148,7 @@ public static class GoldspanDragonFactory
             return e.Targets.Any(t =>
                 (t.TargetType == TargetType.Permanent || t.TargetType == TargetType.Card)
                 && t is Target concrete
-                && ReferenceEquals(concrete.TargetObject, card));
+                && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
         var targetTrigger = new TriggeredAbility(

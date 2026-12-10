@@ -69,7 +69,8 @@ public static class CollectorOupheFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, eventBus: null);
-        ctx.WhileOnBattlefield(card, () => StonySilenceStaticEffect.Register(card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => StonySilenceStaticEffect.Register(source));
         return card;
     }
 

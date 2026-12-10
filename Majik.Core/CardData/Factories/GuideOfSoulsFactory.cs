@@ -125,6 +125,7 @@ public static class GuideOfSoulsFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -148,7 +149,7 @@ public static class GuideOfSoulsFactory
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (!e.Card.HasType(CardType.Creature)) return false;
-                if (!ReferenceEquals(e.Card.Controller, card.Controller)) return false;
+                if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller)) return false;
                 if (e.Card is not Creature entering) return false;
                 return entering.BasePower <= EnergyEtbPowerThreshold;
             });
@@ -157,7 +158,7 @@ public static class GuideOfSoulsFactory
             "Guide of Souls — controller gains {E} (an energy counter)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 controller.GainEnergy(1);
             });
 

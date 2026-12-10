@@ -141,6 +141,7 @@ public static class WorldspineWurmFactory
         // below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.19 — Trample marker. CombatAbilities.HasTrample reads the
         // marker; the marker also keeps the keyword scan surface uniform.
@@ -157,7 +158,7 @@ public static class WorldspineWurmFactory
         // Doomed Traveler / Young Wolf).
         // ----------------------------------------------------------------
         var diesCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.DepartedCard, card)
+            (e, _) => ReferenceEquals(e.DepartedCard, abilitySource)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
 
@@ -166,7 +167,7 @@ public static class WorldspineWurmFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 111 / CR 111.4 / CR 702.19 — three 5/5 green Wurm tokens
                 // with Trample. Routed through the token-doubler bus (CR 614)
@@ -207,7 +208,7 @@ public static class WorldspineWurmFactory
         // only the Wurm itself into the OWNER's library.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.ArrivedCard, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, abilitySource)
                       && e.ToZone == ZoneType.Graveyard);
 
         var shuffleEffect = Effect.WithContext(
@@ -219,10 +220,10 @@ public static class WorldspineWurmFactory
                 // remove so a stray fire (card already elsewhere) is a no-op.
                 // CR 400.7 — a Wurm that has left the graveyard stays where it is;
                 // its owner still shuffles (CR 701.24).
-                if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                if (ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
                 {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Library.AddCard(card);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Library.AddCard(abilitySource);
                 }
 
                 // Shared shuffle hook — Fisher-Yates with the registered

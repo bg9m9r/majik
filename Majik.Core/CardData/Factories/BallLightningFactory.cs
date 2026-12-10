@@ -114,6 +114,7 @@ public static class BallLightningFactory
         // the keyword markers + end-step trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.19 — Trample. CR 702.10 — Haste.
         card.AddAbility(new KeywordAbility("Trample", card, owner));
@@ -132,7 +133,7 @@ public static class BallLightningFactory
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.16 — sacrifice (battlefield → owner's graveyard,
                 // Sacrifice reason so Indestructible / regeneration gates don't
@@ -143,16 +144,16 @@ public static class BallLightningFactory
                 // payoffs read.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
+                        abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(abilitySource));
                 }
                 else
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
             });
 

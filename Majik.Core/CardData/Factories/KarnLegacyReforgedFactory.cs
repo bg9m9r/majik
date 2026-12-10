@@ -113,6 +113,7 @@ public static class KarnLegacyReforgedFactory
             toughness: 0,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Golem });
+        Permanent abilitySource = card;
 
         // CR 301.1 — Artifact Creature: additively flag the Artifact type so
         // HasType lookups (and Karn's own artifact-counting clauses) see both
@@ -134,7 +135,7 @@ public static class KarnLegacyReforgedFactory
             rc =>
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 var artifacts = ArtifactsControlled(you);
                 if (artifacts <= 0) return;
 
@@ -144,7 +145,7 @@ public static class KarnLegacyReforgedFactory
                 var mana = ManaCost.Parse(new string('C', artifacts));
                 you.AddManaToPool(
                     mana,
-                    rc.ManaSource(card),
+                    rc.ManaSource(abilitySource),
                     Majik.Core.Mana.ManaDuration.Turn,
                     restriction: ArtifactSpellsOnly);
             });

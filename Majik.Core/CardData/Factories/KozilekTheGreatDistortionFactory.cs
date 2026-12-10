@@ -130,6 +130,7 @@ public static class KozilekTheGreatDistortionFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Cast trigger — CR 603.6a / CR 603.10.
@@ -147,7 +148,7 @@ public static class KozilekTheGreatDistortionFactory
         var refillCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) =>
             {
-                if (!ReferenceEquals(e.Spell.Card, card)) return false;
+                if (!ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 capturedController = e.Spell.Controller;
                 return true;
             });
@@ -156,7 +157,7 @@ public static class KozilekTheGreatDistortionFactory
             $"{CardName}: draw up to seven cards in hand (cast trigger)",
             ctx =>
             {
-                var controller = capturedController ?? ctx.You(card);
+                var controller = capturedController ?? ctx.You(abilitySource);
 
                 // CR 603.4 — intervening-if re-checked at resolution: only
                 // draw while below seven cards in hand.

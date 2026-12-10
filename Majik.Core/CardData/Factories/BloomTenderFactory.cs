@@ -68,6 +68,7 @@ public static class BloomTenderFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Vivid — {T}: For each color among permanents you control, add one
@@ -85,8 +86,8 @@ public static class BloomTenderFactory
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
-            manaGenerator: () => BuildVividMana(card.Controller ?? owner),
-            canActivateCheck: () => !card.IsTapped));
+            manaGenerator: () => BuildVividMana(abilitySource.Controller ?? owner),
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

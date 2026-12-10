@@ -102,6 +102,7 @@ public static class InsolentNeonateFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vampire });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class InsolentNeonateFactory
             async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 var drawer = ctx.Controller ?? subject.Controller ?? owner;
 
                 // Sacrifice payment — battlefield → owner's graveyard.

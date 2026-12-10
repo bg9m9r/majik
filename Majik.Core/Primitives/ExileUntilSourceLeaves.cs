@@ -11,7 +11,7 @@ namespace Majik.Core.Primitives;
 /// The one mechanism for "exile … until this [permanent] leaves the
 /// battlefield" on a single ability (Banishing Light, Glass Casket, Brain
 /// Maggot, Kitesail Freebooter, …; #4120). One instance per source card; the
-/// card's ability exiles through it and the return is built with it.
+/// card's ability exiles through it and schedules the return on the source object.
 /// <list type="bullet">
 ///   <item><b>The exile (CR 610.3c, 400.7).</b> As the ability resolves, the
 ///   card is exiled only if its source is still the object the ability
@@ -42,35 +42,12 @@ public sealed class ExileUntilSourceLeaves
 
     private ExileUntilSourceLeaves(ICard source) => _source = source;
 
-    /// <summary>
-    /// The mechanism for <paramref name="source"/>: builds the return, adds it
-    /// to the card's abilities (so the card binds it as it enters the
-    /// battlefield) and registers it with <paramref name="triggers"/> when given.
-    /// </summary>
+    /// <summary>The source's exile ability. A return is created only when a card is exiled (CR 610.3).</summary>
     public static ExileUntilSourceLeaves For(ICard source, Player controller, TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        var until = new ExileUntilSourceLeaves(source);
-        var leaves = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, source) && e.FromZone == ZoneType.Battlefield);
-        var returnAll = new Effect(
-            $"{source.Name}: the cards exiled until it left the battlefield return (CR 610.3)",
-            until.ReturnAll);
-        var ret = new TriggeredAbility(
-            source: source,
-            controller: controller,
-            condition: leaves,
-            effects: new IEffect[] { returnAll },
-            // CR 603.10a — the leave is seen as the permanent last existed on
-            // the battlefield.
-            activeZones: new[] { ZoneType.Battlefield })
-        {
-            ResolvesAtOnce = true,
-        };
-        source.AddAbility(ret);
-        triggers?.RegisterTriggeredAbility(ret);
-        return until;
+        return new ExileUntilSourceLeaves(source);
     }
 
     /// <summary>The cards exiled with the source and not yet returned.</summary>
@@ -106,8 +83,9 @@ public sealed class ExileUntilSourceLeaves
     {
         ArgumentNullException.ThrowIfNull(card);
         var owner = card.Owner;
-        if (owner is null) return false;
+        if (owner is null || _source is not Permanent source) return false;
         var from = card.Zone;
+        var sourceObject = source.LiveState;
         TakeOut(card, owner);
         // The exile zone's add commits the move through the zone funnel.
         owner.Zones.Exile.AddCard(card);
@@ -115,7 +93,15 @@ public sealed class ExileUntilSourceLeaves
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
 
-        _held.Add(new Held(card, owner, from, TrackedObject.Of(card)));
+        var held = new Held(card, owner, from, TrackedObject.Of(card));
+        _held.Add(held);
+        // CR 610.3, 707.4: the duration belongs to this battlefield object, including
+        // while a later copy effect covers the ability that exiled the card.
+        sourceObject.ReturnsOnDeparture += () =>
+        {
+            _held.Remove(held);
+            Return(held);
+        };
         return true;
     }
 
@@ -130,16 +116,6 @@ public sealed class ExileUntilSourceLeaves
             return;
         }
         owner.Zones.GetZone(card.Zone).RemoveCard(card);
-    }
-
-    private void ReturnAll()
-    {
-        // CR 610.3 — the return happens once; a later leave of the same card
-        // (a new object) returns only what it exiled itself.
-        var held = _held.ToList();
-        _held.Clear();
-        using var together = ZoneService.SimultaneouslyIn(_source.Owner);
-        foreach (var h in held) Return(h);
     }
 
     private static void Return(Held h)

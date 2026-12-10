@@ -96,6 +96,7 @@ public static class GratuitousViolenceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -107,8 +108,8 @@ public static class GratuitousViolenceFactory
         {
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
-                    card.Zone == ZoneType.Battlefield
-                    && SourceIsCreatureControlledBy(intent, card.Controller), source: card));
+                    abilitySource.Zone == ZoneType.Battlefield
+                    && SourceIsCreatureControlledBy(intent, abilitySource.Controller), source: card));
         }
 
         return card;

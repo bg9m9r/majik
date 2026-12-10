@@ -101,6 +101,7 @@ public static class RagingRavineFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -142,11 +143,11 @@ public static class RagingRavineFactory
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, 3, 3));
 
                 // CR 508.1f — granted attack trigger: "Whenever this
                 // creature attacks, put a +1/+1 counter on it." Same shape
@@ -155,18 +156,18 @@ public static class RagingRavineFactory
                     $"{CardName}: put a +1/+1 counter on itself",
                     () =>
                     {
-                        if (land.Zone != ZoneType.Battlefield) return;
-                        CountersService.Add(land, CounterType.PlusOnePlusOne, 1);
+                        if (abilitySource.Zone != ZoneType.Battlefield) return;
+                        CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1);
                     });
 
                 var attackTrigger = new TriggeredAbility(
-                    source: land,
+                    source: abilitySource,
                     controller: owner,
-                    condition: Triggers.OnAttackSelf(land),
+                    condition: Triggers.OnAttackSelf(abilitySource),
                     effects: new IEffect[] { counterEffect },
                     activeZones: new[] { ZoneType.Battlefield });
 
-                land.AddAbility(attackTrigger);
+                abilitySource.AddAbility(attackTrigger);
                 ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(attackTrigger);
             });
 

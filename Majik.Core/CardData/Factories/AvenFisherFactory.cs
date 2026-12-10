@@ -79,6 +79,7 @@ public static class AvenFisherFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Bird, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -97,7 +98,7 @@ public static class AvenFisherFactory
             rc =>
             {
                 // CR 603.10a, 109.5 — "you" is the controller it had as it died (rc.Controller).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 121.1 — "draw a card". Routes through Fx.DrawCards so
                 // any active draw-replacement effect (e.g. Dredge) can
                 // intercept it (CR 614).

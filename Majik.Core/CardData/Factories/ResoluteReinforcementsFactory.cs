@@ -92,6 +92,7 @@ public static class ResoluteReinforcementsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class ResoluteReinforcementsFactory
                 // CR 111 / CR 111.4 — token under the entering card's
                 // controller (defaults to owner for v1 — same posture as
                 // Goblin Instigator).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 RaiseTheAlarmFactory.CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -26,7 +26,7 @@ namespace Majik.Core.Keywords;
 /// </summary>
 public static class EvokeFactory
 {
-    public static TriggeredAbility Build(Creature source)
+    public static TriggeredAbility Build(Permanent source)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 

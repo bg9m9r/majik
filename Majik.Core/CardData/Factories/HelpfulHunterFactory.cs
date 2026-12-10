@@ -56,6 +56,7 @@ public static class HelpfulHunterFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Cat });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -65,7 +66,7 @@ public static class HelpfulHunterFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — draw a card",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            rc => Fx.DrawCards(rc.You(abilitySource), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

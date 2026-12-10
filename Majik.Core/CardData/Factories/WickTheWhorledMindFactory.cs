@@ -148,7 +148,7 @@ public static class WickTheWhorledMindFactory
     // ETB trigger — CR 603.6e ("Wick or another Rat you control enters").
     // -------------------------------------------------------------------------
     private static void AttachEtbTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zones,
         TriggerManager? triggers,
@@ -199,7 +199,7 @@ public static class WickTheWhorledMindFactory
     // -------------------------------------------------------------------------
     // Activated ability — {U}{B}{R}, Sacrifice a Snail (CR 601.2f / 119 / 120).
     // -------------------------------------------------------------------------
-    private static void AttachSacrificeActivatedAbility(Creature card, Player owner)
+    private static void AttachSacrificeActivatedAbility(Permanent card, Player owner)
     {
         // The sacrifice-a-Snail cost exposes the sacrificed permanent via its
         // Target after Pay succeeds, so the resolution effect can read the

@@ -11,8 +11,7 @@ namespace Majik.Core.Effects;
 /// </summary>
 internal static class BattlefieldRegistrations
 {
-    public static Func<Action> Effect<TCard>(TCard card, ContinuousEffectsService effects, Func<TCard, ContinuousEffect> build)
-        where TCard : ICard =>
+    public static Func<Action> Effect(Permanent card, ContinuousEffectsService effects, Func<Permanent, ContinuousEffect> build) =>
         () =>
         {
             var effect = build(card);
@@ -20,7 +19,6 @@ internal static class BattlefieldRegistrations
             return () => effects.Unregister(effect);
         };
 
-    public static Func<Action> Of<TCard>(TCard card, GameServices services, Func<TCard, GameServices, Action> register)
-        where TCard : ICard =>
+    public static Func<Action> Of(Permanent card, GameServices services, Func<Permanent, GameServices, Action> register) =>
         () => register(card, services);
 }
