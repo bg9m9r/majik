@@ -68,36 +68,10 @@ public static class PrintedStructure
     /// shrinks: a card that no longer differs must leave it.</summary>
     public static readonly IReadOnlyDictionary<string, string> KnownDifferences = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Adriana's Valor"] = ConspiracyItem,
-        ["Advantageous Proclamation"] = ConspiracyItem,
-        ["Assemble the Rank and Vile"] = ConspiracyItem,
-        ["Backup Plan"] = ConspiracyItem,
-        ["Brago's Favor"] = ConspiracyItem,
-        ["Double Stroke"] = ConspiracyItem,
-        ["Echoing Boon"] = ConspiracyItem,
-        ["Emissary's Ploy"] = ConspiracyItem,
-        ["Hired Heist"] = ConspiracyItem,
-        ["Hold the Perimeter"] = ConspiracyItem,
-        ["Hymn of the Wilds"] = ConspiracyItem,
-        ["Immediate Action"] = ConspiracyItem,
-        ["Incendiary Dissent"] = ConspiracyItem,
-        ["Iterative Analysis"] = ConspiracyItem,
-        ["Muzzio's Preparations"] = ConspiracyItem,
-        ["Natural Unity"] = ConspiracyItem,
-        ["Power Play"] = ConspiracyItem,
-        ["Secret Summoning"] = ConspiracyItem,
-        ["Secrets of Paradise"] = ConspiracyItem,
-        ["Sentinel Dispatch"] = ConspiracyItem,
-        ["Sovereign's Realm"] = ConspiracyItem,
-        ["Summoner's Bond"] = ConspiracyItem,
         ["The Aetherspark"] = ShellItem,
-        ["Unexpected Potential"] = ConspiracyItem,
         ["Unlicensed Hearse"] = ShellItem,
-        ["Weight Advantage"] = ConspiracyItem,
-        ["Worldknit"] = ConspiracyItem,
     };
 
-    private const string ConspiracyItem = "#5419 the card type Conspiracy is not built";
     private const string ShellItem = "#5420 the built shell drops a printed loyalty or star power and toughness";
 
     /// <summary>The item of the cards whose built card lacks a face the card data prints.</summary>
