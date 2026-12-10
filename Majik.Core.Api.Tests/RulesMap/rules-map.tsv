@@ -1202,7 +1202,7 @@ rule	status	mechanism	owner
 610.2	not started		
 610.3	proved in a game	CardDefRuntime; ExileUntilSourceLeaves; TriggerManager; ...	
 610.3a	not started		
-610.3b	not started		
+610.3b	cited elsewhere		
 610.3c	proved in a game	ExileUntilSourceLeaves; CardDefRuntime; ExileUntilLeavesEffectDef; ...	
 610.3d	not started		
 610.4	not started		

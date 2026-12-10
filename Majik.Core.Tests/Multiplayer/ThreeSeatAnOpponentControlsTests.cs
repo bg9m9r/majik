@@ -449,7 +449,7 @@ public class ThreeSeatAnOpponentControlsTests
     }
 
     [Fact]
-    [ThreeSeatProof("Cryptic Command", 1, An)]
+    [ThreeSeatProof("Cryptic Command", 1, An, 3)]
     public async Task CrypticCommand_TapsTheCreaturesOfBothOpponents()
     {
         var each = GiveEach("Grizzly Bears");

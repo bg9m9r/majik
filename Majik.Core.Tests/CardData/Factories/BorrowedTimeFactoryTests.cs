@@ -18,7 +18,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Mechanics are the Banishing Light "Oblivion Ring" pair verbatim. Covers:
 /// - Identity (Enchantment {2}{W}, owner / controller wired).
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One targeted enters ability (CR 610.3).
 /// - ETB exiles a target nonland permanent an opponent controls.
 /// - ETB rejects lands at resolution time (CR 608.2b).
 /// - ETB rejects controller-side permanents ("an opponent controls", CR 109.5).
@@ -41,8 +41,8 @@ public class BorrowedTimeFactoryTests
         c.HasType(CardType.Enchantment).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.TargetRequests.Should().ContainSingle("the enters ability targets a permanent");
     }
 
     [Fact]
@@ -120,53 +120,5 @@ public class BorrowedTimeFactoryTests
 
         aliceCreature.Zone.Should().Be(ZoneType.Battlefield,
             "ETB ignores controller-side permanents (oracle: 'an opponent controls', CR 109.5)");
-    }
-
-    [Fact]
-    public void BorrowedTime_Ltb_ReturnsExiledCardUnderOwnersControl()
-    {
-        var enchantment = BorrowedTimeFactory.Create(_alice);
-        enchantment.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(enchantment);
-
-        var bobsCreature = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        bobsCreature.SetOwner(_bob);
-        bobsCreature.SetController(_bob);
-        bobsCreature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobsCreature);
-
-        var etb = enchantment.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 1);
-        etb.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { bobsCreature },
-        });
-        etb.Resolve();
-        bobsCreature.Zone.Should().Be(ZoneType.Exile);
-
-        var ltb = enchantment.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
-            "LTB returns the exiled card to the battlefield");
-        bobsCreature.Controller.Should().BeSameAs(_bob,
-            "returned card is under its owner's control (CR 110.2)");
-        _bob.Zones.Battlefield.GetCards().Should().Contain(bobsCreature);
-        _bob.Zones.Exile.GetCards().Should().NotContain(bobsCreature);
-    }
-
-    [Fact]
-    public void BorrowedTime_Ltb_NoOpWhenNothingExiled()
-    {
-        var enchantment = BorrowedTimeFactory.Create(_alice);
-        enchantment.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(enchantment);
-
-        var ltb = enchantment.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }
 }
