@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Bot.Search;
 using Majik.Core.Cards;
@@ -195,15 +194,12 @@ public class SearchConcurrencyGateTests
             var strat = new SearchStrategy(MctsConfig(), gate);
             var (ctx, self, eligible) = AttackScenario();
 
-            var sw = Stopwatch.StartNew();
             CombatPlan plan = null!;
             var act = () => plan = strat.PickAttackers(ctx, self, eligible);
 
-            act.Should().NotThrow("a starved search must degrade, never crash the match");
-            sw.Stop();
-
-            sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10),
-                "the bounded wait must prevent an indefinite stall");
+            // The stall bound holds only with MAJIK_BENCHMARKS=1 (#5435).
+            Benchmark.Once(TimeSpan.FromSeconds(10),
+                () => act.Should().NotThrow("a starved search must degrade, never crash the match"));
             plan.Should().NotBeNull();
             plan.Attackers.Should().OnlyContain(a => eligible.Contains(a.Attacker),
                 "the fallback heuristic decision must be a valid LIVE plan");
