@@ -37,6 +37,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("cycling")]
 public sealed class CyclingLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -45,7 +46,16 @@ public sealed class CyclingLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new(new CyclingFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("cycling");
+
+    private static readonly Lazy<HashSet<string>> WithDefinitions = new(() => FamilyCards.Rows().Select(r => r.Name).ToHashSet(StringComparer.Ordinal));
+
+    // The proof plays the line of every card with a definition, and of every other card whose keyword lines are played
+    // (ZoneKeywordLinesInAGameTests): the game does not depend on how the card is built.
+    public static bool Selects(CardEntity card) => WithDefinitions.Value.Contains(card.Name) || ZoneKeywordLinesInAGameTests.Selects(card);
+
+    // Not asked of the cards with definitions: the set of those cards is built from what the families play.
+    public static bool Plays(CardEntity card, PrintedLine line) => ZoneKeywordLinesInAGameTests.Plays(card, line);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

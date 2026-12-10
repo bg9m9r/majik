@@ -101,8 +101,8 @@ public static class AbilityCatalog
 
         // The lines a family reader takes, by (card, line): readers that exist today.
         var readBy = new Dictionary<(string, int), string>();
-        foreach (var family in FamilyProofs.LineFamilies)
-            foreach (var found in family.All) readBy.TryAdd((found.Card, found.Line), family.Name);
+        foreach (var family in FamilyRegistry.LineFamilies)
+            foreach (var found in family.All()) readBy.TryAdd((found.Card, found.Line), family.Name);
 
         var rows = new Dictionary<string, Acc>(StringComparer.Ordinal);
         var pool = Pool();

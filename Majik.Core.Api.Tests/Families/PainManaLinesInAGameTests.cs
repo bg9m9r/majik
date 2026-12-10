@@ -26,13 +26,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("tap-for-mana-and-damage")]
 public sealed class PainManaLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new TapForManaAndDamageFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("tap-for-mana-and-damage");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

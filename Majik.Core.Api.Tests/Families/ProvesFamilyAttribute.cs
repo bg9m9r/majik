@@ -7,8 +7,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// (line-shape proof design 4.6): the family, the scenario, the partition it holds for
 /// and, for <see cref="Scenario.ThreeSeats"/>, the opponent wording it covers (7.2).
 /// <c>FamilyProofGuardTests</c> holds every proved family to a cell, or an exclusion
-/// by rule, for each partition and scenario. It folds in the older
-/// <see cref="ProvesKeywordActionAttribute"/> as those sources move (step L10).
+/// by rule, for each partition and scenario. The older proof attributes folded into it in step L10.
 /// </summary>
 /// <remarks>A dependent family's pair proof (4.9) is a <see cref="Scenario.Baseline"/> cell whose
 /// partition is <see cref="FamilyPairs.Set"/> or <see cref="FamilyPairs.Unset"/> of the family it reads.</remarks>

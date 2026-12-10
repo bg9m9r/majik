@@ -24,13 +24,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("enters-tapped-unless-you-control")]
 public sealed class EntersTappedUnlessLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new EntersTappedUnlessYouControlFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("enters-tapped-unless-you-control");
 
     /// <summary>A land that is not basic and has the basic land type.</summary>
     private static readonly Dictionary<string, string> NonbasicWith = new()

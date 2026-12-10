@@ -21,13 +21,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("draw-cards")]
 public sealed class DrawCardsLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new DrawCardsFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("draw-cards");
 
     private static readonly string[] Library = ["Forest", "Island", "Swamp", "Mountain", "Plains", "Wastes", "Memnite"];
 

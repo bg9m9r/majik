@@ -56,7 +56,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         proofs.Should().NotBeEmpty();
         var notReal = new List<string>();
         // A family citation stands only on the card and line the family claims.
-        var families = Families.FamilyProofs.Claims().Select(c => (c.Item1.Card, c.Item1.Line, c.Citation)).ToHashSet();
+        var families = Families.FamilyRegistry.Claims().Select(c => (c.Item1.Card, c.Item1.Line, c.Citation)).ToHashSet();
         notReal.AddRange(CardRecords.All.Values.SelectMany(r => r.Lines.SelectMany(l => l.ProvedBy
                 .Where(p => p.StartsWith(CardRecords.FamilyProofPrefix, StringComparison.Ordinal) && !families.Contains((r.Card, l.Line, p)))
                 .Select(p => $"{r.Card} line {l.Line}: {p} is no family's claim"))));

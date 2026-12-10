@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -13,7 +14,6 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
-using static Majik.Core.Api.Tests.Families.KeywordActionProof;
 using F = Majik.Core.Keywords.KeywordActionFamilies;
 
 namespace Majik.Core.Api.Tests.Families;
@@ -73,7 +73,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     // ── Amass (CR 701.47) ───────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Amass, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Amass, Scenario.Baseline)]
     public async Task Amass_MakesAnArmyWhenThereIsNone_ThenGrowsIt_AndGivesItTheType()
     {
         using var game = new TestGame(Deck());
@@ -120,7 +120,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Amass, Replacement)]
+    [ProvesFamily("line." + F.Amass, Scenario.Replacement)]
     public async Task Amass_ATokenDoublerMakesTwoArmies_ThePlayerChoosesOne_AndHardenedScalesAddsACounter()
     {
         using var game = new TestGame(Deck());
@@ -145,7 +145,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Amass, Copy)]
+    [ProvesFamily("line." + F.Amass, Scenario.Copy)]
     public async Task Amass_ACopiedSpellAmassesToo_OntoTheSameArmy()
     {
         using var game = new TestGame(Deck());
@@ -158,7 +158,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Amass, ZoneChange)]
+    [ProvesFamily("line." + F.Amass, Scenario.LastKnownInformation)]
     public async Task Amass_StillHappensWhenItsSourceHasLeft_AndMakesANewArmyWhenTheOldOneIsGone()
     {
         using var game = new TestGame(Deck());
@@ -186,7 +186,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     // ── Adapt (CR 701.46) ───────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Adapt, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Adapt, Scenario.Baseline)]
     public async Task Adapt_PutsCountersOnlyWhenThePermanentHasNone()
     {
         using var game = new TestGame(Deck());
@@ -221,7 +221,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Adapt, Replacement)]
+    [ProvesFamily("line." + F.Adapt, Scenario.Replacement)]
     public async Task Adapt_HardenedScalesAddsACounter()
     {
         using var game = new TestGame(Deck());
@@ -236,7 +236,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Adapt, ZoneChange)]
+    [ProvesFamily("line." + F.Adapt, Scenario.LastKnownInformation)]
     public async Task Adapt_DoesNothingWhenThePermanentHasLeft()
     {
         using var game = new TestGame(Deck());
@@ -275,7 +275,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     // ── Populate (CR 701.36) ────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Populate, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Populate, Scenario.Baseline)]
     public async Task Populate_CopiesTheChosenCreatureToken_AsItWasCreated_AndDoesNothingWithoutOne()
     {
         using var game = new TestGame(Deck());
@@ -328,7 +328,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Populate, Replacement)]
+    [ProvesFamily("line." + F.Populate, Scenario.Replacement)]
     public async Task Populate_ATokenDoublerMakesTwoCopies()
     {
         using var game = new TestGame(Deck());
@@ -344,7 +344,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Populate, Copy)]
+    [ProvesFamily("line." + F.Populate, Scenario.Copy)]
     public async Task Populate_ACopiedSpellPopulatesToo()
     {
         using var game = new TestGame(Deck());
@@ -362,7 +362,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Populate, ZoneChange)]
+    [ProvesFamily("line." + F.Populate, Scenario.LastKnownInformation)]
     public async Task Populate_ChoosesAsItResolves_ATokenThatLeftIsNotCopied()
     {
         using var game = new TestGame(Deck());
@@ -424,7 +424,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Exert, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Exert, Scenario.Baseline)]
     public async Task Exert_IsChosenAsTheCreatureAttacks_AndKeepsItTappedThroughItsControllersNextUntapStep()
     {
         using var game = new TestGame(Deck(), Deck());
@@ -458,7 +458,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Exert, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Exert, Scenario.Baseline)]
     public async Task Exert_Declined_CostsNothing_AndNothingTriggers()
     {
         using var game = new TestGame(Deck(), Deck());
@@ -488,7 +488,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Exert, ZoneChange)]
+    [ProvesFamily("line." + F.Exert, Scenario.LastKnownInformation)]
     public async Task Exert_DoesNotFollowTheCreatureToANewObject()
     {
         using var game = new TestGame(Deck(), Deck());
@@ -516,7 +516,7 @@ public sealed class ArmyTokenAndExertMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Exert, ThreeSeats)]
+    [ProvesFamily("line." + F.Exert, Scenario.ThreeSeats)]
     public async Task Exert_AtThreeSeats_LastsThroughTheExertingPlayersUntapStepOnly()
     {
         using var game = new TestGame(Deck(), Deck(), Deck());

@@ -33,6 +33,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("flash")]
 public sealed class FlashLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -42,7 +43,7 @@ public sealed class FlashLinesInAGameTests
         ["Frantic Strength"] = "#4895 its text as an Aura is not proved in a real game, so the card is refused in any zone",
     };
 
-    public static readonly LineFamily Family = new(new FlashFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("flash");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

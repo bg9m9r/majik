@@ -29,13 +29,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("land-enters-return-a-land")]
 public sealed class LandEntersReturnALandLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new LandEntersReturnALandFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("land-enters-return-a-land");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

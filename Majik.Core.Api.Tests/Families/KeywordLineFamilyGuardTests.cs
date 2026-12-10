@@ -9,7 +9,7 @@ namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
 /// #5000 — the guard of the keyword and one-sentence line families
-/// (<see cref="KeywordLineFamilies"/>): each reader takes a whole printed
+/// (the families of a keyword's or a one-sentence line): each reader takes a whole printed
 /// line or nothing, each keyword a family reads has its mechanism proof, and
 /// the class inventory is printed from the card data.
 /// <see cref="LineFamilyGuardTests.EveryClaim_IsOfACardItsLineProofPlays"/>
@@ -29,7 +29,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Cycling {2} ({2}, Discard this card: Draw a card.)", "{2}")]
     [InlineData("Cycling—Pay 2 life.", "pay 2 life")]
     public void TheCyclingReader_TakesAWholeLine(string line, string parameters) =>
-        CyclingLinesInAGameTests.Family.Read(null, line).Should().Be(parameters).And.NotContain(",");
+        CyclingLinesInAGameTests.Family.ParametersOf(null, line).Should().Be(parameters).And.NotContain(",");
 
     [Theory]
     [InlineData("Islandcycling {1}")]                                   // typecycling searches (CR 702.29e)
@@ -43,14 +43,14 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("(Cycling {2})")]                                       // reminder text is no line
     [InlineData("Each land card in your hand has cycling {2}.")]
     public void TheCyclingReader_LeavesAnythingElse(string line) =>
-        CyclingLinesInAGameTests.Family.Read(null, line).Should().BeNull();
+        CyclingLinesInAGameTests.Family.ParametersOf(null, line).Should().BeNull();
 
     [Theory]
     [InlineData("Darksteel Citadel", "Indestructible")]
     [InlineData("Darksteel Citadel", "Indestructible (Effects that say \"destroy\" don't destroy this land.)")]
     [InlineData("Ulamog, the Ceaseless Hunger", "Indestructible")]
     public void TheIndestructibleReader_TakesAWholeLineOnAPermanentCard(string card, string line) =>
-        IndestructibleLinesInAGameTests.Family.Read(Card(card), line).Should().Be("this");
+        IndestructibleLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().Be("this");
 
     [Theory]
     [InlineData("Darksteel Citadel", "Indestructible, flying")]
@@ -61,13 +61,13 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Darksteel Citadel", "This creature has indestructible as long as it has a divinity counter on it.")]
     [InlineData("Lightning Bolt", "Indestructible")]                    // not a permanent card
     public void TheIndestructibleReader_LeavesAnythingElse(string card, string line) =>
-        IndestructibleLinesInAGameTests.Family.Read(Card(card), line).Should().BeNull();
+        IndestructibleLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().BeNull();
 
     [Theory]
     [InlineData("Glistener Elf", "Infect")]
     [InlineData("Glistener Elf", "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)")]
     public void TheInfectReader_TakesAWholeLineOnACreatureCard(string card, string line) =>
-        InfectLinesInAGameTests.Family.Read(Card(card), line).Should().Be("this");
+        InfectLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().Be("this");
 
     [Theory]
     [InlineData("Glistener Elf", "Flying, infect")]
@@ -80,14 +80,14 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Grafted Exoskeleton", "Infect")]                       // not a creature card
     [InlineData("Lightning Bolt", "Infect")]
     public void TheInfectReader_LeavesAnythingElse(string card, string line) =>
-        InfectLinesInAGameTests.Family.Read(Card(card), line).Should().BeNull();
+        InfectLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().BeNull();
 
     [Theory]
     [InlineData("Ambush Viper", "Flash")]
     [InlineData("Cast Out", "Flash")]
     [InlineData("Ambush Viper", "Flash (You may cast this spell any time you could cast an instant.)")]
     public void TheFlashReader_TakesAWholeLineOnAPermanentCard(string card, string line) =>
-        FlashLinesInAGameTests.Family.Read(Card(card), line).Should().Be("this");
+        FlashLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().Be("this");
 
     [Theory]
     [InlineData("Ambush Viper", "Flash, flying")]
@@ -99,7 +99,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Lightning Bolt", "Flash")]                             // an instant needs no flash
     [InlineData("Forest", "Flash")]                                     // a land is not cast
     public void TheFlashReader_LeavesAnythingElse(string card, string line) =>
-        FlashLinesInAGameTests.Family.Read(Card(card), line).Should().BeNull();
+        FlashLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().BeNull();
 
     [Theory]
     [InlineData("Equip {2}", "{2}")]
@@ -108,7 +108,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Equip {2}{W}{W}", "{2}{W}{W}")]
     [InlineData("Equip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)", "{1}")]
     public void TheEquipReader_TakesAWholeLine(string line, string parameters) =>
-        EquipLinesInAGameTests.Family.Read(null, line).Should().Be(parameters).And.NotContain(",");
+        EquipLinesInAGameTests.Family.ParametersOf(null, line).Should().Be(parameters).And.NotContain(",");
 
     [Theory]
     [InlineData("Equip abilities you activate that target this creature cost {3} less to activate.")]
@@ -122,7 +122,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Reconfigure {2}")]
     [InlineData("Fortify {3}")]
     public void TheEquipReader_LeavesAnythingElse(string line) =>
-        EquipLinesInAGameTests.Family.Read(null, line).Should().BeNull();
+        EquipLinesInAGameTests.Family.ParametersOf(null, line).Should().BeNull();
 
     [Theory]
     [InlineData("Elvish Visionary", "When this creature enters, draw a card.")]
@@ -130,7 +130,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Spreading Seas", "When this Aura enters, draw a card.")]
     [InlineData("Omnath, Locus of Creation", "When Omnath enters, draw a card.")]
     public void TheEntersDrawReader_TakesAWholeLineOnAPermanentCard(string card, string line) =>
-        EntersDrawLinesInAGameTests.Family.Read(Card(card), line).Should().Be("1");
+        EntersDrawLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().Be("1");
 
     [Theory]
     [InlineData("Elvish Visionary", "When this creature enters, draw two cards.")]
@@ -146,7 +146,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Elvish Visionary", "This land enters tapped. When it enters, draw a card.")]
     [InlineData("Opt", "When this creature enters, draw a card.")]         // not a permanent card
     public void TheEntersDrawReader_LeavesAnythingElse(string card, string line) =>
-        EntersDrawLinesInAGameTests.Family.Read(Card(card), line).Should().BeNull();
+        EntersDrawLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().BeNull();
 
     [Theory]
     [InlineData("Giant Growth", "Target creature gets +3/+3 until end of turn.", "+3/+3")]
@@ -156,7 +156,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Giant Growth", "Target creature gets +3/\u22123 until end of turn.", "+3/-3")]
     [InlineData("Monstrous Growth", "Target creature gets +4/+4 until end of turn.", "+4/+4")]
     public void TheTargetCreatureGetsReader_TakesAWholeLineOnAnInstantOrSorcery(string card, string line, string parameters) =>
-        TargetCreatureGetsLinesInAGameTests.Family.Read(Card(card), line).Should().Be(parameters).And.NotContain(",");
+        TargetCreatureGetsLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().Be(parameters).And.NotContain(",");
 
     [Theory]
     [InlineData("Giant Growth", "Target creature gets +X/+X until end of turn.")]
@@ -170,7 +170,7 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Giant Growth", "Target creature gets 3/3 until end of turn.")]
     [InlineData("Glistener Elf", "Target creature gets +3/+3 until end of turn.")]   // not an instant or sorcery
     public void TheTargetCreatureGetsReader_LeavesAnythingElse(string card, string line) =>
-        TargetCreatureGetsLinesInAGameTests.Family.Read(Card(card), line).Should().BeNull();
+        TargetCreatureGetsLinesInAGameTests.Family.ParametersOf(Card(card), line).Should().BeNull();
 
     /// <summary>The mechanism of each keyword a family here reads has its
     /// real-game proof: the keyword is in a row of
@@ -185,21 +185,26 @@ public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
     public void EveryKeywordAFamilyReads_HasItsMechanismProof(string mechanism, string keyword) =>
         KeywordEnforcement.Rows[mechanism].Should().Contain(keyword);
 
+    /// <summary>The families of a keyword's line and of a one-sentence line that many cards print (#5000).</summary>
+    private static readonly IReadOnlyList<WholeLineFamily> KeywordLineFamilies =
+        [.. new[] { "cycling", "indestructible", "infect", "flash", "equip", "enters-draw", "target-creature-gets" }
+            .Select(FamilyRegistry.LineFamily)];
+
     [Fact]
     public void EveryFamilyHere_IsListedWithTheOthers() =>
-        KeywordLineFamilies.All.Should().BeSubsetOf(FamilyProofs.LineFamilies).And.OnlyHaveUniqueItems();
+        KeywordLineFamilies.Should().BeSubsetOf(FamilyRegistry.LineFamilies).And.OnlyHaveUniqueItems();
 
     /// <summary>The class inventory: how many cards print each family's line.</summary>
     [Fact]
     public void Inventory_CardsThatPrintEachFamilysLine()
     {
-        var whole = FamilyProofs.CardsMadeOfFamilies().ToHashSet(StringComparer.Ordinal);
-        foreach (var family in KeywordLineFamilies.All)
+        var whole = FamilyRegistry.CardsMadeOfFamilies().ToHashSet(StringComparer.Ordinal);
+        foreach (var family in KeywordLineFamilies)
         {
-            var cards = family.All.Select(l => l.Card).Distinct().ToList();
-            output.WriteLine($"{family.Name}: {family.All.Count} lines on {cards.Count} cards with a definition "
-                + $"({family.NotYet.Count} not yet; {cards.Count(whole.Contains)} made of families in full)");
-            foreach (var (card, why) in family.NotYet) output.WriteLine($"  not yet: {card}: {why}");
+            var cards = family.All().Select(l => l.Card).Distinct().ToList();
+            output.WriteLine($"{family.Name}: {family.All().Count} lines on {cards.Count} cards with a definition "
+                + $"({family.NotYet().Count} not yet; {cards.Count(whole.Contains)} made of families in full)");
+            foreach (var (card, why) in family.NotYet()) output.WriteLine($"  not yet: {card}: {why}");
         }
         whole.Should().Contain(["Barren Moor", "Darksteel Citadel", "Glistener Elf", "Elvish Visionary", "Giant Growth", "Disfigure"]);
     }

@@ -47,7 +47,7 @@ public sealed class ReaderGuardTests(ITestOutputHelper output)
     public void TheFamilies_AreDiscovered_OneForEachLineFamilySource()
     {
         Families.Select(f => f.Id).Should().OnlyHaveUniqueItems();
-        Families.Select(f => f.Name).Should().BeEquivalentTo(FamilyProofs.LineFamilies.Select(f => f.Name),
+        Families.Select(f => f.Name).Should().BeEquivalentTo(FamilyRegistry.LineFamilies.Select(f => f.Name),
             "each whole-line family has the claims of one source, and each source reads through one family");
         Families.Should().OnlyContain(f => f.Kind == NodeKind.Ability && f.Info.Form == ProofForm.PerCardGames && f.Info.Rules.Count > 0);
     }
@@ -60,12 +60,12 @@ public sealed class ReaderGuardTests(ITestOutputHelper output)
     }
 
     /// <summary>A line is claimed by one source: the whole-line families' claims and those of the seven older sources
-    /// (step L10 moves them in) never cite the same line twice. The older zone-keyword source also reads the cycling
-    /// lines; it leaves those to the cycling family when it claims, and L10 ends that coordination.</summary>
+    /// never cite the same line twice. The zone-keyword family leaves a plain "Cycling [cost]" line to the cycling
+    /// family by its grammar.</summary>
     [Fact]
     public void NoLine_IsClaimedByTwoReaders()
     {
-        var twice = FamilyProofs.Claims().GroupBy(c => c.Item1).Where(g => g.Count() > 1)
+        var twice = FamilyRegistry.Claims().GroupBy(c => c.Item1).Where(g => g.Count() > 1)
             .Select(g => $"{g.Key.Card} line {g.Key.Line}: {string.Join(", ", g.Select(c => c.Item2))}").ToList();
         twice.Should().BeEmpty("a line is proved by one family");
     }
@@ -98,7 +98,9 @@ public sealed class ReaderGuardTests(ITestOutputHelper output)
         foreach (var group in Pool.Value.GroupBy(h => (h.Family.Id, h.Card.TypeLine, h.Reading)).Select(g => g.First()))
         {
             var citation = group.Family.Cite(group.Reading);
-            citation.Should().NotContain(",").And.StartWith(CardRecords.FamilyProofPrefix + group.Family.Name + "(");
+            citation.Should().NotContain(",");
+            group.Family.CitationNames.Any(n => citation.StartsWith(CardRecords.FamilyProofPrefix + n + "(", StringComparison.Ordinal))
+                .Should().BeTrue($"{citation} begins with a name {group.Family.Id} cites under");
             var back = group.Family.Uncite(citation, group.Card);
             back.Should().NotBeNull($"{citation} is a citation of {group.Family.Id}");
             back!.Parameters.Should().Be(group.Reading.Parameters);
@@ -132,6 +134,7 @@ public sealed class ReaderGuardTests(ITestOutputHelper output)
         foreach (var family in Families)
             foreach (var text in Pool.Value.Where(h => h.Family == family).Select(h => h.Text).Distinct().OrderBy(t => t, StringComparer.Ordinal))
                 output.WriteLine($"  {family.Name}\t{text}");
-        Families.Should().OnlyContain(f => Pool.Value.Any(h => h.Family == f), "each reader takes at least one line of the pool");
+        Families.Where(f => !f.ReadsNoLineYet).Should().OnlyContain(f => Pool.Value.Any(h => h.Family == f), "each reader takes at least one line of the pool");
+        Families.Where(f => f.ReadsNoLineYet).Should().OnlyContain(f => Pool.Value.All(h => h.Family != f), "a family that reads no line yet takes none");
     }
 }

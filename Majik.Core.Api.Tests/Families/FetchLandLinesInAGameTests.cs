@@ -26,13 +26,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("fetch-land")]
 public sealed class FetchLandLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new FetchLandFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("fetch-land");
 
     private static readonly string[] LandTypes = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
