@@ -33,13 +33,15 @@ public class RestorationOfEiganjoSagaTests
         "II — You may discard a card. When you do, return target permanent card with mana value 2 or less from your graveyard to the battlefield tapped.\n" +
         "III — Exile this Saga, then return it to the battlefield transformed.";
 
-    private static (Player owner, Enchantment saga) MakeSaga()
+    private readonly TestGame _testGame = new();
+
+    private (Player owner, Enchantment saga) MakeSaga()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _testGame.Alice;
         var saga = new Enchantment(CombinedName, "2W",
             subtypes: new[] { CardSubtype.Saga })
         { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
-        owner.Zones.Battlefield.AddCard(saga);
+        _testGame.Place(owner, saga);
         return (owner, saga);
     }
 
@@ -73,7 +75,7 @@ public class RestorationOfEiganjoSagaTests
         owner.Zones.Library.AddCard(plains);
         owner.Zones.Library.AddCard(new Card("Filler", ""));
 
-        saga.SagaState!.AdvanceAndChapter(); // chapter I
+        saga.SagaState!.PutLoreAndResolve(); // chapter I
 
         owner.Zones.Hand.GetCards().Should().Contain(plains,
             "chapter I searches for a basic Plains and puts it into hand");
@@ -104,8 +106,8 @@ public class RestorationOfEiganjoSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Graveyard };
             owner.Zones.Graveyard.AddCard(dragon);
 
-            saga.SagaState!.AdvanceAndChapter(); // I (Plains search — empty lib, no-op)
-            saga.SagaState.AdvanceAndChapter();  // II
+            saga.SagaState!.PutLoreAndResolve(); // I (Plains search — empty lib, no-op)
+            saga.SagaState.PutLoreAndResolve();  // II
 
             owner.Zones.Hand.GetCards().Should().BeEmpty("the card was discarded");
             owner.Zones.Graveyard.GetCards().Should().Contain(toDiscard,
@@ -139,8 +141,8 @@ public class RestorationOfEiganjoSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Graveyard };
             owner.Zones.Graveyard.AddCard(bear);
 
-            saga.SagaState!.AdvanceAndChapter(); // I
-            saga.SagaState.AdvanceAndChapter();  // II — declined
+            saga.SagaState!.PutLoreAndResolve(); // I
+            saga.SagaState.PutLoreAndResolve();  // II — declined
 
             owner.Zones.Hand.GetCards().Should().HaveCount(1, "decline → no discard");
             owner.Zones.Battlefield.GetCards().Should().NotContain(bear,
@@ -157,8 +159,8 @@ public class RestorationOfEiganjoSagaTests
     {
         using var game = new TestGame();
         var saga = (Permanent)game.Place(game.Alice, CombinedName);
-        saga.Counters.Add(CounterType.Loyalty, 2);
-        saga.SagaState!.AdvanceAndChapter();
+        saga.Counters.Add(CounterType.Lore, 2);
+        saga.SagaState!.PutLoreAndResolve();
 
         game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
         game.Alice.Zones.Battlefield.GetCards().Should().Contain(saga);

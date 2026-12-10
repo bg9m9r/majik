@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -16,14 +17,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class SagaBinderNamedCardsTests
 {
-    private static (Player owner, Enchantment saga) MakeSaga(string name)
+    private readonly TestGame _testGame = new();
+
+    private (Player owner, Enchantment saga) MakeSaga(string name)
     {
-        var owner = new Player("Alice", 20);
+        var owner = _testGame.Alice;
         var saga = new Enchantment(name, "2R",
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Saga })
         { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
-        owner.Zones.Battlefield.AddCard(saga);
+        _testGame.Place(owner, saga);
         return (owner, saga);
     }
 
@@ -46,7 +49,7 @@ public class SagaBinderNamedCardsTests
             "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki");
         SagaBinder.Bind(saga, MakeEntity(saga.Name)).Should().BeTrue();
 
-        saga.SagaState!.AdvanceAndChapter(); // chapter I
+        saga.SagaState!.PutLoreAndResolve(); // chapter I
 
         var tokens = owner.Zones.Battlefield.GetCards()
             .OfType<Creature>()
@@ -86,8 +89,8 @@ public class SagaBinderNamedCardsTests
             for (var i = 0; i < 5; i++)
                 owner.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-            saga.SagaState!.AdvanceAndChapter(); // I (spawns token, no hand impact)
-            saga.SagaState.AdvanceAndChapter();  // II
+            saga.SagaState!.PutLoreAndResolve(); // I (spawns token, no hand impact)
+            saga.SagaState.PutLoreAndResolve();  // II
 
             owner.Zones.Graveyard.GetCards().Count().Should().Be(2);
             // Hand started at 3, discarded 2, drew 2 → still 3.
@@ -122,8 +125,8 @@ public class SagaBinderNamedCardsTests
             for (var i = 0; i < 3; i++) owner.Zones.Hand.AddCard(new Card($"h{i}", ""));
             for (var i = 0; i < 5; i++) owner.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-            saga.SagaState!.AdvanceAndChapter(); // I
-            saga.SagaState.AdvanceAndChapter();  // II — agent declines
+            saga.SagaState!.PutLoreAndResolve(); // I
+            saga.SagaState.PutLoreAndResolve();  // II — agent declines
 
             owner.Zones.Graveyard.GetCards().Should().BeEmpty("declined → discard 0");
             owner.Zones.Hand.GetCards().Count().Should().Be(3, "no discard, no draw");
@@ -147,8 +150,8 @@ public class SagaBinderNamedCardsTests
         for (var i = 0; i < 3; i++) owner.Zones.Hand.AddCard(new Card($"h{i}", ""));
         for (var i = 0; i < 5; i++) owner.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II — no agent → decline
+        saga.SagaState!.PutLoreAndResolve(); // I
+        saga.SagaState.PutLoreAndResolve();  // II — no agent → decline
 
         owner.Zones.Graveyard.GetCards().Should().BeEmpty("no agent → honour 'may' and discard nothing");
         owner.Zones.Hand.GetCards().Count().Should().Be(3);
@@ -164,7 +167,7 @@ public class SagaBinderNamedCardsTests
         for (var i = 0; i < 7; i++)
             owner.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        saga.SagaState!.AdvanceAndChapter(); // I
+        saga.SagaState!.PutLoreAndResolve(); // I
 
         owner.Zones.Exile.GetCards().Count().Should().Be(3);
         owner.Zones.Library.GetCards().Count().Should().Be(4);
@@ -176,8 +179,8 @@ public class SagaBinderNamedCardsTests
         var (owner, saga) = MakeSaga("The Legend of Roku // Avatar Roku");
         SagaBinder.Bind(saga, MakeEntity(saga.Name)).Should().BeTrue();
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II
+        saga.SagaState!.PutLoreAndResolve(); // I
+        saga.SagaState.PutLoreAndResolve();  // II
 
         // v1 deterministic choice: {R}.
         owner.ManaPool.Red.Should().BeGreaterThanOrEqualTo(1);
@@ -192,7 +195,7 @@ public class SagaBinderNamedCardsTests
         var (owner, saga) = MakeSaga("Fable of the Mirror-Breaker");
         SagaBinder.Bind(saga, MakeEntity(saga.Name)).Should().BeTrue();
 
-        saga.SagaState!.AdvanceAndChapter();
+        saga.SagaState!.PutLoreAndResolve();
         owner.Zones.Battlefield.GetCards().OfType<Creature>()
             .Any(c => c.IsToken && c.Name == "Goblin Shaman")
             .Should().BeTrue("chapter I token is a Goblin Shaman (Scryfall-confirmed)");

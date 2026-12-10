@@ -80,7 +80,7 @@ public class FableOfTheMirrorBreakerTests
         var fable = (Enchantment)_game.Game.CreateCard(_alice, "Fable of the Mirror-Breaker");
         _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        fable.SagaState!.AdvanceAndChapter(); // lore 1 → chapter I
+        fable.SagaState!.PutLoreAndResolve(); // lore 1 → chapter I
 
         var tokens = _alice.Zones.Battlefield.GetCards()
             .OfType<Creature>().Where(c => c.IsToken).ToList();
@@ -107,7 +107,7 @@ public class FableOfTheMirrorBreakerTests
 
         // CR 714.2b — chapter I is enqueued as a triggered ability. Drain it
         // onto the stack and resolve to spawn the Goblin token.
-        fable.SagaState!.AdvanceAndChapter();
+        fable.SagaState!.PutLoreAndResolve();
         var resolver = _game.Services.Resolver;
         triggers.PutPendingTriggersOnStack(_alice);
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
@@ -149,8 +149,8 @@ public class FableOfTheMirrorBreakerTests
         for (var i = 0; i < 5; i++)
             _alice.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        fable.SagaState!.AdvanceAndChapter(); // I (token, no hand impact)
-        fable.SagaState.AdvanceAndChapter();  // II
+        fable.SagaState!.PutLoreAndResolve(); // I (token, no hand impact)
+        fable.SagaState.PutLoreAndResolve();  // II
 
         _alice.Zones.Graveyard.GetCards().Count().Should().Be(2);
         _alice.Zones.Hand.GetCards().Count().Should().Be(3, "discarded 2, drew 2");
@@ -169,8 +169,8 @@ public class FableOfTheMirrorBreakerTests
         for (var i = 0; i < 5; i++)
             _alice.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        fable.SagaState!.AdvanceAndChapter(); // I
-        fable.SagaState.AdvanceAndChapter();  // II
+        fable.SagaState!.PutLoreAndResolve(); // I
+        fable.SagaState.PutLoreAndResolve();  // II
 
         ExpectedFailure.Because(4807, () =>
         {
@@ -189,9 +189,9 @@ public class FableOfTheMirrorBreakerTests
     {
         var fable = (Enchantment)_game.Enter(_alice, "Fable of the Mirror-Breaker");
 
-        fable.SagaState!.AdvanceAndChapter(); // I
-        fable.SagaState.AdvanceAndChapter();  // II
-        fable.SagaState.AdvanceAndChapter();  // III → transform
+        fable.SagaState!.PutLoreAndResolve(); // I
+        fable.SagaState.PutLoreAndResolve();  // II
+        fable.SagaState.PutLoreAndResolve();  // III → transform
 
         var reflection = fable;
         _alice.Zones.Exile.GetCards().Should().BeEmpty();

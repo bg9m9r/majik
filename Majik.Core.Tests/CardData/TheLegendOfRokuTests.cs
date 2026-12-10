@@ -35,7 +35,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class TheLegendOfRokuTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _testGame = new();
+    private Player _alice => _testGame.Alice;
     private readonly EventBus _bus = new();
     private readonly ZoneService _zones;
 
@@ -96,7 +97,7 @@ public class TheLegendOfRokuTests
             _alice.Zones.Library.AddCard(top[i]);
         }
 
-        roku.SagaState!.AdvanceAndChapter(); // lore 1 → chapter I
+        roku.SagaState!.PutLoreAndResolve(); // lore 1 → chapter I
 
         // Top three exiled.
         var exiled = _alice.Zones.Exile.GetCards().OfType<Card>().ToList();
@@ -125,7 +126,7 @@ public class TheLegendOfRokuTests
             _alice.Zones.Library.AddCard(c);
         }
 
-        roku.SagaState!.AdvanceAndChapter(); // chapter I exiles + grants
+        roku.SagaState!.PutLoreAndResolve(); // chapter I exiles + grants
         var exiled = _alice.Zones.Exile.GetCards().OfType<Card>().ToList();
         exiled.Should().OnlyContain(c => c.RuntimeExileCastAllowedCaster == _alice);
 
@@ -156,8 +157,8 @@ public class TheLegendOfRokuTests
             colorChoice: () => ManaColor.White);
         _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        roku.SagaState!.AdvanceAndChapter(); // I (exile — empty library, no-op)
-        roku.SagaState.AdvanceAndChapter();  // II → add one white mana
+        roku.SagaState!.PutLoreAndResolve(); // I (exile — empty library, no-op)
+        roku.SagaState.PutLoreAndResolve();  // II → add one white mana
 
         _alice.ManaPool.White.Should().Be(1, "chapter II adds one mana of the chosen color");
         _alice.ManaPool.Total.Should().Be(1, "exactly one mana is added");
@@ -169,8 +170,8 @@ public class TheLegendOfRokuTests
         var roku = TheLegendOfRokuFactory.Create(_alice, _zones, _bus, triggers: null);
         _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        roku.SagaState!.AdvanceAndChapter(); // I
-        roku.SagaState.AdvanceAndChapter();  // II
+        roku.SagaState!.PutLoreAndResolve(); // I
+        roku.SagaState.PutLoreAndResolve();  // II
 
         _alice.ManaPool.Red.Should().Be(1, "default color is red");
         _alice.ManaPool.Total.Should().Be(1);
@@ -187,7 +188,7 @@ public class TheLegendOfRokuTests
         _alice.Zones.Library.AddCard(roku);
         _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
         roku.Counters.Add(CounterType.Loyalty, 2);
-        roku.SagaState!.AdvanceAndChapter();
+        roku.SagaState!.PutLoreAndResolve();
 
         _alice.Zones.Battlefield.GetCards().Should().ContainSingle().Which.Should().BeSameAs(roku);
         _alice.Zones.Exile.GetCards().Should().BeEmpty();
@@ -201,7 +202,7 @@ public class TheLegendOfRokuTests
         var avatar = TheLegendOfRokuFactory.Create(game.Alice, game.Services.Zones, game.Services.EventBus, triggers: null);
         game.Place(game.Alice, avatar);
         avatar.Counters.Add(CounterType.Loyalty, 2);
-        avatar.SagaState!.AdvanceAndChapter();
+        avatar.SagaState!.PutLoreAndResolve();
 
         game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
         game.Alice.Zones.Battlefield.GetCards().Should().Contain(avatar);

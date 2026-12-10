@@ -111,5 +111,193 @@ public sealed class SagaMechanismInAGameTests
         copy.SagaState.Should().NotBeNull();
         copy.SagaState!.LoreCounters.Should().Be(1);
     }
-}
 
+    [Theory]
+    [InlineData("Doubling Season", 1)]
+    [InlineData("Innkeeper's Talent", 2)]
+    public async Task ThePrecombatPlacementIsNotAnEffect(string replacement, int expected)
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable, replacement]), new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        if (expected == 2)
+        {
+            var talent = (Permanent)table.In(table.Alice, ZoneType.Battlefield, replacement);
+            talent.ClassState!.LevelUp();
+            talent.ClassState.LevelUp();
+        }
+
+        await table.RunAsync(_ => null);
+
+        table.Problems.Should().BeEmpty();
+        saga.SagaState!.LoreCounters.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task ProliferateCrossesFablesSecondChapter()
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Forest"], Battlefield: [Fable, "Evolution Sage"]), new Seat());
+        var fable = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var land = table.In(table.Alice, ZoneType.Hand, "Forest");
+        table.PreferTargets.Add(fable.InstanceId);
+        var chapters = WatchChapters(table, fable);
+
+        await table.RunAsync(table.InMain(() => new PlayLandCommand(land.InstanceId)));
+
+        table.Problems.Should().BeEmpty();
+        chapters.Should().Equal(1, 2);
+        fable.SagaState!.LoreCounters.Should().Be(2);
+        fable.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RemovingAndReplacingLoreTriggersTheCrossedChapterAgain()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable, "Vampire Hexmage"]), new Seat());
+        var fable = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var hexmage = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Vampire Hexmage");
+        var ability = hexmage.EffectiveAbilities.OfType<IActivatedAbility>().Single();
+        table.PreferTargets.Add(fable.InstanceId);
+        var chapters = WatchChapters(table, fable);
+
+        await table.RunAsync(table.InMain(() => new ActivateAbilityCommand(hexmage.InstanceId, ability.Id)),
+            maxTurns: 3);
+
+        table.Problems.Should().BeEmpty();
+        chapters.Should().Equal(1, 1);
+        fable.SagaState!.LoreCounters.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task FlickerwispReturnsFableWithANewChapterOne()
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Flickerwisp"],
+            Battlefield: [Fable, "Plains", "Plains", "Plains"]), new Seat());
+        var fable = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var original = fable.Ref;
+        table.PreferTargets.Add(fable.InstanceId);
+        var chapters = WatchChapters(table, fable);
+        var flickerwisp = table.In(table.Alice, ZoneType.Hand, "Flickerwisp");
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(flickerwisp)));
+
+        table.Problems.Should().BeEmpty();
+        fable.Ref.Should().NotBe(original);
+        chapters.Should().Equal(1, 1);
+        fable.SagaState!.LoreCounters.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task TheControllerOrdersBothSagasBeforeAnyChapterResolves_WithThreeSeats()
+    {
+        const string other = "The Huntsman's Redemption";
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable, other]), new Seat(), new Seat());
+        var fable = table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var huntsman = table.In(table.Alice, ZoneType.Battlefield, other);
+        var chosen = false;
+        object? top = null;
+        table.OrderAnswer = p =>
+        {
+            var entries = p.TriggerOptions!;
+            if (entries.Count != 2 || !entries.Any(e => e.SourceInstanceId == fable.InstanceId)
+                || !entries.Any(e => e.SourceInstanceId == huntsman.InstanceId)) return null;
+            chosen = true;
+            return new OrderTriggersCommand(entries.OrderBy(e => e.SourceInstanceId == huntsman.InstanceId)
+                .Select(e => e.TriggerId).ToList());
+        };
+
+        await table.RunAsync(_ => null, _ =>
+        {
+            if (table.StackCount == 2 && table.Facade.LiveStack.Top is ITriggeredAbility ability)
+                top ??= ability.Source;
+            return null;
+        });
+
+        table.Problems.Should().BeEmpty();
+        chosen.Should().BeTrue();
+        top.Should().BeSameAs(huntsman);
+    }
+
+    [Fact]
+    public async Task UrzasSaga_GrantsManaThenConstructActivation_AndSearchesForPrintedCost()
+    {
+        const string name = "Urza's Saga";
+        var table = LiveTable.Create(new Seat(Hand: [name], Battlefield: ["Wastes", "Wastes"],
+            Library: ["Welding Jar", "Sol Ring", "Ornithopter", "Mind Stone"]), new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Hand, name);
+        var ring = table.Alice.Zones.Library.GetCards().Single(c => c.Name == "Sol Ring");
+        table.PreferTargets.Add(ring.InstanceId);
+        bool played = false, tapped = false, activated = false;
+        var before = saga.EffectiveAbilities.OfType<ManaAbility>().Count();
+
+        await table.RunAsync(p =>
+        {
+            if (!table.AliceTurn || !table.IsMain || table.StackCount != 0) return null;
+            if (!played)
+            {
+                // Keep the target in the library regardless of the opening draw.
+                played = true;
+                return new PlayLandCommand(saga.InstanceId);
+            }
+            if (saga.Zone != ZoneType.Battlefield) return null;
+            if (!tapped && saga.SagaState?.LoreCounters == 1 &&
+                saga.EffectiveAbilities.OfType<ManaAbility>().Any())
+            {
+                tapped = true;
+                return new ActivateManaAbilityCommand(saga.InstanceId, "C");
+            }
+            if (!activated && saga.SagaState?.LoreCounters == 2 &&
+                saga.EffectiveAbilities.OfType<IActivatedAbility>().SingleOrDefault() is { } ability)
+            {
+                activated = true;
+                return new ActivateAbilityCommand(saga.InstanceId, ability.Id);
+            }
+            return null;
+        }, maxTurns: 5);
+
+        table.Problems.Should().BeEmpty();
+        before.Should().Be(0);
+        tapped.Should().BeTrue();
+        activated.Should().BeTrue();
+        table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Should().ContainSingle(p => p.IsToken && p.Name == "Construct");
+        ring.Zone.Should().Be(ZoneType.Battlefield);
+        saga.Zone.Should().Be(ZoneType.Graveyard);
+        saga.EffectiveAbilities.OfType<ManaAbility>().Should().BeEmpty();
+        saga.EffectiveAbilities.OfType<IActivatedAbility>().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, 2, true)]
+    [InlineData(true, 4, false)]
+    public async Task GrantedReadAheadUsesTheActualCountDuringEntryTurn(bool doubled, int expected, bool triggers)
+    {
+        var table = LiveTable.Create(new Seat(Hand: [Fable],
+            Battlefield: doubled ? [.. Mountains, "Barbara Wright", "Doubling Season"] : [.. Mountains, "Barbara Wright"]),
+            new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Hand, Fable);
+        var chapters = WatchChapters(table, saga);
+        var count = 0;
+        table.Facade.EventBus.Subscribe<CounterAddedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Target, saga)) count += e.Amount;
+        });
+        table.ModeAnswer = 1;
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(saga)));
+
+        table.Problems.Should().BeEmpty();
+        count.Should().Be(expected);
+        chapters.Should().Equal(triggers ? [2] : []);
+        saga.Zone.Should().Be(triggers ? ZoneType.Battlefield : ZoneType.Graveyard);
+    }
+
+    private static List<int> WatchChapters(LiveTable table, Permanent saga)
+    {
+        var chapters = new List<int>();
+        table.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.TriggeredAbilityTriggeredEvent>(e =>
+        {
+            if (ReferenceEquals(e.Ability.Source, saga) && e.Ability.Condition is Majik.Core.CardData.Sagas.SagaChapter chapter)
+                chapters.Add(chapter.Number);
+        });
+        return chapters;
+    }
+}

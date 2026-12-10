@@ -58,6 +58,20 @@ public static class BlockingCalls
         }
     }
 
+    public static SagaState AddSagaChapters(this Permanent source, int finalChapter, Action<int>? record = null)
+    {
+        source.AddSubtype(Majik.Core.Cards.Types.CardSubtype.Saga);
+        var owner = source.Owner ?? throw new InvalidOperationException("Set the Saga's owner before adding chapters.");
+        for (int number = 1; number <= finalChapter; number++)
+            source.AddAbility(SagaState.Chapter(source, owner, number, (chapter, _) =>
+            {
+                record?.Invoke(chapter);
+                return ValueTask.CompletedTask;
+            }));
+        owner.Game?.Services.Triggers.BindCard(source);
+        return new SagaState(source);
+    }
+
     public static int PutLoreAndResolve([NotNull] this SagaState? saga) =>
         saga.PutLoreAndResolveAsync().Sync();
 

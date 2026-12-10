@@ -42,10 +42,10 @@ public class BattleSagaSBATests
     public void Saga_FinalChapterReached_SBASacrifices()
     {
         var s = _game.Place(_alice, new Enchantment("History of Benalia", "1WW"));
-        s.SagaState = new SagaState(s, finalChapter: 3);
-        s.SagaState.AdvanceAndChapter();
-        s.SagaState.AdvanceAndChapter();
-        s.SagaState.AdvanceAndChapter();
+        s.SagaState = s.AddSagaChapters(3);
+        s.SagaState.PutLoreAndResolve();
+        s.SagaState.PutLoreAndResolve();
+        s.SagaState.PutLoreAndResolve();
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { s });
 
@@ -56,8 +56,8 @@ public class BattleSagaSBATests
     public void Saga_MidStory_Stays()
     {
         var s = _game.Place(_alice, new Enchantment("Saga", "1B"));
-        s.SagaState = new SagaState(s, finalChapter: 3);
-        s.SagaState.AdvanceAndChapter();
+        s.SagaState = s.AddSagaChapters(3);
+        s.SagaState.PutLoreAndResolve();
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { s });
 

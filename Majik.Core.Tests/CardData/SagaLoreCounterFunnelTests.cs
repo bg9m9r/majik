@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Cards;
@@ -22,22 +23,19 @@ public sealed class SagaLoreCounterFunnelTests
     [InlineData(2, new[] { 1, 2 })]
     public void ChaptersTriggerForTheLoreCountersActuallyPut(int put, int[] chapters)
     {
-        var alice = new Player("Alice", 20);
-        var bus = new ReplacementBus();
-        alice.AttachReplacementBus(bus);
-        var source = new Enchantment("Saga", "1W");
-        source.SetOwner(alice);
-        source.SetController(alice);
-        source.SetZone(ZoneType.Battlefield);
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var bus = game.Services.Replacements;
+        var source = game.Place(alice, new Enchantment("Saga", "1W"));
         bus.Register<CounterAddIntent>(new LambdaReplacement<CounterAddIntent>(
             (_, _) => true, (i, _) => i with { Amount = put }));
         var fired = new List<int>();
-        var saga = new SagaState(source, finalChapter: 3, onChapter: fired.Add);
+        var saga = source.AddSagaChapters(3, fired.Add);
 
-        var after = saga.AdvanceAndChapter();
+        var after = saga.PutLoreAndResolve();
 
         fired.Should().Equal(chapters);
         after.Should().Be(put);
-        source.Counters.Count(CounterType.Loyalty).Should().Be(put);
+        source.Counters.Count(CounterType.Lore).Should().Be(put);
     }
 }

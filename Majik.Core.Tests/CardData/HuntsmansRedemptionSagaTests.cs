@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -27,13 +28,15 @@ public class HuntsmansRedemptionSagaTests
 {
     private const string CardName = "The Huntsman's Redemption";
 
-    private static (Player owner, Enchantment saga) MakeSaga()
+    private readonly TestGame _testGame = new();
+
+    private (Player owner, Enchantment saga) MakeSaga()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _testGame.Alice;
         var saga = new Enchantment(CardName, "2G",
             subtypes: new[] { CardSubtype.Saga })
         { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
-        owner.Zones.Battlefield.AddCard(saga);
+        _testGame.Place(owner, saga);
         return (owner, saga);
     }
 
@@ -69,7 +72,7 @@ public class HuntsmansRedemptionSagaTests
         var (owner, saga) = MakeSaga();
         SagaBinder.Bind(saga, MakeEntity()).Should().BeTrue();
 
-        saga.SagaState!.AdvanceAndChapter(); // chapter I
+        saga.SagaState!.PutLoreAndResolve(); // chapter I
 
         var beast = owner.Zones.Battlefield.GetCards()
             .OfType<Creature>()
@@ -105,8 +108,8 @@ public class HuntsmansRedemptionSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Library };
             owner.Zones.Library.AddCard(grizzly);
 
-            saga.SagaState!.AdvanceAndChapter(); // I (Beast token)
-            saga.SagaState.AdvanceAndChapter();  // II — sacrifice + tutor
+            saga.SagaState!.PutLoreAndResolve(); // I (Beast token)
+            saga.SagaState.PutLoreAndResolve();  // II — sacrifice + tutor
 
             owner.Zones.Battlefield.GetCards().Should().NotContain(fodder,
                 "the creature was sacrificed");
@@ -141,8 +144,8 @@ public class HuntsmansRedemptionSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Library };
             owner.Zones.Library.AddCard(grizzly);
 
-            saga.SagaState!.AdvanceAndChapter(); // I
-            saga.SagaState.AdvanceAndChapter();  // II — declined
+            saga.SagaState!.PutLoreAndResolve(); // I
+            saga.SagaState.PutLoreAndResolve();  // II — declined
 
             owner.Zones.Battlefield.GetCards().Should().Contain(fodder,
                 "decline → no sacrifice");
@@ -174,9 +177,9 @@ public class HuntsmansRedemptionSagaTests
         owner.Zones.Battlefield.AddCard(mid);
         owner.Zones.Battlefield.AddCard(small);
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II (no creatures sacrificed — no agent)
-        saga.SagaState.AdvanceAndChapter();  // III — pump
+        saga.SagaState!.PutLoreAndResolve(); // I
+        saga.SagaState.PutLoreAndResolve();  // II (no creatures sacrificed — no agent)
+        saga.SagaState.PutLoreAndResolve();  // III — pump
 
         var bigChars = effects.Compute(big);
         bigChars.Power.Should().Be(6, "4 base +2 → 6");
@@ -205,9 +208,9 @@ public class HuntsmansRedemptionSagaTests
         var effects = new ContinuousEffectsService();
         SagaBinder.Bind(saga, MakeEntity(), effects: effects).Should().BeTrue();
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II
-        saga.SagaState.AdvanceAndChapter();  // III
+        saga.SagaState!.PutLoreAndResolve(); // I
+        saga.SagaState.PutLoreAndResolve();  // II
+        saga.SagaState.PutLoreAndResolve();  // III
 
         // CR 714.5 / 704.5r — after the final chapter the Saga should be
         // sacrificed by the generic SBA. Unlike the transforming Sagas, the
