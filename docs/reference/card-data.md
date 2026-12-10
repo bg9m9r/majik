@@ -48,4 +48,6 @@ A deck card, sideboard card or card built by name carries its physical print in 
 
 `Card.Definition` identifies a card whose behavior was built by L5. A factory or binder can carry the same printed fields while its existing implementation and proof gates govern play. Both routes use the same typed shell constructor. Physical printing comparisons and runtime characteristic comparisons run over the cards returned by the player deck build.
 
+For a creature-to-creature transform print with the supported turn instructions, the deck build and definition build use the same face materializer. It reads each ordinal's text, attaches the abilities it can build to that face, and uses the shared transform operation. Building a runtime face does not supply a done record. A card with unproved lines is still refused.
+
 The seed exporter preserves `color_indicator` separately from face colors, and reads printed defense on each face. The data refresh for #5481 matched the existing rows to the December 10, 2026 Scryfall Oracle Cards release by Oracle ID and face ordinal, and checked reversible rows against their individual printing IDs.

@@ -44,8 +44,10 @@ public static class DefinitionBuild
         if (definition.Faces.Count != expectedFaces)
             throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
 
+        var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
         var front = definition.Faces[0].Printed;
-        var card = DeckCardShellBuilder.Shell(front, front.Types[0], requireStats: true);
+        var card = DeckCardShellBuilder.Shell(front,
+            printedTransformCreature ? CardType.Creature : front.Types[0], requireStats: true);
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
@@ -60,8 +62,12 @@ public static class DefinitionBuild
                 loyalty: back.Loyalty, oracleText: back.OracleText));
         }
         for (var i = 0; i < expectedFaces; i++)
-            MaterializeFace(definition, definition.Faces[i],
-                new FrameBuildContext(card, context, i), owner, markers: true);
+        {
+            var face = definition.Faces[i];
+            var frames = new FrameBuildContext(card, context, i);
+            MaterializeFace(definition, face, frames, owner, markers: true);
+            if (printedTransformCreature) PrintedTransformCreatureFaces.Materialize(face, frames);
+        }
 
         card.PrintedBuild = definition;
         return card;
