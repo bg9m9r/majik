@@ -3,6 +3,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Costs;
+using Majik.Core.Definitions;
+using Majik.Core.Layers;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -83,6 +85,11 @@ public static class BirgiGodOfStorytellingFactory
     public const string FrontCost = "{2}{R}";
     public const string BackCost = "{4}{R}";
 
+    public static Seq<Seq<AbilityDef>> FaceFrames { get; } = Seq.Of(
+        Seq<AbilityDef>.Empty,
+        Seq.Of<AbilityDef>(new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.Discard(1)), default,
+            new EffectDef.ExileTopForPlay(2), TimingDef.AnyTime)));
+
     /// <summary>
     /// Construct Birgi's front face (Legendary Creature — God 3/3) carrying the
     /// castable PERMANENT back-face descriptor for Harnfel (CR 712.3). No live
@@ -102,15 +109,46 @@ public static class BirgiGodOfStorytellingFactory
             toughness: 3,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.God });
-        Permanent abilitySource = birgi;
 
         birgi.SetOwner(owner);
         birgi.SetController(owner);
 
+        BindFront(birgi, owner, triggers);
+
+        // CR 712.3 — attach the MDFC face tracker WITH a castable PERMANENT
+        // back-face descriptor (Harnfel — Legendary Artifact). MdfcCastFlow
+        // offers the face choice; choosing the back casts Harnfel as a spell
+        // that resolves onto the battlefield AS the artifact.
+        var backFace = MdfcFace.Permanent(
+            BackName,
+            BackCost,
+            buildCard: landOwner => BuildHarnfel(landOwner),
+            buildDefinition: (caster, _, stack, zones) =>
+                // Harnfel has no targeted ETB — a Vanilla permanent definition
+                // suffices; StackResolver routes the artifact card to the
+                // battlefield by type.
+                SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()));
+        birgi.MdfcState = new MdfcState(FrontName, BackName, backFace);
+
+        if (owner.Game is { } game) BindBack(birgi, owner, game);
+        return birgi;
+    }
+
+    private static void BindBack(Permanent permanent, Player owner, Game.Game game)
+    {
+        var row = (game.Services.Cards ?? EmbeddedCardRepository.Shared).GetByName(FrontName)
+            ?? EmbeddedCardRepository.Shared.GetByName(FrontName)!;
+        permanent.PrintedDefinition = row.Print;
+        DefinitionBuild.MaterializeFace(row.Print, row.Print.Faces[1],
+            new FrameBuildContext(permanent, new CardBuildContext(owner, row, game.Services), face: 1), owner, markers: true);
+    }
+
+    private static void BindFront(Permanent abilitySource, Player owner, TriggerManager? triggers)
+    {
         // CR 603.1 — "Whenever you cast a spell, add {R}." Fires on a
         // SpellCastEvent whose spell's controller is Birgi's controller.
         var castTrigger = new TriggeredAbility(
-            source: birgi,
+            source: abilitySource,
             controller: owner,
             condition: new EventTriggerCondition<Majik.Core.Domain.DomainEvents.SpellCastEvent>(
                 (e, _) => ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)),
@@ -129,7 +167,7 @@ public static class BirgiGodOfStorytellingFactory
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });
-        birgi.AddAbility(castTrigger);
+        abilitySource.AddFrontFaceAbility(castTrigger);
         triggers?.RegisterTriggeredAbility(castTrigger);
 
         // CR 702.135c — "Creatures you control can boast twice during each of
@@ -137,25 +175,8 @@ public static class BirgiGodOfStorytellingFactory
         // BoastAbility scans the controller's battlefield
         // for this marker and raises the per-turn Boast cap from 1 to 2 while a
         // Birgi is in play.
-        birgi.AddAbility(new KeywordAbility(
-            Majik.Core.Keywords.BoastAbility.BoastTwiceMarker, birgi, owner));
-
-        // CR 712.3 — attach the MDFC face tracker WITH a castable PERMANENT
-        // back-face descriptor (Harnfel — Legendary Artifact). MdfcCastFlow
-        // offers the face choice; choosing the back casts Harnfel as a spell
-        // that resolves onto the battlefield AS the artifact.
-        var backFace = MdfcFace.Permanent(
-            BackName,
-            BackCost,
-            buildCard: landOwner => BuildHarnfel(landOwner),
-            buildDefinition: (caster, _, stack, zones) =>
-                // Harnfel has no targeted ETB — a Vanilla permanent definition
-                // suffices; StackResolver routes the artifact card to the
-                // battlefield by type.
-                SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()));
-        birgi.MdfcState = new MdfcState(FrontName, BackName, backFace);
-
-        return birgi;
+        abilitySource.AddFrontFaceAbility(new KeywordAbility(
+            Majik.Core.Keywords.BoastAbility.BoastTwiceMarker, abilitySource, owner));
     }
 
     /// <summary>How many cards Harnfel's activated ability exiles. (CR 602.1)</summary>
@@ -192,9 +213,14 @@ public static class BirgiGodOfStorytellingFactory
         // CR 711-companion back face tracker — this is the chosen face, so it
         // does not itself offer a further cast-either-face choice.
         harnfel.MdfcState = new MdfcState(FrontName, BackName);
-        harnfel.MdfcState.Transform(); // mark back-face up (it IS Harnfel).
+        harnfel.MdfcState.TurnBackFaceUpToEnter();
 
-        harnfel.AddAbility(BuildExileTopTwoAbility(harnfel, owner, eventBus));
+        if (owner.Game is { } game)
+        {
+            BindFront(harnfel, owner, game.Services.Triggers);
+            BindBack(harnfel, owner, game);
+        }
+        else harnfel.AddAbility(BuildExileTopTwoAbility(harnfel, owner, eventBus));
 
         return harnfel;
     }

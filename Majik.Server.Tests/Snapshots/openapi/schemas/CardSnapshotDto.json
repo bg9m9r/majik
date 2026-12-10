@@ -51,6 +51,16 @@
         }
       ]
     },
+    "faceStatus": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/FaceStatusDto"
+        }
+      ]
+    },
     "imprintedCards": {
       "items": {
         "$ref": "#/components/schemas/CardSnapshotDto"
@@ -148,6 +158,15 @@
         "null",
         "integer",
         "string"
+      ]
+    },
+    "printedFaces": {
+      "items": {
+        "$ref": "#/components/schemas/PrintedFaceDto"
+      },
+      "type": [
+        "null",
+        "array"
       ]
     },
     "producedManaColors": {

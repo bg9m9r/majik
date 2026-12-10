@@ -32,7 +32,9 @@ public sealed class LegacyFaceSaveTests
         var back = rebuilt.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Insectile Aberration");
         back.InstanceId.Should().NotBe(original);
         rebuilt.Log.Actions.Select(l => l.Command).OfType<ChooseTargetsCommand>().Single().TargetInstanceIds.Should().Equal(back.InstanceId);
-        rebuilt.Log.Count.Should().Be(old.Log.Count);
+        rebuilt.Log.Count.Should().Be(old.Log.Count + 1);
+        rebuilt.Log.Actions.Select(l => l.Command).OfType<ChooseYesNoCommand>()
+            .Should().ContainSingle(c => c.Answer, "legacy Delver automatically revealed an instant");
     }
 
     [Fact]

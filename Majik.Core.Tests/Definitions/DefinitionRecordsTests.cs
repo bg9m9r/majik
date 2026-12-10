@@ -56,6 +56,8 @@ public class DefinitionRecordsTests
             Seq.Of<CostDef>(new CostDef.Mana("{R}"), new CostDef.TapSelf()), Seq.Of(TargetSpec.Target("target creature")),
             EffectDef.Pump(new Affected.Target(0), QuantityDef.Of(1), QuantityDef.Of(1)), TimingDef.AnyTime)),
         (typeof(AsEntersChoiceDef), Choice),
+        (typeof(UnlockBounceDef), () => new UnlockBounceDef(0)),
+        (typeof(CombatHitDrawDef), () => new CombatHitDrawDef(1)),
         (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
         (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
         (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),

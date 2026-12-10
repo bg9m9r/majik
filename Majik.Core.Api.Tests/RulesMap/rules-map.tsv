@@ -245,7 +245,7 @@ rule	status	mechanism	owner
 111.10w	not started		
 111.10x	not started		
 111.11	not started		
-111.12	not started		
+111.12	implemented	TokenFactory	
 111.13	not started		
 112.1	proved in a game	WheneverYouCastSpellTriggerDef; CardDefRuntime; ManlandBinder; ...	
 112.1a	cited elsewhere		
@@ -339,7 +339,7 @@ rule	status	mechanism	owner
 116.2i	not started		#5309
 116.2j	not started		#5309
 116.2k	not started		#5309
-116.2m	not started		#5309
+116.2m	implemented	RoomDoor	#5309
 116.3	not started		#5309
 117.1	proved in a game	DiscardXCardsAdditionalCost; ProposeTheSpell; EchoFactory; ...	
 117.1a	proved in a game	ActionValidator; MechanicPrimitiveRegistry; ActivateAbilityAction; ...	
@@ -510,10 +510,10 @@ rule	status	mechanism	owner
 200.3	not started		
 201.1	not started		
 201.2	proved in a game	CardDefRuntime; ExileUntilLeavesEffectDef; IntensifyHelper; ...	
-201.2a	proved in a game	CardNames; LegendRuleCheck	
+201.2a	proved in a game	CardNames	
 201.2b	not started		
 201.2c	not started		
-201.3	proved in a game	CardNameChoice; RemoteAgent; CardNameRequest; ...	
+201.3	proved in a game	CardNameChoice; CardNames; RemoteAgent; ...	
 201.3a	not started		
 201.3b	not started		
 201.3c	not started		
@@ -1491,7 +1491,7 @@ rule	status	mechanism	owner
 701.26	proved in a game	Fx; UntapAllOtherCreaturesYouControlEffect	
 701.26a	proved in a game	Fx; ITapChoiceCost; PermanentTappedPayload; ...	
 701.26b	proved in a game	Fx; Permanent; PermanentUntappedEvent	
-701.27	proved in a game	EffectDef; MdfcState; TokenFactory; ...	
+701.27	proved in a game	EffectDef; MdfcState; PermanentFaceChanged; ...	
 701.27a	proved in a game	OracleActivatedAbilityBinder; MdfcState; ReturnTransformed	
 701.27b	not started		
 701.27c	proved in a game	Transforming	
@@ -2542,7 +2542,7 @@ rule	status	mechanism	owner
 707.5	proved in a game	ZoneService; CopySources; EntersAsCopyBinder; ...	
 707.6	not started		
 707.7	proved in a game	ActivatedAbility; ExileLinks; Permanent; ...	
-707.8	implemented	Card; TokenFactory	
+707.8	implemented	Card; CopySpec; TokenFactory	
 707.8a	implemented	CopyEffects; TokenFactory	
 707.9	proved in a game	EntersAsCopyReplacement; TokenFactory; CopyEffects; ...	
 707.9a	proved in a game	CopyExceptions; CopySpec; LiveDefinition; ...	
@@ -2558,8 +2558,8 @@ rule	status	mechanism	owner
 707.10c	proved in a game	SpellCopier; Spell; NextSpellCopyTemplate; ...	
 707.10d	not started		#5306; #5307; #5311
 707.10e	not started		#5306; #5307; #5311
-707.10f	implemented	CardCopies	#5306; #5307; #5311
-707.10g	not started		#5306; #5307; #5311
+707.10f	implemented	CardCopies; Spell	#5306; #5307; #5311
+707.10g	implemented	Spell	#5306; #5307; #5311
 707.11	not started		
 707.12	proved in a game	Card; CardCopies; EffectCast; ...	
 707.12a	not started		
@@ -2590,16 +2590,16 @@ rule	status	mechanism	owner
 709.4b	proved in a game	Card; CostReduction; DeckCardBuilder	
 709.4c	not started		
 709.4d	proved in a game	Card; CostReduction; IFaceCastCost; ...	
-709.5	not started		
+709.5	implemented	CastOptions; Permanent; RoomDoorCastCost	
 709.5a	not started		
 709.5b	not started		
 709.5c	not started		
-709.5d	not started		
-709.5e	not started		
+709.5d	implemented	ZoneService	
+709.5e	implemented	PriorityAction; RoomDoor; UnlockDoorCommand	
 709.5f	not started		
 709.5g	not started		
-709.5h	not started		
-709.5i	not started		
+709.5h	implemented	RoomDoorUnlocked; UnlockBounceDef	
+709.5i	implemented	RoomDoorUnlocked	
 709.5j	not started		
 710.1	not started		
 710.1a	not started		

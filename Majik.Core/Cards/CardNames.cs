@@ -11,29 +11,37 @@ namespace Majik.Core.Cards;
 /// </summary>
 public static class CardNames
 {
-    /// <summary>How a card's two names are joined, in card data and in
-    /// <see cref="Card.Name"/>.</summary>
-    private const string Join = " // ";
-
     public static IReadOnlyList<string> Of(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        // CR 708.2a — a face-down permanent or spell has no name.
-        if (card is Permanent { IsFaceDown: true, Zone: Zones.ZoneType.Battlefield or Zones.ZoneType.Stack }) return [];
-        var names = card.Name.Split(Join);
-        return names.Length == 1 || Game.SplitCards.For(card) is not null ? names : [names[0]];
+        if (card is Permanent { IsFaceDown: true } || card is Card { IsExiledFaceDown: true }) return [];
+        var effective = card is Permanent { Zone: Zones.ZoneType.Battlefield } permanent
+            ? permanent.GetEffectiveName() : card.Name;
+        if (effective.Length == 0) return [];
+        if (card is Card c)
+        {
+            var copy = Definitions.SelectedFaces.CopyOn(c);
+            var selected = copy is null ? Definitions.SelectedFaces.Physical(c) : copy.Faces;
+            if (selected is not null)
+            {
+                var names = selected.Faces.Select(face => face.Printed.Name).Distinct(StringComparer.Ordinal).ToArray();
+                // A layer can replace the printed name of the whole object (CR 707.9b).
+                if (copy is not null && effective != string.Join(" // ", names)) return [effective];
+                if (copy is null && effective != c.Name) return [effective];
+                return names;
+            }
+            if (effective == c.Name && c.CastFace is not { Selection: not Definitions.FaceSelection.Both }
+                && Game.SplitCards.For(c) is { } split) return [split.Left.Name, split.Right.Name];
+        }
+        return [effective];
     }
 
-    /// <summary>Whether <paramref name="card"/> has <paramref name="name"/>.</summary>
+    /// <summary>CR 201.2a, 201.3. Compare the active names of the two objects, including Oracle aliases.</summary>
     public static bool Has(ICard card, string name) =>
-        Of(card).Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+        Of(card).Any(n => string.Equals(CardData.CardNameAliases.Resolve(n), CardData.CardNameAliases.Resolve(name),
+            StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>CR 201.2a — whether two permanents have the same name now, the
-    /// one comparison of two objects' names: one with no name (face down) has
-    /// the same name as none, not even another with no name.</summary>
-    public static bool Shared(Permanent one, Permanent other)
-    {
-        var name = one.GetEffectiveName();
-        return name.Length > 0 && string.Equals(name, other.GetEffectiveName(), StringComparison.Ordinal);
-    }
+    public static bool Shared(Permanent one, Permanent other) =>
+        Of(one).Select(CardData.CardNameAliases.Resolve).Intersect(Of(other).Select(CardData.CardNameAliases.Resolve),
+            StringComparer.OrdinalIgnoreCase).Any();
 }

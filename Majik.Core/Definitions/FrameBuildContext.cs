@@ -23,12 +23,14 @@ internal interface IFrameHost
 public sealed class FrameBuildContext
 {
     private readonly IFrameHost? _host;
+    private readonly int? _face;
 
-    internal FrameBuildContext(ICard card, CardBuildContext build, IFrameHost? host = null)
+    internal FrameBuildContext(ICard card, CardBuildContext build, IFrameHost? host = null, int? face = null)
     {
         Card = card;
         Build = build;
         _host = host;
+        _face = face;
     }
 
     /// <summary>The card being built, or the permanent that is the copy.</summary>
@@ -41,8 +43,10 @@ public sealed class FrameBuildContext
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
     internal void Add(IAbility ability)
     {
-        if (_host is null) Card.AddAbility(ability);
-        else _host.Add(ability);
+        if (_host is not null) _host.Add(ability);
+        else if (_face is 0 && Card is Card front) front.AddFrontFaceAbility(ability);
+        else if (_face is 1 && Card is Card back) back.AddBackFaceAbility(ability);
+        else Card.AddAbility(ability);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>

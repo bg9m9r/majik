@@ -107,6 +107,9 @@ public sealed record ChoiceRequest(
     /// </summary>
     public bool Cancellable { get; init; }
 
+    /// <summary>Rule 704.5j. Pairwise conflicts frozen when this legend choice was offered.</summary>
+    public Rules.Sba.Checks.LegendConflictOffer? Legends { get; init; }
+
     /// <summary>
     /// What the permanents picked for a tap cost must add up to (crew's total
     /// power, "tap two"). A person's answer that does not pay is refused with

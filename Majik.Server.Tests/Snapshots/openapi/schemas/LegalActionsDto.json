@@ -37,6 +37,15 @@
         "null",
         "array"
       ]
+    },
+    "unlockDoorOptions": {
+      "items": {
+        "$ref": "#/components/schemas/UnlockDoorOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
     }
   },
   "required": [

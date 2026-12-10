@@ -45,7 +45,10 @@ public enum CardType
     /// Kindred card type (CR 205.2a, 308), formerly "Tribal". A kindred card
     /// also has another card type, and its subtypes are creature types.
     /// </summary>
-    Kindred
+    Kindred,
+
+    /// <summary>Rule 310. Printed battle type, including Siege fronts.</summary>
+    Battle
 }
 
 /// <summary>What card types allow.</summary>

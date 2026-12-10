@@ -708,7 +708,19 @@ public sealed class ContinuousEffectsService
         // Card.UpBackFace. A back face that is not a creature (a planeswalker)
         // has no power or toughness.
         PermanentCharacteristics chars;
-        if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
+        var selection = Definitions.SelectedFaces.Multi(permanent);
+        if (selection is { } selected && selected.TypeLine.Any(p => p.Types.Contains(CardType.Creature)))
+        {
+            chars = new CreatureCharacteristics
+            {
+                Power = selected.Power ?? permanent.PrintedPowerToughness?.Power ?? 0,
+                Toughness = selected.Toughness ?? permanent.PrintedPowerToughness?.Toughness ?? 0,
+                CharacteristicPowerToughness = permanent.CharacteristicPowerToughness,
+                PowerToughnessModifier = permanent.PowerToughnessModifier,
+            };
+        }
+        else if (selection is not null) chars = new PermanentCharacteristics();
+        else if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
         {
             chars = new CreatureCharacteristics
             {
@@ -732,8 +744,8 @@ public sealed class ContinuousEffectsService
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
         // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
-        chars.Name = permanent.Name;
-        chars.ManaCost = permanent.ManaCost;
+        chars.Name = selection is null ? permanent.Name : string.Join(" // ", selection.Names);
+        chars.ManaCost = selection?.Cost ?? permanent.ManaCost;
         // Seed printed types; Layer 4 effects add/remove on top.
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
         // Seed printed subtypes; Layer 4 effects add/remove on top.

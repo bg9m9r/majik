@@ -69,7 +69,7 @@ public static class SerrasEmissaryFactory
     {
         CardType.Artifact, CardType.Creature, CardType.Enchantment,
         CardType.Instant, CardType.Land, CardType.Planeswalker, CardType.Sorcery,
-        CardType.Kindred,
+        CardType.Kindred, CardType.Battle,
     };
 
     /// <summary>Shape-only build (no live registries).</summary>

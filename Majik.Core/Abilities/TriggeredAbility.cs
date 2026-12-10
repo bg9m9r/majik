@@ -128,6 +128,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// </summary>
     public Func<bool>? ActiveWhen { get; }
 
+    internal int? RoomDoorOrdinal { get; init; }
+
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
     /// no gate). Reads the live face state each call — no caching.</summary>

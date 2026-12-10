@@ -1,5 +1,14 @@
 {
   "properties": {
+    "conflicts": {
+      "items": {
+        "$ref": "#/components/schemas/LegendConflictDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
     "kind": {
       "type": "string"
     },

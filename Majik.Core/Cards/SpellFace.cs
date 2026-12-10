@@ -14,7 +14,8 @@ public sealed record SpellFace(
     string Name,
     ValueObjects.ManaCost ManaCost,
     IReadOnlyList<CardType> CardTypes,
-    IReadOnlyList<CardSubtype> Subtypes)
+    IReadOnlyList<CardSubtype> Subtypes,
+    Majik.Core.Definitions.FaceSelection Selection = Majik.Core.Definitions.FaceSelection.Front)
 {
     /// <summary>The mana cost in brace form ("{1}{U}"), as <see cref="Card.ManaCost"/> reports it.</summary>
     public string ManaCostText { get; } = ManaCost.ToBraceString();

@@ -199,6 +199,13 @@ public sealed class FacadeSeatListTests
         foreach (var envelope in masked)
         {
             envelope.PerPlayer!.Keys.Should().BeEquivalentTo(seats.Select(p => p.Id));
+            if (envelope.Public.Type == nameof(CardMovedEvent)
+                && envelope.Spectator!.Payload.TryGetProperty("arrival", out var arrival)
+                && arrival.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                envelope.Spectator.Payload.TryGetProperty("departure", out var departure).Should().BeFalse();
+                continue; // Drawing and the public arrival of a card discarded from a hidden hand differ.
+            }
             var owner = Enumerable.Range(0, seats.Count)
                 .Where(i => envelope.Public.Payload.ToString()!.Contains(FacadeSeats.LandOf(i)))
                 .ToList();

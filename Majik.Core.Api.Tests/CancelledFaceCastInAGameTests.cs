@@ -250,6 +250,7 @@ public partial class FactorySpellsInAGameTests
         {
             [typeof(AdventureAlternativeCost)] = nameof(ACancelledAdventureCast_LeavesTheSameCardInItsPlaceInHand),
             [typeof(SplitCardCastCost)] = nameof(ACancelledSplitHalfCast_LeavesTheSameCardInItsPlaceInHand),
+            [typeof(RoomDoorCastCost)] = nameof(FaceActionGameTests.CancellingARoomCastRestoresItsTwoDoorOffer),
         };
         typeof(IFaceCastCost).Assembly.GetTypes()
             .Where(type => typeof(IFaceCastCost).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })

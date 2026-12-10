@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "doorOrdinal": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "manaCost": {
+      "type": "string"
+    },
+    "permanentInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "permanentInstanceId",
+    "doorOrdinal",
+    "label",
+    "manaCost"
+  ],
+  "type": "object"
+}

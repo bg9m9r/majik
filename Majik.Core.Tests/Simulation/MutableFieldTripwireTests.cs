@@ -126,6 +126,7 @@ public sealed class MutableFieldTripwireTests
             "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
+            "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
             "EnchantOnly",              // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
             "PlayerHost",               // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.

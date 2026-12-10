@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "unlockDoor"
+      ],
+      "type": "string"
+    },
+    "optionId": {
+      "type": "string"
+    },
+    "permanentInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "permanentInstanceId",
+    "optionId"
+  ]
+}

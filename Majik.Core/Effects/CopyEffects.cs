@@ -93,7 +93,7 @@ public static class CopyEffects
 
         internal Snapshot Apply(CopyExceptions except) => this with
         {
-            Spec = except.ApplyTo(Spec),
+            Spec = except.ApplyTo(Spec) with { Faces = Spec.Faces?.WithExceptions(except) },
             FaceExceptions = BackFaceUp.HasValue ? FaceExceptions.Add(except) : [],
         };
     }
@@ -102,7 +102,15 @@ public static class CopyEffects
     {
         public ICard Build(Players.Player owner, Game.GameServices services)
         {
-            var card = (Permanent)Front.Build(owner, services);
+            var front = (Card)Front.Build(owner, services);
+            if (front.MdfcState?.CastableBackFace is { } face)
+            {
+                var back = (Card)face.BuildCard(owner, services.Replacements);
+                back.PrintedDefinition = front.PrintedDefinition;
+                back.PrintedBuild = this;
+                return back;
+            }
+            var card = (Permanent)front;
             card.MdfcState!.TurnBackFaceUpToEnter();
             return card;
         }
@@ -147,9 +155,10 @@ public static class CopyEffects
         // in no game: there is nothing to bind an ability to.)
         if ((target.Controller ?? target.Owner) is not null)
         {
-            if (copied.PrintedBuild is CardDefinition definition)
+            if (copied.Spec.Faces is { } selected &&
+                (copied.PrintedBuild is CardDefinition || selected.IsRoom || selected.Faces.Any(f => f.Abilities.Count > 0)))
             {
-                CopiedFace.Give(target, definition, gifts);
+                CopiedFace.Give(target, selected.IsRoom ? selected with { Selection = FaceSelection.Both } : selected, gifts);
             }
             else
             {
@@ -213,7 +222,7 @@ public static class CopyEffects
             // The power and toughness abilities are bound to a bearer: the next
             // copy binds its own.
             var active = copying.Copy?.ActiveValues ?? new Snapshot(spec);
-            if (active.BackFaceUp is null && source.MdfcState is { BackFaceCharacteristics: not null } physical)
+            if (active.BackFaceUp is null && source.MdfcState is { } physical && (physical.BackFaceCharacteristics is not null || source.PrintedDefinition?.Layout == Layout.ModalDfc))
                 active = active with { BackFaceUp = physical.IsBackFace, SameOnBothFaces = true };
             return active with
             {
@@ -255,14 +264,17 @@ public static class CopyEffects
             PowerToughnessModifier = source.PowerToughnessModifier,
             Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
                 ? "Enchant " + enchant.Description["target ".Length..] : null,
+            Faces = Definitions.SelectedFaces.Physical(source),
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
-        var build = source.PrintedBuild;
-        var doubleFaced = build is not null && source.MdfcState?.BackFaceCharacteristics is not null;
-        if (doubleFaced && source.UpBackFace is not null) build = new BackFaceBuild(build!);
+        var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;
+        var doubleFaced = build is not null && (source.MdfcState?.BackFaceCharacteristics is not null
+            || source.PrintedDefinition?.Layout == Layout.ModalDfc && source.MdfcState is not null);
+        if (doubleFaced && source.MdfcState!.IsBackFace && build is not BackFaceBuild)
+            build = new BackFaceBuild(build!);
         return new Snapshot(printed, build, IntrinsicAbilitiesOf(source))
         {
-            BackFaceUp = doubleFaced ? source.UpBackFace is not null : null,
+            BackFaceUp = doubleFaced ? source.MdfcState!.IsBackFace : null,
         };
     }
 
@@ -272,6 +284,9 @@ public static class CopyEffects
     {
         var values = (CreatureCharacteristics)ContinuousEffectsService.SeedPrintedCharacteristics(
             source, source.ActiveEffects?.GrantedAbilityObjects(source));
+        var anonymous = new PrintedFace("", "", new(values.Types), default, default, values.Power, values.Toughness);
+        var print = new CardDefinition("Face-down permanent", Layout.Normal,
+            Seq.Of(new FaceDef(anonymous, default)), "generated:face-down");
         return new CopySpec(new ObjectCharacteristics
         {
             Name = values.Name,
@@ -283,6 +298,7 @@ public static class CopyEffects
         })
         {
             KeywordValues = values.KeywordValues.ToImmutableArray(),
+            Faces = new SelectedFaces(print, FaceSelection.Front),
         };
     }
 

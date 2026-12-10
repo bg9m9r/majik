@@ -537,6 +537,10 @@ public class Spell : ISpell, IHoldsObjects
     /// </summary>
     public bool IsCopy { get; set; }
 
+    // Rule 707.10f–g. Capture at copy time, while the announced face is still on the stack.
+    internal Majik.Core.Effects.CopyEffects.Snapshot? PermanentCopy { get; init; }
+    internal Majik.Core.Events.ICardObservation? CopiedAppearance { get; init; }
+
     /// <summary>
     /// CR 702.34a / 702.133a — cast with flashback or jump-start: "exile this
     /// card instead of putting it anywhere else any time it would leave the

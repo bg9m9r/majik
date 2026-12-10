@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "first": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "second": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "first",
+    "second"
+  ],
+  "type": "object"
+}

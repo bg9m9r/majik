@@ -52,7 +52,7 @@ public sealed class SplitCardCastCost : IFaceCastCost
         && ReferenceEquals(card.Owner, caster);
 
     /// <inheritdoc/>
-    public SpellFace? Face(ICard card) => Fused ? Spec.FusedFace : Spec.Right.Face;
+    public SpellFace? Face(ICard card) => Fused ? Spec.FusedFace : Spec.RightFace;
 
     public SpellDefinition? Definition(ICard card, Player caster, GameContext ctx)
     {

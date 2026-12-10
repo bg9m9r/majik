@@ -374,6 +374,8 @@ public sealed record DeclarativeChoice(Player For, DecisionContext Context, Choi
         };
         var selection = Selection.Check(answer, pool, atLeast, Math.Max(atLeast, atMost));
         if (!selection.IsLegal) return selection;
+        if (Request.Legends is { } legends && !legends.Resolves(answer))
+            return DecisionCheck.Illegal("Keep mutually compatible permanents and account for each permanent leaving.");
         return Request.Tap?.Refusal(answer.OfType<Permanent>().ToList()) is { } refusal
             ? DecisionCheck.Illegal(refusal)
             : DecisionCheck.Legal;
@@ -389,6 +391,7 @@ public sealed record DeclarativeChoice(Player For, DecisionContext Context, Choi
         {
             if (Request.Kind == ChoiceKind.YesNo || Request.Optional) return Array.Empty<object>();
             var pool = Candidates();
+            if (Request.Legends is { } legends) return legends.RankedAnswer();
             if (Request.Tap?.Fewest(pool.OfType<Permanent>().ToList()) is { } pays) return pays.Cast<object>().ToList();
             return Request.Kind switch
             {

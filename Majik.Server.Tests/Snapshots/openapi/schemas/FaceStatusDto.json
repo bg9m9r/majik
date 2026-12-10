@@ -1,0 +1,59 @@
+{
+  "properties": {
+    "activeNames": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "isFlipped": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "selectedOrdinals": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": "array"
+    },
+    "selectionSource": {
+      "$ref": "#/components/schemas/SelectionSourceDto"
+    },
+    "unlockedDoorOrdinals": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "upFaceOrdinal": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "activeNames",
+    "selectedOrdinals",
+    "selectionSource"
+  ],
+  "type": "object"
+}

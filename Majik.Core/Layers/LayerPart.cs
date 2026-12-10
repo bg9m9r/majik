@@ -277,6 +277,8 @@ public abstract record LayerPart
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
     public string? Enchant { get; init; }
+    /// <summary>The immutable supplying face selection at copy time (CR 707.2, 707.8).</summary>
+    internal Definitions.SelectedFaces? Faces { get; init; }
     /// <summary>Rule 712.4: the starting loyalty of a visible planeswalker back face.</summary>
     internal int? BackFaceLoyalty { get; init; }
 

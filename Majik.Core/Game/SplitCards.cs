@@ -36,10 +36,12 @@ public sealed record SplitCardSpec(string Name, SplitHalfSpec Left, SplitHalfSpe
 
     /// <summary>CR 709.4d / 702.102c — a fused split spell has both halves'
     /// characteristics combined: both names, the total mana cost, both types.</summary>
+    public SpellFace RightFace => Right.Face with { Selection = Definitions.FaceSelection.Back };
+
     public SpellFace FusedFace => new(
         Name, FusedCost,
         Left.Type == Right.Type ? new[] { Left.Type } : new[] { Left.Type, Right.Type },
-        Array.Empty<Cards.Types.CardSubtype>());
+        Array.Empty<Cards.Types.CardSubtype>(), Definitions.FaceSelection.Both);
 }
 
 /// <summary>
