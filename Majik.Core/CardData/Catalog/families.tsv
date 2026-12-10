@@ -2,7 +2,7 @@ family	rows	rows done	cards	lines	status	owner
 adapt	1	1	22	22	family proved	unowned
 amass	6	6	23	23	family proved	unowned
 blood	3	3	7	7	family proved	unowned
-candidate	3392	112	20246	20434	-	
+candidate	3390	112	20240	20428	-	
 clue	2	2	6	6	family proved	unowned
 combat-keyword	11	11	7887	7966	family proved	unowned
 counter-target-spell	5	5	57	57	family proved	unowned
@@ -42,6 +42,7 @@ pay-and-tap-to-surveil	1	1	17	17	family proved	unowned
 pay-life-or-enters-tapped	1	1	30	35	family proved	unowned
 populate	1	1	1	1	family proved	unowned
 powerstone	2	2	6	6	family proved	unowned
+proliferate	2	0	6	6	reader exists	unowned
 reinforce	1	1	11	11	family proved	unowned
 royal-role	1	1	2	2	family proved	unowned
 sacrifice-for-a-basic-land	2	2	9	9	family proved	unowned

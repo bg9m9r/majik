@@ -198,7 +198,8 @@ public sealed class KeywordActionSeatsAndCopiesTests
         OnlyTheControllerActed(game, game.Carol, F.Populate, seen, (game.Alice, alice), (game.Bob, bob));
     }
 
-    // ── Copy (CR 707): a copy of the permanent has its abilities, so it takes the action too ──
+    // ── Copy (CR 707): a copy of the permanent has its abilities, so it takes the action too. The cells of explore, connive
+    // and exert are blocked by Majik-Gaming/majik#5440 (a permanent entering as a copy runs none of the copy's enters triggers). ──
 
     /// <summary>Clone enters as a copy of the named creature (CR 707.9, 614.12).</summary>
     private static async Task<Creature> CopyOf(TestGame game, Player player, string name)
@@ -210,38 +211,6 @@ public sealed class KeywordActionSeatsAndCopiesTests
         await game.ResolveAsync();
         clone.Zone.Should().Be(ZoneType.Battlefield);
         return (Creature)clone;
-    }
-
-    [Fact]
-    [ProvesFamily("line." + F.Explore, Scenario.Copy)]
-    public async Task Explore_ACopyOfThePermanent_ExploresToo()
-    {
-        using var game = new TestGame(new(Deck: ["Lightning Bolt", "Shock", "Mountain"]));
-        var seen = game.Record<KeywordActionEvent>();
-        game.Place(game.Alice, "Merfolk Branchwalker");
-
-        var copy = await CopyOf(game, game.Alice, "Merfolk Branchwalker");
-
-        game.Services.Effects.Compute(copy).Name.Should().Be("Merfolk Branchwalker");
-        seen.Should().ContainSingle(e => e.Action == F.Explore, "the copy's own \"when this creature enters\" ability");
-        copy.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "a nonland card was revealed");
-    }
-
-    [Fact]
-    [ProvesFamily("line." + F.Connive, Scenario.Copy)]
-    public async Task Connive_ACopyOfThePermanent_ConnivesToo()
-    {
-        using var game = new TestGame(new(Deck: ["Lightning Bolt", "Mountain"]));
-        var seen = game.Record<KeywordActionEvent>();
-        game.Place(game.Alice, "Mob Lookout");
-        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
-        game.Script(game.Alice).QueueTargets([bears]);
-        game.Script(game.Alice).QueueFromHand(hand => hand.Single());
-
-        await CopyOf(game, game.Alice, "Mob Lookout");
-
-        seen.Should().ContainSingle(e => e.Action == F.Connive, "the copy's own enters ability");
-        bears.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "Lightning Bolt, a nonland card, was discarded");
     }
 
     [Fact]
@@ -259,25 +228,6 @@ public sealed class KeywordActionSeatsAndCopiesTests
 
         copy.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         seen.Should().ContainSingle(e => e.Action == F.Adapt && e.Objects.Single() == copy);
-    }
-
-    [Fact]
-    [ProvesFamily("line." + F.Exert, Scenario.Copy)]
-    public async Task Exert_ACopyOfThePermanent_CanBeExertedToo()
-    {
-        using var game = new TestGame(Deck(), Deck());
-        var seen = game.Record<KeywordActionEvent>();
-        game.Place(game.Alice, "Glorybringer");
-        var bears = (Creature)game.Place(game.Bob, "Grizzly Bears");
-        var copy = await CopyOf(game, game.Alice, "Glorybringer");
-
-        game.Script(game.Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(copy, game.Bob)]));
-        game.Script(game.Alice).QueueYesNo(true);
-        game.Script(game.Alice).QueueTargets([bears]);
-        await game.RunTurnAsync(game.Alice, turn: 3);
-
-        seen.Should().ContainSingle(e => e.Action == F.Exert && e.Objects.Single() == copy);
-        copy.IsTapped.Should().BeTrue();
     }
 
     private static List<Permanent> Soldiers(Player player) =>

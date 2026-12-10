@@ -70,7 +70,10 @@ public sealed class CyclingLinesInAGameTests
         var life = line.Parameters.StartsWith("pay ", StringComparison.Ordinal)
             ? int.Parse(line.Parameters.Split(' ')[1], CultureInfo.InvariantCulture)
             : 0;
-        var ways = life > 0 ? [""] : KeywordLines.WaysToPay(line.Parameters);
+        var ways = life > 0 ? [""] : KeywordLines.WaysToPay(line.Parameters).Select(w => w.Replace("X", "", StringComparison.Ordinal)).ToList();
+        // An X in the cost is paid with two more mana, X being 2.
+        var hasX = line.Parameters.Contains("{X}", StringComparison.Ordinal);
+        var extra = hasX ? "2" : "";
         var madness = (row.OracleText ?? "").Split('\n').Any(l => l.StartsWith("Madness ", StringComparison.Ordinal));
 
         // In its owner's main phase and on an opponent's turn, with each way of paying the cost.
@@ -82,7 +85,8 @@ public sealed class CyclingLinesInAGameTests
                 if (onAnOpponentsTurn) game.SetTurn(game.Bob, StepStateType.Upkeep, turn: 2);
                 var card = game.Place(game.Alice, name, ZoneType.Hand);
                 var top = game.Alice.Zones.Library.GetCards().First();
-                KeywordLines.Give(game, game.Alice, mana);
+                KeywordLines.Give(game, game.Alice, mana + extra);
+                if (hasX) game.Script(game.Alice).QueueX(2);
                 // A card's own "when you cycle this card, you may" is another line's: declined.
                 game.Script(game.Alice).QueueYesNo(false);
                 var cycled = game.Record<CardCycledEvent>();
@@ -120,7 +124,8 @@ public sealed class CyclingLinesInAGameTests
         using (var game = life > 0 ? new TestGame(alice: new(Life: life - 1, Deck: Library), bob: new(Deck: Library)) : NewGame())
         {
             var card = game.Place(game.Alice, name, ZoneType.Hand);
-            if (life == 0) KeywordLines.Give(game, game.Alice, KeywordLines.OneShort(ways[0])!);
+            if (life == 0) KeywordLines.Give(game, game.Alice, KeywordLines.OneShort(ways[0])! + extra);
+            if (hasX) game.Script(game.Alice).QueueX(2);
             var drawn = game.Record<CardDrawnEvent>();
             (await game.ActivateAsync(game.Alice, Cycling(card))).Should().BeFalse(
                 life > 0 ? $"a player with {life - 1} life cannot pay {life} life (CR 119.4)" : $"{name}'s cycling cost is one mana short");
@@ -131,12 +136,15 @@ public sealed class CyclingLinesInAGameTests
 
         // Cycling works only from the hand (CR 702.29a, 113.6).
         var elsewhere = new List<ZoneType> { ZoneType.Graveyard };
-        if (!LineText.IsA(row, "Instant") && !LineText.IsA(row, "Sorcery")) elsewhere.Add(ZoneType.Battlefield);
+        // A creature that enters as a copy of something is not on the battlefield with nothing to copy (CR 707.9).
+        if (!LineText.IsA(row, "Instant") && !LineText.IsA(row, "Sorcery")
+            && !(row.OracleText ?? "").Contains("enter as a copy", StringComparison.Ordinal)) elsewhere.Add(ZoneType.Battlefield);
         foreach (var zone in elsewhere)
         {
             using var game = NewGame();
             var card = game.Place(game.Alice, name, zone);
-            KeywordLines.Give(game, game.Alice, ways[0]);
+            KeywordLines.Give(game, game.Alice, ways[0] + extra);
+            if (hasX) game.Script(game.Alice).QueueX(2);
             var cycled = game.Record<CardCycledEvent>();
             var drawn = game.Record<CardDrawnEvent>();
             (await game.ActivateAsync(game.Alice, Cycling(card))).Should().BeFalse(

@@ -25,7 +25,7 @@ public sealed class ZoneKeywordFamily() : WholeLineFamily(
 
     private static readonly string[] Plain = ["Cycling", "Transmute", "Unearth", "Embalm", "Eternalize", "Scavenge"];
 
-    private static readonly CyclingFamily BareCycling = new();
+    private readonly CyclingFamily _bareCycling = new();
 
     private static readonly Regex TypedCycling = new(
         @"^(?<name>(?:[A-Za-z]+ )?[A-Za-z]+cycling) (?<cost>(?:\{[^}]+\})+)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
@@ -79,7 +79,7 @@ public sealed class ZoneKeywordFamily() : WholeLineFamily(
     {
         if (keywords.Count == 0 || keywords.Any(k => !Builds(k))) return null;
         // One plain cycling line is the cycling family's.
-        if (keywords.Count == 1 && keywords[0].Name == Cycling && BareCycling.Read(card, text) is not null) return null;
+        if (keywords.Count == 1 && keywords[0].Name == Cycling && _bareCycling.Read(card, text) is not null) return null;
         return keywords;
     }
 
