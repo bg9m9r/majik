@@ -216,6 +216,10 @@ public static class TokenFactory
         return minted;
     }
 
+    // Rule 111.12. A resolving permanent spell copy becomes a token, without a creation event or doubler.
+    internal static Permanent ResolvePermanentCopy(CopyEffects.Snapshot copy, Player controller, ZoneService? zones) =>
+        MintCopy(copy, AsTokenSpec(copy), controller, zones, entersTapped: false);
+
     private static Permanent MintCopy(
         CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
     {
@@ -272,11 +276,10 @@ public static class TokenFactory
         {
             // A single-faced permanent can itself be copying either face (CR 707.8).
             if (token.MdfcState is not null) token.KeepOnlyUpFace();
-            if (copied?.Spec.Faces is { IsRoom: false, Definition.Faces.Count: > 1 } faces)
+            if (copied?.Spec.Faces is { IsRoom: false, Definition.Faces.Count: > 1 } supplied && supplied.Faces.FirstOrDefault() is { } face)
             {
-                var face = faces.Faces.First();
                 token.PrintedDefinition = new Definitions.CardDefinition(face.Printed.Name, Definitions.Layout.Normal,
-                    Definitions.Seq.Of(face), $"token:{faces.Definition.DefinitionKey}/{faces.Selection}");
+                    Definitions.Seq.Of(face), $"token:{supplied.Definition.DefinitionKey}/{supplied.Selection}");
             }
             return null;
         }

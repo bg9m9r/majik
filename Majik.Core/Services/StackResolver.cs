@@ -208,8 +208,10 @@ public class StackResolver
         // the ORIGINAL card somewhere it shouldn't go. The copy already ran its
         // effects above; just let it leave the stack (it was Pop()'d before
         // resolution) and disappear.
-        if (spell is Majik.Core.Spells.Spell { IsCopy: true })
+        if (spell is Majik.Core.Spells.Spell { IsCopy: true } copy)
         {
+            if (copy.PermanentCopy is { } permanent)
+                Tokens.TokenFactory.ResolvePermanentCopy(permanent, spell.Controller, _zoneService);
             return;
         }
 

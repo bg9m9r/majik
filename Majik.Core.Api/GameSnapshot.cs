@@ -59,7 +59,11 @@ public sealed record GameSnapshot(
 }
 
 public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
-    ReplayOffer? OfferedChoice = null);
+    ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null);
+
+/// <summary>An accepted non-card operand and its ordinal among equivalent offers on that source.</summary>
+public sealed record ReplayReference(string Field, int Position, string Kind, Majik.Core.Game.ReplayInstanceKey? Source,
+    int? Incarnation, int Ordinal);
 
 /// <summary>The meaning of an accepted option. The rebuilt prompt supplies the current wire ID.</summary>
 public sealed record ReplayOffer(string Kind, int? Ordinal, string? Cost = null, string? Zone = null);

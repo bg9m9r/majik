@@ -138,7 +138,7 @@ public sealed class CommanderSnapshotTests
 
         CardSnapshotDto Seen(GameStateDto state) => state.Players[0].Battlefield.Cards.Single();
 
-        Seen(facade.GetStateFor(owner.Id)!).Should().BeEquivalentTo(new { IsFaceDown = true, IsCommander = true, Name = Names[0] });
+        Seen(facade.GetStateFor(owner.Id)!).Should().BeEquivalentTo(new { IsFaceDown = true, IsCommander = true, Name = StateSnapshotter.FaceDownName });
         foreach (var other in facade.Seats.Skip(1))
         {
             var theirs = facade.GetStateFor(other.Id)!;

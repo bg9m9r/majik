@@ -149,6 +149,7 @@ internal static class CastOptions
             var price = option.Alternative switch
             {
                 null => free,
+                RoomDoorCastCost door => door with { WithoutPayingManaCost = true },
                 SplitCardCastCost half => new SplitCardCastCost(half.Spec, half.Fused) { WithoutPayingManaCost = true },
                 AdventureAlternativeCost { Spec: { } adventure } =>
                     (IAlternativeCost)new AdventureAlternativeCost(adventure) { WithoutPayingManaCost = true },
@@ -264,6 +265,19 @@ internal static class CastOptions
                     $"Play {back.Name} (land)", Alternative: null, Additional: null, BackFace: true)
                 : new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Parse(back.ManaCost),
                     $"Cast {back.Name}", Alternative: null, Additional: null, BackFace: true);
+            yield break;
+        }
+
+        // Rule 709.5. Offer doors only on the Room whose executable faces were built.
+        if (card is Card room && Definitions.SelectedFaces.Physical(room) is { IsRoom: true } faces)
+        {
+            for (int ordinal = 0; ordinal < faces.Definition.Faces.Count; ordinal++)
+            {
+                if (faces.Definition.Faces[ordinal].Abilities.Count == 0) continue;
+                var door = new RoomDoorCastCost(faces.Definition, ordinal);
+                yield return new CastOption(ordinal == 0 ? SplitLeftId : SplitRightId, card, ZoneType.Hand,
+                    SplitHalfKind, door.AlternativeManaCost, door.Description, door, Additional: null);
+            }
             yield break;
         }
 

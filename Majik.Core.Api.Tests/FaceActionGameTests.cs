@@ -41,6 +41,36 @@ public sealed class FaceActionGameTests
     }
 
     [Theory]
+    [InlineData(0, "Bottomless Pool")]
+    [InlineData(1, "Locker Room")]
+    public async Task CastingADoorKeepsTheSameSelectionThroughEntry(int ordinal, string name)
+    {
+        var t = LiveTable.Create(new Seat(Hand: [Room], Battlefield: [.. Enumerable.Repeat("Island", 6)]), new Seat());
+        var id = t.Alice.Zones.Hand.GetCards().Single().InstanceId;
+        bool cast = false, seenOnStack = false;
+        await t.RunAsync(p =>
+        {
+            var state = t.Facade.GetStateFor(t.Bob.Id)!;
+            if (state.Stack.FirstOrDefault(s => s.Card?.InstanceId == id)?.Card is { } spell)
+            {
+                spell.Name.Should().Be(name);
+                spell.FaceStatus!.SelectedOrdinals.Should().Equal(ordinal);
+                seenOnStack = true;
+            }
+            if (cast || !t.IsMain || !t.AliceTurn) return null;
+            var offers = p.LegalActions!.CastOptions!.Where(o => o.CardInstanceId == id).ToList();
+            offers.Should().HaveCount(2);
+            cast = true;
+            return new CastSpellCommand(id, [], null, null, offers.Single(o => o.FaceSelection!.Single() == ordinal).Id);
+        });
+        t.Problems.Should().BeEmpty();
+        seenOnStack.Should().BeTrue();
+        var room = t.Facade.GetStateFor(t.Bob.Id)!.Players[0].Battlefield.Cards.Single(c => c.InstanceId == id);
+        room.Name.Should().Be(name);
+        room.FaceStatus!.UnlockedDoorOrdinals.Should().Equal(ordinal);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     public async Task PayForBothRoomDoorsFromTheirPriorityOffers(int first)

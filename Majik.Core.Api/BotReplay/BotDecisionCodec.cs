@@ -67,9 +67,9 @@ public static class BotDecisionCodec
             cs.Card.InstanceId,
             EncodeRefs(cs.Targets),
             cs.HoldPriority,
-            EncodeAltCost(cs.AlternativeCost),
+            cs.AlternativeCost is IFaceCastCost ? null : EncodeAltCost(cs.AlternativeCost),
             EncodeAdditionalCosts(cs.AdditionalCosts),
-            cs.MdfcBackFace is { } back ? (back ? 1 : 0) : null),
+            FaceSelectionOf(cs)),
 
         PriorityAction.UnlockDoor door => new UnlockDoorPayload(door.Room.InstanceId, door.DoorOrdinal),
 
@@ -160,7 +160,7 @@ public static class BotDecisionCodec
                 .Single(a => a.Room.InstanceId == door.PermanentId && a.DoorOrdinal == door.DoorOrdinal),
             CastSpellPayload { FaceSelection: { } face } cs => OfferedPriorityActions.For(ctx)
                 .OfType<PriorityAction.CastSpell>().Single(c => c.Card.InstanceId == cs.CardId
-                    && c.MdfcBackFace == (face == 1)) with { HoldPriority = cs.HoldPriority, Targets = DecodeRefs(cs.Targets, ctx) },
+                    && FaceSelectionOf(c) == face) with { HoldPriority = cs.HoldPriority, Targets = DecodeRefs(cs.Targets, ctx) },
             CastSpellPayload cs => new PriorityAction.CastSpell(
                 ResolveCard(cs.CardId, ctx),
                 DecodeRefs(cs.Targets, ctx),
@@ -364,6 +364,17 @@ public static class BotDecisionCodec
     // =======================================================================
     // Alt / additional costs (concrete types the bot emits today)
     // =======================================================================
+
+    private static int? FaceSelectionOf(PriorityAction.CastSpell cast) => cast switch
+    {
+        { MdfcBackFace: { } back } => back ? 1 : 0,
+        { AlternativeCost: IFaceCastCost face } => face.Face(cast.Card)?.Selection switch
+        {
+            Definitions.FaceSelection.Both => 2, Definitions.FaceSelection.Back => 1, _ => 0,
+        },
+        { AlternativeCost: null, AdditionalCosts: null } when SplitCards.For(cast.Card) is not null => 0,
+        _ => null,
+    };
 
     private static AltCostDescriptor? EncodeAltCost(IAlternativeCost? cost) => cost switch
     {

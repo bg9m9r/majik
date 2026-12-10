@@ -826,7 +826,13 @@ public partial class ZoneService
 
         // CR 400.7 — the object the move ends.
         var departing = (card as Card)?.Ref;
+        // Rule 709.5d. The door the spell represented enters unlocked, before ETB is observed.
+        int? enteringDoor = fromZone == ZoneType.Stack && finalToZone == ZoneType.Battlefield
+            && card is Permanent { CastFace: { } castDoor } room
+            && Definitions.SelectedFaces.Physical(room) is { IsRoom: true }
+            ? castDoor.Selection == Definitions.FaceSelection.Back ? 1 : 0 : null;
         card.SetZone(finalToZone);
+        if (enteringDoor is { } door) ((Permanent)card).SetDoor(door, true);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
         {
             exiledFaceDown.MarkExiledFaceDown(faceDownLookers);
@@ -886,7 +892,7 @@ public partial class ZoneService
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,
-        }, entryCounters, SacrificeOf(intent, fromZone, card, lki));
+        }, entryCounters, SacrificeOf(intent, fromZone, card, lki), enteringDoor);
     }
 
     /// <summary>Announce one move (a batch of one, or one move of a
@@ -894,6 +900,8 @@ public partial class ZoneService
     private void Announce(Announcement announcement)
     {
         _eventBus?.Publish(announcement.Moved);
+        if (announcement.UnlockedDoor is { } ordinal && announcement.Moved.Card is Permanent room)
+            _eventBus?.Publish(new RoomDoorUnlocked(room, ordinal, false));
         // CR 122.6 / 603.2 — the counters it entered with were put on it, so
         // "counters are put on" abilities see them (#4429). After the move is
         // announced: the permanent is on the battlefield and its own triggered

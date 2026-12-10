@@ -333,7 +333,8 @@ public static class EventPayloadBuilder
         CardsNamed(e).Any(c => c is Card { FaceDownId: not null }) || e switch
         {
             PermanentFaceChanged => true,
-            CardMovedEvent x => IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone) || x.LeftFaceDown is not null
+            CardMovedEvent x => (x.Departure is not null || x.Arrival is not null) && (IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone))
+                || BothZonesHidden(x.FromZone, x.ToZone) || x.LeftFaceDown is not null
                 || x.LeftFaceDownExile || x.ArrivedCard is Card { IsExiledFaceDown: true },
             CardDrawnEvent => true, // library → hand: always both hidden
             // Library-bound cards are shown only to the surveilling player.
@@ -506,7 +507,9 @@ public static class EventPayloadBuilder
                 shown.ProducedManaColors, shown.Counters, IsFaceDown: shown.IsFaceDown ? true : null,
                 StackEntryId: x.ToZone == ZoneType.Stack && arrival is not null ? StackEntryOf(x.ArrivedCard, stack) : null,
                 RevealedCardId: departure?.IsFaceDown == true && arrival is { IsFaceDown: false } ? arrival.InstanceId : null,
-                Departure: departure, Arrival: arrival));
+                Departure: departure, Arrival: arrival,
+                RevealedName: x.FromZone == ZoneType.Battlefield && departure?.IsFaceDown == true && arrival is null
+                    ? (x.Arrival as CardObservation)?.Full.Name : null));
         }
         bool mask = ShouldMaskCardForViewer(viewer, ownerId, x.FromZone, x.ToZone)
             // CR 406.3 / 706 — from face-down exile into a hidden zone: a

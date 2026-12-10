@@ -167,6 +167,7 @@ public sealed partial class GameFacade : IDisposable
     // wire. FromSnapshot flips this on for the fast-forward and back off once
     // the rebuilt facade has caught up to the captured state. See FromSnapshot.
     private volatile bool _suppressEventFanout;
+    private CancellationTokenSource? _replayLifetime;
 
     // The RNG seed this facade was started with (StartFullGameAsync rng.Seed).
     // Captured into GameSnapshot so FromSnapshot can rebuild with the SAME
@@ -1028,7 +1029,7 @@ public sealed partial class GameFacade : IDisposable
         // sees a registered prompt instead of "Agent has no pending prompt".
         var settled = _nextPromptSignal.Task;
 
-        agent.Submit(command, () => _log.Append(command, BindOperands(command, agent), agent.ReplayOfferFor(command)));
+        agent.Submit(command, () => _log.Append(command, BindOperands(command, agent), agent.ReplayOfferFor(command), BindReferences(command, agent)));
 
         var loop = _run?.Ended;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
@@ -1256,6 +1257,7 @@ public sealed partial class GameFacade : IDisposable
         // still happens (GetState stays correct); only external broadcast is
         // gated.
         facade._suppressEventFanout = true;
+        facade._replayLifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
@@ -1265,7 +1267,7 @@ public sealed partial class GameFacade : IDisposable
             await facade.StartFullGameAsync(
                 maxTurns: 30,
                 rng: new Majik.Core.Random.GameRandom(seed),
-                ct: ct).ConfigureAwait(false);
+                ct: facade._replayLifetime.Token).ConfigureAwait(false);
 
             var game = facade._fullGameTask!;
             var pending = new Queue<LoggedCommand>(log);
@@ -1328,6 +1330,17 @@ public sealed partial class GameFacade : IDisposable
             }
             if (pending.TryPeek(out var next))
                 throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
+        }
+        catch
+        {
+            facade._replayLifetime.Cancel();
+            if (facade._fullGameTask is { } running)
+            {
+                try { await running.ConfigureAwait(false); }
+                catch (OperationCanceledException) { }
+            }
+            facade.Dispose();
+            throw;
         }
         finally
         {
@@ -1823,6 +1836,11 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _replayLifetime, null) is { } lifetime)
+        {
+            lifetime.Cancel();
+            lifetime.Dispose();
+        }
         if (_engineRunning) return;
         using var scope = _game.EnterScope();
         foreach (var player in Seats)

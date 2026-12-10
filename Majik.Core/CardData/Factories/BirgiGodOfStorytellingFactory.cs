@@ -130,7 +130,17 @@ public static class BirgiGodOfStorytellingFactory
                 SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()));
         birgi.MdfcState = new MdfcState(FrontName, BackName, backFace);
 
+        if (owner.Game is { } game) BindBack(birgi, owner, game);
         return birgi;
+    }
+
+    private static void BindBack(Permanent permanent, Player owner, Game.Game game)
+    {
+        var row = (game.Services.Cards ?? EmbeddedCardRepository.Shared).GetByName(FrontName)
+            ?? EmbeddedCardRepository.Shared.GetByName(FrontName)!;
+        permanent.PrintedDefinition = row.Print;
+        DefinitionBuild.MaterializeFace(row.Print, row.Print.Faces[1],
+            new FrameBuildContext(permanent, new CardBuildContext(owner, row, game.Services), face: 1), owner, markers: true);
     }
 
     private static void BindFront(Permanent abilitySource, Player owner, TriggerManager? triggers)
@@ -207,12 +217,8 @@ public static class BirgiGodOfStorytellingFactory
 
         if (owner.Game is { } game)
         {
-            var row = (game.Services.Cards ?? EmbeddedCardRepository.Shared).GetByName(FrontName)
-                ?? EmbeddedCardRepository.Shared.GetByName(FrontName)!;
             BindFront(harnfel, owner, game.Services.Triggers);
-            harnfel.PrintedDefinition = row.Print;
-            DefinitionBuild.MaterializeFace(row.Print, row.Print.Faces[1],
-                new FrameBuildContext(harnfel, new CardBuildContext(owner, row, game.Services), face: 1), owner, markers: true);
+            BindBack(harnfel, owner, game);
         }
         else harnfel.AddAbility(BuildExileTopTwoAbility(harnfel, owner, eventBus));
 

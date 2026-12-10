@@ -213,7 +213,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         get
         {
             var current = Copy?.OtherFaceDefinition ?? _def;
-            if (_anchor is null || current.Parts.Count == 0 || current.Parts[0] is not LayerPart.Copy { Spec.Faces.IsRoom: true } part) return current;
+            if (_anchor is null || current.Parts[0] is not LayerPart.Copy { Spec.Faces.IsRoom: true } part) return current;
             var faces = part.Spec.Faces!.ForReceiver(_anchor);
             var spec = part.Spec with { Faces = faces, Values = part.Spec.Values with
             {
