@@ -18,13 +18,15 @@ public static class Benchmark
     /// <summary>Run <paramref name="work"/> once; when benchmarks are on, run
     /// it three times and fail unless the best run is under
     /// <paramref name="limit"/>.</summary>
-    public static void Within(TimeSpan limit, Action work)
+    public static void Within(TimeSpan limit, Action work, Action<TimeSpan>? measured = null)
     {
         var best = TimeSpan.MaxValue;
         for (var run = 0; run < (Enabled ? 3 : 1); run++)
         {
             var watch = Stopwatch.StartNew();
             work();
+            watch.Stop();
+            measured?.Invoke(watch.Elapsed);
             if (watch.Elapsed < best) best = watch.Elapsed;
         }
 

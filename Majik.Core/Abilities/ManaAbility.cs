@@ -334,7 +334,7 @@ public class ManaAbility : IManaAbility
     }
 
     /// <summary>Whether the activation cost includes {T}.</summary>
-    internal bool TapsAsCost => _tapsAsCost;
+    public bool TapsAsCost => _tapsAsCost;
 
     public bool CanActivate()
     {
@@ -365,7 +365,7 @@ public class ManaAbility : IManaAbility
         // that may be spent on this ability (Cavern of Souls' coloured mana,
         // restricted to a creature spell, cannot pay a Signet's {1}).
         if (ExtraCost?.Mana is { IsZero: false } manaCost
-            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost))
+            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost.ForPaymentBy(Controller)))
         {
             return false;
         }
@@ -400,7 +400,11 @@ public class ManaAbility : IManaAbility
         return true;
     }
 
-    public ManaCost Activate()
+    public ManaCost Activate() => ActivateWithPayment(null);
+
+    ManaCost IManaAbility.ActivateWithPayment(IReadOnlyList<Mana.ManaUnit>? units) => ActivateWithPayment(units);
+
+    private ManaCost ActivateWithPayment(IReadOnlyList<Mana.ManaUnit>? units)
     {
         if (!CanActivate())
         {
@@ -413,7 +417,7 @@ public class ManaAbility : IManaAbility
         // #4492 — CR 601.2h, 602.2b, 605.3: the costs that can be refused are
         // paid before anything else happens. A refusal reverses the
         // activation (CR 732.1): nothing tapped, sacrificed or added.
-        PayDeclaredCost();
+        PayDeclaredCost(units);
         ManaGenerated = mana;
         if (OnceEachTurnLine is { } line && Source is Cards.Card card) card.NoteActivatedOnTurn(line, TurnNow);
 
@@ -448,14 +452,14 @@ public class ManaAbility : IManaAbility
     /// or a throw with neither paid. #4094 — CR 106.4, 106.6: only mana that
     /// may be spent on this ability pays, never mana restricted to a
     /// spell.</summary>
-    private void PayDeclaredCost()
+    private void PayDeclaredCost(IReadOnlyList<Mana.ManaUnit>? units)
     {
         if (ExtraCost is not { } cost) return;
         if (cost.Energy > Controller.EnergyCounters
             || (cost.Mana is { IsZero: false } manaCost
                 && !Payment.PayFromPool(
                     TotalCost.OfMana(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)),
-                    PaymentContext.For(Controller)).Paid)
+                    PaymentContext.For(Controller), units).Paid)
             || !Controller.PayEnergy(cost.Energy))
         {
             throw new InvalidOperationException("Cannot pay the mana ability's cost");

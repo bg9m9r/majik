@@ -20,9 +20,11 @@ namespace Majik.Core.Payments;
 /// </summary>
 internal sealed class ProducedMana
 {
+    private sealed record SeatState(Player Player, List<ManaUnit> Pool, Func<Action> FinishDamage);
     private sealed record Activation(
-        IManaAbility Ability, ManaCost Made, IReadOnlyList<ManaUnit> Added, IReadOnlyList<Permanent> Tapped,
-        IReadOnlyList<ITriggeredAbility> Triggered, bool TouchedALibrary);
+        IManaAbility Ability, ManaCost Made, IReadOnlyList<(Player Player, IReadOnlyList<ManaUnit> Units)> Added,
+        IReadOnlyList<Permanent> Tapped, IReadOnlyList<ITriggeredAbility> Triggered, bool TouchedALibrary,
+        IReadOnlyList<Action> UndoDamage, bool RetainRider);
 
     /// <summary>Nothing was produced (the pool already paid, or nothing could).</summary>
     public static ProducedMana None => new(null);
@@ -41,21 +43,39 @@ internal sealed class ProducedMana
 
     /// <summary>Activate <paramref name="ability"/>, noting what it does. False
     /// when it is refused, with nothing done.</summary>
-    internal bool Activate(IManaAbility ability, ManaPaymentResolver search)
+    internal async Task<bool> ActivateAsync(IManaAbility ability, ManaPaymentResolver search,
+        Game.GameContext? view, CancellationToken ct)
     {
         var payer = _payer!;
         var triggers = payer.Game?.Services.Triggers;
         var queued = triggers?.PendingCount ?? 0;
-        var pool = payer.ManaPool.Units.ToList();
-        var untapped = payer.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
+        var seats = payer.Game?.Players ?? [payer];
+        var before = seats.Select(p => new SeatState(p, p.ManaPool.Units.ToList(), p.RecordDamageForReversal())).ToList();
+        var untapped = seats.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Where(p => !p.IsTapped).ToList();
         var libraries = LibrarySizes(payer);
-        if (search.TryProduce(ability, payer) is not { } made) return false;
+        ManaCost? made = null;
+        var retainRider = false;
+        try
+        {
+            made = await search.TryProduceAsync(ability, payer, view, ct, () => retainRider = true).ConfigureAwait(false);
+            return made is not null;
+        }
+        finally
+        {
+            var added = before.Select(seat => (seat.Player, Units: (IReadOnlyList<ManaUnit>)NewUnits(seat))).ToList();
+            var tapped = untapped.Where(p => p.IsTapped).ToList();
+            var triggered = triggers?.QueuedSince(queued) ?? [];
+            if (made is not null || added.Any(a => a.Units.Count > 0) || tapped.Count > 0 || triggered.Count > 0 || retainRider)
+                _activations.Add(new Activation(ability, made ?? ManaCost.Zero, added, tapped, triggered,
+                    !libraries.SequenceEqual(LibrarySizes(payer)), before.Select(p => p.FinishDamage()).ToArray(), retainRider));
+        }
+    }
 
-        var added = payer.ManaPool.Units.Where(u => !pool.Remove(u)).ToList();
-        _activations.Add(new Activation(ability, made, added, untapped.Where(p => p.IsTapped).ToList(),
-            triggers?.QueuedSince(queued) ?? Array.Empty<ITriggeredAbility>(),
-            !libraries.SequenceEqual(LibrarySizes(payer))));
-        return true;
+    private static List<ManaUnit> NewUnits(SeatState seat)
+    {
+        var old = seat.Pool.ToList();
+        return seat.Player.ManaPool.Units.Where(u => !old.Remove(u)).ToList();
     }
 
     private static List<int> LibrarySizes(Player payer) =>
@@ -72,26 +92,29 @@ internal sealed class ProducedMana
             var name = (activation.Ability.Source as ICard)?.Name ?? "A mana ability";
             if (activation.TouchedALibrary)
                 kept.Add($"{name}: it moved cards of a library, which may not be reversed (CR 732.1).");
+            else if (activation.RetainRider)
+                kept.Add($"{name}: a triggered effect stays with its activation (CR 732.1).");
             else if (!activation.Ability.CostOnlyTaps)
                 kept.Add($"{name}: its cost did more than tap, so it stays activated (CR 732.1).");
-            else if (!Holds(activation.Added))
+            else if (!activation.Added.All(a => Holds(a.Player, a.Units)))
                 kept.Add($"{name}: its mana was spent on a mana ability that stays (CR 732.1).");
             else
             {
-                _payer!.TakeBackMana(activation.Added);
+                foreach (var (player, units) in activation.Added) player.TakeBackMana(units);
+                foreach (var undo in activation.UndoDamage) undo();
                 foreach (var permanent in activation.Tapped)
                 {
                     if (permanent.Zone == Zones.ZoneType.Battlefield) permanent.ReverseTap(); // CR 732.1: reversed, not untapped
                 }
-                _payer.Game?.Services.Triggers.Withdraw(activation.Triggered);
+                _payer?.Game?.Services.Triggers.Withdraw(activation.Triggered);
             }
         }
         return _kept = kept;
     }
 
-    private bool Holds(IReadOnlyList<ManaUnit> units)
+    private static bool Holds(Player player, IReadOnlyList<ManaUnit> units)
     {
-        var pool = _payer!.ManaPool.Units.ToList();
+        var pool = player.ManaPool.Units.ToList();
         return units.All(pool.Remove);
     }
 }

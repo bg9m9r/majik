@@ -90,7 +90,7 @@ public static class OvergrowthFactory
     /// Construct a fully-wired Overgrowth. The triggered mana ability is
     /// attached to the card's <see cref="Card.Abilities"/> collection; when
     /// <paramref name="triggers"/> is supplied it is also registered with the
-    /// <see cref="TriggerManager"/> so it surfaces as pending end-to-end.
+    /// <see cref="TriggerManager"/> for immediate resolution.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="triggers">Optional live trigger manager for end-to-end
@@ -102,40 +102,9 @@ public static class OvergrowthFactory
         // Build identity directly (NOT via Create(owner), which now delegates
         // here — that would recurse).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
-        Permanent abilitySource = card;
 
-        // "Whenever enchanted land is tapped for mana, its controller adds an
-        // additional {G}{G}." (CR 605.1b / 603.2.) Closure-captured payload:
-        // the player who tapped the enchanted land (CR 603.7c — bound at
-        // trigger time).
-        Player? pendingController = null;
-
-        var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
-        {
-            // The bonus only fires for THIS Aura's enchanted land. AttachedTo
-            // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = abilitySource.AttachedTo;
-            if (enchanted is null) return false;
-            if (!ReferenceEquals(e.Source, enchanted)) return false;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addManaEffect = Effect.WithContext(
-            "Overgrowth — add {G}{G} to the controller of the enchanted land",
-            rc =>
-            {
-                var controller = pendingController;
-                pendingController = null;
-                controller?.AddManaToPool(BonusMana, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
-            });
-
-        var trigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: condition,
-            effects: new IEffect[] { addManaEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+        var trigger = new TappedForManaAbility(card, owner,
+            TriggeredManaAbility.AttachedLand, static (_, _) => [BonusMana]);
 
         card.AddAbility(trigger);
 

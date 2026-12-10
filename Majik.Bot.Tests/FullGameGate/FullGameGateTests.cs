@@ -92,6 +92,13 @@ public class FullGameGateTests
     private readonly ITestOutputHelper _out;
     public FullGameGateTests(ITestOutputHelper output) => _out = output;
 
+    [Fact]
+    public async Task YawgmothMirrorSpymastersVaultResolvesWithAnEffect()
+    {
+        var result = await PlayAsync(new GateGame("Yawg", "Yawg", 1));
+        result.NoChange.Should().NotContainKey("NoChange|Activation|Spymaster's Vault");
+    }
+
     public static IReadOnlyList<GateGame> AllGames()
     {
         var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();

@@ -37,6 +37,7 @@ namespace Majik.Core.Effects;
 public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
 {
     private readonly ICard _card;
+    internal bool IsFor(ICard card) => ReferenceEquals(card, _card);
     private readonly ColorChoice _choice;
 
     public ChooseColorReplacement(ICard card, ColorChoice choice)

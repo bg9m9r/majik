@@ -64,6 +64,8 @@ public sealed class ReplacementBus
     public IReadOnlyList<IReplacementEffect<TIntent>> Registered<TIntent>() where TIntent : class =>
         _effects.OfType<IReplacementEffect<TIntent>>().ToList();
 
+    internal bool Has<TIntent>() where TIntent : class => _effects.Exists(e => e is IReplacementEffect<TIntent>);
+
     // CR 614.12. The legacy front factory and its binders have finished. Keep the
     // registration order and let the same face wrapper judge every intent type.
     internal void BindToPrintedFace(int start, Cards.Card card, int ordinal)
@@ -390,7 +392,7 @@ public sealed class ReplacementBus
     /// starts: what it does cannot be known before it asks. One that comes to
     /// apply only after others ends that order where it would ask (#4768).
     /// </summary>
-    public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int maxOrders = 120)
+    public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int? maxOrders = 120)
         where TIntent : class
     {
         ArgumentNullException.ThrowIfNull(intent);

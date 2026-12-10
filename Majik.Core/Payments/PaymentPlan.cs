@@ -17,6 +17,16 @@ namespace Majik.Core.Payments;
 /// CR 305.6: a land under Blood Moon has the abilities of its new type).</param>
 public sealed record ManaAbilityUse(ObjectRef Source, int Ability)
 {
+    /// <summary>The chosen triggered-mana output, if the plan names one (CR 605.4a).</summary>
+    public int? Output { get; init; }
+
+    // A planner witness. Earlier recordings and client answers omit it:
+    // their final assignments constrain which inputs may be spent.
+    // The output number identifies this sequence in recorded games and on the wire.
+    internal IReadOnlyList<ManaSelection>? Choices { get; init; }
+
+    internal IReadOnlyList<ManaUnit>? ActivationPayment { get; init; }
+
     /// <summary>The use of mana ability number <paramref name="ability"/> of
     /// <paramref name="source"/>.</summary>
     public static ManaAbilityUse Of(ICard source, int ability) =>

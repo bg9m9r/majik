@@ -187,6 +187,14 @@ public sealed class TurnDriver
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
+        _triggerManager.ChooseManaForSynchronousEffect = firing =>
+        {
+            var player = firing.Chooser;
+            var view = new GameContext(player, _players, _activePlayerForStepEvents ?? player,
+                _currentTurnNumber, _currentPhase, _stack);
+            return WaitFor(ct => Mana.TriggeredMana.ChooseAsync(firing, view, Decisions.AgentDecisions.Of(_agents[player]), ct));
+        };
+
         _eventBus?.Subscribe<CardDrawnEvent>(OnCardDrawn);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(OnSpellCast);
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
@@ -209,10 +217,8 @@ public sealed class TurnDriver
                 ct))[0]
             : 0;
 
-    // The one place the engine's thread waits for a player: a replacement
-    // effect applied by synchronous code (a move, counters, damage) that has a
-    // question the game may not answer itself (CR 616.1, 903.9b). It goes when
-    // those callers are asynchronous.
+    // The bridge for a player choice made by a legacy synchronous effect.
+    // Awaited mana activations and asynchronous effects use the decision channel directly.
     private T WaitFor<T>(Func<CancellationToken, Task<T>> question) =>
         question(_turnCancellation).GetAwaiter().GetResult();
 
@@ -1054,7 +1060,7 @@ public sealed class TurnDriver
                 var paymentContext = PaysFrom(actor);
                 var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
                     total, paymentContext, card, castFlow.PeekNextCastId(card), _agents[actor], ctx, ct: ct);
-                if (!Majik.Core.Payments.Payment.Execute(total, plan, paymentContext).Paid)
+                if (!(await Majik.Core.Payments.Payment.ExecuteAsync(total, plan, paymentContext, ctx, ct).ConfigureAwait(false)).Paid)
                 {
                     _agents[actor].NotifyActionReversed($"{card.Name} was not suspended: its suspend cost {cost} could not be paid.");
                     return false;
@@ -1303,11 +1309,11 @@ public sealed class TurnDriver
             Activate(actor, Activatable.Of(activate.Ability), ctx);
 
         var manaActivator = new Majik.Core.Services.ManaAbilityActivator(_eventBus);
-        void DispatchManaAbility(Player actor, PriorityAction.ActivateManaAbility ma)
+        async Task DispatchManaAbility(Player actor, PriorityAction.ActivateManaAbility ma, GameContext ctx)
         {
             try
             {
-                manaActivator.ActivateManaAbility(ma.Ability, actor);
+                await manaActivator.ActivateManaAbilityAsync(ma.Ability, actor, ctx, ct).ConfigureAwait(false);
             }
             catch (InvalidOperationException)
             {

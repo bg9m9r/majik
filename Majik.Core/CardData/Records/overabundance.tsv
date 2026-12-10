@@ -1,0 +1,4 @@
+card	line	proved by	text
+Overabundance	hash	c4c285029442b580	
+Overabundance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{G} Enchantment
+Overabundance	1	TriggeredManaAbilitiesInAGameTests.ReversingAPaymentTakesBackOverabundancesManaDamageAndTriggers	Whenever a player taps a land for mana, that player adds one mana of any type that land produced, and this enchantment deals 1 damage to the player.

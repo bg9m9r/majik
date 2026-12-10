@@ -23,12 +23,12 @@ public sealed class CastPipelineGuardTests
     [Fact]
     public void NothingButThePaymentStage_PaysACost()
     {
-        var payment = new Regex(@"\b(PayActivated|PayAtCast|PayLife|PayMana|PayComponents|Execute)\(|\.Pay\(");
+        var payment = new Regex(@"\b(PayActivated|PayAtCast|PayLife|PayMana|PayComponents|ExecuteAsync)\(|\.Pay\(");
         var found = ProposalSources()
             .SelectMany(f => Code(f).Where(line => payment.IsMatch(line))
                 .Select(line => $"{Path.GetFileName(f)}: {line.Trim()}"))
             // The companion special action (CR 116.2g) is not a cast.
-            .Where(use => !use.StartsWith("SpellCastFlow.cs: ", StringComparison.Ordinal) || !use.Contains("Execute(tax"))
+            .Where(use => !use.StartsWith("SpellCastFlow.cs: ", StringComparison.Ordinal) || !use.Contains("ExecuteAsync(tax"))
             .ToList();
 
         found.Should().ContainSingle("a cost paid ahead of a step that can be cancelled would stay paid")

@@ -55,11 +55,6 @@ namespace Majik.Core.CardData.Factories;
 /// wiring should use <see cref="Create(Player, TurnState)"/>.
 ///
 /// ### Deferred
-/// - <see cref="ManaPaymentResolver"/> doesn't yet forward an all-players
-///   list to <see cref="EffectiveManaAbilities.For"/>; payment paths in
-///   the real game loop currently bypass the cap. Surfacing the cap into
-///   <see cref="ManaPaymentResolver"/> + <see cref="SpellCastFlow"/> is a
-///   follow-up — the helpers + tests here lock in the semantics.
 /// - <see cref="CostReduction.GetEffectiveCost"/> call sites
 ///   (<see cref="SpellCastFlow"/>, <see cref="Majik.Core.Game.TurnDriver"/>,
 ///   <see cref="Majik.Core.Players.Agents.HeuristicBotAgent"/>) currently

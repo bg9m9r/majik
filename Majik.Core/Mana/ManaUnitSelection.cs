@@ -107,6 +107,38 @@ internal static class ManaUnitSelection
         }
     }
 
+    // Try the usual selection first. For activation costs the choice may
+    // affect a later payment. Enumerate other legal multisets only on demand.
+    internal static IEnumerable<IReadOnlyList<ManaUnit>> Payments(ManaPool pool, ManaCost cost, ManaSpendContext spend)
+    {
+        if (Select(pool, cost, spend) is not { } preferred) yield break;
+        yield return preferred;
+        var units = pool.Units.Where(u => u.CanSpendOn(spend)).ToArray();
+        var picked = new List<ManaUnit>();
+        foreach (var plain in cost.HybridResolutions())
+        foreach (var payment in Pick(plain, 0))
+            yield return payment;
+
+        IEnumerable<IReadOnlyList<ManaUnit>> Pick(ManaCost plain, int start)
+        {
+            int left = plain.TotalValue - picked.Count;
+            if (left == 0)
+            {
+                if (ManaPool.CountOf(picked).CanPay(plain) && !picked.SequenceEqual(preferred))
+                    yield return picked.ToArray();
+                yield break;
+            }
+            var seen = new HashSet<ManaUnit>();
+            for (var i = start; i <= units.Length - left; i++)
+            {
+                if (!seen.Add(units[i])) continue;
+                picked.Add(units[i]);
+                foreach (var found in Pick(plain, i + 1)) yield return found;
+                picked.RemoveAt(picked.Count - 1);
+            }
+        }
+    }
+
     private static Rank RankOf(ManaUnit unit, Cards.ICard? spentOn)
     {
         if (unit.Rider is not null) return unit.RiderAppliesTo(spentOn) ? Rank.Wanted : Rank.Unwanted;

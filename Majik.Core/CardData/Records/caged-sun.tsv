@@ -1,0 +1,6 @@
+card	line	proved by	text
+Caged Sun	hash	c6a0017f30f309a3	
+Caged Sun	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact
+Caged Sun	1	TriggeredManaAbilitiesInAGameTests.CastingCagedSunChoosesAColorAndBoostsCreaturesOfThatColor	As this artifact enters, choose a color.
+Caged Sun	2	TriggeredManaAbilitiesInAGameTests.CastingCagedSunChoosesAColorAndBoostsCreaturesOfThatColor	Creatures you control of the chosen color get +1/+1.
+Caged Sun	3	TriggeredManaAbilitiesInAGameTests.CagedSunAddsOnlyItsChosenColor	Whenever a land's ability causes you to add one or more mana of the chosen color, add an additional one mana of that color.
