@@ -12,6 +12,7 @@ namespace Majik.Bot.Tests.Integration;
 public class BotDecisionBudgetTests
 {
     [Fact]
+    [Trait("Category", "Benchmark")]
     public async Task PriorityDecisions_MeanUnder1500ms()
     {
         var s = new BotTestScenario();

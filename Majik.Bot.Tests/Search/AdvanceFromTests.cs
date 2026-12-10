@@ -466,6 +466,7 @@ public sealed class AdvanceFromTests
     /// runs in Debug); the measured median is written to the test output.
     /// </summary>
     [Fact(Timeout = 120_000)]
+    [Trait("Category", "Benchmark")]
     public async Task SnapshotCapture_CostSanity()
     {
         await Task.Yield();

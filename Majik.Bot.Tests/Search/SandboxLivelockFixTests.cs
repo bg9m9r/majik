@@ -192,13 +192,11 @@ public sealed class SandboxLivelockFixTests
             castDispatcher: failingDispatcher);
 
         await Benchmark.OnceAsync(TimeSpan.FromSeconds(5), () => loop.RunUntilRoundEndsAsync(alice));
+        dispatchCount.Should().Be(1, "a failed cast passes priority at once; without Fix 2 the queued casts are all tried");
 
         // With Fix 2: each failed cast immediately PassPriority()s → round ends fast.
         // Without Fix 2: loop spins to 500 cap (each failed cast is still "applied").
-        // We can't assert dispatchCount == 1 (the scripted agent queued 10 casts,
-        // each get PassPriority'd so priority shifts to Bob, who passes, so after
-        // alice's first failed cast priority passes through all).
-        // Key invariant: loop exits quickly and didn't hit the 500 cap path.
+        // The dispatch count is the deterministic proof; the time limit holds only with MAJIK_BENCHMARKS=1.
     }
 
     // ── End-to-end sandbox timing test ────────────────────────────────────
@@ -210,6 +208,7 @@ public sealed class SandboxLivelockFixTests
     /// should be well under 2 seconds for 4 turns.
     /// </summary>
     [Fact(Timeout = 15_000)]
+    [Trait("Category", "Benchmark")]
     public async Task Sandbox_FromMain_WithUnpayableSpellsInHand_DoesNotSpinToCap()
     {
         // Board matches Spike_SandboxLivelockTests.BuildBoard(spelledHands:true)
