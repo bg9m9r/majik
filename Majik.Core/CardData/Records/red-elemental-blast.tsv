@@ -1,4 +1,4 @@
 card	line	proved by	text
 Red Elemental Blast	hash	02821b3e631953ea	
-Red Elemental Blast	0	-	{R} Instant
+Red Elemental Blast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
 Red Elemental Blast	1	PoolWideningCardsInAGameTests.ABlast_CountersABlueSpell_OrDestroysABluePermanent, PoolWideningCardsInAGameTests.ABlast_LeavesWhatIsNotBlue	Choose one — • Counter target blue spell. • Destroy target blue permanent.

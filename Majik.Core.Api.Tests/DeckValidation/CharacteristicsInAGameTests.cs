@@ -37,7 +37,8 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// </list>
 /// The line-0 claims of the validation tables are generated from the same
 /// card list (<see cref="Claims"/>): a card claims line 0 only when it is in
-/// this proof and not in <see cref="NotYet"/>.
+/// this proof, not in <see cref="NotYet"/>, and structurally proved
+/// (<see cref="PrintedStructure"/>: its built card equals the card data, face by face).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
@@ -51,17 +52,6 @@ public sealed class CharacteristicsInAGameTests
     /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
-        ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
-        ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
-        ["Flare of Duplication"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
-        ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
-        ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Saruman's Trickery"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Tower"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
@@ -75,8 +65,23 @@ public sealed class CharacteristicsInAGameTests
     /// families claim in full (#4888), and the cards the engine
     /// builds with no factory (the basic lands and the vanilla creatures), and
     /// every other pool card that no rule but its record refuses and that has no
-    /// rules text (#5374).</summary>
-    public static IReadOnlyList<string> AllCards() =>
+    /// rules text (#5374), and every reversible printing of one of them (#5378).</summary>
+    public static IReadOnlyList<string> AllCards()
+    {
+        var cards = AllPrintedCards();
+        return cards.Concat(Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+                .Where(r => CardItPrints(r) is { } printed && cards.Contains(printed, StringComparer.Ordinal)).Select(r => r.Name))
+            .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The card a reversible printing prints on both sides (pool row "Mountain // Mountain",
+    /// layout reversible_card): a game builds it as that card, so its record is that card's, and its
+    /// cast-and-pass game is that card's. Null for any other row.</summary>
+    public static string? CardItPrints(CardEntity row) =>
+        row.Layout == "reversible_card" && row.Faces.Count >= 2 && row.Faces.All(f => f.Name == row.Faces[0].Name) && row.Name != row.Faces[0].Name
+            ? row.Faces[0].Name : null;
+
+    private static IReadOnlyList<string> AllPrintedCards() =>
         Majik.Core.Api.Tests.DeckValidation.DeckValidation.Decks
             .SelectMany(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Cards)
             .Concat(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Attributed().Select(a => a.Item1.Card))
@@ -93,8 +98,10 @@ public sealed class CharacteristicsInAGameTests
         "Phyrexian Walker",
     ];
 
-    /// <summary>The line-0 claims this proof makes.</summary>
-    public static IEnumerable<string> Claims() => AllCards().Where(c => !NotYet.ContainsKey(c));
+    /// <summary>The line-0 claims this proof makes.
+    /// A card claims it only when its structure is proved too: every face of the card data is built, and
+    /// equal to it (<see cref="PrintedStructure"/>, #5378).</summary>
+    public static IEnumerable<string> Claims() => AllCards().Where(c => !NotYet.ContainsKey(c) && PrintedStructure.IsProved(c));
 
     public static TheoryData<string> Cards()
     {
@@ -107,7 +114,9 @@ public sealed class CharacteristicsInAGameTests
     [MemberData(nameof(Cards))]
     public async Task EveryCard_HasItsPrintedCharacteristics_AndCost(string name)
     {
-        var printed = Printed.Of(Repo.GetByName(name) ?? throw new InvalidOperationException(name));
+        // A reversible printing is played as the card it prints twice.
+        var row = Repo.GetByName(name) ?? throw new InvalidOperationException(name);
+        var printed = Printed.Of(CardItPrints(row) is { } twice ? Repo.GetByName(twice)! : row);
         if (printed.Faces is { } faces)
         {
             SplitCardInHand(printed);
@@ -130,9 +139,9 @@ public sealed class CharacteristicsInAGameTests
             // A card that costs {0} has no smaller payment: it is cast with no mana at all (#4910).
             if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal) && PayingLands(printed).Count > 0)
             {
-                await NotCastable(printed, OneShort(printed), "one mana short");
+                await NotCastable(printed, WithoutAlternative(printed, OneShort(printed)), "one mana short");
                 if (WrongColour(printed) is { } wrong)
-                    await NotCastable(printed, wrong, "the right amount in the wrong colour");
+                    await NotCastable(printed, WithoutAlternative(printed, wrong), "the right amount in the wrong colour");
             }
         }
         if (printed.Supertypes.Contains("Legendary"))
@@ -173,9 +182,8 @@ public sealed class CharacteristicsInAGameTests
         }
 
         await t.RunAsync(Alice, maxTurns: 1);
-        first.WasAnswered(printed);
-
         t.Problems.Should().BeEmpty($"{printed.Name} is cast for exactly its printed cost");
+        first.WasAnswered(printed);
         offered.Should().BeTrue($"{printed.Name} is offered with lands that make {printed.ManaCost}");
         onStack.Should().NotBeNull($"{printed.Name} was on the stack");
         Matches(onStack!, printed, stackX: x, where: "on the stack");
@@ -401,13 +409,22 @@ public sealed class CharacteristicsInAGameTests
                 ? Enumerable.Repeat("Burning-Tree Emissary", 3) : [];
         // A spell that destroys or exiles "target enchantment" has one to aim at (#5374).
         var enchantment = text.Contains("target enchantment", StringComparison.Ordinal) ? new[] { "Glorious Anthem" } : [];
+        // A spell that destroys "target blue permanent" has one to aim at (#4374).
+        var blue = text.Contains("target blue permanent", StringComparison.Ordinal) ? new[] { "Merfolk Looter" } : [];
+        // A spell that exiles "target card from a graveyard" has one to aim at (#4374).
+        var graveyard = text.Contains("target card from a graveyard", StringComparison.Ordinal) ? new[] { "Memnite" } : [];
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
             new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare, .. SpellItAnswers(text) is { } spell ? new[] { spell } : []],
-                Battlefield: [.. lands, .. fodder, .. devotion]),
-            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(enchantment).Concat(bobAlso).ToArray()));
+                Battlefield: [.. lands, .. fodder, .. devotion, .. AnsweredSpellLand(text)]),
+            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(enchantment).Concat(blue).Concat(bobAlso).ToArray(), Graveyard: graveyard));
         t.PreferTargets.Add(t.Bob.Id);
+        // An enters ability that divides damage among creatures has a creature of the opponent's to aim at,
+        // not the card itself (#4910, Fury).
+        if (text.Contains("among any number of target creatures", StringComparison.Ordinal))
+            t.PreferTargets.Add(t.Bob.Zones.Battlefield.GetCards().First(c => c.Name == "Hill Giant").InstanceId);
+        if (graveyard.Length > 0) t.PreferTargets.Add(t.Bob.Zones.Graveyard.GetCards().First().InstanceId);
         // A Leyline is declined before the game (CR 103.6), to be cast from hand.
         if (text.Contains("in your opening hand, you may begin the game with", StringComparison.Ordinal))
             t.YesNoAnswer = false;
@@ -421,11 +438,19 @@ public sealed class CharacteristicsInAGameTests
     /// every other card.</summary>
     private static string? SpellItAnswers(string text)
     {
+        // A spell that answers only instants or instants and sorceries (Dispel, Flare of Duplication) is
+        // given an instant of another colour than its own, paid with a land of its own (#4374).
+        if (System.Text.RegularExpressions.Regex.IsMatch(text, @"(Counter|Copy) target instant( or sorcery)? spell")) return "Giant Growth";
         var m = System.Text.RegularExpressions.Regex.Match(text, @"Counter target (?<kind>noncreature |colorless |creature |artifact |artifact or enchantment )?spell");
         // A modal spell with a mode that needs no spell is cast with that mode (Pyroblast).
         if (!m.Success || text.StartsWith("Choose one", StringComparison.Ordinal)) return null;
         return m.Groups["kind"].Value == "creature " ? "Memnite" : "Lotus Petal";
     }
+
+    /// <summary>The land that pays for the spell the card answers, when that spell has a cost of its own:
+    /// of its colour, which the card's own lands never are (Giant Growth, {G}).</summary>
+    private static string[] AnsweredSpellLand(string text) =>
+        SpellItAnswers(text) == "Giant Growth" ? ["Forest"] : [];
 
     /// <summary>The spell cast before the card of the proof, if it needs one.</summary>
     private sealed class Answered(ICard? spell)
@@ -447,7 +472,7 @@ public sealed class CharacteristicsInAGameTests
         public void WasAnswered(Printed printed)
         {
             if (spell is null) return;
-            spell.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} countered {spell.Name}: it is put into its owner's graveyard (CR 701.6a)");
+            spell.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} answered {spell.Name}, which ends in its owner's graveyard (CR 701.6a, 608.2n)");
         }
     }
 
@@ -482,6 +507,21 @@ public sealed class CharacteristicsInAGameTests
         }
         return lands;
     }
+
+    /// <summary>The basic lands that stand for a printed alternative cost ("sacrifice two Mountains",
+    /// "return an Island", "if you control a Swamp"), as lands of the same colour that are no basic
+    /// type. A card with such an alternative cost is refused one mana short only when its lands cannot
+    /// pay it either (#4910, CR 118.9, 601.2f).</summary>
+    private static readonly Dictionary<string, string> NotTheBasic = new()
+    {
+        ["Plains"] = "Adarkar Wastes", ["Island"] = "Adarkar Wastes", ["Swamp"] = "Underground River",
+        ["Mountain"] = "Sulfurous Springs", ["Forest"] = "Brushland",
+    };
+
+    private static List<string> WithoutAlternative(Printed printed, List<string> lands) =>
+        (Repo.GetByName(printed.Name)?.OracleText ?? "").Contains("rather than pay this spell's mana cost", StringComparison.Ordinal)
+            ? lands.Select(l => NotTheBasic.GetValueOrDefault(l, l)).ToList()
+            : lands;
 
     private static List<string> OneShort(Printed printed)
     {

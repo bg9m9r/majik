@@ -1,5 +1,5 @@
 card	line	proved by	text
 Cling to Dust	hash	55ed9e454c8aaf29	
-Cling to Dust	0	-	{B} Instant
+Cling to Dust	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
 Cling to Dust	1	CostsPaidWithCardsInAGameTests.ClingToDust_FromHand_GainsLifeForACreatureCardElseDraws	Exile target card from a graveyard. If it was a creature card, you gain 3 life. Otherwise, you draw a card.
 Cling to Dust	2	CostsPaidWithCardsInAGameTests.ClingToDust_Escape_IsCastFromTheGraveyardExilingTheFiveCardsChosen	Escape—{3}{B}, Exile five other cards from your graveyard.
