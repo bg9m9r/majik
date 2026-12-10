@@ -122,7 +122,7 @@ public static class SpellskiteFactory
     /// chosen target shape) resolve as a no-op (CR 608.2b).
     /// </summary>
     private static ActivatedAbility BuildRedirectAbility(
-        Creature spellskite,
+        Permanent spellskite,
         Player controller,
         ICost[] costs)
     {

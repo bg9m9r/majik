@@ -139,7 +139,7 @@ public static class TeferiHeroOfDominariaFactory
     // wired by TurnDriver via PriorityLoop.asyncTriggerDrain) prompts the agent
     // for the delayed trigger's TargetRequest before it goes on the stack, then
     // the untap effect reads the CHOSEN lands off the live ResolutionContext.
-    private static void AddPlus1(Planeswalker teferi, Player owner, TriggerManager? triggers)
+    private static void AddPlus1(Permanent teferi, Player owner, TriggerManager? triggers)
     {
         teferi.AddAbility(new LoyaltyAbility(
             teferi,
@@ -269,7 +269,7 @@ public static class TeferiHeroOfDominariaFactory
     // CR 701.13 (exile). The target is chosen as the trigger is put on the
     // stack, from every opponent's permanents (CR 603.3d). Structural-only on
     // the no-triggers path (matches Liliana −7).
-    private static void AddUltimate(Planeswalker teferi, Player owner, TriggerManager? triggers)
+    private static void AddUltimate(Permanent teferi, Player owner, TriggerManager? triggers)
     {
         teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, ctx =>
         {

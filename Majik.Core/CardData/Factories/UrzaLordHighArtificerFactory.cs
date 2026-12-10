@@ -130,6 +130,7 @@ public static class UrzaLordHighArtificerFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -145,7 +146,7 @@ public static class UrzaLordHighArtificerFactory
             rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
@@ -171,7 +172,7 @@ public static class UrzaLordHighArtificerFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
-            canActivateCheck: () => tapArtifact.CanPay(card.Controller ?? owner),
+            canActivateCheck: () => tapArtifact.CanPay(abilitySource.Controller ?? owner),
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped artifact you control"), ManaAbilityCosts.Pays(tapArtifact)),
             tapsAsCost: false);
         card.AddAbility(manaAbility);
@@ -183,7 +184,7 @@ public static class UrzaLordHighArtificerFactory
         // ----------------------------------------------------------------
         var impulseEffect = Effect.WithContext(
             $"{CardName}: shuffle library, exile top, may play it (free) until EOT",
-            ctx => ResolveImpulse(card, owner, ResolvingGame.EventBus(ctx, eventBus)));
+            ctx => ResolveImpulse(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus)));
 
         var impulseAbility = new ActivatedAbility(
             source: card,
@@ -197,7 +198,7 @@ public static class UrzaLordHighArtificerFactory
 
     // --- Impulse resolution (CR 701.20a shuffle + CR 118.9 free-play grant) ---
 
-    private static void ResolveImpulse(Creature card, Player owner, IEventBus? eventBus)
+    private static void ResolveImpulse(Permanent card, Player owner, IEventBus? eventBus)
     {
         var controller = card.Controller ?? owner;
 

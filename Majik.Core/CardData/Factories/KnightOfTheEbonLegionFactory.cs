@@ -155,6 +155,7 @@ public static class KnightOfTheEbonLegionFactory
         // both printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Bind the effects service so live P/T + keyword reads flow through the
         // layers compute (CR 613). Mirrors Resplendent Angel.
@@ -175,10 +176,10 @@ public static class KnightOfTheEbonLegionFactory
             $"{CardName}: +{PumpPower}/+{PumpToughness} and gains deathtouch until end of turn",
             () =>
             {
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
-                card.ActiveEffects?.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, "Deathtouch"));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects?.Register(
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, "Deathtouch"));
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -203,12 +204,12 @@ public static class KnightOfTheEbonLegionFactory
             "if a player lost 4 or more life this turn",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (abilitySource.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 if (!AnyPlayerLostFourOrMoreLifeThisTurn(ctx.Game?.AllPlayers))
                     return ValueTask.CompletedTask;
 
                 CountersService.Add(
-                    card,
+                    abilitySource,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
                     ResolvingGame.Replacements(ctx, replacements),

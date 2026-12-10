@@ -120,6 +120,7 @@ public static class LordSkitterSewerKingFactory
         // abilities — both triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Trigger 1 — another Rat you control enters (CR 603.6a / CR 603.6e).
@@ -134,8 +135,8 @@ public static class LordSkitterSewerKingFactory
         var ratEntersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
-            && !ReferenceEquals(e.Card, card)
-            && ReferenceEquals(e.Card.Controller, card.Controller ?? owner)
+            && !ReferenceEquals(e.Card, abilitySource)
+            && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)
             && e.Card.HasSubtype(CardSubtype.Rat));
 
         TriggeredAbility? ratEntersTrigger = null;
@@ -169,7 +170,7 @@ public static class LordSkitterSewerKingFactory
         var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 black Rat token that can't block",
             // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-            rc => CreateRatToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateRatToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,

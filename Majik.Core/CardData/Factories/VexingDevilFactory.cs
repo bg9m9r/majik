@@ -147,6 +147,7 @@ public static class VexingDevilFactory
         // trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB trigger — CR 603.6a.
@@ -163,7 +164,7 @@ public static class VexingDevilFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the ETB body INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // "any opponent may have it deal 4 damage to them" — each
                 // opponent says in APNAP order (CR 101.4), knowing what the
                 // opponents before said; once one does, the others have
@@ -203,20 +204,20 @@ public static class VexingDevilFactory
                     // (CR 701.16a) crediting the controller as the sacrificing
                     // player.
                     // CR 400.7 — a Devil that has left is not sacrificed, also if it is back.
-                    if (!ctx.SourceIsStillThatPermanent(card)) return;
+                    if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else if (zoneServiceInPlay != null)
                     {
                         zoneServiceInPlay.MoveCard(
-                            card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                            abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                     }
                     else
                     {
-                        Fx.Sacrifice(card);
+                        Fx.Sacrifice(abilitySource);
                     }
                     return;
                 }

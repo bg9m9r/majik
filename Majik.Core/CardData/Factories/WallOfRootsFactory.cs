@@ -75,6 +75,7 @@ public static class WallOfRootsFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Plant, CardSubtype.Wall });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,7 +102,7 @@ public static class WallOfRootsFactory
             manaGenerated: ManaCost.Parse("{G}"),
             canActivateCheck: static () => true,
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a -0/-1 counter on it"), _ =>
-                CountersService.Add(card, CounterType.MinusZeroMinusOne, 1, byEffect: false)), // a cost (CR 614.16)
+                CountersService.Add(abilitySource, CounterType.MinusZeroMinusOne, 1, byEffect: false)), // a cost (CR 614.16)
             tapsAsCost: false)
         {
             OnceEachTurnLine = "Put a -0/-1 counter on this creature: Add {G}.",

@@ -227,7 +227,7 @@ public static class GoryosVengeanceFactory
 
     private static void ReturnWithHaste(
         Player caster,
-        Creature pick,
+        Permanent pick,
         ZoneService? zoneService,
         TriggerManager? triggers)
     {

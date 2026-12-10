@@ -101,6 +101,7 @@ public static class SealOfFireFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Sacrifice this enchantment: It deals 2 damage to any target.
@@ -124,7 +125,7 @@ public static class SealOfFireFactory
                     Fx.DealDamageAny(target, PingDamage);
                 }
 
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         pingAbility = new ActivatedAbility(
@@ -159,7 +160,7 @@ public static class SealOfFireFactory
     /// way). Mirrors <see cref="SealOfCleansingFactory"/>'s bus-aware
     /// self-sac fallback.</para>
     /// </summary>
-    private static void SacrificeSelf(Enchantment seal, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent seal, Player owner, IEventBus? eventBus)
     {
         if (seal.Zone != ZoneType.Battlefield) return;
 

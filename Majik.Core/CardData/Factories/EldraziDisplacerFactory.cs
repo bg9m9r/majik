@@ -114,6 +114,7 @@ public static class EldraziDisplacerFactory
         // Devoid + the activated ability are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.114 — Devoid. Stamp IsDevoid so CardColors.GetColors
         // returns the empty set regardless of the {C} pip, plus a keyword
@@ -138,7 +139,7 @@ public static class EldraziDisplacerFactory
 
                 // "another" — cannot target Eldrazi Displacer itself
                 // (CR 115.5b).
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
 

@@ -122,6 +122,7 @@ public static class PashalikMonsFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -142,7 +143,7 @@ public static class PashalikMonsFactory
             if (!e.LkiHasSubtype(CardSubtype.Goblin)) return false;
             // CR 109.5 — "you control": only Goblins the controller controls.
             // LKI controller is read off the moved card (v1 — see gap note).
-            return ReferenceEquals(e.DepartedCard.Controller, card.Controller ?? owner);
+            return ReferenceEquals(e.DepartedCard.Controller, abilitySource.Controller ?? owner);
         });
 
         var pingEffect = new Effect(
@@ -199,8 +200,8 @@ public static class PashalikMonsFactory
             $"{CardName}: create two 1/1 red Goblin creature tokens",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
-                var controller = subject.Controller ?? card.Controller ?? owner;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
+                var controller = subject.Controller ?? abilitySource.Controller ?? owner;
                 CreateGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 CreateGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;

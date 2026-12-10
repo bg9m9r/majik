@@ -132,6 +132,7 @@ public static class GildedGooseFactory
         // ETB trigger + the activated/mana abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. KeywordAbility marker only; consumed by
         // CombatAbilities.HasFlying so block-legality observes it. Same
@@ -144,13 +145,13 @@ public static class GildedGooseFactory
         // No targets — pure token-creation. Same wiring as Twin-Silk Spider.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -172,7 +173,7 @@ public static class GildedGooseFactory
             $"{CardName}: create a Food token",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(ctx, zones));
             });
 
@@ -292,7 +293,7 @@ public sealed class GildedGooseManaAbility : ManaAbility
     public GildedGooseFactory.SacrificeAFoodCost SacrificeChoice { get; }
 
     internal GildedGooseManaAbility(
-        Creature source,
+        Permanent source,
         Player controller,
         string color,
         GildedGooseFactory.SacrificeAFoodCost sacrificeCost)

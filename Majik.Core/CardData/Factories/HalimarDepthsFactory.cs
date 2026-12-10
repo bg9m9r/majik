@@ -92,6 +92,7 @@ public static class HalimarDepthsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." — CR 614.1c. Unconditional. Shape-only
@@ -113,7 +114,7 @@ public static class HalimarDepthsFactory
         // ----------------------------------------------------------------
         var etbLookEffect = new Effect(
             $"{land.Name}: when this enters, look at top 3 of your library, reorder",
-            ctx => LookAtTopThreeAndReorderAsync(land, owner, ctx));
+            ctx => LookAtTopThreeAndReorderAsync(abilitySource, owner, ctx));
 
         var etbTrigger = new TriggeredAbility(
             source: land,
@@ -134,7 +135,7 @@ public static class HalimarDepthsFactory
     /// a scry: nothing goes to the bottom.
     /// </summary>
     private static async ValueTask LookAtTopThreeAndReorderAsync(
-        Land land, Player owner, ResolutionContext ctx)
+        Permanent land, Player owner, ResolutionContext ctx)
     {
         var controller = ctx.You(land);
 

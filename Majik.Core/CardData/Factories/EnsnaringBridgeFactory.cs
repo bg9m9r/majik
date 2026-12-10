@@ -92,6 +92,7 @@ public static class EnsnaringBridgeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -105,7 +106,7 @@ public static class EnsnaringBridgeFactory
             source: card,
             controller: owner,
             description: StaticDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // ----------------------------------------------------------------
         // Working restriction. CR 508.1c. Predicate evaluated against the
@@ -130,7 +131,7 @@ public static class EnsnaringBridgeFactory
                 CombatRestriction.CannotAttack,
                 c =>
                 {
-                    var ctrl = card.Controller;
+                    var ctrl = abilitySource.Controller;
                     if (ctrl == null) return false;
                     return c.GetEffectivePower() > ctrl.Zones.Hand.Count; // #4352: an animated land too
                 }));

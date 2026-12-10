@@ -154,6 +154,7 @@ public static class GristFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var grist = (Planeswalker)CardDefRuntime.Build(Define(), owner);
+        Permanent source = grist;
 
         // CR 604.3 — "As long as Grist isn't on the battlefield, it's a 1/1
         // Insect creature in addition to its other types." A zone-conditional
@@ -175,7 +176,7 @@ public static class GristFactory
         // milled or the library is empty (the mill returns nothing).
         grist.AddAbility(new LoyaltyAbility(grist, Plus1Loyalty, ctx =>
         {
-            var controller = grist.Controller ?? owner;
+            var controller = source.Controller ?? owner;
 
             while (true)
             {
@@ -201,7 +202,7 @@ public static class GristFactory
 
                 // Put a loyalty counter on Grist, then repeat (CR 122 / CR 606).
                 Majik.Core.Services.CountersService.Add(
-                    grist, Majik.Core.Counters.CounterType.Loyalty, 1, replacements: null);
+                    source, Majik.Core.Counters.CounterType.Loyalty, 1, replacements: null);
             }
         }));
 
@@ -222,7 +223,7 @@ public static class GristFactory
             {
                 Fx.Inline("You may sacrifice a creature. When you do, destroy target creature or planeswalker.", async rc =>
                 {
-                    var controller = grist.Controller ?? owner;
+                    var controller = source.Controller ?? owner;
                     if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
                     await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
                         question: "Sacrifice a creature? When you do, destroy target creature or planeswalker (Grist, the Hunger Tide)",
@@ -240,7 +241,7 @@ public static class GristFactory
                             Fx.Sacrifice(toSacrifice); // CR 701.21
                             return true;
                         },
-                        trigger: () => ReflexiveTrigger.Create(grist, controller,
+                        trigger: () => ReflexiveTrigger.Create(source, controller,
                             "Destroy target creature or planeswalker",
                             new[]
                             {
@@ -264,8 +265,8 @@ public static class GristFactory
             // #3898 — declining the sacrifice leaves only the -2 cost, so the
             // bot activates this only when it would take the trade.
             OptionalTrade = _ => new ReflexiveTrade(
-                grist.Controller ?? owner,
-                SacrificeChoice.Eligible(grist.Controller ?? owner, SacrificeChoice.IsCreature),
+                source.Controller ?? owner,
+                SacrificeChoice.Eligible(source.Controller ?? owner, SacrificeChoice.IsCreature),
                 new[] { DestroyRequest() }),
         });
         // -- −5: Each opponent loses life equal to the number of creature cards
@@ -291,7 +292,7 @@ public static class GristFactory
         {
             Fx.Inline("Grist: each opponent loses life equal to the creature cards in your graveyard", rc =>
             {
-                var controller = grist.Controller ?? owner;
+                var controller = source.Controller ?? owner;
                 var creatureCards = controller.Zones.Graveyard.GetCards()
                     .Count(c => c.HasType(CardType.Creature));
                 if (creatureCards <= 0) return default; // CR 119.3 — losing 0 life is a no-op.

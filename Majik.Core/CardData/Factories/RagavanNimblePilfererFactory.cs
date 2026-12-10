@@ -101,6 +101,7 @@ public static class RagavanNimblePilfererFactory
             toughness: 1,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Monkey, CardSubtype.Pirate });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -170,7 +171,7 @@ public static class RagavanNimblePilfererFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false;
                 capturedDamaged = e.TargetPlayer;
                 return true;

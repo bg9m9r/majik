@@ -85,6 +85,7 @@ public static class KaldraCompleatFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class KaldraCompleatFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Germ",
@@ -111,7 +112,7 @@ public static class KaldraCompleatFactory
                 var germ = TokenFactory.CreateOnBattlefield(spec, you, ResolvingGame.Zones(rc, null));
                 // CR 702.92a — the Germ is created even if the Equipment has left; it
                 // is attached only if the Equipment is still on the battlefield.
-                if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
+                if (abilitySource.Zone == ZoneType.Battlefield) abilitySource.AttachTo(germ);
             });
 
         card.AddAbility(new TriggeredAbility(

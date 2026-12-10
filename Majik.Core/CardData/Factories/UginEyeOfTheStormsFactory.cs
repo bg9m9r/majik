@@ -148,6 +148,7 @@ public static class UginEyeOfTheStormsFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var ugin = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = ugin;
 
         // -- When you cast this spell, exile up to one target permanent
         //    that's one or more colors. -----------------------------------
@@ -157,7 +158,7 @@ public static class UginEyeOfTheStormsFactory
             source: ugin,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>((e, _) =>
-                ReferenceEquals(e.Spell.Card, ugin)),
+                ReferenceEquals(e.Spell.Card, abilitySource)),
             effects: new[] { BuildExileColouredPermanentEffect(ugin, colouredPermanentResolver) },
             activeZones: new[] { ZoneType.Stack }));
 
@@ -175,7 +176,7 @@ public static class UginEyeOfTheStormsFactory
                 // "you cast" — the controller of Ugin at the time the
                 // trigger fires. Capture against the source's current
                 // controller (CR 603.3a).
-                var uginController = ugin.Controller ?? owner;
+                var uginController = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(e.Spell.Controller, uginController)) return false;
                 // The cast-this-spell trigger above already covers Ugin's
                 // own cast (Ugin is itself colorless), so exclude it here to
@@ -183,7 +184,7 @@ public static class UginEyeOfTheStormsFactory
                 // the two clauses are distinct triggers; Ugin isn't on the
                 // battlefield when it's being cast, so activeZones already
                 // separates them, but the guard makes the intent explicit).
-                if (ReferenceEquals(e.Spell.Card, ugin)) return false;
+                if (ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 // "a colorless spell" — CR 105.2c.
                 return CardColors.GetColors(e.Spell.Card).Count == 0;
             }),
@@ -195,7 +196,7 @@ public static class UginEyeOfTheStormsFactory
         // (CR 608.2c).
         ugin.AddAbility(new LoyaltyAbility(ugin, +2, () =>
         {
-            var controller = ugin.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             Fx.GainLife(controller, Plus2LifeGain);
             Fx.DrawCards(controller, Plus2DrawCount);
         }));
@@ -205,10 +206,10 @@ public static class UginEyeOfTheStormsFactory
         // colourless mana to the controller's pool.
         ugin.AddAbility(new LoyaltyAbility(ugin, 0, () =>
         {
-            var controller = ugin.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             for (var i = 0; i < ZeroColorlessManaProduced; i++)
             {
-                controller.AddManaToPool(ManaCost.Parse("{C}"), ugin.Ref, Majik.Core.Mana.ManaDuration.Step);
+                controller.AddManaToPool(ManaCost.Parse("{C}"), abilitySource.Ref, Majik.Core.Mana.ManaDuration.Step);
             }
         }));
 
@@ -219,7 +220,7 @@ public static class UginEyeOfTheStormsFactory
         // ("without paying its mana cost" = a {0} alternative cost).
         ugin.AddAbility(new LoyaltyAbility(ugin, UltimateLoyaltyCost, rc =>
         {
-            var controller = ugin.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // "any number of colorless nonland cards" — v1 takes ALL of
             // them (maximal choice; the opt-down awaits agent prompts).
@@ -278,7 +279,7 @@ public static class UginEyeOfTheStormsFactory
     /// Dragon's −X.
     /// </summary>
     private static IEffect BuildExileColouredPermanentEffect(
-        Planeswalker ugin, Func<IReadOnlyList<Card>>? resolver)
+        Permanent ugin, Func<IReadOnlyList<Card>>? resolver)
     {
         return Fx.Inline(
             $"{CardName}: exile up to one target coloured permanent (CR 701.21)",

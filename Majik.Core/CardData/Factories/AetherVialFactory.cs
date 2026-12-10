@@ -77,6 +77,7 @@ public static class AetherVialFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact("Aether Vial", "{1}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -92,8 +93,8 @@ public static class AetherVialFactory
             "Aether Vial: add a charge counter",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.Charge);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge);
             });
 
         var upkeepTrigger = new TriggeredAbility(
@@ -121,7 +122,7 @@ public static class AetherVialFactory
         var tapEffect = Effect.WithContext(
             "Aether Vial: put creature with mv = charge counters from hand to battlefield",
             rc => PutCreatureFromHand(
-                rc.SourceView(card).Status.Counters.Count(CounterType.Charge), owner, ResolvingGame.Zones(rc, zoneService)));
+                rc.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge), owner, ResolvingGame.Zones(rc, zoneService)));
 
         var tapAbility = new ActivatedAbility(
             source: card,

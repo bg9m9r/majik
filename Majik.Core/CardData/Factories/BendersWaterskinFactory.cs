@@ -47,13 +47,14 @@ public static class BendersWaterskinFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         var eventBus = ctx.Services.EventBus;
 
         // "Untap this artifact during each other player's untap step."
         // CR 502.3, 611.3a.
         ctx.WhileOnBattlefield(card, () =>
         {
-            var rider = new UntapsDuringOtherUntapStepsStaticEffect(card, eventBus);
+            var rider = new UntapsDuringOtherUntapStepsStaticEffect(source, eventBus);
             rider.Attach();
             return rider.Detach;
         });

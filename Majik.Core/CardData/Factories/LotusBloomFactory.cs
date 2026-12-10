@@ -96,6 +96,7 @@ public static class LotusBloomFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = bloom;
         bloom.SetOwner(owner);
         bloom.SetController(owner);
 
@@ -122,9 +123,9 @@ public static class LotusBloomFactory
                 source: bloom,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(triple),
-                canActivateCheck: () => !bloom.IsTapped
-                                        && bloom.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeBloom(bloom)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield,
+                additionalCostPayer: _ => SacrificeBloom(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return bloom;
@@ -142,7 +143,7 @@ public static class LotusBloomFactory
     /// canActivateCheck gate) we no-op. Mirrors
     /// <see cref="LotusPetalFactory"/>'s SacrificePetal closure.
     /// </summary>
-    private static void SacrificeBloom(Artifact bloom)
+    private static void SacrificeBloom(Permanent bloom)
     {
         if (bloom.Zone != ZoneType.Battlefield) return;
 

@@ -94,6 +94,7 @@ public static class MassacreWurmFactory
         // two triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB sweep — CR 603.6a.
@@ -109,7 +110,7 @@ public static class MassacreWurmFactory
             "Massacre Wurm — creatures your opponents control get -2/-2 until end of turn",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var players = rc.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask; // shape path — no opponents
 

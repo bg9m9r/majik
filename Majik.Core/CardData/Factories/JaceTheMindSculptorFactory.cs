@@ -130,6 +130,7 @@ public static class JaceTheMindSculptorFactory
             startingLoyalty: StartingLoyalty,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Jace });
+        Permanent source = jace;
 
         jace.SetOwner(owner);
         jace.SetController(owner);
@@ -170,7 +171,7 @@ public static class JaceTheMindSculptorFactory
                     // bottom hop through the registered ZoneService so a
                     // CardMovedEvent publishes (the movement-provenance fix);
                     // raw-zone fallback when no service is registered.
-                    LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, null), jace.Controller ?? owner, target, "Jace, the Mind Sculptor");
+                    LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, null), source.Controller ?? owner, target, "Jace, the Mind Sculptor");
                     BottomHop(target, top);
                     return default;
                 }),
@@ -185,7 +186,7 @@ public static class JaceTheMindSculptorFactory
         // return.
         jace.AddAbility(new LoyaltyAbility(jace, 0, () =>
         {
-            var controller = jace.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             // 1. Draw three (CR 121). DrawCards is idempotent on empty
             //    library (stamps the loss condition, halts the loop).
             Fx.DrawCards(controller, ZeroDrawCount);

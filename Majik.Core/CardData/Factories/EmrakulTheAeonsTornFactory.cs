@@ -114,6 +114,7 @@ public static class EmrakulTheAeonsTornFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -160,7 +161,7 @@ public static class EmrakulTheAeonsTornFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) =>
             {
-                if (!ReferenceEquals(e.Spell.Card, card)) return false;
+                if (!ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 capturedController = e.Spell.Controller;
                 return true;
             });
@@ -169,7 +170,7 @@ public static class EmrakulTheAeonsTornFactory
             $"{CardName}: take an extra turn after this one (cast trigger)",
             () =>
             {
-                var controller = capturedController ?? card.Controller;
+                var controller = capturedController ?? abilitySource.Controller;
                 if (controller == null) return;
                 turns?.AddExtraTurn(controller);
             });

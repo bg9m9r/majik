@@ -164,6 +164,7 @@ public partial class FactorySpellsInAGameTests
         // basic land finds it, as Settle the Wreckage's does.
         static ICard Wastes() => new Land("Wastes", supertypes: new[] { CardSupertype.Basic });
         var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
+        Majik.TestSupport.ModalProofReplay.Observe(facade.Game);
         void Place(Player p, Seat s)
         {
             ICard Take(string name)

@@ -120,6 +120,7 @@ public static class GarruksUprisingFactory
 
         // Base shape (name, Enchantment, {2}{G}, green) from the embedded JSON.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -149,7 +150,7 @@ public static class GarruksUprisingFactory
         // ----------------------------------------------------------------
         bool ControlsPower4Creature()
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             return controller.Zones.Battlefield.GetCards()
                 .OfType<Creature>()
                 .Any(c => c.Power >= PowerThreshold);
@@ -164,7 +165,7 @@ public static class GarruksUprisingFactory
             $"{CardName}: draw a card (ETB, if you control a creature with power {PowerThreshold}+)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 
@@ -193,7 +194,7 @@ public static class GarruksUprisingFactory
             if (e.Card is not Creature entering) return false;
             // CR 109.5 — "you control": match the entering creature's
             // controller to Garruk's Uprising's controller.
-            if (!ReferenceEquals(entering.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(entering.Controller, abilitySource.Controller ?? owner)) return false;
             // CR 208.3 — power is the left value of the P/T box; read live.
             return entering.Power >= PowerThreshold;
         });
@@ -202,7 +203,7 @@ public static class GarruksUprisingFactory
             $"{CardName}: draw a card (a creature you control with power {PowerThreshold}+ entered)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

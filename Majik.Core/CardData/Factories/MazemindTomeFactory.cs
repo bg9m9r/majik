@@ -97,6 +97,7 @@ public static class MazemindTomeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var tome = new Artifact(name: CardName, manaCost: PrintedManaCost);
+        Permanent abilitySource = tome;
         tome.SetOwner(owner);
         tome.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         var scryEffect = new Effect(
             "Mazemind Tome: put a page counter (Scry 1)",
-            () => CountersService.Add(tome, CounterType.Page, byEffect: false)); // printed as a cost (CR 614.16)
+            () => CountersService.Add(abilitySource, CounterType.Page, byEffect: false)); // printed as a cost (CR 614.16)
 
         var scryAbility = new ActivatedAbility(
             source: tome,
@@ -124,9 +125,9 @@ public static class MazemindTomeFactory
             "Mazemind Tome: put a page counter, draw a card",
             async rc =>
             {
-                CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
+                CountersService.Add(abilitySource, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
-                var controller = rc.You(tome);
+                var controller = rc.You(abilitySource);
                 await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
             });
 
@@ -154,18 +155,18 @@ public static class MazemindTomeFactory
             ctx =>
             {
                 // CR 400.7 — "exile it": the Tome that triggered, no later object.
-                if (!ctx.SourceIsStillThatPermanent(tome)) return;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
-                var controller = ctx.You(tome);
+                var controller = ctx.You(abilitySource);
 
                 // CR 603.8 "exile it". Move battlefield → exile directly
                 // (same direct-zone posture as Nihil Spellbomb's exile).
                 var exiled = false;
-                if (tome.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    controller.Zones.Battlefield.RemoveCard(tome);
-                    tome.Owner!.Zones.Exile.AddCard(tome);
-                    tome.SetZone(ZoneType.Exile);
+                    controller.Zones.Battlefield.RemoveCard(abilitySource);
+                    abilitySource.Owner!.Zones.Exile.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Exile);
                     exiled = true;
                 }
 

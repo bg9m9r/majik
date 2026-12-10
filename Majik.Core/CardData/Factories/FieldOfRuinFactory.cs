@@ -93,6 +93,7 @@ public static class FieldOfRuinFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -130,7 +131,7 @@ public static class FieldOfRuinFactory
                     && !target.HasSupertype(CardSupertype.Basic)
                     && target.Zone == ZoneType.Battlefield
                     && target.Controller != null
-                    && !ReferenceEquals(target.Controller, land.Controller ?? owner))
+                    && !ReferenceEquals(target.Controller, abilitySource.Controller ?? owner))
                 {
                     DestroyToOwnersGraveyard(target);
                 }

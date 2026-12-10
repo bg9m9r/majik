@@ -81,6 +81,7 @@ public static class FabledPassageFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         ActivatedAbility? fetchAbility = null;
         var fetchEffect = new Effect(
@@ -89,14 +90,14 @@ public static class FabledPassageFactory
             {
                 if (fetchAbility == null) return;
 
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 // Self-sacrifice — move this land from battlefield to its
                 // owner's graveyard (CR 701.16). Must happen before the
                 // library search so the land is no longer in the library and
                 // so it does not count toward the four-or-more-lands rider.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicLandThenMaybeUntapAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -112,7 +113,7 @@ public static class FabledPassageFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

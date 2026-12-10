@@ -81,6 +81,7 @@ public static class MikokoroCenterOfTheSeaFactory
 
         // Base shape (name, Legendary Land, {T}: Add {C}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -100,7 +101,7 @@ public static class MikokoroCenterOfTheSeaFactory
                 // player affected. Drawn in APNAP order
                 // (CR 101.4, 121.2c).
                 var players = ctx.Game?.AllPlayers
-                    ?? (IReadOnlyList<Player>)new[] { land.Controller ?? owner };
+                    ?? (IReadOnlyList<Player>)new[] { abilitySource.Controller ?? owner };
 
                 // CR 121.1 — each player draws one card.
                 foreach (var p in ApnapOrdering.PlayersThisTurn(players))

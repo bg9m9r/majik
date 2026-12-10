@@ -112,6 +112,7 @@ public static class WildwoodMentorFactory
         // two triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // 1. "Whenever a token you control enters, put a +1/+1 counter on
@@ -128,7 +129,7 @@ public static class WildwoodMentorFactory
             e.ToZone == ZoneType.Battlefield
             && e.Card is Permanent perm
             && perm.IsToken
-            && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
+            && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));
 
         var counterEffect = new Effect(
             $"{CardName}: put a +1/+1 counter on this creature (a token you control entered)",
@@ -136,8 +137,8 @@ public static class WildwoodMentorFactory
             {
                 // CR 608.2 — re-check Wildwood Mentor is still on the
                 // battlefield at resolution; otherwise nothing happens.
-                if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1);
             });
 
         var counterTrigger = new TriggeredAbility(
@@ -180,13 +181,13 @@ public static class WildwoodMentorFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no layers service — shape-only path
 
-                var target = ResolveTargetCreature(attackTrigger, card);
+                var target = ResolveTargetCreature(attackTrigger, abilitySource);
                 if (target == null) return; // illegal / removed target → no-op
 
                 // CR 608.2h — X is Wildwood Mentor's power read at resolution
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
-                int x = Math.Max(0, rc.SourceView(card).Power); // CR 107.1b
+                int x = Math.Max(0, rc.SourceView(abilitySource).Power); // CR 107.1b
                 effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(target, x, x));
             });
 
@@ -224,7 +225,7 @@ public static class WildwoodMentorFactory
     /// (defensive — "another"), or the target is no longer attacking at
     /// resolution (CR 608.2b).
     /// </summary>
-    private static Creature? ResolveTargetCreature(TriggeredAbility? trigger, Creature self)
+    private static Creature? ResolveTargetCreature(TriggeredAbility? trigger, Permanent self)
     {
         if (trigger is null
             || trigger.ChosenTargets.Count == 0

@@ -125,6 +125,7 @@ public static class SunderingTitanFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Golem });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature shares both card types.
         card.AddCardType(CardType.Artifact);
@@ -163,7 +164,7 @@ public static class SunderingTitanFactory
         // on the battlefield.
         // ----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = new Effect(

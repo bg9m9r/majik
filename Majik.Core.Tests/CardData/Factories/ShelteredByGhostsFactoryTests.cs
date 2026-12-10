@@ -50,8 +50,8 @@ public class ShelteredByGhostsFactoryTests
         c.ManaCost.Should().Be("{1}{W}");
         c.HasType(CardType.Enchantment).Should().BeTrue();
         c.HasSubtype(CardSubtype.Aura).Should().BeTrue();
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.TargetRequests.Should().ContainSingle("the enters ability targets a permanent");
     }
 
     [Fact]
@@ -140,52 +140,6 @@ public class ShelteredByGhostsFactoryTests
 
         aliceCreature.Zone.Should().Be(ZoneType.Battlefield,
             "ETB ignores controller-side permanents (oracle: 'an opponent controls')");
-    }
-
-    [Fact]
-    public void Ltb_ReturnsExiledCardUnderOwnersControl()
-    {
-        var aura = ShelteredByGhostsFactory.Create(_alice);
-        PlaceOnBattlefield(aura, _alice);
-
-        var bobsCreature = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        bobsCreature.SetOwner(_bob);
-        bobsCreature.SetController(_bob);
-        bobsCreature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobsCreature);
-
-        var etb = aura.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 1);
-        etb.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { bobsCreature },
-        });
-        etb.Resolve();
-        bobsCreature.Zone.Should().Be(ZoneType.Exile);
-
-        var ltb = aura.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
-            "LTB returns the exiled card to the battlefield");
-        bobsCreature.Controller.Should().BeSameAs(_bob,
-            "returned card is under its owner's control (CR 110.2)");
-        _bob.Zones.Battlefield.GetCards().Should().Contain(bobsCreature);
-        _bob.Zones.Exile.GetCards().Should().NotContain(bobsCreature);
-    }
-
-    [Fact]
-    public void Ltb_NoOpWhenNothingExiled()
-    {
-        var aura = ShelteredByGhostsFactory.Create(_alice);
-        PlaceOnBattlefield(aura, _alice);
-
-        var ltb = aura.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }
 
     // -----------------------------------------------------------------------

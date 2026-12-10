@@ -76,6 +76,7 @@ public static class ScourgeOfTheSkyclavesFactory
         // Demon, {1}{B}, seed 0/0). The CDA below defines the real P/T.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
         card.DefinePowerToughness(CharacteristicPowerToughness.Each(
@@ -96,7 +97,7 @@ public static class ScourgeOfTheSkyclavesFactory
             {
                 // CR 603.4 — second-pass intervening-if. Defensive re-check
                 // at resolution mirrors Goblin Bushwhacker's posture.
-                if (!ctx.SourceView(card).Cast.WasKicked) return ValueTask.CompletedTask;
+                if (!ctx.SourceView(abilitySource).Cast.WasKicked) return ValueTask.CompletedTask;
 
                 // "Each player" — read every player from the LIVE game at
                 // resolution (ctx.Game.AllPlayers). No captured resolver, so
@@ -119,11 +120,11 @@ public static class ScourgeOfTheSkyclavesFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>(
-                (e, _) => ReferenceEquals(e.Spell.Card, card)),
+                (e, _) => ReferenceEquals(e.Spell.Card, abilitySource)),
             effects: new IEffect[] { castEffect },
             // CR 603.4 — queue-time intervening-if. False (not kicked) = the
             // trigger doesn't go on the stack at all.
-            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
+            interveningIfFor: firing => firing.SourceView(abilitySource).Cast.WasKicked,
             activeZones: new[] { ZoneType.Stack });
 
         card.AddAbility(castTrigger);

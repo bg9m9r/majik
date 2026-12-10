@@ -92,6 +92,7 @@ public static class StalkingStonesFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {6}: This land becomes a 3/3 Elemental artifact creature that's
@@ -111,11 +112,11 @@ public static class StalkingStonesFactory
                 // Layer 4 — add Creature + Artifact types + Elemental
                 // subtype. Printed Land type stays ("that's still a land",
                 // CR 613.1c).
-                effectsInPlay.Register(new StalkingStonesAnimateEffect(land));
+                effectsInPlay.Register(new StalkingStonesAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 3/3.
                 effectsInPlay.Register(new StalkingStonesBecomesPTEffect(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

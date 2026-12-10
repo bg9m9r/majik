@@ -105,6 +105,7 @@ public static class UlamogTheCeaselessHungerFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class UlamogTheCeaselessHungerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? castTrigger = null;
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var castEffect = Effect.WithContext(
             $"{CardName}: exile two target permanents (cast trigger)",

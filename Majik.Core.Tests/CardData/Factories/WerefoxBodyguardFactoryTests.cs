@@ -64,9 +64,8 @@ public class WerefoxBodyguardFactoryTests
         c.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Flash", "printed Flash keyword");
 
-        // ETB exile trigger + LTB return trigger.
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile-until-leaves trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.TargetRequests.Should().ContainSingle("the enters ability targets a permanent");
         c.Abilities.OfType<ActivatedAbility>().Should().ContainSingle(
             "the {1}{W}, Sacrifice: gain 2 life ability");
     }
@@ -142,34 +141,6 @@ public class WerefoxBodyguardFactoryTests
         etb.TargetRequests[0].MinTargets.Should().Be(0,
             "'up to one … target' is an optional 0..1 target (CR 115.1b)");
         etb.TargetRequests[0].MaxTargets.Should().Be(1);
-    }
-
-    [Fact]
-    public void WerefoxBodyguard_Ltb_ReturnsExiledCreature()
-    {
-        var werefox = WerefoxBodyguardFactory.Create(_alice);
-        werefox.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(werefox);
-
-        var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        goyf.SetOwner(_bob);
-        goyf.SetController(_bob);
-        goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
-
-        var etb = EtbTrigger(werefox);
-        etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { goyf } });
-        etb.Resolve();
-        goyf.Zone.Should().Be(ZoneType.Exile);
-
-        var ltb = werefox.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
-
-        goyf.Zone.Should().Be(ZoneType.Battlefield,
-            "LTB returns the exiled creature to the battlefield");
-        goyf.Controller.Should().BeSameAs(_bob,
-            "returned card is under its owner's control (CR 110.2)");
     }
 
     [Fact]

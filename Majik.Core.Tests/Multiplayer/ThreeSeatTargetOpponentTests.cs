@@ -185,7 +185,7 @@ public class ThreeSeatTargetOpponentTests
     }
 
     [Fact]
-    [ThreeSeatProof("Suncleanser", 1, Target)]
+    [ThreeSeatProof("Suncleanser", 1, Target, 2)]
     public async Task Suncleanser_TheTargetedOpponentLosesAllCounters()
     {
         Bob.PoisonCounters = 3;
@@ -431,7 +431,7 @@ public class ThreeSeatTargetOpponentTests
     }
 
     [Fact]
-    [ThreeSeatProof("Wail of War", 1, Target)]
+    [ThreeSeatProof("Wail of War", 1, Target, 1)]
     public async Task WailOfWar_TheTargetedOpponentsCreaturesShrink()
     {
         var bobs = (Creature)_game.Place(Bob, "Grizzly Bears");

@@ -78,6 +78,7 @@ public static class LurkingRoperFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Horror });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,7 +103,7 @@ public static class LurkingRoperFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the mill INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     MillAction.Apply(opp, MillAmount);

@@ -123,13 +123,14 @@ public static class SplinterTwinFactory
             Cost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura });
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
         // CR 613.1f — "Enchanted creature has "{T}: Create a token …"".
         effects?.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Activated(
             "{T}: Create a token that's a copy of this creature, except it has haste.",
-            bearer => BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus))));
+            bearer => BuildGrantedAbility(source, bearer, owner, zoneService, triggers, eventBus))));
 
         return card;
     }
@@ -157,7 +158,7 @@ public static class SplinterTwinFactory
     /// with haste. Exile token at next end step.</c>
     /// </summary>
     private static ActivatedAbility BuildGrantedAbility(
-        Enchantment aura,
+        Permanent aura,
         Permanent bearer,
         Player controller,
         ZoneService? zones,

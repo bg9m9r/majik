@@ -60,6 +60,7 @@ public static class PristineTalismanFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var talisman = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = talisman;
 
         // ----------------------------------------------------------------
         // {T}: Add {C}. You gain 1 life.
@@ -75,7 +76,7 @@ public static class PristineTalismanFactory
             source: talisman,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !talisman.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "You gain 1 life"), p => Fx.GainLife(p, 1))));
 
         return talisman;

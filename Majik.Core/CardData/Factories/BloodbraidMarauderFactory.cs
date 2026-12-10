@@ -134,6 +134,7 @@ public static class BloodbraidMarauderFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "This creature can't block." — CR 509.1c. Non-expiring
@@ -162,7 +163,7 @@ public static class BloodbraidMarauderFactory
         // routing as Ardent Plea / Bloodbraid Elf.
         // ----------------------------------------------------------------
         var cascadeCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card)
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource)
                 && DragonsRageChannelerFactory.IsDeliriumActive(owner));
 
         var cascadeEffect = new Effect(

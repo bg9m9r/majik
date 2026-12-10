@@ -85,6 +85,7 @@ public static class SkithiryxTheBlightDragonFactory
                 CardSubtype.Skeleton,
                 CardSubtype.Dragon,
             });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,7 +124,7 @@ public static class SkithiryxTheBlightDragonFactory
             $"{CardName}: gains haste until end of turn (CR 702.10 / 613.1f)",
             ctx =>
             {
-                var subject = (ctx.Source as Creature) ?? card;
+                var subject = (ctx.Source as Creature) ?? abilitySource;
                 subject.ActiveEffects?.Register(
                     AbilityEffects.GrantUntilEndOfTurn(subject, "Haste"));
                 return ValueTask.CompletedTask;
@@ -160,7 +161,7 @@ public static class SkithiryxTheBlightDragonFactory
             $"{CardName}: regenerate self (CR 701.18)",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 subject.AddRegenerationShield();
                 return ValueTask.CompletedTask;
             });

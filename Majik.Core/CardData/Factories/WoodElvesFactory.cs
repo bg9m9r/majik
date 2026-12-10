@@ -91,6 +91,7 @@ public static class WoodElvesFactory
         // the ETB Forest tutor is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -101,7 +102,7 @@ public static class WoodElvesFactory
             $"{CardName}: search library for a Forest card, put onto battlefield, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorForestToBattlefieldAsync(controller, ctx);
             });
 

@@ -93,7 +93,7 @@ public static class EzuriRenegadeLeaderFactory
 
     // --- {G}: Regenerate another target Elf. (CR 602 / 701.18 / 701.15a) ----
 
-    private static void BuildRegenerateAbility(Creature card, Player owner)
+    private static void BuildRegenerateAbility(Permanent card, Player owner)
     {
         ActivatedAbility? regenerateAbility = null;
 
@@ -136,7 +136,7 @@ public static class EzuriRenegadeLeaderFactory
 
     // --- {2}{G}{G}{G} tribal overrun (CR 602 / 613) ------------------------
 
-    private static void BuildOverrunAbility(Creature card, Player owner)
+    private static void BuildOverrunAbility(Permanent card, Player owner)
     {
         // CR 602 — "{2}{G}{G}{G}: Elf creatures you control get +3/+3 and gain
         // trample until end of turn." On resolution each Elf the controller

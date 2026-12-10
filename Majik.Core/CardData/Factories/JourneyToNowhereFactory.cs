@@ -106,7 +106,7 @@ public static class JourneyToNowhereFactory
     /// target and no "an opponent controls" gate.
     /// </summary>
     private static void WireExileCreatureTriggers(
-        Enchantment card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

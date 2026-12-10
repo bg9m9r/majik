@@ -136,6 +136,7 @@ public static class FanaticalFirebrandFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Pirate });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -166,7 +167,7 @@ public static class FanaticalFirebrandFactory
             ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
 
                 // Sacrifice payment — battlefield → controller's graveyard.
                 // CR 701.16 — idempotent guard against stale activations.

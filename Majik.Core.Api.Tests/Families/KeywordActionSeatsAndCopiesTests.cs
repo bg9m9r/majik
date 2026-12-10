@@ -198,8 +198,7 @@ public sealed class KeywordActionSeatsAndCopiesTests
         OnlyTheControllerActed(game, game.Carol, F.Populate, seen, (game.Alice, alice), (game.Bob, bob));
     }
 
-    // ── Copy (CR 707): a copy of the permanent has its abilities, so it takes the action too. The cells of explore, connive
-    // and exert are blocked by Majik-Gaming/majik#5440 (a permanent entering as a copy runs none of the copy's enters triggers). ──
+    // CR 707 — a copy has the activated and triggered abilities and attack costs of its source.
 
     /// <summary>Clone enters as a copy of the named creature (CR 707.9, 614.12).</summary>
     private static async Task<Creature> CopyOf(TestGame game, Player player, string name)

@@ -137,6 +137,7 @@ public static class ThingInTheIceFactory
         // ice counters, the MdfcState, and the cast trigger are layered below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.3 — Defender keyword marker (same posture as Electrostatic
         // Field / Wall of Fire).
@@ -168,7 +169,7 @@ public static class ThingInTheIceFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             var caster = e.Spell.Controller;
-            if (caster is null || !ReferenceEquals(caster, card.Controller ?? owner))
+            if (caster is null || !ReferenceEquals(caster, abilitySource.Controller ?? owner))
                 return false;
 
             var spellCard = e.Spell.Card;
@@ -180,19 +181,19 @@ public static class ThingInTheIceFactory
             $"{FrontName}: remove an ice counter; transform if none remain",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.MdfcState is null || card.MdfcState.IsBackFace) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.MdfcState is null || abilitySource.MdfcState.IsBackFace) return;
 
                 // CR 122.3 — remove one ice counter (CounterCollection.Remove
                 // never goes below zero).
-                CountersService.Remove(card, IceCounter);
+                CountersService.Remove(abilitySource, IceCounter);
 
                 // CR 603.2c — the "Then if …" intervening clause. Transform
                 // only when no ice counters remain (CR 701.28). Flipping the
                 // MdfcState fires the Awoken Horror transform ETB below.
-                if (card.Counters.Count(IceCounter) == 0)
+                if (abilitySource.Counters.Count(IceCounter) == 0)
                 {
-                    card.MdfcState.Transform();
+                    abilitySource.MdfcState.Transform();
                 }
             });
 
@@ -212,7 +213,7 @@ public static class ThingInTheIceFactory
         // fires the mass-bounce.
         card.MdfcState.OnTransformed = () =>
         {
-            if (!card.MdfcState.IsBackFace) return;
+            if (abilitySource.MdfcState?.IsBackFace != true) return;
 
             // CR 800.4 — "all" creatures means across every battlefield. Without
             // a resolver the player aggregate exposes no global player list at

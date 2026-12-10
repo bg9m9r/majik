@@ -126,6 +126,7 @@ public static class ChandraTorchOfDefianceFactory
         // abilities — the four loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var chandra = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = chandra;
 
         // -- +1 (impulse): Exile the top card of your library. You may cast
         //    that card. If you don't, Chandra deals 2 damage to each opponent.
@@ -145,7 +146,7 @@ public static class ChandraTorchOfDefianceFactory
                 $"{CardName}: +1 — exile top card; if you don't cast it, deal {Plus1OpponentDamage} to each opponent.",
                 rc =>
                 {
-                    var controller = chandra.Controller ?? owner;
+                    var controller = abilitySource.Controller ?? owner;
 
                     var top = controller.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return ValueTask.CompletedTask; // empty library — nothing to exile (CR 608.2c)
@@ -169,8 +170,8 @@ public static class ChandraTorchOfDefianceFactory
         // CR 606 (loyalty) + CR 106.4 (mana into the controller's pool).
         chandra.AddAbility(new LoyaltyAbility(chandra, +1, () =>
         {
-            var controller = chandra.Controller ?? owner;
-            controller.AddManaToPool(ManaCost.Parse(RitualMana), chandra.Ref, Majik.Core.Mana.ManaDuration.Step);
+            var controller = abilitySource.Controller ?? owner;
+            controller.AddManaToPool(ManaCost.Parse(RitualMana), abilitySource.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −3: Chandra deals 4 damage to target creature. --------------------
@@ -191,7 +192,7 @@ public static class ChandraTorchOfDefianceFactory
         chandra.AddAbility(new LoyaltyAbility(chandra, UltimateLoyaltyCost, ctx =>
         {
             var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
-            var controller = chandra.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // Build the emblem's abilities up-front — Emblem snapshots its
             // Abilities at construction (CR 114), so the trigger must exist
@@ -213,7 +214,7 @@ public static class ChandraTorchOfDefianceFactory
                 // emblem's controller (CR 603.1). The spell's controller is the
                 // caster of the spell's source card.
                 var castAbility = new TriggeredAbility(
-                    source: chandra,
+                    source: abilitySource,
                     controller: controller,
                     condition: new EventTriggerCondition<SpellCastEvent>(
                         (e, _) => ReferenceEquals(e.Spell.Card.Controller, controller)),

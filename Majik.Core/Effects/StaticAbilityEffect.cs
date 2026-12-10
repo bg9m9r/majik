@@ -20,6 +20,9 @@ public abstract class StaticAbilityEffect : ContinuousEffect
 {
     private bool _sourceOnBattlefieldWhenRegistered;
 
+    /// <summary>Rule 613.7a: the original stamp of the copy effect that gave this ability.</summary>
+    internal Layers.Timestamp GainedAt { get; set; }
+
     /// <summary>The permanent whose static ability this is. Defaults to
     /// <see cref="ContinuousEffect.Source"/>; an effect that does not expose a
     /// <c>Source</c> overrides this instead.</summary>

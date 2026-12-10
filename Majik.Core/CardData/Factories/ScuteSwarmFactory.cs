@@ -111,6 +111,7 @@ public static class ScuteSwarmFactory
         // the landfall trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
@@ -126,7 +127,7 @@ public static class ScuteSwarmFactory
             $"{CardName}: landfall — create a 1/1 green Insect token (a copy of this creature if you control {LandThreshold}+ lands)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 if (CountLands(controller) >= LandThreshold)
                 {
                     // CR 706.2 — create a token that's a copy of this creature.

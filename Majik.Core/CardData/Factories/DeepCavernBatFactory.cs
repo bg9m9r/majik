@@ -84,6 +84,7 @@ public static class DeepCavernBatFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 / CR 702.15 — Flying + Lifelink markers. Combat-side reads
         // via CombatAbilities; the marker keeps the keyword-scan surface
@@ -118,7 +119,7 @@ public static class DeepCavernBatFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                var looker = ctx.You(card);
+                var looker = ctx.You(abilitySource);
                 if (ReferenceEquals(targetOpponent, looker)) return;
 
                 // "Look at target opponent's hand": the Bat's controller sees

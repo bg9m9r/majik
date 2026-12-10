@@ -65,6 +65,7 @@ public static class FiligreeFamiliarFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -76,7 +77,7 @@ public static class FiligreeFamiliarFactory
             $"{CardName}: you gain 2 life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 Fx.GainLife(controller, 2); // CR 119.3
             });
 
@@ -100,7 +101,7 @@ public static class FiligreeFamiliarFactory
             $"{CardName} dies: draw a card",
             rc =>
             {
-                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
+                var controller = rc.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
                 Fx.DrawCards(controller, 1); // CR 121.1
             });
 

@@ -93,6 +93,7 @@ public static class WistfulnessFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -113,8 +114,8 @@ public static class WistfulnessFactory
             $"{CardName}: exile target artifact/enchantment an opponent controls (if GG spent)",
             rc =>
             {
-                ResolveExile(card, owner, ggTrigger);
-                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
+                ResolveExile(abilitySource, owner, ggTrigger);
+                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastColors();
             });
 
         ggTrigger = new TriggeredAbility(
@@ -122,7 +123,7 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { ggEffect },
-            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Green, 2),
+            interveningIfFor: firing => firing.SourceView(abilitySource).SpentAtLeast(ManaColor.Green, 2),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -143,9 +144,9 @@ public static class WistfulnessFactory
             $"{CardName}: draw {DrawCount} then discard {DiscardCount} (if UU spent)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 DrawThenDiscard(controller);
-                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastColors();
             });
 
         var uuTrigger = new TriggeredAbility(
@@ -153,7 +154,7 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { uuEffect },
-            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Blue, 2),
+            interveningIfFor: firing => firing.SourceView(abilitySource).SpentAtLeast(ManaColor.Blue, 2),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(uuTrigger);
@@ -169,7 +170,7 @@ public static class WistfulnessFactory
     /// (CR 701.20). Mandatory effect — but a missing / illegal target is a
     /// clean no-op.
     /// </summary>
-    private static void ResolveExile(Creature card, Player owner, TriggeredAbility? gg)
+    private static void ResolveExile(Permanent card, Player owner, TriggeredAbility? gg)
     {
         if (gg == null) return;
         var chosen = gg.ChosenTargets;

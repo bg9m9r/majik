@@ -116,6 +116,7 @@ public static class RestlessVentsFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -153,13 +154,13 @@ public static class RestlessVentsFactory
                 // (CR 702.111). Printed Land type stays ("it's still a
                 // land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Insect },
                     keywords: new[] { "Menace" }));
 
                 // Layer 7b — set base P/T 2/3.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -181,7 +182,7 @@ public static class RestlessVentsFactory
             $"{CardName}: discard a card, if you do draw a card (attack trigger, CR 508.1f)",
             async rc =>
             {
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 // "You may discard a card": the controller chooses a card or none.
                 var discarded = await Majik.Core.Primitives.DiscardChoice.DiscardAsync(
                     rc, controller, new Majik.Core.Primitives.DiscardRule(1) { UpTo = true }).ConfigureAwait(false);

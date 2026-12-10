@@ -147,6 +147,7 @@ public static class LegionWarbossFactory
         // expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Mentor (CR 702.134) — "Whenever this creature attacks, put a
@@ -163,7 +164,7 @@ public static class LegionWarbossFactory
         System.Collections.Generic.IReadOnlyList<Permanent> Attackers() =>
             attackingCreaturesSource is not null
                 ? attackingCreaturesSource() ?? (System.Collections.Generic.IReadOnlyList<Permanent>)System.Array.Empty<Permanent>()
-                : Majik.Core.Combat.CombatStatus.AttackingCreatures(card.Controller ?? owner);
+                : Majik.Core.Combat.CombatStatus.AttackingCreatures(abilitySource.Controller ?? owner);
 
         TriggeredAbility? mentorTrigger = null;
         var mentorEffect = Effect.WithContext(
@@ -184,8 +185,7 @@ public static class LegionWarbossFactory
                 bool stillAttacking = attackers.Any(a => ReferenceEquals(a, target));
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!target.HasType(CardType.Creature)) return;
-                if (target.GetEffectivePower() >= rc.SourceView(card).Power) return; // strict "lesser power"
+                if (!(target.GetEffectivePower() < ObjectViews.CreatureBodyOf(abilitySource, rc.SourceObject).Power)) return; // strict "lesser power"
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
@@ -228,7 +228,7 @@ public static class LegionWarbossFactory
         var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 red Goblin token with haste (attacks if able)",
             // CR 603.3a (#4225): the token is created under the resolving ability's controller.
-            rc => CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateGoblinToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,

@@ -133,6 +133,7 @@ public static class HydroelectricSpecimenFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Weird });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -197,7 +198,7 @@ public static class HydroelectricSpecimenFactory
             // ChosenTargets rewrite Spellskite uses.
             // CR 115.7 — only if this creature is a legal target for it:
             // with the live game, one the spell's target request offers.
-            spell.TryRedirectTarget(0, card, game);
+            spell.TryRedirectTarget(0, abilitySource, game);
         }
 
         etbTrigger = new TriggeredAbility(

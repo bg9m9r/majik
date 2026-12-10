@@ -83,6 +83,7 @@ public static class KhalniGardenFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -112,7 +113,7 @@ public static class KhalniGardenFactory
             $"{CardName}: create a 0/1 green Plant creature token",
             rc =>
             {
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 CreatePlantToken(controller);
             });
 

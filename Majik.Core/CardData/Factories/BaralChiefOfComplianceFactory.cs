@@ -74,6 +74,7 @@ public static class BaralChiefOfComplianceFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -103,7 +104,7 @@ public static class BaralChiefOfComplianceFactory
             $"{CardName}: may draw a card, then discard a card (you counter a spell)",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // "You may draw a card" is asked by the trigger itself as it
                 // resolves (CR 603.5). "If you do" is honoured: discard only
                 // when a card was actually drawn (empty library → no draw → no

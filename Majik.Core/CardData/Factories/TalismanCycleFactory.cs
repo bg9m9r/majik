@@ -176,7 +176,7 @@ public static class TalismanCycleFactory
     /// damage). No life-floor gate (unlike the Horizon Canopy "Pay 1 life"
     /// shape, CR 119.4) — talismans can deal lethal damage to you.
     /// </summary>
-    private static void AttachPainColoredMana(Artifact talisman, Player controller, string color)
+    private static void AttachPainColoredMana(Permanent talisman, Player controller, string color)
     {
         if (string.IsNullOrWhiteSpace(color))
         {

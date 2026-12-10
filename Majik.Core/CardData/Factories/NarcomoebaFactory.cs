@@ -90,6 +90,7 @@ public static class NarcomoebaFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Illusion });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -113,8 +114,8 @@ public static class NarcomoebaFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If the
                 // card has already left the graveyard, the effect no-ops.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!card.Owner!.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!abilitySource.Owner!.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
@@ -122,19 +123,19 @@ public static class NarcomoebaFactory
                 if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, card.Owner!);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, abilitySource.Owner!);
                 }
                 else
                 {
-                    card.Owner!.Zones.Graveyard.RemoveCard(card);
-                    card.Owner!.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(card.Owner!);
+                    abilitySource.Owner!.Zones.Graveyard.RemoveCard(abilitySource);
+                    abilitySource.Owner!.Zones.Battlefield.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Battlefield);
+                    abilitySource.SetController(abilitySource.Owner!);
                 }
             });
 
         var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.ArrivedCard, card)
+            ReferenceEquals(e.ArrivedCard, abilitySource)
             && e.FromZone == ZoneType.Library
             && e.ToZone == ZoneType.Graveyard);
 

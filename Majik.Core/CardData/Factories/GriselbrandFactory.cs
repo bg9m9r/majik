@@ -85,6 +85,7 @@ public static class GriselbrandFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Demon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class GriselbrandFactory
                     "Griselbrand: draw seven cards",
                     ctx =>
                     {
-                        var subject = (ctx.Source as Permanent) ?? card;
+                        var subject = (ctx.Source as Permanent) ?? abilitySource;
 
                         // CR 113.6 — activated abilities only function while
                         // the source is on the battlefield (or where specified
@@ -146,7 +147,7 @@ public static class GriselbrandFactory
                         if (subject.Zone != ZoneType.Battlefield)
                             return ValueTask.CompletedTask;
 
-                        var controller = subject.Controller ?? card.Controller ?? owner;
+                        var controller = subject.Controller ?? abilitySource.Controller ?? owner;
                         Fx.DrawCards(controller, 7);
                         return ValueTask.CompletedTask;
                     }),

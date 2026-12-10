@@ -193,7 +193,7 @@ public static class StormscaleScionFactory
     /// become tokens") rather than re-executing a spell effect list.
     /// </summary>
     private static TriggeredAbility BuildStorm(
-        Creature card,
+        Permanent card,
         Player controller,
         Majik.Core.Stack.Stack? stack,
         TurnState? turnState)

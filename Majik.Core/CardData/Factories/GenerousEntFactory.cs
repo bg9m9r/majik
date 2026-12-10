@@ -94,6 +94,7 @@ public static class GenerousEntFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Treefolk });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -118,7 +119,7 @@ public static class GenerousEntFactory
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = etbTrigger?.Controller ?? rc.You(card);
+                var controller = etbTrigger?.Controller ?? rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.CreateFood(controller, ZoneServiceRegistry.Get(controller));
             });
 

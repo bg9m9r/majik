@@ -108,7 +108,7 @@ public static class CascadingCataractsFactory
     /// tap the land and then no-op on the payment. Mirrors the filter-mode
     /// shape in <see cref="FilterLandCycleFactory"/>.
     /// </summary>
-    private static void AttachFiveManaMode(Land land, Player controller, string pips)
+    private static void AttachFiveManaMode(Permanent land, Player controller, string pips)
     {
         var output = ManaCost.Parse(pips);
         var fiveGeneric = ManaCost.Parse("5");

@@ -42,7 +42,7 @@ public static class MobilizeHelper
     /// Build (and optionally register) the Mobilize <paramref name="count"/>
     /// attack-triggered ability on <paramref name="source"/>.
     /// </summary>
-    public static TriggeredAbility AttachTo(Creature source, int count, TriggerManager? triggers = null)
+    public static TriggeredAbility AttachTo(Permanent source, int count, TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (count < 0) throw new ArgumentOutOfRangeException(nameof(count), "Mobilize N ≥ 0.");
@@ -66,7 +66,7 @@ public static class MobilizeHelper
     }
 
     private static async ValueTask ResolveAsync(
-        ResolutionContext ctx, Creature source, int count, TriggerManager? triggers)
+        ResolutionContext ctx, Permanent source, int count, TriggerManager? triggers)
     {
         // CR 109.5, 603.3a: the controller of the resolving trigger; the delayed
         // sacrifice it makes takes the same player (CR 603.7d).

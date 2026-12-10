@@ -129,6 +129,7 @@ public static class AnimateDeadFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -152,12 +153,12 @@ public static class AnimateDeadFactory
         // to its owner's graveyard via ZoneService when supplied.
         // -----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            rc => SacrificeAttached(rc.SourceView(card).Status.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
+            rc => SacrificeAttached(rc.SourceView(abilitySource).Status.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -201,7 +202,7 @@ public static class AnimateDeadFactory
     /// move routes through <see cref="ZoneService.MoveCard"/> so ETB
     /// triggers fire on the reanimated creature.</param>
     public static SpellDefinition BuildSpellDefinition(
-        Enchantment aura,
+        Permanent aura,
         IEnumerable<Player> graveyardSources,
         ZoneService? zoneService = null)
     {
@@ -254,7 +255,7 @@ public static class AnimateDeadFactory
     /// load-bearing — see <see cref="BuildSpellDefinition"/> xmldoc.
     /// </summary>
     private static void ResolveReanimateAndAttach(
-        Enchantment aura,
+        Permanent aura,
         Creature picked,
         Player caster,
         ZoneService? zoneService)

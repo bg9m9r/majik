@@ -136,6 +136,7 @@ public static class MirrorpoolFactory
         // posture as MirrexFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." — CR 614.1c. Unconditional. Shape-only
@@ -186,7 +187,7 @@ public static class MirrorpoolFactory
             rc =>
             {
                 if (copyCreatureAbility == null) return;
-                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
+                CreateTokenCopyOfTarget(abilitySource, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
             });
 
         copyCreatureAbility = new ActivatedAbility(
@@ -218,7 +219,7 @@ public static class MirrorpoolFactory
     /// "you may choose new targets for the copy" (CR 707.10a). When no live stack
     /// is wired (shape path) it is a clean no-op.
     /// </summary>
-    private static Effect BuildCopySpellEffect(Land land, Player owner) =>
+    private static Effect BuildCopySpellEffect(Permanent land, Player owner) =>
         new(
             $"{CardName}: copy target instant or sorcery spell you control",
             async ctx =>
@@ -249,7 +250,7 @@ public static class MirrorpoolFactory
     /// the original aren't tracked (same posture as Kiki-Jiki / Splinter Twin).
     /// </summary>
     private static void CreateTokenCopyOfTarget(
-        Land source,
+        Permanent source,
         Player owner,
         ActivatedAbility ability,
         ZoneService? zones)

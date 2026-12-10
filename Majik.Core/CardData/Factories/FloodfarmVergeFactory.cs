@@ -59,6 +59,7 @@ public static class FloodfarmVergeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land("Floodfarm Verge");
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -89,13 +90,13 @@ public static class FloodfarmVergeFactory
                 // (When canActivateCheck is supplied it replaces the default
                 // !IsTapped check — ManaAbility.CanActivate — so we must
                 // include the tap check explicitly here.)
-                if (land.IsTapped) return false;
+                if (abilitySource.IsTapped) return false;
 
                 // CR 605.4 — activation restriction: controller must control
                 // at least one permanent with subtype Plains or Island.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Plains or Island subtype qualifies.
-                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
+                return (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Plains)
                            || c.HasSubtype(CardSubtype.Island));
             }));

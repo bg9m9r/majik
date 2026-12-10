@@ -67,11 +67,12 @@ public static class SolemnityFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, replacements: null);
-        ctx.WhileOnBattlefield(card, () => Register(ctx.Services.Replacements, card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => Register(ctx.Services.Replacements, source));
         return card;
     }
 
-    private static Action Register(ReplacementBus replacements, Enchantment card)
+    private static Action Register(ReplacementBus replacements, Permanent card)
     {
         var counters = new SolemnityCounterAddReplacement(card);
         // "Players can't get counters" — the player-side clause (CR 614).
@@ -96,7 +97,7 @@ public static class SolemnityFactory
 /// </summary>
 public sealed class SolemnityCounterAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    public SolemnityCounterAddReplacement(Enchantment source)
+    public SolemnityCounterAddReplacement(Permanent source)
         : base(source, CounterAmountChange.None)
     {
     }
@@ -115,7 +116,7 @@ public sealed class SolemnityCounterAddReplacement : CounterAmountReplacement<Co
 /// </summary>
 public sealed class SolemnityPlayerCounterAddReplacement : CounterAmountReplacement<PlayerCounterAddIntent>
 {
-    public SolemnityPlayerCounterAddReplacement(Enchantment source)
+    public SolemnityPlayerCounterAddReplacement(Permanent source)
         : base(source, CounterAmountChange.None)
     {
     }

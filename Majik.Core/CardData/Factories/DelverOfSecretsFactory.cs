@@ -97,6 +97,7 @@ public static class DelverOfSecretsFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,11 +139,11 @@ public static class DelverOfSecretsFactory
             $"{FrontName}: upkeep peek; transform if instant/sorcery revealed",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.MdfcState == null || abilitySource.MdfcState.IsBackFace) return;
 
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;  // CR 701.19 — looking at empty library is a no-op.
 
@@ -159,7 +160,7 @@ public static class DelverOfSecretsFactory
                 // face (Insectile Aberration). v1 does not hot-swap P/T
                 // or Flying onto the live Creature object — see "Deferred"
                 // section in the class doc.
-                card.MdfcState.Transform();
+                abilitySource.MdfcState.Transform();
             });
 
         var trigger = new TriggeredAbility(

@@ -83,6 +83,7 @@ public static class PortableHoleFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -115,7 +116,7 @@ public static class PortableHoleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (target.HasType(CardType.Land)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, rc.You(card))) return;
+                if (ReferenceEquals(target.Controller, rc.You(abilitySource))) return;
                 // CR 202.3 — printed "mana value 2 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 

@@ -78,9 +78,10 @@ public static class ArdentRecruitFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         // Metalcraft — +2/+2 while you control three or more artifacts
         // (CR 611.3a, 613.4c).
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new MetalcraftSelfPumpStaticEffect(card));
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new MetalcraftSelfPumpStaticEffect(source));
         return card;
     }
 
@@ -141,9 +142,9 @@ public static class ArdentRecruitFactory
     /// </summary>
     public sealed class MetalcraftSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public MetalcraftSelfPumpStaticEffect(Creature source)
+        public MetalcraftSelfPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -158,7 +159,9 @@ public static class ArdentRecruitFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Ardent Recruit itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -180,13 +183,11 @@ public static class ArdentRecruitFactory
         /// Sim-only: reconstruct an identical <see cref="MetalcraftSelfPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The controller is read live from clonedSource.Controller (correctly remapped).
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new MetalcraftSelfPumpStaticEffect(clonedCreature)
-                : null;
+            => new MetalcraftSelfPumpStaticEffect(clonedSource);
     }
 }

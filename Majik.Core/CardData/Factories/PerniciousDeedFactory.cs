@@ -114,6 +114,7 @@ public static class PerniciousDeedFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment("Pernicious Deed", "{1}{B}{G}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -150,17 +151,17 @@ public static class PerniciousDeedFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(card);
-                        owner.Zones.Graveyard.AddCard(card);
-                        card.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

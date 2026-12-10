@@ -110,6 +110,7 @@ public static class SeasonedPyromancerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -130,7 +131,7 @@ public static class SeasonedPyromancerFactory
 
         var etbEffect = new Effect(
             $"{CardName}: discard two, draw two, create Elemental token per nonland discarded",
-            ctx => ResolveEtbTriggerAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
+            ctx => ResolveEtbTriggerAsync(abilitySource, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -155,7 +156,7 @@ public static class SeasonedPyromancerFactory
         // --------------------------------------------------------------------
         var activatedEffect = new Effect(
             $"{CardName}: exile self from graveyard, create two 1/1 red Elemental tokens",
-            ctx => ResolveGraveyardActivation(ctx, card, owner, ResolvingGame.Zones(ctx, zoneService)));
+            ctx => ResolveGraveyardActivation(ctx, abilitySource, owner, ResolvingGame.Zones(ctx, zoneService)));
 
         var activatedAbility = new ActivatedAbility(
             source: card,
@@ -197,7 +198,7 @@ public static class SeasonedPyromancerFactory
     }
 
     // --- ETB body (discard two, draw two, token per nonland discarded) ----
-    private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
+    private static async ValueTask ResolveEtbTriggerAsync(Permanent card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
         var controller = ctx.You(card);
         var discarded = await DiscardNAsync(controller, ctx.Decisions, EtbDiscardCount).ConfigureAwait(false);
@@ -256,7 +257,7 @@ public static class SeasonedPyromancerFactory
     // (Agatha's Soul Cauldron) re-homes the ability to the bearer. The static
     // `card`/`owner` remain only as the legacy-sync (ctx-less) fallback for
     // shape-test callers driving the effect via Execute().
-    private static ValueTask ResolveGraveyardActivation(ResolutionContext ctx, Creature card, Player owner, ZoneService? zoneService)
+    private static ValueTask ResolveGraveyardActivation(ResolutionContext ctx, Permanent card, Player owner, ZoneService? zoneService)
     {
         var self = (ctx.Source as ICard) ?? card;
 

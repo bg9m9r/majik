@@ -66,6 +66,7 @@ public static class GreatHallOfTheBiblioplexFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -82,30 +83,30 @@ public static class GreatHallOfTheBiblioplexFactory
                 if (effectsInPlay == null) return; // shape-only path
 
                 // CR 613.1c — no-op if already a creature.
-                if (effectsInPlay.Compute(land).Types.Contains(CardType.Creature)) return;
+                if (effectsInPlay.Compute(abilitySource).Types.Contains(CardType.Creature)) return;
 
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Wizard },
                     untilEndOfTurn: false));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, Power, Toughness, untilEndOfTurn: false));
+                    abilitySource, Power, Toughness, untilEndOfTurn: false));
 
                 // CR 603.1 — granted "Whenever you cast an instant or sorcery
                 // spell, this creature gets +1/+0 until end of turn." trigger.
                 var pump = Effect.WithContext(
                     $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
                     ctx => effectsInPlay.Register(
-                        PtEffects.AnimatedPump(land, PumpAmount, 0)));
+                        PtEffects.AnimatedPump(abilitySource, PumpAmount, 0)));
                 var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
                 {
-                    var caster = land.Controller ?? owner;
+                    var caster = abilitySource.Controller ?? owner;
                     return ReferenceEquals(e.Spell.Controller, caster)
                         && (e.Spell.Card.HasType(CardType.Instant)
                             || e.Spell.Card.HasType(CardType.Sorcery));
                 });
-                land.AddAbility(new TriggeredAbility(
-                    source: land,
+                abilitySource.AddAbility(new TriggeredAbility(
+                    source: abilitySource,
                     controller: owner,
                     condition: condition,
                     effects: new IEffect[] { pump },

@@ -135,6 +135,7 @@ public static class LairOfTheHydraFactory
         // in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // Conditional ETB-tapped (CR 614.1c) — "If you control two or more
@@ -179,11 +180,11 @@ public static class LairOfTheHydraFactory
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Hydra }));
 
                 // Layer 7b — set base P/T to X/X (CR 613.7b).
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, x, x));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, x, x));
                 return ValueTask.CompletedTask;
             });
 

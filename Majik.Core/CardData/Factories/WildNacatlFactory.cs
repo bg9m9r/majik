@@ -88,10 +88,11 @@ public static class WildNacatlFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, effects: null, eventBus: null);
+        Permanent source = card;
         // CR 611.3a — the land-subtype pumps apply while Nacatl is in play.
         ctx.WhileOnBattlefield(card, () =>
         {
-            var pump = new LandSubtypeSelfPumpStaticEffect(card, s.Effects);
+            var pump = new LandSubtypeSelfPumpStaticEffect(source, s.Effects);
             s.Effects.Register(pump);
             return () => s.Effects.Unregister(pump);
         });
@@ -202,11 +203,11 @@ public static class WildNacatlFactory
     /// </summary>
     public sealed class LandSubtypeSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService? _effects;
 
         public LandSubtypeSelfPumpStaticEffect(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService? effects)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -223,7 +224,9 @@ public static class WildNacatlFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Wild Nacatl itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -257,14 +260,12 @@ public static class WildNacatlFactory
         /// the fresh sandbox CES is still being populated when CloneForSim runs, and passing
         /// it would risk recursion during Compute — same posture as
         /// <see cref="TerritorialKavuFactory.DomainPumpStaticEffect.Apply"/>.
-        /// preserves: nothing scalar (effects → null); source → clonedSource (as Creature).
+        /// preserves: nothing scalar (effects → null); source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new LandSubtypeSelfPumpStaticEffect(clonedCreature, effects: null)
-                : null;
+            => new LandSubtypeSelfPumpStaticEffect(clonedSource, effects: null);
     }
 
     // -----------------------------------------------------------------------
@@ -280,7 +281,7 @@ public static class WildNacatlFactory
     /// </summary>
     private sealed class LandSubtypeLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -288,7 +289,7 @@ public static class WildNacatlFactory
         private bool _attached;
 
         public LandSubtypeLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

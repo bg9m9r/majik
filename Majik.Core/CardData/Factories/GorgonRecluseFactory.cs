@@ -97,6 +97,7 @@ public static class GorgonRecluseFactory
         // trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // CR 509.1 / CR 603.2 — "Whenever this creature blocks or becomes
@@ -113,9 +114,9 @@ public static class GorgonRecluseFactory
         var condition = new EventTriggerCondition<CreatureBlocksEvent>((e, _) =>
         {
             Permanent thatCreature;
-            if (ReferenceEquals(e.Blocker, card))
+            if (ReferenceEquals(e.Blocker, abilitySource))
                 thatCreature = e.BlockedAttacker;        // Gorgon Recluse blocks.
-            else if (ReferenceEquals(e.BlockedAttacker, card))
+            else if (ReferenceEquals(e.BlockedAttacker, abilitySource))
                 thatCreature = e.Blocker;                // Gorgon Recluse becomes blocked by.
             else
                 return false;                            // Not involving this creature.
@@ -141,7 +142,7 @@ public static class GorgonRecluseFactory
                 // bus there's nothing to drive the step — clean no-op.
                 if (eventBusInPlay == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 Action<StepStartedEvent>? handler = null;
                 handler = ev =>

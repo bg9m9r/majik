@@ -111,6 +111,7 @@ public static class NightshadeAssassinFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -127,7 +128,7 @@ public static class NightshadeAssassinFactory
 
         var etbEffect = new Effect(
             $"{CardName}: you may reveal X black cards; target creature gets -X/-X until EOT",
-            async rc => await ResolveEtbAsync(rc, card, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
+            async rc => await ResolveEtbAsync(rc, abilitySource, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -172,7 +173,7 @@ public static class NightshadeAssassinFactory
     /// (CR 611 / CR 514.2).
     /// </summary>
     private static async ValueTask ResolveEtbAsync(
-        ResolutionContext rc, Creature card, TriggeredAbility? etb, IEventBus? eventBus)
+        ResolutionContext rc, Permanent card, TriggeredAbility? etb, IEventBus? eventBus)
     {
         var controller = rc.You(card);
 

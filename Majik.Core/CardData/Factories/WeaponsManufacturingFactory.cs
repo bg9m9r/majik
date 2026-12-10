@@ -131,6 +131,7 @@ public static class WeaponsManufacturingFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -152,14 +153,14 @@ public static class WeaponsManufacturingFactory
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Artifact)
             && !(e.Card is Permanent perm && perm.IsToken)
-            && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
+            && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a Munitions token (nontoken artifact entered under controller)",
             rc =>
             {
                 // CR 113.7a — the ability resolves even if this enchantment has left (#3998).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -206,6 +207,7 @@ public static class WeaponsManufacturingFactory
             Controller = controller,
             IsToken = true,
         };
+        Permanent abilitySource = token;
         // CR 111.4 — colorless artifact token; explicit empty color override
         // so CardColors.GetColors returns the authoritative colorless set.
         token.SetTokenColors(Array.Empty<ManaColor>());
@@ -235,7 +237,7 @@ public static class WeaponsManufacturingFactory
             });
 
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, token)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         ltbTrigger = new TriggeredAbility(

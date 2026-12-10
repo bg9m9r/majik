@@ -108,6 +108,7 @@ public static class ScrapheapScroungerFactory
         // so Build mints a Creature; Artifact is added as a secondary type.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "This creature can't block." — CR 509.1c.
@@ -132,13 +133,13 @@ public static class ScrapheapScroungerFactory
             ctx =>
             {
                 // CR 608.2b — Scrounger must still be in its owner's graveyard.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard) || !owner.Zones.Graveyard.GetCards().Contains(card))
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard) || !owner.Zones.Graveyard.GetCards().Contains(abilitySource))
                 {
                     return;
                 }
 
                 Majik.Core.Primitives.Fx.ReturnFromGraveyardToBattlefield(
-                    card, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
+                    abilitySource, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
             });
 
         card.AddAbility(new ActivatedAbility(

@@ -39,7 +39,7 @@ internal static class LiveDefinition
             ? ContinuousEffectsService.SeedHasSubtype(obj, f.Subtype)
             : CurrentTypes.HasSubtype(obj, f.Subtype),
         ObjectFilter.HasCardSupertype f => scope.BeforeTypeLayer
-            ? obj.Supertypes.Contains(f.Supertype)
+            ? ContinuousEffectsService.SeedHasSupertype(obj, f.Supertype)
             : LiveRead.HasSupertype(obj, f.Supertype),
         ObjectFilter.SourceIsAttached => scope.Source?.AttachedTo is not null,
         ObjectFilter.YouControlOne f => YouControl(f.Matching, scope),

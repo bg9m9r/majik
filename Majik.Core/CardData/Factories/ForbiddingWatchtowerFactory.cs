@@ -118,6 +118,7 @@ public static class ForbiddingWatchtowerFactory
         // on the production load path (same posture as the taplands).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}{W}: This land becomes a 1/5 white Soldier creature until end
@@ -136,10 +137,10 @@ public static class ForbiddingWatchtowerFactory
 
                 // Layer 4 — add Creature type + Soldier subtype. Printed
                 // Land type stays ("it's still a land").
-                effectsInPlay.Register(new ForbiddingWatchtowerAnimateEffect(land));
+                effectsInPlay.Register(new ForbiddingWatchtowerAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 1/5.
-                effectsInPlay.Register(new ForbiddingWatchtowerBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new ForbiddingWatchtowerBecomesPTEffect(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

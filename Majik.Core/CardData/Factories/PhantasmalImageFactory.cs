@@ -34,6 +34,7 @@ public static class PhantasmalImageFactory
             power: 0,
             toughness: 0,
             subtypes: new[] { CardSubtype.Illusion });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -58,7 +59,7 @@ public static class PhantasmalImageFactory
             return e.Targets.Any(t =>
                 (t.TargetType == TargetType.Permanent || t.TargetType == TargetType.Card)
                 && t is Target concrete
-                && ReferenceEquals(concrete.TargetObject, card));
+                && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
         var sacEffect = Effect.WithContext(
@@ -69,12 +70,12 @@ public static class PhantasmalImageFactory
                 // already left (e.g. a previous trigger this turn already
                 // sacrificed it, or another effect moved it), the
                 // sacrifice is a no-op (CR 701.16, CR 603.7c).
-                if (!ctx.SourceIsStillThatPermanent(card)) return;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b, CR 701.15c). Pass the
                 // Sacrifice reason so the binder doesn't gate.
-                OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                OracleSpellBinder.MoveToGraveyard(abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
             });
 
         var trigger = new TriggeredAbility(

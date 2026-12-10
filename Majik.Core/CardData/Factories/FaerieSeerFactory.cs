@@ -78,6 +78,7 @@ public static class FaerieSeerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class FaerieSeerFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return ExecuteScryAsync(controller, ctx);
             });
 

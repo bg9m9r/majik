@@ -137,6 +137,7 @@ public static class SqueeDubiousMonarchFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Noble });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -172,7 +173,7 @@ public static class SqueeDubiousMonarchFactory
                     Subtypes: new[] { CardSubtype.Goblin },
                     Keywords: null,
                     Colors: new[] { Majik.Core.ValueObjects.ManaColor.Red });
-                await EntersAttacking.CreateTokensAsync(ctx, card.Controller ?? owner, spec)
+                await EntersAttacking.CreateTokensAsync(ctx, abilitySource.Controller ?? owner, spec)
                     .ConfigureAwait(false);
             });
 
@@ -210,14 +211,14 @@ public static class SqueeDubiousMonarchFactory
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Zone guard — only payable from graveyard.
-                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (card.Owner == null) return;
-                if (!ReferenceEquals(card.Owner, owner)) return;
+                if (!rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (abilitySource.Owner == null) return;
+                if (!ReferenceEquals(abilitySource.Owner, owner)) return;
 
                 // "Three OTHER cards from your graveyard" — exclude Squee
                 // himself from the pick pool.
                 var pool = owner.Zones.Graveyard.GetCards()
-                    .Where(c => !ReferenceEquals(c, card))
+                    .Where(c => !ReferenceEquals(c, abilitySource))
                     .Take(ExileCardsForReanimation)
                     .ToList();
 
@@ -235,14 +236,14 @@ public static class SqueeDubiousMonarchFactory
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Battlefield.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Battlefield);
+                    abilitySource.SetController(owner);
                 }
             });
 
@@ -250,7 +251,7 @@ public static class SqueeDubiousMonarchFactory
             source: card,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(ReanimationManaCost) },
-            effects: new IEffect[] { activatedEffect });
+            effects: new IEffect[] { activatedEffect }) { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard };
 
         card.AddAbility(activatedAbility);
 

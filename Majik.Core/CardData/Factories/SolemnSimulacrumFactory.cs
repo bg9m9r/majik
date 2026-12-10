@@ -87,6 +87,7 @@ public static class SolemnSimulacrumFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -100,7 +101,7 @@ public static class SolemnSimulacrumFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -127,7 +128,7 @@ public static class SolemnSimulacrumFactory
             ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 Fx.DrawCards(controller, 1); // CR 121.1
             });
 

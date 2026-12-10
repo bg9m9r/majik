@@ -121,6 +121,7 @@ public static class TheOzolithFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -145,7 +146,7 @@ public static class TheOzolithFactory
             if (e.Card is not Permanent leaving) return false;
             if (!leaving.HasType(CardType.Creature)) return false;
             // "a creature YOU control" — controller match (LKI controller).
-            if (!ReferenceEquals(leaving.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(leaving.Controller, abilitySource.Controller ?? owner)) return false;
             // Intervening-if (CR 603.4 / 603.10a) — "if it had counters on it".
             var left = e.ObjectThatLeft ?? leaving.Ref;
             if (!ObjectViews.Of(leaving, left).Status.Counters.HasAny) return false;
@@ -163,7 +164,7 @@ public static class TheOzolithFactory
                 // as it had (CR 608.2h). Its record is left as it was.
                 PutCounters(
                     ObjectViews.Of(left.Card, left.Object).Status.Counters,
-                    to: card,
+                    to: abilitySource,
                     replacements: ResolvingGame.Replacements(rc, replacements),
                     eventBus: ResolvingGame.EventBus(rc, eventBus));
             });
@@ -187,9 +188,9 @@ public static class TheOzolithFactory
         var beginCombatCondition = new EventTriggerCondition<StepStartedEvent>((e, _) =>
             // CR 508.1 — begin-of-combat on the controller's own turn.
             e.StepType == StepStateType.BeginningOfCombat
-            && ReferenceEquals(e.Player, card.Controller ?? owner)
+            && ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
             // CR 603.4 — intervening-if checked as the trigger would fire.
-            && card.Counters.HasAny);
+            && abilitySource.Counters.HasAny);
 
         TriggeredAbility? moveTrigger = null;
         var moveEffect = Effect.WithContext(
@@ -198,7 +199,7 @@ public static class TheOzolithFactory
             {
                 if (moveTrigger == null) return;
                 // CR 603.4 — intervening-if re-checked on resolution.
-                if (!card.Counters.HasAny) return;
+                if (!abilitySource.Counters.HasAny) return;
                 // "you may" — declining = no chosen target (auto-accept when
                 // a legal target is present, same posture as Cori-Steel
                 // Cutter / Eternal Witness).
@@ -212,7 +213,7 @@ public static class TheOzolithFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 MoveAllCounters(
-                    from: card,
+                    from: abilitySource,
                     to: target,
                     replacements: ResolvingGame.Replacements(ctx, replacements),
                     eventBus: ResolvingGame.EventBus(ctx, eventBus));

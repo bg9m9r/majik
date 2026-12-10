@@ -36,13 +36,14 @@ public static class UrzasMineFactory
             "Urza's Mine",
             supertypes: null,
             subtypes: new[] { CardSubtype.Urzas, CardSubtype.Mine });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => TronLandHelper.ComputeManaAddition(land.Controller ?? owner, CardSubtype.Mine)));
+            manaGenerator: () => TronLandHelper.ComputeManaAddition(abilitySource.Controller ?? owner, CardSubtype.Mine)));
 
         return land;
     }

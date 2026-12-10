@@ -128,7 +128,7 @@ public static class ReflectionOfKikiJikiFactory
     /// graveyard) rather than an exile.
     /// </summary>
     public static void AddCopyAbility(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService,
         TriggerManager? triggers)
@@ -171,7 +171,7 @@ public static class ReflectionOfKikiJikiFactory
     private static ValueTask ResolveCopyTokenActivation(
         ResolutionContext ctx,
         ActivatedAbility? tapAbility,
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService,
         TriggerManager? triggers)

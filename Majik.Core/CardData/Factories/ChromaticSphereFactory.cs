@@ -76,6 +76,7 @@ public static class ChromaticSphereFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var sphere = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = sphere;
         sphere.SetOwner(owner);
         sphere.SetController(owner);
 
@@ -100,10 +101,10 @@ public static class ChromaticSphereFactory
                 source: sphere,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !sphere.IsTapped
-                                        && sphere.Zone == ZoneType.Battlefield
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), _ => SacrificeAndCantrip(sphere, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), _ => SacrificeAndCantrip(abilitySource, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return sphere;
@@ -119,7 +120,7 @@ public static class ChromaticSphereFactory
     ///     rider resolves immediately, off-stack).</item>
     /// </list>
     /// </summary>
-    private static void SacrificeAndCantrip(Artifact sphere, Player owner)
+    private static void SacrificeAndCantrip(Permanent sphere, Player owner)
     {
         // CR 701.16 — sacrifice: controller moves the sphere from the
         // battlefield to its owner's graveyard. Idempotent (the

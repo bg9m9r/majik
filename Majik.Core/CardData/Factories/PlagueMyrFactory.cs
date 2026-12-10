@@ -66,6 +66,7 @@ public static class PlagueMyrFactory
                 CardSubtype.Phyrexian,
                 CardSubtype.Myr,
             });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType lookups see both types (mirrors
@@ -88,7 +89,7 @@ public static class PlagueMyrFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{C}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

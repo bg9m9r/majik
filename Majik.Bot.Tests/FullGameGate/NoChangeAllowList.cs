@@ -32,7 +32,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it at 0 charge counters when no nonland permanent has mana value 0"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed("not yet diagnosed; no gate game reached it on 2026-12-08"),
-        ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
         ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b); no gate game reached it on 2026-12-08, Umezawa's Jitte still shows the defect"),
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),

@@ -102,6 +102,7 @@ public static class OcelotPrideFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Cat });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class OcelotPrideFactory
             $"{CardName}: create a 1/1 white Cat creature token on attack (two with the city's blessing)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateCatTokens(controller, count: controller.HasCitysBlessing ? 2 : 1, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -158,7 +159,7 @@ public static class OcelotPrideFactory
                 // "a creature you controlled" — the source must currently be
                 // controlled by the Ocelot Pride controller. CR 603.4 treats
                 // the controller check at the moment the damage is dealt.
-                var ocelotController = card.Controller ?? owner;
+                var ocelotController = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(e.Source.Controller, ocelotController)) return;
                 damagedAPlayerThisTurn[0] = true;
             });
@@ -170,10 +171,10 @@ public static class OcelotPrideFactory
             $"{CardName}: end-step exile-and-return if a creature you controlled dealt combat damage to a player",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 if (!damagedAPlayerThisTurn[0]) return;
 
-                FlickerToOwner(card, ResolvingGame.Zones(ctx, zoneService));
+                FlickerToOwner(abilitySource, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var flickerTrigger = new TriggeredAbility(
@@ -219,7 +220,7 @@ public static class OcelotPrideFactory
     /// <see cref="Card"/> instance (preserves abilities + Lifelink marker)
     /// — no new-object semantics (CR 701.20a) yet.
     /// </summary>
-    private static void FlickerToOwner(Creature card, ZoneService? zones)
+    private static void FlickerToOwner(Permanent card, ZoneService? zones)
     {
         var owner = card.Owner ?? card.Controller;
         if (owner == null) return;

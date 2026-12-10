@@ -84,6 +84,7 @@ public static class BurningTreeEmissaryFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -94,7 +95,7 @@ public static class BurningTreeEmissaryFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — add {{R}}{{G}} to controller's mana pool",
-            rc => owner.AddManaToPool(ManaCost.Parse(EtbManaProduced), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step));
+            rc => owner.AddManaToPool(ManaCost.Parse(EtbManaProduced), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

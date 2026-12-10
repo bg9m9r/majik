@@ -51,6 +51,7 @@ public static class RiverBoaFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Snake });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -78,7 +79,7 @@ public static class RiverBoaFactory
             $"{CardName}: regenerate self (CR 701.18)",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 subject.AddRegenerationShield();
                 return ValueTask.CompletedTask;
             });

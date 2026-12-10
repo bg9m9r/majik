@@ -82,6 +82,7 @@ public static class MagusOfTheCoffersFactory
         // mana ability is layered below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {2}, {T}: Add {B} for each Swamp you control.
@@ -96,10 +97,10 @@ public static class MagusOfTheCoffersFactory
             controller: owner,
             manaGenerator: () =>
                 CabalCoffersFactory.BuildBlackMana(
-                    DefileFactory.CountSwamps(card.Controller ?? owner)),
+                    DefileFactory.CountSwamps(abilitySource.Controller ?? owner)),
             canActivateCheck: () =>
-                !card.IsTapped
-                && (card.Controller ?? owner).ManaPool.CanPay(TapAdditionalCost),
+                !abilitySource.IsTapped
+                && (abilitySource.Controller ?? owner).ManaPool.CanPay(TapAdditionalCost),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return card;

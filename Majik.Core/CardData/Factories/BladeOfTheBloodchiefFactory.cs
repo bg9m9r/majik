@@ -122,6 +122,7 @@ public static class BladeOfTheBloodchiefFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------
         // Equip {1} — activated ability (CR 702.6) via the
@@ -157,7 +158,7 @@ public static class BladeOfTheBloodchiefFactory
                 // CR 608.2 — read the equipped creature and its
                 // characteristics as the ability resolves. No equipped
                 // creature ⇒ nothing happens (safe no-op while unequipped).
-                if (rc.SourceView(card).Status.AttachedTo is not Creature equipped) return;
+                if (rc.SourceView(abilitySource).Status.AttachedTo is not Creature equipped) return;
 
                 // "If equipped creature is a Vampire, put two instead."
                 var amount = equipped.HasSubtype(CardSubtype.Vampire)

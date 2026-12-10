@@ -143,6 +143,7 @@ public static class HellsparkElementalFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -166,8 +167,8 @@ public static class HellsparkElementalFactory
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
             rc =>
             {
-                if (rc.SourceIsStillThatPermanent(card))
-                    SacrificeSelf(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus));
+                if (rc.SourceIsStillThatPermanent(abilitySource))
+                    SacrificeSelf(abilitySource, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var sacTrigger = new TriggeredAbility(
@@ -199,7 +200,7 @@ public static class HellsparkElementalFactory
     /// owner-routed move.
     /// </summary>
     private static void SacrificeSelf(
-        Creature card, Player owner, ZoneService? zoneService, IEventBus? eventBus = null)
+        Permanent card, Player owner, ZoneService? zoneService, IEventBus? eventBus = null)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var bfPlayer = card.Controller ?? owner;

@@ -139,6 +139,7 @@ public static class GoblinRabblemasterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -168,7 +169,7 @@ public static class GoblinRabblemasterFactory
                 // 1. CR 111 / 111.6 — create the 1/1 Goblin token. Always
                 // happens, regardless of whether the attackers source is
                 // wired (the token half is unconditional).
-                CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
+                CreateGoblinToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService));
 
                 // 2. CR 508.1f pump rider — +1/+0 EOT for each attacking
                 // Goblin you control. INCLUDES Rabblemaster itself (the
@@ -179,11 +180,11 @@ public static class GoblinRabblemasterFactory
                 // so it doesn't contribute. Same closure shape as
                 // GoblinPiledriverFactory.
                 if (attackingCreaturesSource == null) return;
-                if (card.ActiveEffects == null) return;
+                if (abilitySource.ActiveEffects == null) return;
 
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
                 int attackingGoblins = 0;
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;
@@ -193,8 +194,8 @@ public static class GoblinRabblemasterFactory
                 }
 
                 if (attackingGoblins == 0) return;
-                card.ActiveEffects.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, attackingGoblins, 0));
+                abilitySource.ActiveEffects.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, attackingGoblins, 0));
             });
 
         var attackTrigger = new TriggeredAbility(

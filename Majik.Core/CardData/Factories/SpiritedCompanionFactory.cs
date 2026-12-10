@@ -60,6 +60,7 @@ public static class SpiritedCompanionFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Dog });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -69,7 +70,7 @@ public static class SpiritedCompanionFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — draw a card",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            rc => Fx.DrawCards(rc.You(abilitySource), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

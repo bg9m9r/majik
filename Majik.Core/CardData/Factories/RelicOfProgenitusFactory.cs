@@ -68,6 +68,7 @@ public static class RelicOfProgenitusFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var relic = new Artifact(CardName, "{1}");
+        Permanent abilitySource = relic;
         relic.SetOwner(owner);
         relic.SetController(owner);
 
@@ -119,7 +120,7 @@ public static class RelicOfProgenitusFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(tapAbility);
 
@@ -139,11 +140,11 @@ public static class RelicOfProgenitusFactory
                 // Self-exile: move Relic from Battlefield → Exile.
                 // Guard against double-execution (idempotent if already
                 // exiled by the time this closure runs).
-                if (relic.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(relic);
-                    owner.Zones.Exile.AddCard(relic);
-                    relic.SetZone(ZoneType.Exile);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    owner.Zones.Exile.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Exile);
                 }
 
                 // Exile all cards from ALL graveyards — read every player from
@@ -177,7 +178,7 @@ public static class RelicOfProgenitusFactory
                 new ManaCostCost("{1}"),
                 AdditionalCost.Sacrifice(relic), // models the self-exile cost; zone move in effect closure
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(sweepAbility);
 

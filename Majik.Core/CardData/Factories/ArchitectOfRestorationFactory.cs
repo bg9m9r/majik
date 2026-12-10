@@ -108,7 +108,7 @@ public static class ArchitectOfRestorationFactory
     /// <summary>Attach a triggered ability keyed on <paramref name="condition"/>
     /// that mints a 1/1 colorless Spirit creature token (CR 111).</summary>
     private static void AttachSpiritTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ITriggerCondition condition,
         ZoneService? zoneService,

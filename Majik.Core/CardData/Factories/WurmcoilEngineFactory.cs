@@ -81,6 +81,7 @@ public static class WurmcoilEngineFactory
             power: 6,
             toughness: 6,
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Wurm });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Wurmcoil Engine is an Artifact Creature. The
         // base Creature constructor only registers CardType.Creature, so
@@ -109,7 +110,7 @@ public static class WurmcoilEngineFactory
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             "Wurmcoil Engine: create deathtouch + lifelink Wurm tokens",
-            rc => CreateWurmTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateWurmTokens(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var diesTrigger = new TriggeredAbility(
             source: card,

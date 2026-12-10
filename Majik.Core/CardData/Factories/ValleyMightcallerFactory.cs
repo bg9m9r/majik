@@ -105,7 +105,7 @@ public static class ValleyMightcallerFactory
 
     // --- "Whenever another Frog/Rabbit/Raccoon/Squirrel you control enters, +1/+1 counter" (CR 603.1) ---
 
-    private static void BuildCounterTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void BuildCounterTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         // CR 603.1 — "Whenever ANOTHER Frog, Rabbit, Raccoon, or Squirrel YOU
         // control enters, put a +1/+1 counter on this creature."

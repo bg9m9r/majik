@@ -26,6 +26,7 @@ public class Spell : ISpell, IHoldsObjects
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public ICard Card { get; }
+    internal ModalResolution? ModalPlay { get; set; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<ICost> Costs => _costs.AsReadOnly();
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
@@ -668,6 +669,7 @@ public class Spell : ISpell, IHoldsObjects
             await effect.ExecuteAsync(rc).ConfigureAwait(false);
         }
 
+        ModalResolutionTrace.Resolved(Controller, ModalPlay);
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
     }
 

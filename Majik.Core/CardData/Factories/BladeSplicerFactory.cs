@@ -71,11 +71,12 @@ public static class BladeSplicerFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent abilitySource = card;
 
         // "Golems you control have first strike." CR 611.3a, 613.1f. Keyword
         // only; Blade Splicer is not a Golem, so "includeSelf" changes nothing.
         ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.Lord(
-            source: card,
+            source: abilitySource,
             matchingSubtype: CardSubtype.Golem,
             power: 0,
             toughness: 0,
@@ -97,6 +98,7 @@ public static class BladeSplicerFactory
         // no abilities — ETB token + Golem anthem are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 111 (Token).
@@ -105,13 +107,13 @@ public static class BladeSplicerFactory
         // No targets — pure token-creation.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 3/3 colourless Phyrexian Golem artifact creature token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreatePhyrexianGolemToken(controller, ResolvingGame.Zones(rc, null));
             });
 

@@ -77,6 +77,7 @@ public static class WarScreecherFactory
         // mass-pump ability is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {5}{W}, {T}: Other creatures you control get +1/+1 until end of turn.
@@ -91,7 +92,7 @@ public static class WarScreecherFactory
                 var you = (ctx.Source as Permanent)?.Controller
                     ?? ctx.Controller
                     ?? owner;
-                var source = ctx.Source ?? card;
+                var source = ctx.Source ?? abilitySource;
 
                 // Snapshot the affected creatures (CR 608.2) so same-step zone
                 // moves don't disturb the enumeration. With a live game wired,

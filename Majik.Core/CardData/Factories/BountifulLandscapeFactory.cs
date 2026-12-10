@@ -79,6 +79,7 @@ public static class BountifulLandscapeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -95,12 +96,12 @@ public static class BountifulLandscapeFactory
             {
                 if (fetchAbility == null) return;
 
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 // Self-sacrifice (CR 701.16) before the search so this land is
                 // no longer on the battlefield during the tutor.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicForestIslandMountainToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -122,7 +123,7 @@ public static class BountifulLandscapeFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

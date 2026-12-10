@@ -89,6 +89,7 @@ public static class GemstoneCavernsFactory
 
         // Legendary nonbasic land, no printed subtype.
         var land = new Land(CardName, supertypes: new[] { CardSupertype.Legendary }, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -112,9 +113,9 @@ public static class GemstoneCavernsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !land.IsTapped
-                                    && land.Zone == ZoneType.Battlefield
-                                    && !HasLuckCounter(land)));
+            canActivateCheck: () => !abilitySource.IsTapped
+                                    && abilitySource.Zone == ZoneType.Battlefield
+                                    && !HasLuckCounter(abilitySource)));
 
         // ----------------------------------------------------------------
         // "If Gemstone Caverns has a luck counter on it, instead add one mana
@@ -132,14 +133,14 @@ public static class GemstoneCavernsFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !land.IsTapped
-                                        && land.Zone == ZoneType.Battlefield
-                                        && HasLuckCounter(land)));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
+                                        && HasLuckCounter(abilitySource)));
         }
 
         return land;
     }
 
-    private static bool HasLuckCounter(Land land) =>
+    private static bool HasLuckCounter(Permanent land) =>
         land.Counters.Count(CounterType.Luck) >= 1;
 }

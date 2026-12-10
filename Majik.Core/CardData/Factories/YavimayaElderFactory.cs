@@ -125,6 +125,7 @@ public static class YavimayaElderFactory
         // abilities — the dies trigger + sac-draw are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetController(owner);
 
         // ----------------------------------------------------------------
@@ -137,7 +138,7 @@ public static class YavimayaElderFactory
             async ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -163,7 +164,7 @@ public static class YavimayaElderFactory
             $"{CardName}: sac self + draw a card",
             rc =>
             {
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 1);
             });
 
@@ -192,7 +193,7 @@ public static class YavimayaElderFactory
     /// CardMovedEvent the move publishes); when null the bare overload moves it
     /// without publishing. Idempotent.
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, Events.IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;

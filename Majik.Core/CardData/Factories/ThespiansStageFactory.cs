@@ -107,6 +107,7 @@ public static class ThespiansStageFactory
         // (same posture as ShiftingWoodlandFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {2}, {T}: This land becomes a copy of target land, except it has
@@ -124,7 +125,7 @@ public static class ThespiansStageFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // No service wired — shape-only path (NamedCardFactory.Create).
                 if (effectsInPlay == null) return;
@@ -144,7 +145,7 @@ public static class ThespiansStageFactory
                 // has this ability" needs no special handling — the copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so the copy ability instance survives.
-                CopyEffects.RegisterCopy(effectsInPlay, land, source);
+                CopyEffects.RegisterCopy(effectsInPlay, abilitySource, source);
             });
 
         copyAbility = new ActivatedAbility(

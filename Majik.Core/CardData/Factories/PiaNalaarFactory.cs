@@ -113,6 +113,7 @@ public static class PiaNalaarFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Artificer });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -131,7 +132,7 @@ public static class PiaNalaarFactory
             rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,

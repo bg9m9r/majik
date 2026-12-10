@@ -102,6 +102,7 @@ public static class BloodtitheHarvesterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vampire });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -146,7 +147,7 @@ public static class BloodtitheHarvesterFactory
                 // no Blood is available; activator is expected to gate
                 // on this themselves until the subtype-sac cost
                 // primitive lands.
-                var blood = (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                var blood = (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
                     .OfType<Permanent>()
                     .FirstOrDefault(p => p.HasSubtype(CardSubtype.Blood));
 

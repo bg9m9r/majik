@@ -104,6 +104,7 @@ public static class NihilSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = new Artifact(CardName, "{1}");
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -124,7 +125,7 @@ public static class NihilSpellbombFactory
             () =>
             {
                 // Sacrifice payment stub: move spellbomb Battlefield → Graveyard.
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 // Resolve target player from ChosenTargets; fall back to
                 // controller (v1 deterministic path).
@@ -162,7 +163,7 @@ public static class NihilSpellbombFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         spellbomb.AddAbility(exileAbility);
 
@@ -184,13 +185,13 @@ public static class NihilSpellbombFactory
             async ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
-                var you = ctx.You(spellbomb);
+                var you = ctx.You(abilitySource);
                 // "You may pay {B}. If you do, draw a card."
                 // v1 auto-accepts when the pool has the mana.
                 var cost = ManaCost.Parse("{B}");
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, abilitySource, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
                 await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
@@ -216,7 +217,7 @@ public static class NihilSpellbombFactory
     /// Move <paramref name="spellbomb"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if the card is already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

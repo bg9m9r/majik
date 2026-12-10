@@ -88,6 +88,37 @@ internal sealed class SimRebinder
         }
     }
 
+    /// <summary>CR 707.2 — map references in a printed ability to its new bearer
+    /// and controller. Other cards and game services still belong to this game.</summary>
+    internal static SimRebinder ForCopiedAbility(object source, object target, Player from, Player to,
+        SimServices? services = null)
+    {
+        var substitutes = new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [source] = target };
+        if (from.Game is { } oldGame && to.Game is { } game)
+        {
+            substitutes[oldGame] = game;
+            substitutes[oldGame.Services.Players] = game.Services.Players;
+        }
+        return new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [from] = to },
+            services, substitutes, keepsOtherCards: true);
+    }
+
+    // A factory closure typed on another kind of permanent can fail halfway
+    // through its graph (#5432). Never expose its unfinished objects to a
+    // sibling ability or registration in this same binding.
+    internal T? TryCopy<T>(T printed, bool allowRebuild) where T : class
+    {
+        if (!allowRebuild) return (T)Rebind(printed)!;
+        var before = _memo.Keys.ToHashSet(ReferenceEqualityComparer.Instance);
+        try { return (T)Rebind(printed)!; }
+        catch (InvalidCastException)
+        {
+            foreach (var key in _memo.Keys.Where(key => !before.Contains(key)).ToArray())
+                _memo.Remove(key);
+            return null;
+        }
+    }
+
     /// <summary>How the copy treats an object of a type. Every type falls in
     /// exactly one kind; <see cref="Unknown"/> is shared but fails the guard
     /// (SimulatedGamesShareNothingWithTheLiveGameTests), so a new kind of
@@ -341,10 +372,12 @@ internal sealed class SimRebinder
     /// Give <paramref name="made"/>, an object made for the copy by hand (a
     /// continuous effect's <c>CloneForSim</c>), its own of everything it still
     /// holds of the copied game: the closures, lists and arrays its maker
-    /// handed over from the live object become copies bound to the copy.
+    /// handed over from the live object become copies bound to the copy. A later reference to
+    /// <paramref name="original"/> (such as a registration’s undo) resolves to this same object.
     /// </summary>
-    internal void RebindInPlace(object made)
+    internal void RebindInPlace(object original, object made)
     {
+        _memo[original] = made;
         _memo[made] = made;
         // The same per-type plan that binds a copy Rebind makes itself.
         FixupPlans.GetOrAdd(made.GetType(), BuildFixup)(made, this);

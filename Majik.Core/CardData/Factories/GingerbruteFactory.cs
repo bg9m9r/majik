@@ -101,6 +101,7 @@ public static class GingerbruteFactory
         // ability are materialised from the embedded JSON definition.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.10 — Haste. KeywordAbility marker so CombatAbilities
         // surfaces the attack / tap-as-soon-as-it-enters property.
@@ -128,7 +129,7 @@ public static class GingerbruteFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(RuleEffects.BlockableOnlyBy(
-                    card,
+                    abilitySource,
                     blocker => blocker is Creature c && Majik.Core.Combat.CombatAbilities.HasHaste(c),
                     untilEndOfTurn: true));
             });

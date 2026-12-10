@@ -100,6 +100,7 @@ public static class GraveScrabblerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -120,7 +121,7 @@ public static class GraveScrabblerFactory
             async rc =>
             {
                 var controller = (rc.Source as Permanent)?.Controller ?? rc.Controller ?? owner;
-                ResolveEtb(card, controller, etb, zones);
+                ResolveEtb(abilitySource, controller, etb, zones);
                 await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);
             });
 
@@ -131,7 +132,7 @@ public static class GraveScrabblerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — intervening-if: only triggers / resolves while the
             // madness cost was paid for this creature's cast.
-            interveningIfFor: firing => firing.SourceView(card).Cast.WasCastForMadnessCost,
+            interveningIfFor: firing => firing.SourceView(abilitySource).Cast.WasCastForMadnessCost,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -156,7 +157,7 @@ public static class GraveScrabblerFactory
     /// directly (mirrors <see cref="NightshadeAssassinFactory"/>).
     /// </summary>
     public static void ResolveEtb(
-        Creature scrabbler, Player controller, TriggeredAbility? etb, ZoneService? zones)
+        Permanent scrabbler, Player controller, TriggeredAbility? etb, ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(scrabbler);
 

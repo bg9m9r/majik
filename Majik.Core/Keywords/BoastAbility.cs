@@ -22,7 +22,7 @@ public static class BoastAbility
     /// with <see cref="Permanent.AddAbility(IAbility)"/>; the "Boast" keyword
     /// marker is added here.
     /// </summary>
-    public static ActivatedAbility Build(Creature source, string cost, IReadOnlyList<IEffect> effects)
+    public static ActivatedAbility Build(Permanent source, string cost, IReadOnlyList<IEffect> effects)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (string.IsNullOrEmpty(cost))

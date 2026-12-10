@@ -87,6 +87,7 @@ public static class GavonyTownshipFactory
 
         // Base shape (name, Land, {T}: Add {C}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -102,7 +103,7 @@ public static class GavonyTownshipFactory
             $"{CardName}: +1/+1 counter on each creature you control",
             rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var creature in FindCreaturesControlled(controller))
                 {
                     CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));

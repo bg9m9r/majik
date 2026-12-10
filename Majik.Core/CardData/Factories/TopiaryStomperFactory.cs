@@ -123,6 +123,7 @@ public static class TopiaryStomperFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -140,7 +141,7 @@ public static class TopiaryStomperFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -171,8 +172,8 @@ public static class TopiaryStomperFactory
         {
             bool LockedForCombat(Permanent queried)
             {
-                if (!ReferenceEquals(queried, card)) return false; // self-scoped
-                var ctrl = card.Controller;
+                if (!ReferenceEquals(queried, abilitySource)) return false; // self-scoped
+                var ctrl = abilitySource.Controller;
                 if (ctrl == null) return false;
                 return ControlledLandCount(ctrl) < LandsRequiredToAttackOrBlock;
             }

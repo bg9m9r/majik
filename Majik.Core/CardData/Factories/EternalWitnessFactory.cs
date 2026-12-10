@@ -97,6 +97,7 @@ public static class EternalWitnessFactory
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -117,7 +118,7 @@ public static class EternalWitnessFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: return target card from your graveyard to your hand",
-            rc => ResolveReturnToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnToHand(abilitySource, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -151,7 +152,7 @@ public static class EternalWitnessFactory
     /// when supplied; otherwise direct-zone mutation.
     /// </summary>
     private static void ResolveReturnToHand(
-        Creature witness,
+        Permanent witness,
         Player owner,
         TriggeredAbility? etb,
         ZoneService? zoneService)

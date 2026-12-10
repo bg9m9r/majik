@@ -111,6 +111,7 @@ public static class EsikasChariotFactory
             manaCost: PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vehicle });
+        Permanent abilitySource = card;
         card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
@@ -123,7 +124,7 @@ public static class EsikasChariotFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create two 2/2 Cat creature tokens",
-            rc => CreateTwoCatTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateTwoCatTokens(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -156,7 +157,7 @@ public static class EsikasChariotFactory
         var attackEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
             ctx => CreateCopyOfTargetToken(
-                controller: ctx.You(card),
+                controller: ctx.You(abilitySource),
                 trigger: attackTrigger,
                 picker: copyTargetPicker,
                 zones: ResolvingGame.Zones(ctx, zoneService)));

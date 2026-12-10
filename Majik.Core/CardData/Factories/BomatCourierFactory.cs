@@ -115,6 +115,7 @@ public static class BomatCourierFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Construct });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,7 +138,7 @@ public static class BomatCourierFactory
         // ----------------------------------------------------------------
         var attackEffect = Effect.WithContext(
             $"{CardName}: exile the top card of your library face down",
-            rc => ResolveAttackExile(card, owner, rc, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveAttackExile(abilitySource, owner, rc, ResolvingGame.Zones(rc, zones)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -155,7 +156,7 @@ public static class BomatCourierFactory
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: put all cards exiled with this creature into their owners' hands",
-            ctx => ResolveReturnExiled(card, ctx, ResolvingGame.Zones(ctx, zones)));
+            ctx => ResolveReturnExiled(abilitySource, ctx, ResolvingGame.Zones(ctx, zones)));
 
         var ability = new ActivatedAbility(
             source: card,

@@ -115,6 +115,7 @@ public static class AjaniCallerOfThePrideFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var ajani = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = ajani;
 
         // -- +1: Put a +1/+1 counter on up to one target creature. -------------
         // CR 606 (loyalty) + CR 122 (counters) + CR 115.1b ("up to one" — zero
@@ -153,7 +154,7 @@ public static class AjaniCallerOfThePrideFactory
         // (CR 608.2). A non-positive life total mints nothing.
         ajani.AddAbility(new LoyaltyAbility(ajani, -8, rc =>
         {
-            var controller = ajani.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var x = controller.LifeTotal;
             if (x <= 0) return;
 

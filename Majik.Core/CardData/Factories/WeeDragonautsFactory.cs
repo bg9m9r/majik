@@ -110,6 +110,7 @@ public static class WeeDragonautsFactory
         // abilities — Flying + the cast pump are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying marker. Block restrictions enforced by
         // CombatRules / CombatAbilities.
@@ -142,8 +143,8 @@ public static class WeeDragonautsFactory
                 // CR 514.2 — EOT cleanup is automatic via the layers service's
                 // ExpiresAtEndOfTurn flag on PumpUntilEndOfTurnEffect. Without
                 // a live effects service the pump silently no-ops.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
             });
 
         var pumpTrigger = new TriggeredAbility(

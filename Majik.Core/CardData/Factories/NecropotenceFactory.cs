@@ -109,6 +109,7 @@ public static class NecropotenceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, "{B}{B}{B}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -123,14 +124,14 @@ public static class NecropotenceFactory
         // -----------------------------------------------------------------
         var skipToken = new object();
         SkipDrawRegistry.AddSkip(skipToken, p =>
-            ReferenceEquals(p, card.Controller) && card.Zone == ZoneType.Battlefield);
+            ReferenceEquals(p, abilitySource.Controller) && abilitySource.Zone == ZoneType.Battlefield);
 
         // Surface a static-ability marker on the card for shape inspection.
         card.AddAbility(new StaticAbility(
             source: card,
             controller: owner,
             description: "Skip your draw step.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // -----------------------------------------------------------------
@@ -157,7 +158,7 @@ public static class NecropotenceFactory
             source: card,
             controller: owner,
             description: "Whenever you discard a card, exile that card.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // -----------------------------------------------------------------
@@ -227,7 +228,7 @@ public static class NecropotenceFactory
                             });
 
                         var delayed = new DelayedTriggeredAbility(
-                            source: card,
+                            source: abilitySource,
                             controller: owner,
                             about: About.Objects(exiledCard),
                             condition: new EventTriggerCondition<StepStartedEvent>(
@@ -271,9 +272,9 @@ public sealed class NecropotenceDiscardExileReplacement : IReplacementEffect<Zon
 {
     Majik.Core.Cards.ICard? IReplacementSource.Source => _necropotence;
 
-    private readonly Enchantment _necropotence;
+    private readonly Permanent _necropotence;
 
-    public NecropotenceDiscardExileReplacement(Enchantment necropotence)
+    public NecropotenceDiscardExileReplacement(Permanent necropotence)
     {
         _necropotence = necropotence ?? throw new ArgumentNullException(nameof(necropotence));
     }

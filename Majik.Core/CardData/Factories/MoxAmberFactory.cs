@@ -72,6 +72,7 @@ public static class MoxAmberFactory
             PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
+        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -93,8 +94,8 @@ public static class MoxAmberFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(code),
-                canActivateCheck: () => !mox.IsTapped
-                                     && ColorAvailable(mox, capturedColor)));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                     && ColorAvailable(abilitySource, capturedColor)));
         }
 
         return mox;
@@ -106,7 +107,7 @@ public static class MoxAmberFactory
     /// <paramref name="color"/>. Colour derived from printed mana cost
     /// via <see cref="CardColors.GetColors"/> (CR 105).
     /// </summary>
-    private static bool ColorAvailable(Artifact mox, ManaColor color)
+    private static bool ColorAvailable(Permanent mox, ManaColor color)
     {
         var controller = mox.Controller;
         if (controller == null) return false;

@@ -153,7 +153,7 @@ public static class ColossalSkyturtleFactory
     // Channel 1 — graveyard-to-hand
     // -----------------------------------------------------------------------
 
-    private static void AttachChannel1GraveyardReturn(Creature card, Player owner)
+    private static void AttachChannel1GraveyardReturn(Permanent card, Player owner)
     {
         ActivatedAbility? channel = null;
 

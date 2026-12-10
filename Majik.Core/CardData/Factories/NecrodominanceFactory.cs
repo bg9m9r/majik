@@ -138,6 +138,7 @@ public static class NecrodominanceFactory
             CardName,
             "{B}{B}{B}",
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -152,13 +153,13 @@ public static class NecrodominanceFactory
         // -----------------------------------------------------------------
         var skipToken = new object();
         SkipDrawRegistry.AddSkip(skipToken, p =>
-            ReferenceEquals(p, card.Controller) && card.Zone == ZoneType.Battlefield);
+            ReferenceEquals(p, abilitySource.Controller) && abilitySource.Zone == ZoneType.Battlefield);
 
         card.AddAbility(new StaticAbility(
             source: card,
             controller: owner,
             description: "Skip your draw step.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // -----------------------------------------------------------------
@@ -178,7 +179,7 @@ public static class NecrodominanceFactory
             description:
                 "If you would draw a card except for the first card you draw in each "
                 + "of your draw steps, skip that draw.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // -----------------------------------------------------------------
@@ -287,12 +288,12 @@ public static class NecrodominanceFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 if (!ctx.Decisions.IsSeated(controller)) return; // No decider → pay nothing (CR 119.1 — optional).
 
                 var requested = await ctx.Decisions
-                    .XAsync(controller, ctx.Game, card, ctx.Ct)
+                    .XAsync(controller, ctx.Game, abilitySource, ctx.Ct)
                     .ConfigureAwait(false);
 
                 // CR 119.4 — clamp to the life the controller can actually

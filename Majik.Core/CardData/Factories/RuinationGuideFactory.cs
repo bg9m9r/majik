@@ -133,6 +133,7 @@ public static class RuinationGuideFactory
         // abilities — Devoid / Ingest / anthem are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.114 — Devoid. Stamp IsDevoid so CardColors.GetColors returns
         // empty regardless of the {U} pip; attach the KeywordAbility marker
@@ -175,7 +176,7 @@ public static class RuinationGuideFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false; // "to a player" only
                 capturedDamaged = e.TargetPlayer;
                 return true;

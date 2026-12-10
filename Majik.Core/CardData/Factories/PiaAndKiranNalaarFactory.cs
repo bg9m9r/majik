@@ -107,6 +107,7 @@ public static class PiaAndKiranNalaarFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -122,7 +123,7 @@ public static class PiaAndKiranNalaarFactory
             rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,

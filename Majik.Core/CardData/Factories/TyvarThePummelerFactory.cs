@@ -106,7 +106,7 @@ public static class TyvarThePummelerFactory
     /// (CR 118.12 tap-as-cost on a non-source object); resolution grants
     /// Tyvar "Indestructible" until end of turn (CR 702.12 / 514.2).
     /// </summary>
-    public static ActivatedAbility BuildIndestructibleAbility(Creature card, Player owner)
+    public static ActivatedAbility BuildIndestructibleAbility(Permanent card, Player owner)
     {
         var grantEffect = new Effect(
             $"{CardName}: gains indestructible until end of turn (CR 702.12)",
@@ -132,7 +132,7 @@ public static class TyvarThePummelerFactory
     /// each creature the controller controls by +X/+X (CR 613.1c Layer 7c,
     /// CR 514.2).
     /// </summary>
-    public static ActivatedAbility BuildTeamPumpAbility(Creature card, Player owner)
+    public static ActivatedAbility BuildTeamPumpAbility(Permanent card, Player owner)
     {
         var pumpEffect = new Effect(
             $"{CardName}: creatures you control get +X/+X until end of turn (CR 608.2)",

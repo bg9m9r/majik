@@ -68,7 +68,7 @@ public partial class FactorySpellsInAGameTests
             instant: true, []);
 
     [Fact]
-    [Validates("Boros Charm", 1)]
+    [Validates("Boros Charm", 1, 1)]
     public async Task BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature()
     {
         var alice = new Seat { Hand = ["Boros Charm"], Lands = [CardSubtype.Mountain, CardSubtype.Plains] };
@@ -83,7 +83,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Boros Charm", 1)]
+    [Validates("Boros Charm", 1, 1)]
     public async Task BorosCharm_FirstMode_DealsFourToAPlaneswalker()
     {
         var alice = new Seat { Hand = ["Boros Charm"], Lands = [CardSubtype.Mountain, CardSubtype.Plains] };
@@ -96,7 +96,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Boros Charm", 1)]
+    [Validates("Boros Charm", 1, 2)]
     public async Task BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn()
     {
         var alice = new Seat
@@ -133,7 +133,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Boros Charm", 1)]
+    [Validates("Boros Charm", 1, 3)]
     public async Task BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn()
     {
         var alice = new Seat
@@ -161,7 +161,7 @@ public partial class FactorySpellsInAGameTests
             instant: false, []);
 
     [Fact]
-    [Validates("Brotherhood's End", 1)]
+    [Validates("Brotherhood's End", 1, 1)]
     public async Task BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers()
     {
         var alice = new Seat { Hand = ["Brotherhood's End"], Battlefield = ["Hill Giant"], Lands = Lands(CardSubtype.Mountain, 3) };
@@ -177,7 +177,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Brotherhood's End", 1)]
+    [Validates("Brotherhood's End", 1, 2)]
     public async Task BrotherhoodsEnd_SecondMode_DestroysEachArtifactWithManaValueThreeOrLess()
     {
         var alice = new Seat { Hand = ["Brotherhood's End"], Battlefield = ["Ornithopter"], Lands = Lands(CardSubtype.Mountain, 3) };

@@ -69,6 +69,7 @@ public static class GoldhoundFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,8 +100,8 @@ public static class GoldhoundFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => card.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => Sacrifice(card)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+                additionalCostPayer: _ => Sacrifice(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return card;
@@ -112,7 +113,7 @@ public static class GoldhoundFactory
     /// creature already having left the battlefield (the canActivateCheck
     /// gate makes that unreachable in practice).
     /// </summary>
-    private static void Sacrifice(Creature card)
+    private static void Sacrifice(Permanent card)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

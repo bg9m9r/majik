@@ -110,6 +110,7 @@ public static class KorSkyfisherFactory
         // Flying + the ETB bounce are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. KeywordAbility marker so CombatAbilities surfaces
         // evasion / block-legality.
@@ -122,7 +123,7 @@ public static class KorSkyfisherFactory
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Kor Skyfisher — return a permanent you control to its owner's hand",

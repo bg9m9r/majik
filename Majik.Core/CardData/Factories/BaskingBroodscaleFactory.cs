@@ -145,6 +145,7 @@ public static class BaskingBroodscaleFactory
         // abilities — Devoid / Adapt / the token trigger are layered below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -183,7 +184,7 @@ public static class BaskingBroodscaleFactory
                 // battlefield for this trigger (it's not a leaves-the-
                 // battlefield trigger), but the token is created under the
                 // controller's control regardless.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // "You may create …" (CR 117.5) — consult the controller's
                 // agent. v1 falls back to "auto-create" (yes) when no agent
@@ -207,7 +208,7 @@ public static class BaskingBroodscaleFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CounterAddedEvent>(
-                (e, _) => ReferenceEquals(e.Target, card)
+                (e, _) => ReferenceEquals(e.Target, abilitySource)
                           && e.CounterType == CounterType.PlusOnePlusOne),
             effects: new IEffect[] { tokenEffect },
             activeZones: new[] { ZoneType.Battlefield });

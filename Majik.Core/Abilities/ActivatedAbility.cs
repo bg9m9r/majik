@@ -43,7 +43,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
 
     /// <summary>
     /// CR 602.2a — for the object put on the stack by an activation, the id of
@@ -121,7 +121,16 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     }
 
     public Player Controller { get; }
-    public DateTime Timestamp { get; }
+    // CR 707.7: the copy effect that supplied this set of linked abilities.
+    internal Layers.Timestamp CopyEffect { get; set; }
+
+    public DateTime Timestamp { get; private set; }
+    internal void StartAsCopiedAbility()
+    {
+        Id = DeterministicIdScope.NewId();
+        Timestamp = LogicalClockScope.Current.NextTimestamp();
+    }
+
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<ICost> Costs => _costs.AsReadOnly();
@@ -357,6 +366,15 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
 
     /// <summary>
+    /// #4219 - graveyard hate: the ability's only effect exiles cards from
+    /// graveyards (Relic of Progenitus, Tormod's Crypt, Nihil Spellbomb). Not a
+    /// rule; the bots hold such an ability until there is a graveyard threat
+    /// (<see cref="Majik.Core.Players.Agents.GraveyardHateActivationPolicy"/>).
+    /// Preserved across <see cref="RebindTo"/>.
+    /// </summary>
+    public bool ExilesGraveyardCards { get; init; }
+
+    /// <summary>
     /// True for the stack object of a loyalty ability whose cost raised its
     /// planeswalker's loyalty (CR 606.4: a "+N" ability). That cost, paid as the
     /// ability is put on the stack, is a change in itself even when the effect
@@ -502,6 +520,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             TimesEachTurn = TimesEachTurn,
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
+            ExilesGraveyardCards = ExilesGraveyardCards,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
             Definition = Definition,
         };
@@ -599,6 +618,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 DamageDivision = _chosenDamageDivision,
                 SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
+                CopyEffect = CopyEffect,
                 CostSacrifice = CostSacrifice,
                 CostReturn = CostReturn,
             };

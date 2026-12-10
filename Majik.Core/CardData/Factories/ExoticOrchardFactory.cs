@@ -106,6 +106,7 @@ public static class ExoticOrchardFactory
 
         // Base identity (name + nonbasic Land type) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add one mana of any color that a land an opponent controls
@@ -124,9 +125,9 @@ public static class ExoticOrchardFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(thisColor),
-                canActivateCheck: () => !land.IsTapped
-                                        && land.Zone == ZoneType.Battlefield
-                                        && OpponentCanProduce(land, allPlayersResolver, thisColor)));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
+                                        && OpponentCanProduce(abilitySource, allPlayersResolver, thisColor)));
         }
 
         return land;
@@ -140,7 +141,7 @@ public static class ExoticOrchardFactory
     /// live on every legality check.
     /// </summary>
     private static bool OpponentCanProduce(
-        Land orchard,
+        Permanent orchard,
         Func<IReadOnlyList<Player>>? allPlayersResolver,
         string colorSymbol)
     {

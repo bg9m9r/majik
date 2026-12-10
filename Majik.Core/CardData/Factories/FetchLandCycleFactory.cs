@@ -104,6 +104,7 @@ public static class FetchLandCycleFactory
         var subtypeB = ParseSubtype(args[2]);
 
         var land = new Land(cardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -117,7 +118,7 @@ public static class FetchLandCycleFactory
             $"{cardName}: search library for {subtypeA} or {subtypeB}, put onto battlefield",
             async ctx =>
             {
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 await TutorLandToBattlefieldAsync(

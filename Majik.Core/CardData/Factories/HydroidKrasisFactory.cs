@@ -123,6 +123,7 @@ public static class HydroidKrasisFactory
         // generic EntersWithCountersBinder on the prod route (see xmldoc).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner, replacements: null);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -148,9 +149,9 @@ public static class HydroidKrasisFactory
             $"{CardName}: gain half X life and draw half X cards, round down (CR 601.2i)",
             rc =>
             {
-                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
+                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
                 var half = x / 2; // floor(X / 2)
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 if (half > 0)
                 {
                     Fx.GainLife(controller, half);

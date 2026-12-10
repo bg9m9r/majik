@@ -127,6 +127,7 @@ public static class MerrowReejereyFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Merfolk, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -164,7 +165,7 @@ public static class MerrowReejereyFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             // CR 603.1 — controller match for the printed "you cast".
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -191,7 +192,7 @@ public static class MerrowReejereyFactory
                 // Deterministic "useful flip" (v1 deferral, same as
                 // Pestermite): untap a tapped target, tap an untapped one.
                 if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
-                else Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
+                else Majik.Core.Primitives.Fx.Tap(target, rc.You(abilitySource));
             });
 
         castTrigger = new TriggeredAbility(

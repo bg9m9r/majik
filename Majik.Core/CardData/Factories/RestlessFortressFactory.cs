@@ -97,6 +97,7 @@ public static class RestlessFortressFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -136,12 +137,12 @@ public static class RestlessFortressFactory
                 // Land type stays ("it's still a land", CR 613.1c). No
                 // printed keywords on the animated body.
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Nightmare }));
 
                 // Layer 7b — set base P/T 1/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -171,7 +172,7 @@ public static class RestlessFortressFactory
                 // controller's gain applies regardless.
                 if (victim is not null) Fx.LoseLife(victim, DrainAmount);
 
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, DrainAmount);
             });
 

@@ -128,6 +128,7 @@ public static class SojournersCompanionFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Salamander });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType lookups + colour identity see both
@@ -153,7 +154,7 @@ public static class SojournersCompanionFactory
             $"{CardName}: tutor a basic land -> battlefield tapped + sac self",
             async ctx =>
             {
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => Majik.Core.Cards.BasicLand.Is(c))
@@ -218,7 +219,7 @@ public static class SojournersCompanionFactory
     /// so this closure no-ops (single publish either way). Mirrors Traveler's
     /// Amulet / Wayfarer's Bauble / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

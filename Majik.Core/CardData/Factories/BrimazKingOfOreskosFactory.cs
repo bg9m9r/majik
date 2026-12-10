@@ -86,6 +86,7 @@ public static class BrimazKingOfOreskosFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Cat, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,7 +103,7 @@ public static class BrimazKingOfOreskosFactory
         var attackEffect = new Effect(
             $"{CardName}: create a 1/1 white Cat Soldier (vigilance) attacking",
             async ctx => await EntersAttacking.CreateTokensAsync(
-                ctx, ctx.You(card), CatSoldierSpec(), tapped: false).ConfigureAwait(false));
+                ctx, ctx.You(abilitySource), CatSoldierSpec(), tapped: false).ConfigureAwait(false));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -129,7 +130,7 @@ public static class BrimazKingOfOreskosFactory
             ctx =>
             {
                 var token = TokenFactory.CreateOnBattlefield(
-                    CatSoldierSpec(), ctx.You(card), ResolvingGame.Zones(ctx, zones));
+                    CatSoldierSpec(), ctx.You(abilitySource), ResolvingGame.Zones(ctx, zones));
                 // CR 509.4 — the Cat is blocking the attacker Brimaz blocked.
                 var blocked = capturedBlockedAttacker;
                 if (blocked != null)
@@ -140,7 +141,7 @@ public static class BrimazKingOfOreskosFactory
 
         var blockCondition = new EventTriggerCondition<CreatureBlocksEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Blocker, card)) return false;
+            if (!ReferenceEquals(e.Blocker, abilitySource)) return false;
             capturedBlockedAttacker = e.BlockedAttacker;
             return true;
         });

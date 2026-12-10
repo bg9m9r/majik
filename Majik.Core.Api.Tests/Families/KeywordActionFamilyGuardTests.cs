@@ -21,15 +21,6 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     private static readonly Scenario[] Needed =
         [Scenario.Baseline, Scenario.LastKnownInformation, Scenario.Replacement, Scenario.Copy, Scenario.ThreeSeats];
 
-    /// <summary>Cells that cannot be played because a shared engine mechanism is defective (design 10.8): the family is not
-    /// proved in that scenario until the mechanism item is merged. Shrink-only; an entry leaves with its cell.</summary>
-    private static readonly IReadOnlyList<(string Action, Scenario Scenario, string Item)> BlockedCells =
-    [
-        (F.Connive, Scenario.Copy, "Majik-Gaming/majik#5440"),
-        (F.Exert, Scenario.Copy, "Majik-Gaming/majik#5440"),
-        (F.Explore, Scenario.Copy, "Majik-Gaming/majik#5440"),
-    ];
-
     private static IEnumerable<KeywordActionLineFamily> Readers() => FamilyRegistry.LineFamilies.OfType<KeywordActionLineFamily>();
 
     [Fact]
@@ -43,9 +34,6 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
             {
                 var proved = cells.Any(c => c.Family == family.Id && c.Scenario == scenario);
                 var excluded = family.Info.Exclusions.Any(e => e.Scenario == scenario);
-                var blocked = BlockedCells.Any(b => b.Action == family.Name && b.Scenario == scenario);
-                if (blocked && (proved || excluded)) missing.Add($"{family.Name}: {scenario} is listed as blocked and has a cell or an exclusion");
-                if (blocked) continue;
                 if (!proved && !excluded) missing.Add($"{family.Name}: {scenario}");
                 if (proved && excluded) missing.Add($"{family.Name}: {scenario} has a cell and is also excluded");
             }

@@ -122,6 +122,7 @@ public static class MoggFanaticFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -149,14 +150,14 @@ public static class MoggFanaticFactory
                 // (Fx.DealDamageAny only inspects the target), but the
                 // zone-state semantics line up with CR 117.5 (last-known-
                 // information on a card that's left the battlefield).
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     // CR 701.16a — route through the bus-aware Fx.Sacrifice
                     // overload when a bus is wired so PermanentSacrificedEvent
                     // fires crediting the controller; bus-less = move only.
-                    var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(card);
-                    else Fx.Sacrifice(card);
+                    var controller = abilitySource.Controller ?? owner;
+                    if (eventBusInPlay != null) Fx.Sacrifice(abilitySource);
+                    else Fx.Sacrifice(abilitySource);
                 }
 
                 if (pingAbility != null

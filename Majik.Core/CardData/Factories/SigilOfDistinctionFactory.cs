@@ -126,6 +126,7 @@ public static class SigilOfDistinctionFactory
         // Base shape (name, Artifact, Equipment subtype, {X}) from the
         // embedded JSON definition.
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -164,7 +165,7 @@ public static class SigilOfDistinctionFactory
             $"{CardName}: equip — attach to target creature you control",
             () =>
             {
-                var ctrl = card.Controller ?? card.Owner ?? owner;
+                var ctrl = abilitySource.Controller ?? abilitySource.Owner ?? owner;
 
                 Creature? bearer = null;
                 if (equipAbility != null
@@ -181,7 +182,7 @@ public static class SigilOfDistinctionFactory
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, ctrl));
 
                 if (bearer == null) return; // CR 608.2b — no legal target → no-op.
-                card.AttachTo(bearer);
+                abilitySource.AttachTo(bearer);
             });
 
         var equipTargetRequest = TargetRequest.For(

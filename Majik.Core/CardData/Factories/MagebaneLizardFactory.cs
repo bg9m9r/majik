@@ -103,6 +103,7 @@ public static class MagebaneLizardFactory
         // trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever a player casts a noncreature spell, …".
         // ANY player's cast (CR 700.6) whose spell is NOT a creature spell
@@ -138,7 +139,7 @@ public static class MagebaneLizardFactory
 
                 // CR 119.2 — "this creature deals damage"; the lizard is the
                 // source. DealDamageAny guards non-positive amounts.
-                Fx.DealDamageAny(target, amount, card);
+                Fx.DealDamageAny(target, amount, abilitySource);
                 return ValueTask.CompletedTask;
             });
 

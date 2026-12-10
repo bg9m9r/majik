@@ -89,6 +89,7 @@ public static class LeylineOfCombustionFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -110,7 +111,7 @@ public static class LeylineOfCombustionFactory
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, ability) =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // (a) opponent-controlled spell/ability gate (CR 102.1).
             var sourceController = e.StackObject.Controller;

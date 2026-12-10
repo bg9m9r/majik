@@ -120,6 +120,7 @@ public static class InfernoTitanFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {R}: This creature gets +1/+0 until end of turn. (CR 602)
@@ -133,8 +134,8 @@ public static class InfernoTitanFactory
         // ----------------------------------------------------------------
         var pumpEffect = new Effect(
             $"{CardName}: +1/+0 until end of turn ({{R}} firebreathing)",
-            () => card.ActiveEffects?.Register(
-                PtEffects.PumpUntilEndOfTurn(card, 1, 0)));
+            () => abilitySource.ActiveEffects?.Register(
+                PtEffects.PumpUntilEndOfTurn(abilitySource, 1, 0)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,
@@ -177,7 +178,7 @@ public static class InfernoTitanFactory
     // reads the announced split off the ResolutionContext and deals the amounts
     // via Fx.DealDividedDamageAny (even split when no agent answered).
     private static TriggeredAbility BuildDividedDamageTrigger(
-        Creature card, Player owner, ITriggerCondition condition, string description,
+        Permanent card, Player owner, ITriggerCondition condition, string description,
         Func<IReadOnlyList<object>, int, IReadOnlyDictionary<object, int>>? distribute)
     {
         IEffect effect = distribute is null

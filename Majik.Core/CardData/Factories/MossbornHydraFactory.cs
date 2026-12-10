@@ -113,6 +113,7 @@ public static class MossbornHydraFactory
         // Elemental + Hydra subtypes, {2}{G}, 0/0, green). The JSON carries no
         // abilities — Trample + the landfall doubling are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -135,9 +136,9 @@ public static class MossbornHydraFactory
             $"{CardName}: landfall — double the number of +1/+1 counters on this creature",
             () =>
             {
-                var current = card.Counters.Count(CounterType.PlusOnePlusOne);
+                var current = abilitySource.Counters.Count(CounterType.PlusOnePlusOne);
                 if (current > 0)
-                    CountersService.Add(card, CounterType.PlusOnePlusOne, current);
+                    CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, current);
             });
 
         var landfallTrigger = new TriggeredAbility(

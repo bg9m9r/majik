@@ -125,6 +125,7 @@ public static class UmezawasJitteFactory
             manaCost: Cost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -141,8 +142,8 @@ public static class UmezawasJitteFactory
             $"{CardName}: put two charge counters on Jitte",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.Charge, 2);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge, 2);
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -150,7 +151,7 @@ public static class UmezawasJitteFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

@@ -82,6 +82,7 @@ public static class NarnamRenegadeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class NarnamRenegadeFactory
                 new RevoltEntersWithCountersReplacement(
                     card,
                     RevoltCounterAmount,
-                    () => IsRevoltActive(card.Controller ?? owner, turnStateResolver)));
+                    () => IsRevoltActive(source.Controller ?? owner, turnStateResolver)));
         }
 
         return card;

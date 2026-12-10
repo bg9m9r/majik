@@ -91,6 +91,7 @@ public static class SazhsChocoboFactory
         // landfall trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
@@ -104,7 +105,7 @@ public static class SazhsChocoboFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             $"{CardName}: landfall — put a +1/+1 counter on this creature",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
+            () => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1));
 
         var landfallTrigger = new TriggeredAbility(
             source: card,

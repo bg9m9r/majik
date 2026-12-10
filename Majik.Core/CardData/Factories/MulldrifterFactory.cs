@@ -83,6 +83,7 @@ public static class MulldrifterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -117,7 +118,7 @@ public static class MulldrifterFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: draw {DrawAmount} cards",
-            rc => Fx.DrawCards(rc.You(card), DrawAmount));
+            rc => Fx.DrawCards(rc.You(abilitySource), DrawAmount));
 
         var etb = new TriggeredAbility(
             source: card,

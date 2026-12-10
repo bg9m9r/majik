@@ -75,6 +75,7 @@ public static class ManabarbsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -103,7 +104,7 @@ public static class ManabarbsFactory
                 var target = pendingActivator;
                 pendingActivator = null;
                 // #3991 — damage from Manabarbs, through the one funnel.
-                if (target is not null) Majik.Core.Primitives.Fx.DealDamageFrom(card, target, 1);
+                if (target is not null) Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, target, 1);
             });
 
         var trigger = new TriggeredAbility(

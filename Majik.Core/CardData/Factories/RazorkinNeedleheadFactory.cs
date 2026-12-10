@@ -112,6 +112,7 @@ public static class RazorkinNeedleheadFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -141,7 +142,7 @@ public static class RazorkinNeedleheadFactory
         {
             var drawer = e.Player;
             if (drawer == null) return false;
-            if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(drawer, abilitySource.Controller ?? owner)) return false;
             (ability as TriggeredAbility)?.SetTriggeringPlayer(drawer);
             return true;
         });

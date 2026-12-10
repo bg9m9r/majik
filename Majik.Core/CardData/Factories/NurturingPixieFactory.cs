@@ -103,6 +103,7 @@ public static class NurturingPixieFactory
         // Flying + the ETB trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. KeywordAbility marker so CombatAbilities
         // surfaces evasion / block-legality.
@@ -117,7 +118,7 @@ public static class NurturingPixieFactory
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one non-Faerie nonland permanent you control to hand, then grow if returned",
@@ -136,7 +137,7 @@ public static class NurturingPixieFactory
                 // CR 608.2b — resolution-time legality re-check. The target
                 // must still be a non-Faerie, nonland permanent on the
                 // battlefield that the Pixie's controller controls.
-                var pixieController = rc.You(card);
+                var pixieController = rc.You(abilitySource);
                 var legal =
                     target.Zone == ZoneType.Battlefield
                     && ReferenceEquals(target.Controller, pixieController)
@@ -170,9 +171,9 @@ public static class NurturingPixieFactory
                 // when a legal permanent was actually moved to hand. Guard on
                 // the Pixie still being on the battlefield (CR 608.2 — an
                 // effect acts on the object as it exists at resolution).
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    CountersService.Add(card, CounterType.PlusOnePlusOne);
+                    CountersService.Add(abilitySource, CounterType.PlusOnePlusOne);
                 }
             });
 

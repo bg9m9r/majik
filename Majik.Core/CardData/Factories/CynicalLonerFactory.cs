@@ -119,6 +119,7 @@ public static class CynicalLonerFactory
         // Survivor subtypes, {1}{B}, 3/1). The JSON carries no abilities — the
         // two text abilities are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -151,7 +152,7 @@ public static class CynicalLonerFactory
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may search library for a card → graveyard, then shuffle",
             // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
+            ctx => ResolveSurvivalAsync(abilitySource, ctx.You(abilitySource), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -161,7 +162,7 @@ public static class CynicalLonerFactory
             // CR 603.4 — intervening-if "if this creature is tapped", re-checked
             // both when the trigger would be put on the stack (CanBePutOnStack)
             // and on resolution. A creature untapped in response does nothing.
-            interveningIf: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
+            interveningIf: () => abilitySource.Zone == ZoneType.Battlefield && abilitySource.IsTapped,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(survivalTrigger);
@@ -179,7 +180,7 @@ public static class CynicalLonerFactory
     /// shuffled. Public so tests / bots can drive resolution directly.
     /// </summary>
     public static async ValueTask ResolveSurvivalAsync(
-        Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
+        Permanent card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);

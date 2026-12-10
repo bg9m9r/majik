@@ -147,6 +147,7 @@ public static class MausoleumWandererFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -178,16 +179,16 @@ public static class MausoleumWandererFactory
             (e, _) => e.ToZone == ZoneType.Battlefield
                       && e.Card.HasType(CardType.Creature)
                       && e.Card.HasSubtype(CardSubtype.Spirit)
-                      && !ReferenceEquals(e.Card, card)
-                      && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
+                      && !ReferenceEquals(e.Card, abilitySource)
+                      && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));
 
         var pumpEffect = new Effect(
             $"{CardName}: +1/+1 EOT (another Spirit you control entered) — CR 613.1f Layer 7c",
             () =>
             {
-                if (card.ActiveEffects == null) return;
-                card.ActiveEffects.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, 1, 1));
+                if (abilitySource.ActiveEffects == null) return;
+                abilitySource.ActiveEffects.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, 1, 1));
             });
 
         var pumpTrigger = new TriggeredAbility(
@@ -230,7 +231,7 @@ public static class MausoleumWandererFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             "Mausoleum Wanderer — sac self, then counter target instant or sorcery unless its controller pays {X}",
-            ctx => ResolveCounterActivationAsync(ctx, card, owner, ResolvingGame.Stack(ctx, stack), ResolvingGame.EventBus(ctx, eventBus)));
+            ctx => ResolveCounterActivationAsync(ctx, abilitySource, owner, ResolvingGame.Stack(ctx, stack), ResolvingGame.EventBus(ctx, eventBus)));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -258,7 +259,7 @@ public static class MausoleumWandererFactory
 
     private static async ValueTask ResolveCounterActivationAsync(
         ResolutionContext ctx,
-        Creature card,
+        Permanent card,
         Player owner,
         Majik.Core.Stack.Stack? stack,
         IEventBus? eventBus)

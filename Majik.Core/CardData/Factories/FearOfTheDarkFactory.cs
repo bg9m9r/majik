@@ -91,6 +91,7 @@ public static class FearOfTheDarkFactory
         // no abilities — the conditional attack grant is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.4 — the intervening-if reads "defending player controls no
         // Glimmer creatures." The defending player travels on the attack event,
@@ -107,14 +108,14 @@ public static class FearOfTheDarkFactory
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (continuousEffectsInPlay == null) return;
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
 
                 // CR 702.111 — Menace (Layer 6 keyword grant, EOT, CR 514.2).
                 continuousEffectsInPlay.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedMenace));
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, GrantedMenace));
                 // CR 702.2 — Deathtouch.
                 continuousEffectsInPlay.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedDeathtouch));
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, GrantedDeathtouch));
             });
 
         var attackTrigger = new TriggeredAbility(

@@ -128,6 +128,7 @@ public static class KrenkoBaronOfTinStreetFactory
         // Legendary supertype, Goblin subtype, {2}{R}, 3/3, Haste keyword).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {T}, Sacrifice an artifact: Put a +1/+1 counter on each Goblin you
@@ -144,7 +145,7 @@ public static class KrenkoBaronOfTinStreetFactory
             $"{CardName}: put a +1/+1 counter on each Goblin you control",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 608.2 — snapshot the Goblins to a list before mutating,
                 // so the iteration set is fixed at resolution.
@@ -194,7 +195,7 @@ public static class KrenkoBaronOfTinStreetFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = ctx.You(card); // CR 109.5, 603.3a
+                var controller = ctx.You(abilitySource); // CR 109.5, 603.3a
 
                 // "You may pay {R}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek /
@@ -203,7 +204,7 @@ public static class KrenkoBaronOfTinStreetFactory
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        PaymentOffer.MayPay(controller, redCost, card, "create a 1/1 red Goblin token with haste", BotIntent.Token), ctx)
+                        PaymentOffer.MayPay(controller, redCost, abilitySource, "create a 1/1 red Goblin token with haste", BotIntent.Token), ctx)
                     .ConfigureAwait(false)) return;
 
                 CreateHastyGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));

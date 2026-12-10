@@ -73,6 +73,7 @@ public static class UnknownShoresFactory
 
         // Land + {T}: Add {C}, materialized from JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // {1}, {T}: Add one mana of any color.
         //   Five ManaAbility instances (one per WUBRG). Each carries:
@@ -89,8 +90,8 @@ public static class UnknownShoresFactory
                 manaGenerated: mana,
                 canActivateCheck: () =>
                 {
-                    if (land.IsTapped) return false;
-                    var controller = land.Controller ?? owner;
+                    if (abilitySource.IsTapped) return false;
+                    var controller = abilitySource.Controller ?? owner;
                     return controller.ManaPool.CanPay(GenericOne);
                 },
                 additionalCostPayer: ManaAbilityCosts.PayMana(GenericOne)));

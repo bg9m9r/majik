@@ -117,6 +117,7 @@ public static class ArenaOfGloryFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -161,8 +162,8 @@ public static class ArenaOfGloryFactory
             manaGenerated: ManaCost.Parse("RR"),
             canActivateCheck: () =>
             {
-                if (land.IsTapped) return false;
-                var controller = land.Controller ?? owner;
+                if (abilitySource.IsTapped) return false;
+                var controller = abilitySource.Controller ?? owner;
                 return controller.ManaPool.Red >= 1;
             },
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
@@ -170,7 +171,7 @@ public static class ArenaOfGloryFactory
                 // The printed {R} is the declared mana, paid by the ability.
                 // CR 701.43a — "Exert this land": it won't untap during its
                 // controller's next untap step. The one exert (ExertAction).
-                Majik.Core.Keywords.ExertAction.Exert(land, controller, eventBus);
+                Majik.Core.Keywords.ExertAction.Exert(abilitySource, controller, eventBus);
             }));
 
         // CR 702.10 — "If that mana is spent on a creature spell, it gains

@@ -89,6 +89,7 @@ public static class AureliaTheWarleaderFactory
         // keywords + the attack trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 / 702.21 / 702.10 — Flying, vigilance, haste keyword markers.
         card.AddAbility(new KeywordAbility(Flying, card, owner));
@@ -99,7 +100,7 @@ public static class AureliaTheWarleaderFactory
         var attacked = flagFor(card);
         var condition = new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Attacker, card) || attacked.IsSet) return false;
+            if (!ReferenceEquals(e.Attacker, abilitySource) || attacked.IsSet) return false;
             attacked.Set();
             return true;
         });
@@ -111,7 +112,7 @@ public static class AureliaTheWarleaderFactory
                 // "untap ALL creatures you control" (CR 701.20a) — including
                 // Aurelia herself (printed "all", not "all other"). Untapping an
                 // already-untapped creature is a no-op.
-                foreach (var c in rc.You(card).Zones.Battlefield.GetCards()
+                foreach (var c in rc.You(abilitySource).Zones.Battlefield.GetCards()
                              .Creatures().ToList())
                 {
                     Majik.Core.Primitives.Fx.Untap(c);

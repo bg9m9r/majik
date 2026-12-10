@@ -104,6 +104,7 @@ public static class ForbiddenOrchardFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // {T}: Add one mana of any color.
         //   Five ManaAbility instances (one per WUBRG) — same any-colour
@@ -129,7 +130,7 @@ public static class ForbiddenOrchardFactory
         TriggeredAbility? trigger = null;
 
         var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>(
-            (e, _) => ReferenceEquals(e.Source, land));
+            (e, _) => ReferenceEquals(e.Source, abilitySource));
 
         var tokenEffect = Effect.WithContext(
             $"{CardName}: target opponent creates a 1/1 colorless Spirit creature token",

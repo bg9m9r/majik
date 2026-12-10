@@ -109,6 +109,7 @@ public static class BringerOfTheLastGiftFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,13 +134,13 @@ public static class BringerOfTheLastGiftFactory
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave (gated on WasCast)",
             rc =>
             {
-                if (!rc.SourceView(card).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
+                if (!rc.SourceView(abilitySource).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all
-                    : new[] { rc.You(card) };
+                    : new[] { rc.You(abilitySource) };
 
-                ApplyEtb(card, players, zones: null);
+                ApplyEtb(abilitySource, players, zones: null);
                 return ValueTask.CompletedTask;
             });
 

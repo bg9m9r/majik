@@ -82,6 +82,7 @@ public static class CrawlingBarrensFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -104,11 +105,11 @@ public static class CrawlingBarrensFactory
             async ctx =>
             {
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
-                CountersService.Add(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, CounterPumpAmount);
 
                 if (effectsInPlay == null) return; // no service wired — counters-only path
 
-                var ctrl = land.Controller ?? owner;
+                var ctrl = abilitySource.Controller ?? owner;
                 var animate = !ctx.Decisions.IsSeated(ctrl)
                     || await ctx.Decisions.MayAsync(
                         ctrl, ctx.Game,
@@ -117,9 +118,9 @@ public static class CrawlingBarrensFactory
                 if (!animate) return;
 
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land, subtypes: new[] { CardSubtype.Elemental }));
+                    abilitySource, subtypes: new[] { CardSubtype.Elemental }));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

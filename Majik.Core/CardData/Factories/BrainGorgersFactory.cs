@@ -107,7 +107,7 @@ public static class BrainGorgersFactory
     /// resolve effect prompts every player for an optional creature sacrifice
     /// and, if any player sacrifices, counters this spell (CR 701.5a).
     /// </summary>
-    private static TriggeredAbility BuildCastTrigger(Creature card, Player controller)
+    private static TriggeredAbility BuildCastTrigger(Permanent card, Player controller)
     {
         // Capture the spell as it is cast so the resolve effect can counter
         // the exact stack object. Re-set on every match (a card can be cast

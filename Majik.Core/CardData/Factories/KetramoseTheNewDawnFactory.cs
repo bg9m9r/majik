@@ -172,6 +172,7 @@ public static class KetramoseTheNewDawnFactory
         // abilities — the printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.111 / 702.15 / 702.12 — Menace + Lifelink + Indestructible
         // keyword markers.
@@ -199,12 +200,12 @@ public static class KetramoseTheNewDawnFactory
             int ExileCount()
             {
                 if (exileCardCount != null) return exileCardCount();
-                return card.Controller?.Zones.Exile.GetCards().Count() ?? 0;
+                return abilitySource.Controller?.Zones.Exile.GetCards().Count() ?? 0;
             }
 
             bool LockedForCombat(Permanent queried)
             {
-                if (!ReferenceEquals(queried, card)) return false; // self-scoped
+                if (!ReferenceEquals(queried, abilitySource)) return false; // self-scoped
                 return ExileCount() < ExileUnlockThreshold;
             }
 
@@ -235,14 +236,14 @@ public static class KetramoseTheNewDawnFactory
         // neither keeps the old always-true posture.
         bool ControllersTurn() => isControllersTurn?.Invoke()
             ?? (continuousEffects?.ActivePlayer is { } active
-                ? ReferenceEquals(active, card.Controller ?? owner)
+                ? ReferenceEquals(active, abilitySource.Controller ?? owner)
                 : continuousEffects is null);
 
         var drawAndLose = Effect.WithContext(
             $"{CardName}: draw a card and lose {LifeLossAmount} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, DrawAmount);
                 Fx.LoseLife(controller, LifeLossAmount);
             });

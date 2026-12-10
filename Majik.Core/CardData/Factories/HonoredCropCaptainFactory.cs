@@ -95,6 +95,7 @@ public static class HonoredCropCaptainFactory
         // trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 508.2 — "Whenever this creature attacks, other attacking
         // creatures get +1/+0 until end of turn."
@@ -108,7 +109,7 @@ public static class HonoredCropCaptainFactory
                 {
                     if (atk == null) continue;
                     // "OTHER attacking creatures" — skip this creature itself.
-                    if (ReferenceEquals(atk, card)) continue;
+                    if (ReferenceEquals(atk, abilitySource)) continue;
                     // Each creature computes P/T from its own service; without
                     // one the grant silently no-ops (same posture as
                     // HeroOfBladeholdFactory's battle-cry pump).

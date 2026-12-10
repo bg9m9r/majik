@@ -77,6 +77,7 @@ public static class SoulstoneSanctuaryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -95,14 +96,14 @@ public static class SoulstoneSanctuaryFactory
                 // Layer 4 — Creature type + every creature subtype + Vigilance,
                 // permanent (no EOT expiry). Printed Land stays.
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: MutavaultAnimateEffect.EveryCreatureType,
                     keywords: new[] { "Vigilance" },
                     untilEndOfTurn: false));
 
                 // Layer 7b — set base P/T 3/3, permanent.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, Power, Toughness, untilEndOfTurn: false));
+                    abilitySource, Power, Toughness, untilEndOfTurn: false));
             });
 
         land.AddAbility(new ActivatedAbility(

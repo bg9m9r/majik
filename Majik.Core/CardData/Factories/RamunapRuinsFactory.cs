@@ -105,6 +105,7 @@ public static class RamunapRuinsFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}, Pay 1 life: Add {R}.
@@ -119,7 +120,7 @@ public static class RamunapRuinsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
@@ -143,7 +144,7 @@ public static class RamunapRuinsFactory
                 // on the routed prod build and made the damage INERT in real
                 // games (resolver-null bug class; mirrors Stormbreath #2540 /
                 // Grist #2549).
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, SacDamage);

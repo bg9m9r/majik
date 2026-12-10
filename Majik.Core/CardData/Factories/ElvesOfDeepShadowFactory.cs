@@ -67,6 +67,7 @@ public static class ElvesOfDeepShadowFactory
         // mana ability with its self-damage rider is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 605.1 — {T}: Add {B}. This creature deals 1 damage to you.
         // Mana ability (never on the stack). The {T} tap is the printed
@@ -80,7 +81,7 @@ public static class ElvesOfDeepShadowFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => !card.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         return card;

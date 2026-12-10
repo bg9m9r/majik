@@ -51,6 +51,7 @@ public static class NimbusMazeFactory
 
         // Plain Land — no subtype, no supertype.
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -70,7 +71,7 @@ public static class NimbusMazeFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("W"),
             canActivateCheck: () =>
-                !land.IsTapped && ControllerControlsSubtype(land, CardSubtype.Plains)));
+                !abilitySource.IsTapped && ControllerControlsSubtype(abilitySource, CardSubtype.Plains)));
 
         // ----------------------------------------------------------------
         // {T}: Add {U}. Activate only if you control an Island.
@@ -80,7 +81,7 @@ public static class NimbusMazeFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
             canActivateCheck: () =>
-                !land.IsTapped && ControllerControlsSubtype(land, CardSubtype.Island)));
+                !abilitySource.IsTapped && ControllerControlsSubtype(abilitySource, CardSubtype.Island)));
 
         return land;
     }
@@ -94,7 +95,7 @@ public static class NimbusMazeFactory
     /// with SetController on construction, but a mid-zone-move sample
     /// could otherwise NRE).
     /// </summary>
-    public static bool ControllerControlsSubtype(Land maze, CardSubtype subtype)
+    public static bool ControllerControlsSubtype(Permanent maze, CardSubtype subtype)
     {
         ArgumentNullException.ThrowIfNull(maze);
         var controller = maze.Controller ?? maze.Owner;

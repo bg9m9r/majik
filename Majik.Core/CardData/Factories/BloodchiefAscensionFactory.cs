@@ -94,6 +94,7 @@ public static class BloodchiefAscensionFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(name: CardName, manaCost: PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -112,16 +113,16 @@ public static class BloodchiefAscensionFactory
             $"{CardName}: put a quest counter on it (CR 121)",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (!AnOpponentLostLife(ctx.You(card))) return; // CR 603.4 recheck
-                CountersService.Add(card, CounterType.Quest, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                if (!AnOpponentLostLife(ctx.You(abilitySource))) return; // CR 603.4 recheck
+                CountersService.Add(abilitySource, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<StepStartedEvent>((e, _) =>
-                e.StepType == StepStateType.End && AnOpponentLostLife(card.Controller ?? owner)),
+                e.StepType == StepStateType.End && AnOpponentLostLife(abilitySource.Controller ?? owner)),
             effects: new IEffect[] { questEffect },
             activeZones: new[] { ZoneType.Battlefield },
             optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: put a quest counter on it?", BotIntent.None));
@@ -150,13 +151,13 @@ public static class BloodchiefAscensionFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 recheck, by last known information when it has left (CR 608.2h).
-                var quests = card.Zone == ZoneType.Battlefield ? card.Counters.Count(CounterType.Quest) : questsLastSeen;
+                var quests = abilitySource.Zone == ZoneType.Battlefield ? abilitySource.Counters.Count(CounterType.Quest) : questsLastSeen;
                 if (quests < QuestThreshold) return;
                 var opponent = rc.TriggeringPlayer; // this firing's "that opponent" (CR 603.2c)
                 if (opponent == null) return;
 
                 Fx.LoseLife(opponent, DrainAmount);
-                var ctrl = rc.You(card);
+                var ctrl = rc.You(abilitySource);
                 Fx.GainLife(ctrl, DrainAmount);
             });
 
@@ -165,10 +166,10 @@ public static class BloodchiefAscensionFactory
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
             {
-                var graveOwner = TryGetOpponentGraveyardMove(e, card, owner);
+                var graveOwner = TryGetOpponentGraveyardMove(e, abilitySource, owner);
                 if (graveOwner == null) return false;
                 (ability as TriggeredAbility)?.SetTriggeringPlayer(graveOwner);
-                questsLastSeen = card.Counters.Count(CounterType.Quest);
+                questsLastSeen = abilitySource.Counters.Count(CounterType.Quest);
                 return true;
             }),
             effects: new IEffect[] { drainEffect },
@@ -191,7 +192,7 @@ public static class BloodchiefAscensionFactory
 
     private static Player? TryGetOpponentGraveyardMove(
         CardMovedEvent e,
-        Enchantment card,
+        Permanent card,
         Player owner)
     {
         if (e.ToZone != ZoneType.Graveyard) return null;

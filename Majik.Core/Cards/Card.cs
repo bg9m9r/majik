@@ -32,6 +32,10 @@ public partial class Card : ICard
     /// card that has one.</summary>
     public Majik.Core.Definitions.CardDefinition? Definition { get; internal set; }
 
+    /// <summary>Whether the deck builder supplied this card's printed behaviour. An
+    /// assembled object can have the same name with its own copiable abilities.</summary>
+    internal bool BuiltFromCardData { get; set; }
+
     /// <summary>CR 614.12 — what this object chose as it entered; null when it
     /// has chosen nothing.</summary>
     internal ChoiceSlots? ChoicesMade => _object?.Choices;
@@ -94,21 +98,22 @@ public partial class Card : ICard
 
     /// <summary>The cards exiled with <paramref name="self"/>, an object of
     /// this card, that are still there.</summary>
-    internal IReadOnlyList<ICard> ExiledBy(ObjectRef self, bool imprintedOnly = false) =>
-        Links?.Of(self, imprintedOnly) ?? System.Array.Empty<ICard>();
+    internal IReadOnlyList<ICard> ExiledBy(ObjectRef self, bool imprintedOnly = false, Layers.Timestamp? copyEffect = null) =>
+        Links?.Of(self, imprintedOnly, copyEffect) ?? System.Array.Empty<ICard>();
 
     /// <summary>CR 607.2a — <paramref name="self"/>, an object of this card,
     /// exiled <paramref name="exiled"/>.</summary>
-    internal void RecordExiledBy(ObjectRef self, ICard exiled, bool imprinted = false)
+    internal void RecordExiledBy(ObjectRef self, ICard exiled, bool imprinted = false, Layers.Timestamp copyEffect = default)
     {
         var links = Links ?? throw new System.InvalidOperationException(
             $"{Name} has no owner, so it is in no game that could remember what it exiled.");
-        links.Add(self, exiled, imprinted);
+        links.Add(self, exiled, imprinted, copyEffect);
     }
 
     /// <summary>Take <paramref name="exiled"/> off what <paramref name="self"/>
     /// has exiled.</summary>
-    internal void ForgetExiledBy(ObjectRef self, ICard exiled) => Links?.Remove(self, exiled);
+    internal void ForgetExiledBy(ObjectRef self, ICard exiled, Layers.Timestamp copyEffect = default) =>
+        Links?.Remove(self, exiled, copyEffect);
 
     private void BecomeNewObject(ZoneType from, ZoneType to)
     {
@@ -773,9 +778,11 @@ public partial class Card : ICard
     internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false)
     {
         ArgumentNullException.ThrowIfNull(register);
-        (_battlefieldRegistrations ??= new BattlefieldRegistrations())
-            .Add(register, _zone == ZoneType.Battlefield, restrictsCasting);
+        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting));
     }
+
+    internal void InstallBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield);
 
     /// <summary>
     /// #4441 — simulation pass 2c: this copy keeps <paramref name="source"/>'s
@@ -789,11 +796,17 @@ public partial class Card : ICard
         _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
 
     /// <summary>The registrations this card made while on the battlefield, as they were handed in (CR 707.2: a copy of it makes the same).</summary>
-    internal IReadOnlyList<(Func<Action> Register, bool RestrictsCasting)> BattlefieldRegistrationsMade =>
+    internal IReadOnlyList<BattlefieldRegistrations.Entry> BattlefieldRegistrationsMade =>
         _battlefieldRegistrations?.Made ?? [];
 
     /// <summary>Undo and forget one registration (<see cref="AddBattlefieldRegistration"/>): a copy that ends takes its own away.</summary>
-    internal void RemoveBattlefieldRegistration(Func<Action> register) => _battlefieldRegistrations?.Remove(register);
+    internal void RemoveBattlefieldRegistration(BattlefieldRegistrations.Entry entry)
+    {
+        // The copy effect holds the exact undo for this registration. A simulated game can have
+        // carried its replacement before the entry itself is installed on the simulated card.
+        entry.Deactivate();
+        _battlefieldRegistrations?.Remove(entry);
+    }
 
     /// <summary>Registrations made right now (guard tests).</summary>
     internal int ActiveBattlefieldRegistrations => _battlefieldRegistrations?.ActiveCount ?? 0;
@@ -2653,6 +2666,7 @@ public partial class Card : ICard
         ColorIndicator = src.ColorIndicator;           // immutable list ref
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
+        BuiltFromCardData = src.BuiltFromCardData;
         Definition = src.Definition;                   // the shared immutable definition (L5)
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are

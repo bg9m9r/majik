@@ -302,6 +302,7 @@ public static class OracleLandActivatedAbilityBinder
         Land land, Player controller, bool untapsWhenFourLands, IEventBus? eventBus = null, string? mana = null)
     {
         var fetchLand = land;
+        Permanent abilitySource = fetchLand;
         var ctrl = controller;
 
         ActivatedAbility? fetchAbility = null;
@@ -318,7 +319,7 @@ public static class OracleLandActivatedAbilityBinder
                 // Fabled Passage. The bus-aware overload also publishes the
                 // PermanentSacrificedEvent (CR 701.16a). Idempotent guard kept
                 // for the bus-less shape path where no service mutated zones.
-                SacrificeToOwnersGraveyard(fetchLand);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await BasicLandFetchTappedEffectAsync(ctx.YouOf(controller), untapsWhenFourLands, ctx)
                     .ConfigureAwait(false);
@@ -339,7 +340,7 @@ public static class OracleLandActivatedAbilityBinder
         fetchLand.AddAbility(fetchAbility);
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         // CR 701.16 — sacrifice moves the permanent to its owner's graveyard.
         var ownerOfSelf = self.Owner;

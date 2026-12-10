@@ -129,7 +129,7 @@ public static class SplashLasherFactory
 
     // --- ETB: tap up to one target creature + one stun counter --------------
 
-    private static void BuildEtbTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void BuildEtbTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         TriggeredAbility? etbTrigger = null;
 

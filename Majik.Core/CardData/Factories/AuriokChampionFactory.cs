@@ -80,6 +80,7 @@ public static class AuriokChampionFactory
         // Human + Cleric subtypes, {W}, 1/1). The JSON carries no abilities —
         // the riders below layer the printed behaviour on top.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class AuriokChampionFactory
             $"{CardName}: controller gains {LifeGainAmount} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 
@@ -109,7 +110,7 @@ public static class AuriokChampionFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasType(CardType.Creature)
-                && !ReferenceEquals(e.Card, card)),
+                && !ReferenceEquals(e.Card, abilitySource)),
             effects: new IEffect[] { lifegainEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

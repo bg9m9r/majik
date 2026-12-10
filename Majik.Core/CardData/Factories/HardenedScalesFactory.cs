@@ -66,10 +66,11 @@ public static class HardenedScalesFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, replacements: null);
+        Permanent source = card;
         var bus = ctx.Services.Replacements;
         ctx.WhileOnBattlefield(card, () =>
         {
-            var adding = new HardenedScalesAddReplacement(card);
+            var adding = new HardenedScalesAddReplacement(source);
             bus.Register<CounterAddIntent>(adding);
             return () => bus.Unregister<CounterAddIntent>(adding);
         });
@@ -110,9 +111,9 @@ public static class HardenedScalesFactory
 /// </summary>
 public sealed class HardenedScalesAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    private readonly Enchantment _source;
+    private readonly Permanent _source;
 
-    public HardenedScalesAddReplacement(Enchantment source)
+    public HardenedScalesAddReplacement(Permanent source)
         : base(source, CounterAmountChange.PlusOne)
     {
         _source = source;

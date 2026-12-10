@@ -55,11 +55,12 @@ public static class BloodMoonFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, effects: null, eventBus: null);
+        Permanent source = card;
         // CR 305.7 / 611.3a — "Nonbasic lands are Mountains" while Blood Moon
         // is on the battlefield.
         // Nonbasic lands lose their rules-text abilities and tap for {R} only.
         ctx.WhileOnBattlefield(card, () => LandTypeSetting.Apply(
-            card, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), MountainOnly, s.Triggers));
+            source, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), MountainOnly, s.Triggers));
 
         return card;
     }

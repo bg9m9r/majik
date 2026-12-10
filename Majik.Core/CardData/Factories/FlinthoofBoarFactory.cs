@@ -125,6 +125,7 @@ public static class FlinthoofBoarFactory
         // printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "This creature gets +1/+1 as long as you control a Mountain."
@@ -146,8 +147,8 @@ public static class FlinthoofBoarFactory
             $"{CardName}: gains haste until end of turn",
             () =>
             {
-                var svc = card.ActiveEffects ?? effects;
-                svc?.Register(AbilityEffects.GrantUntilEndOfTurn(card, Haste));
+                var svc = abilitySource.ActiveEffects ?? effects;
+                svc?.Register(AbilityEffects.GrantUntilEndOfTurn(abilitySource, Haste));
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -193,9 +194,9 @@ public static class FlinthoofBoarFactory
     /// </summary>
     public sealed class MountainSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public MountainSelfPumpStaticEffect(Creature source)
+        public MountainSelfPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -210,7 +211,9 @@ public static class FlinthoofBoarFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Flinthoof Boar itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -232,14 +235,12 @@ public static class FlinthoofBoarFactory
         /// Sim-only: reconstruct an identical <see cref="MountainSelfPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The controller is read live from clonedSource.Controller (correctly remapped).
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new MountainSelfPumpStaticEffect(clonedCreature)
-                : null;
+            => new MountainSelfPumpStaticEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -255,7 +256,7 @@ public static class FlinthoofBoarFactory
     /// </summary>
     private sealed class MountainPumpLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -263,7 +264,7 @@ public static class FlinthoofBoarFactory
         private bool _attached;
 
         public MountainPumpLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

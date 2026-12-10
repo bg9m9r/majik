@@ -174,7 +174,7 @@ public static class IntiSeneschalOfTheSunFactory
     // until end of turn." (CR 508.1 / 603.12 reflexive trigger.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ContinuousEffectsService? effects,
         Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
@@ -223,7 +223,7 @@ public static class IntiSeneschalOfTheSunFactory
     private static async ValueTask ResolveAttackTriggerAsync(
         ResolutionContext rc,
         Majik.Core.Combat.CombatState? combat,
-        Creature card,
+        Permanent card,
         Player owner,
         ContinuousEffectsService? effects,
         Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
@@ -320,7 +320,7 @@ public static class IntiSeneschalOfTheSunFactory
     // (CR 603.1; no dedicated discard event — funnels through CardMovedEvent.)
     // -----------------------------------------------------------------------
     private static void AddDiscardTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -352,7 +352,7 @@ public static class IntiSeneschalOfTheSunFactory
         triggers?.RegisterTriggeredAbility(discardTrigger);
     }
 
-    private static void ResolveDiscardTrigger(Creature card, Player owner, IEventBus? eventBus)
+    private static void ResolveDiscardTrigger(Permanent card, Player owner, IEventBus? eventBus)
     {
         var controller = card.Controller ?? owner;
 

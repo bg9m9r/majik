@@ -101,6 +101,7 @@ public static class CaveOfTemptationFactory
         // Base shape from the embedded JSON definition: nonbasic Land + the
         // {T}: Add {C} mana ability (CR 605.1 — a mana ability, no stack).
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}, {T}: Add one mana of any color. (CR 605.1 — mana ability.)
@@ -139,7 +140,7 @@ public static class CaveOfTemptationFactory
                 // Sacrifice this land — battlefield → owner's graveyard.
                 // Performed as part of the already-paid cost; runs regardless
                 // of target legality.
-                SacrificeSelf(land);
+                SacrificeSelf(abilitySource);
 
                 // Counter half — gate the chosen target (CR 608.2b — illegal /
                 // absent target → the counter half does nothing).
@@ -179,7 +180,7 @@ public static class CaveOfTemptationFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Ifnir Deadlands / Ramunap Ruins.
     /// </summary>
-    private static void SacrificeSelf(Land land)
+    private static void SacrificeSelf(Permanent land)
     {
         var ownerOfSelf = land.Owner;
         if (ownerOfSelf == null) return;
@@ -204,7 +205,7 @@ public sealed class CaveOfTemptationManaAbility : ManaAbility
     /// <summary>Colour pip this ability produces (one of W / U / B / R / G).</summary>
     public string ColorPip { get; }
 
-    internal CaveOfTemptationManaAbility(Land source, Player controller, string colorPip)
+    internal CaveOfTemptationManaAbility(Permanent source, Player controller, string colorPip)
         : base(
             source: source,
             controller: controller,

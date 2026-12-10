@@ -200,6 +200,19 @@ public class CopyCharacteristicsTests
     }
 
     [Fact]
+    public void RegisterCopy_RejectsAnUnrebindableTriggerBeforeInstallingTheCopy()
+    {
+        var land = BattlefieldLand(_alice);
+        var source = new Creature("Trigger Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        source.AddAbility(new TriggeredAbility(source, _alice, Triggers.OnEnterBattlefieldSelf(source),
+            effects: [Effect.WithContext("tap", _ => source.Tap())]));
+
+        var copy = () => CopyEffects.RegisterCopy(_game.Services.Effects, land, source);
+        copy.Should().Throw<InvalidCastException>();
+        land.GetEffectiveName().Should().Be(land.Name);
+    }
+
+    [Fact]
     public void RegisterCopy_DefaultRebind_MirrorsSourcesPrintedTriggeredAbility_BoundToTarget()
     {
         var svc = _game.Services.Effects;
@@ -490,6 +503,27 @@ public class CopyCharacteristicsTests
             "the back face's single [+1] ability is mirrored onto the copy");
         loyaltyAbilities[0].Source.Should().BeSameAs(copier,
             "the mirrored loyalty ability is bound to the copy, not the source");
+    }
+
+    [Fact]
+    public void ABackFaceLoyaltyAbilityFollowsTheVisibleCopy_AndIsCopiableInTurn()
+    {
+        var effects = _game.Services.Effects;
+        var walker = FlippedEffectivePlaneswalkerSource(effects);
+        var first = (Permanent)_game.Place(_alice, "Grizzly Bears");
+        var second = (Permanent)_game.Place(_alice, "Runeclaw Bear");
+        var vanilla = (Permanent)_game.Place(_alice, "Hill Giant");
+        CopyEffects.RegisterCopy(effects, first, walker);
+        var ability = first.Abilities.OfType<LoyaltyAbility>().Single();
+        CopyEffects.RegisterCopy(effects, second, first);
+        CopyEffects.RegisterCopy(effects, first, vanilla, expiresAtEndOfTurn: true);
+        first.IsEffectivePlaneswalker().Should().BeFalse();
+        first.Abilities.OfType<LoyaltyAbility>().Should().BeEmpty();
+        second.IsEffectivePlaneswalker().Should().BeTrue();
+        second.Abilities.OfType<LoyaltyAbility>().Should().ContainSingle().Which.Source.Should().BeSameAs(second);
+        effects.ExpireEndOfTurn();
+        first.IsEffectivePlaneswalker().Should().BeTrue();
+        first.Abilities.OfType<LoyaltyAbility>().Should().ContainSingle().Which.Should().BeSameAs(ability);
     }
 
     [Fact]

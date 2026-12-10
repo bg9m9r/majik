@@ -92,6 +92,7 @@ public static class FountainportFactory
 
         // Plain Land — no subtype, no supertype, no mana cost.
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class FountainportFactory
             $"{CardName}: draw a card",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 
@@ -132,7 +133,7 @@ public static class FountainportFactory
         // ----------------------------------------------------------------
         var fishEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Fish creature token",
-            rc => CreateFishToken(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateFishToken(abilitySource.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -150,7 +151,7 @@ public static class FountainportFactory
         // ----------------------------------------------------------------
         var treasureEffect = Effect.WithContext(
             $"{CardName}: create a Treasure token",
-            ctx => TokenFactory.CreateTreasure(land.Controller ?? owner, ResolvingGame.Zones(ctx, zoneService)));
+            ctx => TokenFactory.CreateTreasure(abilitySource.Controller ?? owner, ResolvingGame.Zones(ctx, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

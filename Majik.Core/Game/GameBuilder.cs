@@ -160,6 +160,10 @@ public static class GameBuilder
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
         CarryLifeReplacements(players, services.Replacements, state.Rebinder);
+        // The copy effects share the game's rebinder; restore their registrations on its own services
+        // once the players are seated and their existing registrations have been carried.
+        foreach (var effect in services.Effects.RegisteredEffects.OfType<DefinedEffect>().Where(e => e.Copy is not null).ToArray())
+            effect.Copy!.RestoreInGameCopy(services.Effects);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
         return (game, state);
@@ -186,12 +190,17 @@ public static class GameBuilder
     /// take what that build registers (CR 707.2). It has its own services and ids, so the build touches
     /// nothing of the game the copy is in; its registrations are made again for the copy.
     /// </summary>
-    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat)
+    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat, GameOptions options)
     {
         ArgumentNullException.ThrowIfNull(cards);
         var player = new Player(seat);
         var players = new[] { player };
-        return (new Game(players, ComposeServices(() => players.ToArray(), cards), new GameOptions()), player);
+        var buildOptions = new GameOptions
+        {
+            RouteThroughNamedFactories = options.RouteThroughNamedFactories,
+            LandsBuiltFromText = options.LandsBuiltFromText,
+        };
+        return (new Game(players, ComposeServices(() => players.ToArray(), cards), buildOptions), player);
     }
 
     private static GameOptions OptionsForACopy(Game? sourceGame) =>

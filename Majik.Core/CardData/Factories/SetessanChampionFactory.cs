@@ -87,6 +87,7 @@ public static class SetessanChampionFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,7 +103,7 @@ public static class SetessanChampionFactory
             if (!ReferenceEquals(e.Card.Controller, owner)) return false;
             // Setessan Champion itself qualifies (self-ETB) OR any other
             // enchantment entering under controller's control.
-            return ReferenceEquals(e.Card, card) || e.Card.HasType(CardType.Enchantment);
+            return ReferenceEquals(e.Card, abilitySource) || e.Card.HasType(CardType.Enchantment);
         });
 
         var constellationEffect = new Effect(
@@ -113,7 +114,7 @@ public static class SetessanChampionFactory
                 // through CountersService.Add so the counter lands on Setessan
                 // Champion itself.
                 Majik.Core.Services.CountersService.Add(
-                    card, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                    abilitySource, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
 
                 // "and draw a card." Unconditional (the current printing has
                 // no "you may pay 1 life" clause). Draw the top of the

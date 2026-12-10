@@ -57,6 +57,7 @@ public static class WanderingFumaroleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -84,15 +85,15 @@ public static class WanderingFumaroleFactory
                 // Layer 4 — add Creature + Elemental. Printed Land stays
                 // (CR 613.1c — "It's still a land").
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 1/4.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 4));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, 1, 4));
 
                 // Layer 6 — grant "{0}: Switch this creature's power and
                 // toughness until end of turn" (CR 613.1f). EOT-expiring.
-                effectsInPlay.Register(AbilityEffects.Gains(land, GrantedAbility.Activated("{0}: Switch this creature's power and toughness until end of turn.",
+                effectsInPlay.Register(AbilityEffects.Gains(abilitySource, GrantedAbility.Activated("{0}: Switch this creature's power and toughness until end of turn.",
                     bearer => new ActivatedAbility(
                         source: bearer,
                         controller: owner,

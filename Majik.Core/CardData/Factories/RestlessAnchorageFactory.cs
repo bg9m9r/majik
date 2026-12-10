@@ -120,6 +120,7 @@ public static class RestlessAnchorageFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." (CR 614.1c) — unconditional.
@@ -147,12 +148,12 @@ public static class RestlessAnchorageFactory
                 // Layer 4 — add Creature type, Bird subtype, Flying.
                 // Printed Land type stays ("it's still a land").
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Bird },
                     keywords: new[] { "Flying" }));
 
                 // Layer 7b — set base P/T 2/3.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -175,7 +176,7 @@ public static class RestlessAnchorageFactory
             $"{CardName}: create a Map token (CR 111.10)",
             ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 TokenFactory.CreateMap(controller);
             });
 

@@ -115,6 +115,7 @@ public static class GiverOfRunesFactory
         // the {T} grant is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {T}: Another target creature you control gains protection from
@@ -161,7 +162,7 @@ public static class GiverOfRunesFactory
                 // agents / tests supply a colour via an injectable picker (no
                 // agent colour prompt yet — see class xmldoc).
                 var controller = ctx.Controller ?? owner;
-                var source = ctx.Source as Creature ?? card;
+                var source = ctx.Source as Creature ?? abilitySource;
                 Resolve(controller, ctx.ChosenTargets[0][0], ColorlessPicker, source: source);
                 return ValueTask.CompletedTask;
             });
@@ -204,7 +205,7 @@ public static class GiverOfRunesFactory
         Player controller,
         object? rawTarget,
         QualityPicker? qualityPicker = null,
-        Creature? source = null)
+        Permanent? source = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         qualityPicker ??= ColorlessPicker;

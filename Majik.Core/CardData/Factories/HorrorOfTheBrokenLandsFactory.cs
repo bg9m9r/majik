@@ -141,6 +141,7 @@ public static class HorrorOfTheBrokenLandsFactory
         // pump trigger + Cycling are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever you cycle ... another card, this creature gets +2/+1
@@ -165,12 +166,12 @@ public static class HorrorOfTheBrokenLandsFactory
 
         var pump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard another card)",
-            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness)));
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) =>
-                ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var cycleTrigger = new TriggeredAbility(
             source: card,
@@ -194,13 +195,13 @@ public static class HorrorOfTheBrokenLandsFactory
         // ----------------------------------------------------------------
         var discardPump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard another card)",
-            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness)));
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) =>
                 !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
-                && ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                && ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

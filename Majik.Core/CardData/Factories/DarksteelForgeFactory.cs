@@ -90,6 +90,7 @@ public static class DarksteelForgeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -112,12 +113,12 @@ public static class DarksteelForgeFactory
             predicate: c =>
             {
                 if (c == null) return false;
-                if (ReferenceEquals(c, card)) return false; // CR 109.3 — "other".
+                if (ReferenceEquals(c, abilitySource)) return false; // CR 109.3 — "other".
                 if (!c.HasType(CardType.Artifact)) return false;
                 // CR 109.5 — "you control" evaluated against Forge's live
                 // controller (so swapping control of the Forge via Mind
                 // Control / Threads of Disloyalty flips the grant set).
-                var forgeController = card.Controller ?? owner;
+                var forgeController = abilitySource.Controller ?? owner;
                 return ReferenceEquals(c.Controller, forgeController);
             });
         grant.Attach();

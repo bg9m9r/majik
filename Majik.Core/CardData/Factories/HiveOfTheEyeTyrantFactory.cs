@@ -128,6 +128,7 @@ public static class HiveOfTheEyeTyrantFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -171,10 +172,10 @@ public static class HiveOfTheEyeTyrantFactory
 
                 // Layer 4 — add Creature type and Beholder subtype.
                 // Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new HiveOfTheEyeTyrantAnimateEffect(land));
+                effectsInPlay.Register(new HiveOfTheEyeTyrantAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(new HiveOfTheEyeTyrantBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new HiveOfTheEyeTyrantBecomesPTEffect(abilitySource, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

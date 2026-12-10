@@ -18,42 +18,11 @@ namespace Majik.Core.CardData.Factories;
 ///   "When this artifact enters, exile target creature an opponent controls
 ///    with mana value 3 or less until this artifact leaves the battlefield."
 ///
-/// The same exile-on-ETB / return-on-LTB "Oblivion Ring" template as
-/// <see cref="PortableHoleFactory"/> (and Banishing Light / Skyclave
-/// Apparition), built on the same per-source closure that captures the exiled
-/// card between the two triggered abilities. Glass Casket narrows the target
-/// to an opponent's *creature* with mana value 3 or less (CR 202.3) and is a
-/// {1}{W} Artifact.
-///
-/// This reuses the existing in-engine exile-until-LTB mechanic (the imperative
-/// closure shared between an ETB and an LTB triggered ability, as proven by
-/// PortableHole / Banishing Light). The data-driven
-/// <see cref="Majik.Core.CardData.Definitions.CardDefinitionFactory"/> has no
-/// "exile target until this leaves" effect type or LTB-self trigger, so — like
-/// every other card in this template family — Glass Casket is hand-built rather
-/// than loaded from a JSON definition.
-///
-/// ## Implemented (v1)
-/// - <b>Artifact {1}{W}</b>. Owner / controller wired.
-/// - <b>ETB triggered ability</b> (CR 603.6a / CR 701.21):
-///   <list type="bullet">
-///     <item>Single 1..1 "target creature an opponent controls with mana value
-///       3 or less" <see cref="TargetRequest"/>.</item>
-///     <item>On resolve: CR 608.2b legality re-check (still on the battlefield,
-///       still a creature, controlled by an opponent of the Glass Casket
-///       controller, mana value ≤ 3). If legal, exile via raw zone move. A
-///       reference to the exiled card AND its owner is captured in a
-///       per-Glass-Casket closure shared with the LTB ability.</item>
-///   </list>
-/// - <b>The return</b> (CR 610.3): <see cref="Majik.Core.Primitives.ExileUntilSourceLeaves"/>
-///   returns the card at once when Glass Casket leaves the battlefield; nothing
-///   is exiled if Glass Casket has left before its ability resolves (CR 610.3c).
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Legality prompt</b>: CR 601.2c target selection is supplied by the
-///   caller via <see cref="TriggeredAbility.SetChosenTargets"/>; the agent
-///   prompt is driven by the shared targeting subsystem on the production
-///   resolution path.
+/// Its single entry trigger chooses a target (CR 603.6a, 601.2c) and checks it again on resolution
+/// (CR 608.2b, 202.3). A successful exile creates a one-shot return tied to
+/// this battlefield object, as it does for <see cref="PortableHoleFactory"/>
+/// and Banishing Light (CR 610.3). If the object has already left, its
+/// ability exiles nothing (CR 610.3c).
 /// </summary>
 [CardName("Glass Casket")]
 public static class GlassCasketFactory
@@ -65,17 +34,14 @@ public static class GlassCasketFactory
     public const int MaxTargetManaValue = 3;
 
     /// <summary>
-    /// Construct Glass Casket with no runtime services. Both triggered
-    /// abilities are attached to the card shape; neither is registered with a
-    /// <see cref="TriggerManager"/>. Suitable for shape / dispatcher tests.
+    /// Construct Glass Casket with its entry trigger attached.
     /// </summary>
     public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
-    /// Construct Glass Casket with optional runtime services. When
-    /// <paramref name="triggers"/> is supplied, both ETB and LTB abilities are
-    /// registered so the bus drives them via <see cref="CardMovedEvent"/>.
+    /// Construct Glass Casket and register its entry trigger when
+    /// <paramref name="triggers"/> is supplied.
     /// </summary>
     public static Artifact Create(
         Player owner,
@@ -89,6 +55,7 @@ public static class GlassCasketFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -122,7 +89,7 @@ public static class GlassCasketFactory
                 // CR 202.3 — printed "target creature" filter.
                 if (!target.HasType(CardType.Creature)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, rc.You(card))) return;
+                if (ReferenceEquals(target.Controller, rc.You(abilitySource))) return;
                 // CR 202.3 — printed "mana value 3 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 

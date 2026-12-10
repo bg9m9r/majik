@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -22,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - NamedCardFactory dispatch.
 /// - Daybound + Nightbound markers + MdfcState back-face (Moonrage Brute
 ///   3/3 red Werewolf with First strike).
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One entry ability creates the exile duration (CR 610.3).
 /// - ETB exiles a target creature an opponent controls (CR 701.21).
 /// - ETB rejects controller-side creatures ("an opponent controls").
 /// - ETB rejects noncreature targets.
@@ -31,10 +32,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Back-face Ward—Pay 3 life builds a real PayLifeCost(3) ward.
 /// </summary>
 [Trait("Color", "W")]
-public class BrutalCatharFactoryTests
+public class BrutalCatharFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     [Fact]
     public void BrutalCathar_Identity()
@@ -52,8 +55,7 @@ public class BrutalCatharFactoryTests
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
 
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void BrutalCathar_CarriesDayboundNightboundAndBackFace()
@@ -187,9 +189,7 @@ public class BrutalCatharFactoryTests
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Brutal Cathar leaves the battlefield.
-        var ltb = cathar.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(cathar, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled creature when the Cathar leaves");
@@ -206,10 +206,7 @@ public class BrutalCatharFactoryTests
         cathar.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(cathar);
 
-        var ltb = cathar.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        var act = () => { foreach (var e in ltb.Effects) e.Execute(); };
-        act.Should().NotThrow();
+        _game.Services.Zones.MoveCard(cathar, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

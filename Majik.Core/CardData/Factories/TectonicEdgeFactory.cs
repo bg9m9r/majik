@@ -109,6 +109,7 @@ public static class TectonicEdgeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -145,7 +146,7 @@ public static class TectonicEdgeFactory
                 // opponent has four lands, so the destroy half is skipped (the
                 // cost was paid; the body is a no-op — Magmatic Channeler
                 // posture).
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (!OpponentControlsFourOrMoreLands(controller, ctx.Game?.AllPlayers))
                 {
                     return ValueTask.CompletedTask;

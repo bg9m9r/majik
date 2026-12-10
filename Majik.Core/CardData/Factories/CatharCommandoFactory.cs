@@ -113,6 +113,7 @@ public static class CatharCommandoFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class CatharCommandoFactory
             $"{CardName}: sacrifice self + destroy target artifact/enchantment",
             rc =>
             {
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0
@@ -183,7 +184,7 @@ public static class CatharCommandoFactory
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a no-op stub, so the
     /// effect closure performs the zone move directly.
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

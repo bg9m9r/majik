@@ -137,6 +137,7 @@ public static class DiamondPickAxeFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------
         // Indestructible (CR 702.12) — marker keyword on the equipment
@@ -173,7 +174,7 @@ public static class DiamondPickAxeFactory
                 // CR 111.10 — Treasure token: colourless artifact with
                 // "{T}, Sacrifice this token: Add one mana of any color."
                 // TokenFactory.CreateTreasure handles the full spec.
-                TokenFactory.CreateTreasure(rc.You(card), ResolvingGame.Zones(rc, zones));
+                TokenFactory.CreateTreasure(rc.You(abilitySource), ResolvingGame.Zones(rc, zones));
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -181,7 +182,7 @@ public static class DiamondPickAxeFactory
             controller: owner,
             condition: new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
             {
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 foreach (var atk in e.Combat.AttackingCreatures())
                 {

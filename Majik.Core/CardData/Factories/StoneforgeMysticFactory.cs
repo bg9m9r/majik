@@ -89,6 +89,7 @@ public static class StoneforgeMysticFactory
             power: 1,
             toughness: 2,
             subtypes: new[] { CardSubtype.Kor, CardSubtype.Artificer });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -166,7 +167,7 @@ public static class StoneforgeMysticFactory
                 // resolution (CR 117.x). Fall back to the captured card's
                 // controller / owner on the context-less legacy sync path.
                 var player = (ctx.Source as Permanent)?.Controller
-                    ?? card.Controller ?? owner;
+                    ?? abilitySource.Controller ?? owner;
 
                 // Choose the Equipment at resolution time (CR 117.1a).
                 var equipment = player.Zones.Hand.GetCards()

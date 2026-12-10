@@ -100,7 +100,7 @@ public static class PugnaciousHammerskullFactory
     // --- Attack trigger: stun-counter on no-other-Dinosaur attack ----------
 
     private static void BuildAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {
@@ -150,7 +150,7 @@ public static class PugnaciousHammerskullFactory
     }
 
     private static bool IsThisCreatureAttacking(
-        AttackersDeclaredEvent e, Creature card, Player owner)
+        AttackersDeclaredEvent e, Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;

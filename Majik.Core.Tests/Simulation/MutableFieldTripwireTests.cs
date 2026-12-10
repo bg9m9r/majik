@@ -56,6 +56,7 @@ public sealed class MutableFieldTripwireTests
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
             "PrintedName",                          // SHARED-IMMUT (definition string)
+            "BuiltFromCardData",                // COPIED: whether a new printed build supplies the card's copiable abilities
             "DefaultChosenColor",                   // COPIED (definition: the color a "choose a color" card has until one is chosen, #4577)
             "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
@@ -121,6 +122,7 @@ public sealed class MutableFieldTripwireTests
         [typeof(PermanentState)] = new HashSet<string>
         {
             "Counters",                 // COPIED (deep-copied per type)
+            "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)

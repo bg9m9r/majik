@@ -98,6 +98,7 @@ public static class BonecrusherGiantFactory
             power: 4,
             toughness: 3,
             subtypes: new[] { CardSubtype.Giant });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -120,7 +121,7 @@ public static class BonecrusherGiantFactory
             var matched = e.Targets.Any(t =>
                 (t.TargetType == TargetType.Permanent || t.TargetType == TargetType.Card)
                 && t is Target concrete
-                && ReferenceEquals(concrete.TargetObject, card));
+                && ReferenceEquals(concrete.TargetObject, abilitySource));
 
             if (!matched)
             {
@@ -142,7 +143,7 @@ public static class BonecrusherGiantFactory
                 }
 
 
-                Majik.Core.Effects.DamageFunnel.Deal(target, 2, card, events: ResolvingGame.EventBus(rc, eventBus)); // #3991: the trigger's source, one damage event
+                Majik.Core.Effects.DamageFunnel.Deal(target, 2, abilitySource, events: ResolvingGame.EventBus(rc, eventBus)); // #3991: the trigger's source, one damage event
 
                 capturedSpellController = null;
             });

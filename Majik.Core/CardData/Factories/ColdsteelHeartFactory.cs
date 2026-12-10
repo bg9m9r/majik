@@ -84,6 +84,7 @@ public static class ColdsteelHeartFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
         var artifact = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = artifact;
 
         // CR 614.12 — one shared per-card choice holder seeded to a
         // deterministic default (White), so a pre-ETB / no-agent activation
@@ -99,7 +100,7 @@ public static class ColdsteelHeartFactory
             source: artifact,
             controller: owner,
             manaGenerator: () => choice.SinglePip(),
-            canActivateCheck: () => !artifact.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             printedManaGenerated: choice.SinglePip(),
             spendRestriction: null,
             livePreview: () => choice.SinglePip()));

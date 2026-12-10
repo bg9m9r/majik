@@ -80,6 +80,7 @@ public static class CadaverImpFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Imp });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,7 +102,7 @@ public static class CadaverImpFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            rc => ResolveReturnCreatureToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnCreatureToHand(abilitySource, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -133,7 +134,7 @@ public static class CadaverImpFactory
     /// direct zone mutation.
     /// </summary>
     private static void ResolveReturnCreatureToHand(
-        Creature imp,
+        Permanent imp,
         Player owner,
         TriggeredAbility? etb,
         ZoneService? zoneService)

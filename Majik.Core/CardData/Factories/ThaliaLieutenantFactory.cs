@@ -88,6 +88,7 @@ public static class ThaliaLieutenantFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -106,9 +107,9 @@ public static class ThaliaLieutenantFactory
             "Thalia's Lieutenant: put a +1/+1 counter on each other Human you control (ETB)",
             rc =>
             {
-                var humans = (rc.You(card)).Zones.Battlefield.GetCards()
+                var humans = (rc.You(abilitySource)).Zones.Battlefield.GetCards()
                     .Creatures()
-                    .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, card))
+                    .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, abilitySource))
                     .ToList();
 
                 foreach (var human in humans)
@@ -140,7 +141,7 @@ public static class ThaliaLieutenantFactory
         // ----------------------------------------------------------------
         var humanEtbCounterEffect = Effect.WithContext(
             "Thalia's Lieutenant: put a +1/+1 counter on it (another Human entered)",
-            ctx => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements)));
+            ctx => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements)));
 
         var humanEtbTrigger = new TriggeredAbility(
             source: card,
@@ -150,7 +151,7 @@ public static class ThaliaLieutenantFactory
                 && e.Card.HasType(CardType.Creature)
                 && e.Card.HasSubtype(CardSubtype.Human)
                 && ReferenceEquals(e.Card.Controller, owner)
-                && !ReferenceEquals(e.Card, card)),
+                && !ReferenceEquals(e.Card, abilitySource)),
             effects: new IEffect[] { humanEtbCounterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

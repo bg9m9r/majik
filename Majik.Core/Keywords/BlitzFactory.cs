@@ -44,7 +44,7 @@ public static class BlitzFactory
     /// publishing the <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/>
     /// (mirrors Aven Fisher / Stitcher's Supplier).
     /// </summary>
-    public static TriggeredAbility BuildDiesTrigger(Creature source)
+    public static TriggeredAbility BuildDiesTrigger(Permanent source)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 
@@ -94,7 +94,7 @@ public static class BlitzFactory
     /// LTB / dies events (including the blitz dies-draw trigger above) fire.
     /// May be null — raw-zone sacrifice path.</param>
     public static void ApplyEntersRiders(
-        Creature creature,
+        Permanent creature,
         TriggerManager? triggers,
         ZoneService? zoneService)
     {

@@ -90,6 +90,7 @@ public static class DreadStatuaryFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {4}: This land becomes a 4/2 Golem artifact creature until end of
@@ -111,13 +112,13 @@ public static class DreadStatuaryFactory
                 // Layer 4 — add Creature + Artifact types and the Golem
                 // subtype. Printed Land type stays ("it's still a land").
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Golem },
                     extraTypes: new[] { CardType.Artifact }));
 
                 // Layer 7b — set base P/T 4/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

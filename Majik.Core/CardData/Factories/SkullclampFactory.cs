@@ -100,6 +100,7 @@ public static class SkullclampFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -129,7 +130,7 @@ public static class SkullclampFactory
             rc =>
             {
                 // CR 109.5, 603.3a — "you" is Skullclamp's controller as the ability resolves.
-                DrawCards(rc.You(card), 2);
+                DrawCards(rc.You(abilitySource), 2);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -141,7 +142,7 @@ public static class SkullclampFactory
                 if (e.ToZone != ZoneType.Graveyard) return false;
                 // CR 603.10a — look back: was Skullclamp on the creature
                 // as it died? (It is unattached by now.)
-                return e.LeftWithAttached(card);
+                return e.LeftWithAttached(abilitySource);
             }),
             effects: new IEffect[] { diesEffect },
             activeZones: new[] { ZoneType.Battlefield });

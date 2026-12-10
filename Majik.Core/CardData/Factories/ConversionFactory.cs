@@ -105,6 +105,7 @@ public static class ConversionFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -117,9 +118,9 @@ public static class ConversionFactory
             ManaCost.Parse("{W}{W}"),
             // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
             // it, only if they still control it, through the zone service.
-            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you),
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, you),
             promptText: "Pay {W}{W} to keep Conversion?",
-            guard: () => card.Zone == ZoneType.Battlefield,
+            guard: () => abilitySource.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
             atStake: card);
 
