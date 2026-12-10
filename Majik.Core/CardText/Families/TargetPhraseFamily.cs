@@ -33,7 +33,24 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         // would offer every blocking green creature and "target ~ creature" (Assembly-Worker) every creature (CR 115.1).
         if (text.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
         if (TargetCandidateService.UnreadRestriction(text) is not null) return null;
+        if (StatusOfTheFirstOfAList(text)) return null;
         return TargetSpec.Target(text);
+    }
+
+    private static readonly string[] StatusWords = ["attacking", "blocking", "tapped", "untapped"];
+
+    /// <summary>"target attacking Wolf or Werewolf" (Ulrich's Kindred): a status word on the first noun of a list. The printed words
+    /// mean the status holds for each alternative, and the engine's reader applies it to the first alone (a Werewolf that is not
+    /// attacking is offered), so the family does not take the phrase (CR 115.1, 506.4, 110.5).</summary>
+    private static bool StatusOfTheFirstOfAList(string text)
+    {
+        var parts = text.Split(" or ", StringSplitOptions.None);
+        if (parts.Length < 2) return false;
+        var first = parts[0].Split(' ');
+        var status = first.Where(w => StatusWords.Contains(w)).ToList();
+        // "attacking or blocking creature" shares its noun: the first part has no noun of its own.
+        if (status.Count == 0 || first[^1] == status[^1]) return false;
+        return parts.Skip(1).Any(part => !status.All(part.Split(' ').Contains));
     }
 
     public string Render(TargetSpec node, IRenderer renderer) => node.Description;

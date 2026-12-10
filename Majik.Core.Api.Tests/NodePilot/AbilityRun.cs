@@ -1,0 +1,675 @@
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Api.Tests.Families;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
+using Majik.Core.Effects;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
+using Majik.Core.Tokens;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+
+namespace Majik.Core.Api.Tests.NodePilot;
+
+/// <summary>How the game around one activated ability differs from the plain one (line-shape proof design 4.6). The first four
+/// are the scenarios any generated game can be played under; the others are the hand-written cells' own situations.</summary>
+public enum Variant
+{
+    /// <summary>Two seats; the ability's controller owns its source.</summary>
+    Plain,
+
+    /// <summary>The source, and each object the proof built, is controlled by a player who does not own it (CR 108.3, 109.5, 110.2).</summary>
+    ControlChange,
+
+    /// <summary>Three seats; the controller sits third, and it is not that seat's turn (CR 101.4, 102.3).</summary>
+    ThreeSeats,
+
+    /// <summary>The source is a token copy of the permanent, controlled by the other player (CR 707.2).</summary>
+    Copy,
+
+    /// <summary>The source leaves the battlefield after the ability is on the stack (CR 113.7a, 608.2h).</summary>
+    SourceLeaves,
+
+    /// <summary>Every chosen target leaves the battlefield after the ability is on the stack (CR 608.2b).</summary>
+    TargetLeaves,
+
+    /// <summary>A matching creature enters after the ability resolved (CR 611.2c).</summary>
+    LateEntrant,
+
+    /// <summary>Rest in Peace is in play: what would go to a graveyard is exiled instead (CR 614.1, 614.6).</summary>
+    Replaced,
+}
+
+/// <summary>
+/// One activated ability played in a real game, in the smallest frame that holds it (line-shape proof design 4.2, 4.3): the arrangement
+/// built from the tree's nodes, the activation through the engine's own frame (the permanent's runtime ability, the stack and its
+/// resolution), and the expectations the tree's nodes put on the result. The same run serves every node family (each one builds its
+/// frame around its node), the generated per-card games and the cells of the scenarios. The expectations are computed from the tree and
+/// from the traits of the objects the proof built, never from the engine's own reading of the tree.
+/// </summary>
+public sealed partial class AbilityRun
+{
+    private const string Key = "ability-run";
+    private const string SourceName = "Pilot Probe";
+
+    private readonly List<CostPlan> _costs = [];
+    private readonly List<Permanent> _chosen = [];
+    private readonly List<(Permanent Object, Traits Traits)> _misses = [];
+    private readonly List<(Permanent Object, Traits Traits)> _targetMisses = [];
+    private readonly List<(Permanent Object, Traits Traits)> _others = [];
+    private readonly Dictionary<Permanent, ObjectBefore> _before = [];
+    private readonly List<StepPlan> _steps = [];
+    private readonly Dictionary<CostDef.Sacrifice, List<(Permanent Object, Traits Traits)>> _sacrificeMatches = [];
+    private readonly Dictionary<CostDef.Sacrifice, Dnf> _sacrificeYours = [];
+    private readonly HashSet<Permanent> _ownedByOthers = [];
+    private Card? _discarded;
+    private Snapshot? _snapshot;
+
+    private ActivatedAbilityDef _tree = null!;
+    private Func<AbilityRun, ActivatedAbilityDef, Permanent>? _buildSource;
+
+    private AbilityRun(Scene scene, Variant variant)
+    {
+        Scene = scene;
+        Variant = variant;
+        Roles();
+        Zoo = new Zoo(scene, Seat, exchangeOwners: variant == Variant.ControlChange);
+    }
+
+    public Scene Scene { get; }
+
+    public TestGame Game => Scene.Game;
+
+    public Variant Variant { get; }
+
+    /// <summary>The controller of the ability: "you".</summary>
+    public Player You { get; private set; } = null!;
+
+    /// <summary>The owner of the source.</summary>
+    public Player Owner { get; private set; } = null!;
+
+    /// <summary>The player whose turn it is when the ability is activated.</summary>
+    public Player Active { get; private set; } = null!;
+
+    /// <summary>The announced X (CR 107.3).</summary>
+    public int X => 2;
+
+    public Zoo Zoo { get; }
+
+    public Permanent Source { get; private set; } = null!;
+
+    public Traits SourceTraits { get; private set; } = new() { IsSource = true };
+
+    public IActivatedAbility Ability { get; private set; } = null!;
+
+    /// <summary>What the run refused before the real activation, and that nothing was paid or moved by it.</summary>
+    public List<string> Refusals { get; } = [];
+
+    /// <summary>What the engine offered that the tree does not allow, found while the answers were given.</summary>
+    public List<string> Violations { get; } = [];
+
+    public static AbilityRun Of(Scene scene) => (AbilityRun)scene.Facts[Key]!;
+
+    /// <summary>Arrange the objects and resources of <paramref name="tree"/> in <paramref name="scene"/> (a scene of three seats for
+    /// <see cref="Variant.ThreeSeats"/>). Nothing is paid and no source is there yet: <see cref="Play"/> puts it in.</summary>
+    public static AbilityRun Arrange(Scene scene, ActivatedAbilityDef tree, Variant variant = Variant.Plain)
+    {
+        var run = new AbilityRun(scene, variant);
+        scene.Facts[Key] = run;
+        run.ArrangeTree(tree);
+        return run;
+    }
+
+    /// <summary>The same arrangement for a card of the pool built by its name (the old route: the card's own factory), whose
+    /// <paramref name="index"/>th activated ability that is no mana ability is the one <paramref name="tree"/> says. A copy
+    /// (<see cref="Variant.Copy"/>) is made of the card by the engine, which builds it by its name (CR 707.2).</summary>
+    public static AbilityRun ArrangeCard(Scene scene, ActivatedAbilityDef tree, Variant variant, string cardName, int index = 0)
+    {
+        var run = new AbilityRun(scene, variant) { _cardName = cardName, _abilityIndex = index };
+        scene.Facts[Key] = run;
+        run._buildSource = static (r, _) => r.BuildCard();
+        run.ArrangeTree(tree);
+        return run;
+    }
+
+    private string? _cardName;
+    private int _abilityIndex;
+
+    private Permanent BuildCard()
+    {
+        var game = Game;
+        var original = (Permanent)game.Place(Owner, _cardName!);
+        original.ClearSummoningSickness();
+        SourceTraits = TraitsOf(original) with { IsSource = true, Mine = true };
+        if (Variant == Variant.Copy)
+        {
+            var copy = TokenFactory.CreateCopies(original, You, 1, game.Services.Zones).Single();
+            copy.ClearSummoningSickness();
+            _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
+            SourceTraits = TraitsOf(copy) with { IsSource = true, Mine = true };
+            return copy;
+        }
+
+        if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(original, You));
+        return original;
+    }
+
+    private static Traits TraitsOf(Permanent p) => new()
+    {
+        Type = p.IsEffectivelyCreature() ? CardType.Creature : p.CardTypes.FirstOrDefault(),
+        Extra = new HashSet<CardType>(p.CardTypes.Where(t => t != CardType.Creature || !p.IsEffectivelyCreature())),
+        Colors = p.GetEffectiveColors(),
+        Subtypes = p.GetEffectiveSubtypes(),
+        Supertypes = p.GetEffectiveSupertypes(),
+        Token = p.IsToken,
+        Power = p.IsEffectivelyCreature() ? p.GetEffectivePower() : 0,
+        Toughness = p.IsEffectivelyCreature() ? p.GetEffectiveToughness() : 0,
+    };
+
+    /// <summary>The source is the card the caller builds (a card by name), not a definition made from the tree.</summary>
+    public AbilityRun WithSource(Traits traits, Func<AbilityRun, ActivatedAbilityDef, Permanent> build)
+    {
+        SourceTraits = traits with { IsSource = true };
+        _buildSource = build;
+        return this;
+    }
+
+    private void Roles()
+    {
+        var g = Game;
+        switch (Variant)
+        {
+            case Variant.ThreeSeats:
+                if (g.Players.Count < 3) throw new InvalidOperationException("ThreeSeats needs a scene of three seats.");
+                You = Owner = g.Carol;
+                Active = g.Alice;
+                break;
+            case Variant.ControlChange:
+                You = g.Alice;
+                Owner = g.Bob;
+                Active = g.Alice;
+                break;
+            case Variant.Copy:
+                // The copy is made by, and is controlled by, the other player; the original stays with its owner.
+                You = g.Bob;
+                Owner = g.Alice;
+                Active = g.Bob;
+                break;
+            default:
+                You = Owner = g.Alice;
+                Active = g.Alice;
+                break;
+        }
+    }
+
+    /// <summary>"You" for a mine object; else an opponent: the first seat that is not "you".</summary>
+    private Player Seat(bool mine)
+    {
+        if (mine) return You;
+        var others = Game.Players.Where(p => !ReferenceEquals(p, You)).ToList();
+        // Three seats: the objects of "the others" are spread over both, so a seat that is named by nothing is not the empty one.
+        return others[_next++ % others.Count];
+    }
+
+    private int _next;
+
+    // ── Arrange ──────────────────────────────────────────────────────────
+
+    private void ArrangeTree(ActivatedAbilityDef tree)
+    {
+        _tree = tree;
+        foreach (var spec in tree.Targets) PlanTarget(spec);
+        foreach (var step in Steps(tree.Effect)) PlanStep(step);
+        foreach (var cost in tree.Costs) _costs.Add(PlanCost(cost));
+        TailorSource(tree);
+    }
+
+    private static IEnumerable<EffectDef> Steps(EffectDef effect) =>
+        effect is EffectDef.Sequence sequence ? sequence.Steps.SelectMany(Steps) : [effect];
+
+    // A target: an object that matches the phrase, and a near miss for each of its words (4.2, filter).
+    private void PlanTarget(TargetSpec spec)
+    {
+        var words = TargetWords.Read(spec.Description);
+        var matches = MakeMatches(words);
+        // The object the controller chooses: theirs when the phrase allows it.
+        var chosen = matches.FirstOrDefault(m => m.Traits.Mine) is { Object: not null } mine ? mine : matches[0];
+        _chosen.Add(chosen.Object);
+        // A second object the phrase names, for the attempt to give two targets where it asks for one.
+        _secondChoice[_chosen.Count - 1] = matches.FirstOrDefault(m => !ReferenceEquals(m.Object, chosen.Object)).Object ?? Zoo.Make(chosen.Traits);
+        var misses = MakeMisses(words);
+        _misses.AddRange(misses);
+        _targetMisses.AddRange(misses);
+    }
+
+    private List<(Permanent Object, Traits Traits)> MakeMatches(Dnf words)
+    {
+        var made = new List<(Permanent, Traits)>();
+        foreach (var alternative in words.Alternatives)
+        {
+            var baseTraits = Dnf.Build(alternative, new Traits());
+            // A phrase that says nothing of its controller is matched under either player's.
+            var variants = alternative.Any(l => l.Lit is Lit.YouControl)
+                ? new[] { baseTraits }
+                : [baseTraits, baseTraits with { Mine = false }];
+            foreach (var traits in variants)
+            {
+                if (traits.IsSource || !Consistent(traits)) continue;
+                made.Add((Zoo.Make(traits), traits));
+            }
+        }
+
+        return made;
+    }
+
+    private List<(Permanent Object, Traits Traits)> MakeMisses(Dnf words)
+    {
+        var made = new List<(Permanent, Traits)>();
+        foreach (var (_, traits) in words.NearMisses(new Traits()))
+        {
+            // "Another": the source itself is the near miss (see TailorSource); nothing to build.
+            if (traits.IsSource || !Consistent(traits)) continue;
+            made.Add((Zoo.Make(traits), traits));
+        }
+
+        return made;
+    }
+
+    // One player attacks in a combat (CR 506.2): the objects that must be attacking are one controller's.
+    private bool Consistent(Traits traits)
+    {
+        // Only a creature attacks or blocks (CR 506.4, 508.1a), and the zoo's tokens are creature tokens.
+        if ((traits.Attacking || traits.Blocking || traits.Token) && !traits.Is(CardType.Creature)) return false;
+        // A creature type is the subtype of a creature (CR 205.3d).
+        if (!traits.Is(CardType.Creature) && traits.Subtypes.Any(CreatureTypes.IsCreatureType)) return false;
+        if (!traits.Attacking) return true;
+        var attackers = Zoo.All.Where(o => o.Traits.Attacking).Select(o => o.Traits.Mine).Distinct().ToList();
+        return attackers.Count == 0 || attackers[0] == traits.Mine;
+    }
+
+    // When a word of the filter is "another", the source has what the rest of the words ask for, so that it is a near miss
+    // and the proof sees the source left out (CR 115.1, 701.21a).
+    private void TailorSource(ActivatedAbilityDef tree)
+    {
+        if (_buildSource is not null) return;
+        var filters = new List<Dnf>();
+        foreach (var spec in tree.Targets) filters.Add(TargetWords.Read(spec.Description));
+        foreach (var step in Steps(tree.Effect))
+            if (WhoOf(step) is Affected.Each each) filters.Add(Dnf.Of(((ZoneSelector)each.Filter).Filter));
+        foreach (var cost in tree.Costs.OfType<CostDef.Sacrifice>()) filters.Add(Dnf.Of(cost.Filter));
+        foreach (var alternative in filters.SelectMany(f => f.Alternatives))
+        {
+            if (!alternative.Any(l => l.Lit is Lit.IsSource && !l.Positive)) continue;
+            var rest = alternative.Where(l => l.Lit is not Lit.IsSource).ToList();
+            var traits = Dnf.Build(rest, SourceTraits) with { IsSource = true, Mine = true };
+            if (rest.All(l => l.Eval(traits)) && traits.Type == CardType.Creature) SourceTraits = traits;
+            else continue;
+            return;
+        }
+    }
+
+    private static Affected WhoOf(EffectDef effect) => effect switch
+    {
+        EffectDef.ModifyPt p => p.Who,
+        EffectDef.GrantKeywords g => g.Who,
+        _ => throw new InvalidOperationException($"{effect.GetType().Name} is no effect the pilot proves."),
+    };
+
+    private sealed record StepPlan(EffectDef Effect, Affected Who)
+    {
+        /// <summary>The objects the step affects, fixed as the ability resolves.</summary>
+        public IReadOnlyList<Permanent> Affected { get; set; } = [];
+    }
+
+    private void PlanStep(EffectDef effect)
+    {
+        var who = WhoOf(effect);
+        _steps.Add(new StepPlan(effect, who));
+        // The group's matches and its near misses, each word of the filter once.
+        if (who is Affected.Each each && !_planned.Contains(each))
+        {
+            _planned.Add(each);
+            var words = Dnf.Of(((ZoneSelector)each.Filter).Filter);
+            MakeMatches(words);
+            MakeMisses(words);
+        }
+    }
+
+    private readonly HashSet<Affected.Each> _planned = [];
+
+    // ── Costs ────────────────────────────────────────────────────────────
+
+    /// <summary>What one cost needs: the ways it can be one short (and back), and what completes it. Mana, a sacrifice and a discard are
+    /// added to; a tap is not, so its shortages are tried with everything else done.</summary>
+    private sealed record CostPlan(CostDef Cost, bool Additive, IReadOnlyList<(string Why, Action Set, Action Reset)> Shorts, Action Complete, Func<bool>? ShortsApply = null);
+
+    [GeneratedRegex(@"\{([^}]+)\}")]
+    private static partial Regex SymbolPattern();
+
+    /// <summary>The mana of a cost as single units: generic mana as units of one, a hybrid symbol paid with its first colour, X as the announced X.</summary>
+    private List<string> Units(string cost)
+    {
+        var units = new List<string>();
+        foreach (Match m in SymbolPattern().Matches(cost))
+        {
+            var s = m.Groups[1].Value;
+            if (s == "X") units.AddRange(Enumerable.Repeat("C", X));
+            else if (int.TryParse(s, out var n)) units.AddRange(Enumerable.Repeat("C", n));
+            else units.Add(int.TryParse(s.Split('/')[0], out var k) ? string.Concat(Enumerable.Repeat("C", k)) : s.Split('/')[0]);
+        }
+
+        return units;
+    }
+
+    private static string Braced(IEnumerable<string> units) => string.Concat(units.Select(u => $"{{{u}}}"));
+
+    private CostPlan PlanCost(CostDef cost)
+    {
+        switch (cost)
+        {
+            case CostDef.Mana mana:
+            {
+                var units = Units(mana.Cost);
+                var added = 0;
+                // One unit short: the last one is what is missing.
+                return new CostPlan(cost, true,
+                    units.Count == 0 ? [] : [("one mana short", () => { Game.AddMana(You, Braced(units[..^1])); added = units.Count - 1; }, () => { })],
+                    () => { if (units.Count > added) Game.AddMana(You, Braced(units[added..])); added = units.Count; });
+            }
+
+            case CostDef.TapSelf:
+                return new CostPlan(cost, false,
+                    [
+                        ("already tapped", () => Source.Tap(), () => Source.Untap()),
+                        ("summoning sick (CR 302.6)", () => Source.HasSummoningSickness = true, () => Source.ClearSummoningSickness()),
+                    ],
+                    () => { });
+            case CostDef.SacrificeSelf:
+                return new CostPlan(cost, true, [], () => { });
+            case CostDef.Sacrifice sacrifice:
+            {
+                // You sacrifice what you control (CR 701.21a): a matching object of another player is a near miss.
+                var words = Dnf.Of(sacrifice.Filter);
+                var yours = new Dnf([.. words.Alternatives.Select(a => (IReadOnlyList<Signed>)[.. a.Where(l => l.Lit is not Lit.YouControl), new Signed(new Lit.YouControl(), true)])]);
+                var theirs = new Dnf([.. words.Alternatives.Select(a => (IReadOnlyList<Signed>)[.. a.Where(l => l.Lit is not Lit.YouControl), new Signed(new Lit.YouControl(), false)])]);
+                _misses.AddRange(MakeMisses(yours));
+                _misses.AddRange(MakeMatches(theirs).Where(m => !m.Traits.Mine));
+                _sacrificeYours[sacrifice] = yours;
+                // Short only while nothing on the battlefield is something to sacrifice (the source itself may be one).
+                return new CostPlan(cost, true, [("nothing the cost names to sacrifice", () => { }, () => { })],
+                    () => _sacrificeMatches[sacrifice] = MakeMatches(yours),
+                    () => !Universe.Any(u => u.Object.Zone == ZoneType.Battlefield && yours.Eval(u.Traits)));
+            }
+
+            case CostDef.Discard:
+                return new CostPlan(cost, true, [("no card in hand", () => { }, () => { })],
+                    () => _discarded = Game.Place(You, "Mountain", ZoneType.Hand));
+            default:
+                throw new InvalidOperationException($"{cost.GetType().Name} is no cost the pilot proves.");
+        }
+    }
+
+    // ── Play ─────────────────────────────────────────────────────────────
+
+    /// <summary>Put the source in with <paramref name="tree"/> (the arranged tree, or a mutant of it), refuse what must be refused, pay,
+    /// activate through the engine's frame and let it resolve.</summary>
+    public async Task Play(ActivatedAbilityDef tree)
+    {
+        var game = Game;
+        game.SetTurn(Active);
+        if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
+        BuildSource(tree);
+        Ability = AbilityOf(Source);
+
+        // The ability is activated with another spell on the stack: it is not a sorcery's timing (CR 602.5a).
+        game.PushSpell(Game.Bob, game.Game.CreateCard(game.Bob, "Shock"), Fx.Inline("a spell that does nothing", () => { }));
+
+        var targets = _chosen.Cast<object>().ToArray();
+        await PayAndRefuse(targets);
+        Zoo.Fight();
+        _snapshot = Scene.Snapshot();
+        await RefuseNearMisses();
+        RecordBefore();
+        game.Script(You).DiscardQueuedAnswers();
+        if (UsesX(tree)) game.Script(You).QueueX(X);
+        QueueChoices();
+        var accepted = await game.ActivateAsync(You, Ability, targets);
+        accepted.Should().BeTrue($"the ability is activated with everything it needs; battlefield: {string.Join(", ", Game.Players.SelectMany(p => p.Zones.Battlefield.GetCards().Select(c => $"{p.Name}:{c.Name}:{(c as Permanent)?.Controller?.Name}:{string.Join('/', c.CardTypes)}")))}; pool {You.ManaPool}; chosen {string.Join(',', _chosen.Select(c => c.Name))}");
+
+        // Between the activation and the resolution (CR 608.2b, 113.7a).
+        if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) ScenarioKit.Leave(game, Source);
+        if (Variant == Variant.TargetLeaves)
+            foreach (var target in _chosen) ScenarioKit.Leave(game, target);
+        FixAffected();
+        await game.ResolveAsync();
+        if (Variant == Variant.LateEntrant) EnterLate();
+    }
+
+    private bool UsesX(ActivatedAbilityDef tree) =>
+        tree.Costs.OfType<CostDef.Mana>().Any(m => m.Cost.Contains("{X}", StringComparison.Ordinal));
+
+    private void BuildSource(ActivatedAbilityDef tree)
+    {
+        var game = Game;
+        if (_buildSource is not null)
+        {
+            Source = _buildSource(this, tree);
+            return;
+        }
+
+        var traits = SourceTraits;
+        var cost = string.Concat(traits.Colors.Select(c => c switch
+        {
+            Majik.Core.ValueObjects.ManaColor.White => "{W}",
+            Majik.Core.ValueObjects.ManaColor.Blue => "{U}",
+            Majik.Core.ValueObjects.ManaColor.Black => "{B}",
+            Majik.Core.ValueObjects.ManaColor.Red => "{R}",
+            _ => "{G}",
+        }));
+        var builder = CardDefinition.Creature(SourceName, cost, traits.Power, traits.Toughness).WithSubtypes([.. traits.Subtypes]);
+        foreach (var supertype in traits.Supertypes) builder = builder.WithSupertype(supertype);
+        var original = (Creature)DefinitionBuild.Build(builder.WithAbility(tree).Build(), Owner);
+        game.Place(Owner, original);
+        original.ClearSummoningSickness();
+        if (Variant == Variant.Copy)
+            throw new InvalidOperationException("The engine builds a copy of a card from the card's name: a Copy run is made with ArrangeCard.");
+
+        if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(original, You));
+        original.ClearSummoningSickness();
+        Source = original;
+    }
+
+    private static string KeyOf(string description)
+    {
+        var d = description.ToLowerInvariant();
+        return d.Contains("sacrifice", StringComparison.Ordinal) ? "s" : d.Contains("discard", StringComparison.Ordinal) ? "d"
+            : d.Contains("tap", StringComparison.Ordinal) || d.Contains("{t}", StringComparison.Ordinal) ? "t" : "m";
+    }
+
+    private IActivatedAbility AbilityOf(Permanent source)
+    {
+        var own = source.Abilities.OfType<ActivatedAbility>().Where(a => ReferenceEquals(a.Source, source)).ToList();
+        if (_cardName is null) return own.Single();
+        // A card by name: the abilities with the tree's number of costs and targets, the one at the given place among them.
+        var wanted = string.Concat(_tree.Costs.Select(c => c switch { CostDef.Mana => "m", CostDef.TapSelf => "t", CostDef.Discard => "d", _ => "s" }).Order());
+        var fitting = own.Where(a => ((ActivatedAbility)a).TargetRequests.Count == _tree.Targets.Count
+            && string.Concat(a.Costs.Select(c => KeyOf(c.Description)).Order()) == wanted).ToList();
+        if (fitting.Count == 0) throw new InvalidOperationException($"{_cardName} has no activated ability of the costs {wanted} and {_tree.Targets.Count} target(s); it has [{string.Join("; ", own.Select(a => $"{string.Join("+", a.Costs.Select(c => c.Description))} req={((ActivatedAbility)a).TargetRequests.Count}"))}]");
+        if (_abilityIndex >= fitting.Count) throw new InvalidOperationException($"{_cardName} has no more than {fitting.Count} ability(ies) of the costs {wanted} and {_tree.Targets.Count} target(s).");
+        return fitting[_abilityIndex];
+    }
+
+    // What the ability needs is provided one cost at a time, and what must be refused is tried on the way: nothing paid for, then the
+    // last of the costs that are added to one short (everything before it is complete), then each tap one short with everything else done.
+    // A refusal leaves everything where it was (CR 602.2b, 118.3).
+    private async Task PayAndRefuse(object[] targets)
+    {
+        var additive = _costs.Where(c => c.Additive).ToList();
+        if (additive.Count > 0)
+        {
+            if (additive.Any(c => c.Cost is CostDef.Mana && c.Shorts.Count > 0)) await Refused("nothing paid for", targets);
+            foreach (var plan in additive.SkipLast(1)) plan.Complete();
+            if (additive[^1].ShortsApply?.Invoke() ?? true)
+                foreach (var (why, set, reset) in additive[^1].Shorts)
+                {
+                    set();
+                    await Refused(why, targets);
+                    reset();
+                }
+
+            additive[^1].Complete();
+        }
+
+        foreach (var plan in _costs.Where(p => !p.Additive))
+        foreach (var (why, set, reset) in plan.Shorts)
+        {
+            // A land that is no creature is not summoning sick (CR 302.6).
+            if (why.StartsWith("summoning sick", StringComparison.Ordinal) && !Source.IsEffectivelyCreature()) continue;
+            set();
+            await Refused(why, targets);
+            reset();
+        }
+    }
+
+    // An ability that has a target is not activated with none, nor with more than it names (CR 601.2c, 115.1).
+    private async Task RefuseTargetCounts()
+    {
+        foreach (var (why, answer) in TargetCountAnswers())
+        {
+            var before = Scene.Snapshot();
+            var script = Game.Script(You);
+            script.DiscardQueuedAnswers();
+            if (UsesX(_tree)) script.QueueX(X);
+            script.QueueTargets(answer);
+            var accepted = await Game.ActAsync(You, new PriorityAction.ActivateAbility(Ability, []));
+            script.DiscardQueuedAnswers();
+            accepted.Should().BeFalse($"the ability is not activated with {why} (CR 601.2c, 115.1)");
+            Scene.Snapshot().Should().BeEquivalentTo(before, $"nothing is paid or moved when it is refused ({why})");
+            Refusals.Add(why);
+        }
+    }
+
+    private IEnumerable<(string Why, IReadOnlyList<object> Answer)> TargetCountAnswers()
+    {
+        yield return ("no target", []);
+        for (var slot = 0; slot < _tree.Targets.Count; slot++)
+            if (_tree.Targets[slot].Max == 1 && _secondChoice.GetValueOrDefault(slot) is { } second)
+                yield return ($"two targets for target {slot + 1}", [_chosen[slot], second]);
+    }
+
+    private readonly Dictionary<int, Permanent> _secondChoice = [];
+
+    private static string Describe(Traits t) =>
+        $"{t.Type}+{string.Join('+', t.Extra)} token={t.Token} mine={t.Mine} attacking={t.Attacking} blocking={t.Blocking} colors={string.Join('+', t.Colors)} subtypes={string.Join('+', t.Subtypes)} kw={t.Keyword} {t.Power}/{t.Toughness}";
+
+    private async Task RefuseNearMisses()
+    {
+        if (_tree.Targets.Count == 0) return;
+        await RefuseTargetCounts();
+        foreach (var (miss, missTraits) in _targetMisses)
+        {
+            var before = Scene.Snapshot();
+            var accepted = await Attempt(miss);
+            accepted.Should().BeFalse($"{miss.Name} is a near miss of the target phrase: the ability is not activated for it (CR 115.1, 601.2c) [{Describe(missTraits)}] engine: creature={miss.IsEffectivelyCreature()} attacking={Majik.Core.Combat.CombatStatus.Of(miss)?.IsAttacking(miss)}");
+            Scene.Snapshot().Should().BeEquivalentTo(before, $"nothing is paid or moved when {miss.Name} is refused");
+            Refusals.Add($"near miss {miss.Name}");
+        }
+    }
+
+    // An attempt carries every answer the engine may ask for (X, the targets), so that a refusal is for what the attempt lacks and
+    // not for an unanswered question; what the engine did not ask for is dropped afterwards.
+    private async Task<bool> Attempt(params object[] targets)
+    {
+        var script = Game.Script(You);
+        script.DiscardQueuedAnswers();
+        if (UsesX(_tree)) script.QueueX(X);
+        var accepted = await Game.ActivateAsync(You, Ability, targets);
+        script.DiscardQueuedAnswers();
+        return accepted;
+    }
+
+    private async Task Refused(string why, object[] targets)
+    {
+        var before = Scene.Snapshot();
+        var poolBefore = You.ManaPool;
+        var accepted = await Attempt(targets);
+        accepted.Should().BeFalse($"the ability is refused: {why} (CR 602.2b, 118.3)");
+        Scene.Snapshot().Should().BeEquivalentTo(before, $"nothing is paid or moved when the ability is refused ({why})");
+        You.ManaPool.Should().Be(poolBefore, $"no mana is spent when the ability is refused ({why})");
+        Refusals.Add(why);
+    }
+
+    // The engine asks which permanent to sacrifice and which card to discard: only the objects that may be chosen are offered (CR 701.21a).
+    private List<object> eligibleObjects(CostDef.Sacrifice sacrifice) =>
+        [.. Universe.Where(u => u.Object.Zone == ZoneType.Battlefield && _sacrificeYours[sacrifice].Eval(u.Traits)).Select(u => (object)u.Object)];
+
+    private void QueueChoices()
+    {
+        foreach (var (sacrifice, matches) in _sacrificeMatches)
+        {
+            var allowed = matches.Select(m => (object)m.Object).ToList();
+            // The engine asks only when there is more than one thing to sacrifice (the source may be one).
+            var eligible = Universe.Count(u => u.Object.Zone == ZoneType.Battlefield && _sacrificeYours[sacrifice].Eval(u.Traits));
+            if (eligible <= 1) continue;
+            Game.Script(You).QueueChoice(candidates =>
+            {
+                var offered = eligibleObjects(sacrifice);
+                foreach (var c in candidates.Where(c => !offered.Contains(c)))
+                    Violations.Add($"{((Permanent)c).Name} is offered to be sacrificed, and the cost ({sacrifice.Noun}) does not name it (CR 701.21a)");
+                foreach (var c in offered.Where(c => !candidates.Contains(c)))
+                    Violations.Add($"{((Permanent)c).Name} is not offered to be sacrificed, and the cost ({sacrifice.Noun}) names it (CR 701.21a) [{Describe(Universe.First(u => ReferenceEquals(u.Object, c)).Traits)}; offered {string.Join(',', candidates.Select(x => ((Permanent)x).Name))}; controller {((Permanent)c).Controller?.Name}, zone {((Permanent)c).Zone}]");
+                return [candidates.FirstOrDefault(c => allowed.Contains(c)) ?? candidates[0]];
+            });
+        }
+    }
+
+    private void RecordBefore()
+    {
+        foreach (var (obj, _) in Universe) _before[obj] = ObjectBefore.Of(obj, Granted);
+    }
+
+    private IEnumerable<(Permanent Object, Traits Traits)> Universe =>
+        [(Source, SourceTraits), .. Zoo.All, .. _others];
+
+    // The group each step affects is the objects that match as the ability resolves, and no others (CR 611.2c).
+    private void FixAffected()
+    {
+        foreach (var step in _steps)
+        {
+            var alive = Universe.Where(u => u.Object.Zone == ZoneType.Battlefield).ToList();
+            IEnumerable<Permanent> affected = step.Who switch
+            {
+                Affected.ThisObject => alive.Where(u => ReferenceEquals(u.Object, Source)).Select(u => u.Object),
+                Affected.Target target => _tree.Targets.Count > 0 && Variant != Variant.TargetLeaves
+                    ? alive.Where(u => ReferenceEquals(u.Object, _chosen[target.Slot])).Select(u => u.Object)
+                    : [],
+                Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits)).Select(u => u.Object),
+                _ => throw new InvalidOperationException($"{step.Who.GetType().Name} is no subject the pilot proves."),
+            };
+            // A target that is illegal fizzles the whole ability (CR 608.2b): the source and the group are left alone too.
+            step.Affected = Variant == Variant.TargetLeaves && _tree.Targets.Count > 0 ? [] : [.. affected];
+        }
+    }
+
+    // CR 611.2c — a creature that enters after the ability resolved is not affected; its traits are those of the group.
+    private readonly List<(Permanent Object, Traits Traits)> _late = [];
+
+    private void EnterLate()
+    {
+        foreach (var step in _steps.Where(s => s.Who is Affected.Each))
+        {
+            var each = (Affected.Each)step.Who;
+            var words = Dnf.Of(((ZoneSelector)each.Filter).Filter);
+            var traits = Dnf.Build(words.Alternatives[0], new Traits());
+            if (traits.IsSource || traits.Attacking || traits.Blocking || !words.Eval(traits)) continue;
+            var entered = Zoo.Make(traits);
+            _late.Add((entered, traits));
+            _before[entered] = ObjectBefore.Of(entered, Granted);
+        }
+    }
+}

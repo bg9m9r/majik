@@ -74,6 +74,17 @@ public sealed class ScriptedAgent : IPlayerAgent
         => _bottomChoices.Enqueue(chooser);
     public void QueueTargets(IReadOnlyList<object> targets) => _targets.Enqueue(targets);
     public void QueueX(int x) => _xValues.Enqueue(x);
+
+    /// <summary>Drop the answers queued for targets, X and the choices of a battlefield pick, a hand pick and a pick from a list, so a refused
+    /// attempt that never asked for them leaves nothing behind for the next one.</summary>
+    public void DiscardQueuedAnswers()
+    {
+        _targets.Clear();
+        _xValues.Clear();
+        _choiceSelectors.Clear();
+        _fromBattlefieldChoices.Clear();
+        _fromHandChoices.Clear();
+    }
     public void QueueMode(int m) => _modes.Enqueue(m);
     /// <summary>Pre-queue the chosen mode SET for a "choose one or more"
     /// modal spell (CR 700.2d). Consumed FIFO by

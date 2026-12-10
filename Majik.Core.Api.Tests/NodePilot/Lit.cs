@@ -1,0 +1,380 @@
+using System.Text.RegularExpressions;
+using Majik.Core.Cards.Types;
+using Majik.Core.Targeting;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.Api.Tests.NodePilot;
+
+/// <summary>What an object the proofs build is, as data: the traits a filter or a target phrase asks about. The test side's own
+/// model, independent of the engine's filter evaluation (line-shape proof design 4.2: a filter's proof builds an object that
+/// matches and a near miss for each word, and the engine is asked about them).</summary>
+public sealed record Traits
+{
+    public CardType Type { get; init; } = CardType.Creature;
+    public IReadOnlySet<CardType> Extra { get; init; } = new HashSet<CardType>();
+    public IReadOnlySet<ManaColor> Colors { get; init; } = new HashSet<ManaColor>();
+    public IReadOnlySet<CardSubtype> Subtypes { get; init; } = new HashSet<CardSubtype>();
+    public IReadOnlySet<CardSupertype> Supertypes { get; init; } = new HashSet<CardSupertype>();
+    public bool Token { get; init; }
+    public bool Mine { get; init; } = true;
+    public bool IsSource { get; init; }
+    public bool Attacking { get; init; }
+    public bool Blocking { get; init; }
+    public string? Keyword { get; init; }
+    public int Power { get; init; } = 2;
+    public int Toughness { get; init; } = 2;
+
+    public bool Is(CardType type) => Type == type || Extra.Contains(type);
+}
+
+/// <summary>One word of a filter or a target phrase, with what it takes for an object to match it (<see cref="Eval"/>), to be built
+/// to match (<see cref="Satisfy"/>) and to be built to miss exactly this word (<see cref="Violate"/>).</summary>
+public abstract record Lit
+{
+    public abstract bool Eval(Traits t);
+
+    public abstract Traits Satisfy(Traits t);
+
+    public abstract Traits Violate(Traits t);
+
+    protected static IReadOnlySet<T> With<T>(IReadOnlySet<T> set, T item) => new HashSet<T>(set) { item };
+
+    protected static IReadOnlySet<T> Without<T>(IReadOnlySet<T> set, T item)
+    {
+        var copy = new HashSet<T>(set);
+        copy.Remove(item);
+        return copy;
+    }
+
+    public sealed record OfType(CardType Type) : Lit
+    {
+        public override bool Eval(Traits t) => t.Is(Type);
+
+        public override Traits Satisfy(Traits t) =>
+            t.Is(Type) ? t
+            : t.Type == CardType.Creature || Type == CardType.Creature
+                ? Type == CardType.Creature ? t with { Type = Type, Extra = With(t.Extra, t.Type) } : t with { Extra = With(t.Extra, Type) }
+                : t with { Type = Type };
+
+        public override Traits Violate(Traits t)
+        {
+            if (!t.Is(Type)) return t;
+            if (t.Extra.Contains(Type)) return t with { Extra = Without(t.Extra, Type) };
+            // The base type is the one to lose: another one stands in.
+            var other = new[] { CardType.Artifact, CardType.Enchantment, CardType.Land }.First(x => x != Type && !t.Extra.Contains(x));
+            return t with { Type = other };
+        }
+    }
+
+    public sealed record OfSubtype(CardSubtype Subtype) : Lit
+    {
+        public override bool Eval(Traits t) => t.Subtypes.Contains(Subtype);
+
+        public override Traits Satisfy(Traits t) => t with { Subtypes = With(t.Subtypes, Subtype) };
+
+        public override Traits Violate(Traits t) => t with { Subtypes = Without(t.Subtypes, Subtype) };
+    }
+
+    public sealed record OfColor(ManaColor Color) : Lit
+    {
+        public override bool Eval(Traits t) => t.Colors.Contains(Color);
+
+        public override Traits Satisfy(Traits t) => t with { Colors = With(t.Colors, Color) };
+
+        public override Traits Violate(Traits t) => t with { Colors = Without(t.Colors, Color) };
+    }
+
+    public sealed record Colorless : Lit
+    {
+        public override bool Eval(Traits t) => t.Colors.Count == 0;
+
+        public override Traits Satisfy(Traits t) => t with { Colors = new HashSet<ManaColor>() };
+
+        public override Traits Violate(Traits t) => t with { Colors = With(t.Colors, ManaColor.Green) };
+    }
+
+    public sealed record OfSupertype(CardSupertype Supertype) : Lit
+    {
+        public override bool Eval(Traits t) => t.Supertypes.Contains(Supertype);
+
+        public override Traits Satisfy(Traits t) => t with { Supertypes = With(t.Supertypes, Supertype) };
+
+        public override Traits Violate(Traits t) => t with { Supertypes = Without(t.Supertypes, Supertype) };
+    }
+
+    public sealed record IsToken : Lit
+    {
+        public override bool Eval(Traits t) => t.Token;
+
+        public override Traits Satisfy(Traits t) => t with { Token = true };
+
+        public override Traits Violate(Traits t) => t with { Token = false };
+    }
+
+    /// <summary>"Another": the object is not the ability's source.</summary>
+    public sealed record IsSource : Lit
+    {
+        public override bool Eval(Traits t) => t.IsSource;
+
+        public override Traits Satisfy(Traits t) => t with { IsSource = true };
+
+        public override Traits Violate(Traits t) => t with { IsSource = false };
+    }
+
+    /// <summary>"You control" (the ability's controller).</summary>
+    public sealed record YouControl : Lit
+    {
+        public override bool Eval(Traits t) => t.Mine;
+
+        public override Traits Satisfy(Traits t) => t with { Mine = true };
+
+        public override Traits Violate(Traits t) => t with { Mine = false };
+    }
+
+    public sealed record IsAttacking : Lit
+    {
+        public override bool Eval(Traits t) => t.Attacking;
+
+        public override Traits Satisfy(Traits t) => t with { Attacking = true };
+
+        public override Traits Violate(Traits t) => t with { Attacking = false };
+    }
+
+    public sealed record IsBlocking : Lit
+    {
+        public override bool Eval(Traits t) => t.Blocking;
+
+        public override Traits Satisfy(Traits t) => t with { Blocking = true };
+
+        public override Traits Violate(Traits t) => t with { Blocking = false };
+    }
+
+    public sealed record HasKeyword(string Keyword) : Lit
+    {
+        public override bool Eval(Traits t) => t.Keyword == Keyword;
+
+        public override Traits Satisfy(Traits t) => t with { Keyword = Keyword };
+
+        public override Traits Violate(Traits t) => t with { Keyword = null };
+    }
+
+    /// <summary>"Power N or greater" (or less).</summary>
+    public sealed record PowerIs(int N, bool AtLeast) : Lit
+    {
+        public override bool Eval(Traits t) => AtLeast ? t.Power >= N : t.Power <= N;
+
+        public override Traits Satisfy(Traits t) => t with { Power = AtLeast ? Math.Max(N, 2) : Math.Min(N, 2) };
+
+        public override Traits Violate(Traits t) => t with { Power = AtLeast ? N - 1 : N + 1 };
+    }
+
+    /// <summary>"1/1".</summary>
+    public sealed record ExactPt(int Power, int Toughness) : Lit
+    {
+        public override bool Eval(Traits t) => t.Power == Power && t.Toughness == Toughness;
+
+        public override Traits Satisfy(Traits t) => t with { Power = Power, Toughness = Toughness };
+
+        public override Traits Violate(Traits t) => t with { Power = Power + 1, Toughness = Toughness + 1 };
+    }
+}
+
+/// <summary>A literal and its sign.</summary>
+public sealed record Signed(Lit Lit, bool Positive)
+{
+    public bool Eval(Traits t) => Lit.Eval(t) == Positive;
+
+    public Traits Satisfy(Traits t) => Positive ? Lit.Satisfy(t) : Lit.Violate(t);
+
+    public Traits Violate(Traits t) => Positive ? Lit.Violate(t) : Lit.Satisfy(t);
+}
+
+/// <summary>A filter or a target phrase as alternatives (an "or") of conjunctions of words.</summary>
+public sealed record Dnf(IReadOnlyList<IReadOnlyList<Signed>> Alternatives)
+{
+    public bool Eval(Traits t) => Alternatives.Any(a => a.All(l => l.Eval(t)));
+
+    /// <summary>The traits of an object that matches the conjunction, from <paramref name="start"/>.</summary>
+    public static Traits Build(IReadOnlyList<Signed> conjunction, Traits start) =>
+        conjunction.Aggregate(start, (t, l) => l.Satisfy(t));
+
+    /// <summary>The words of the filter, each one a near miss: the object matches the whole conjunction but this word.</summary>
+    public IEnumerable<(string Why, Traits Traits)> NearMisses(Traits start)
+    {
+        foreach (var alternative in Alternatives)
+        foreach (var word in alternative)
+        {
+            var t = alternative.Where(l => l != word).Aggregate(start, (acc, l) => l.Satisfy(acc));
+            t = word.Violate(t);
+            // The miss must miss only this word: every other alternative must also reject it.
+            if (!Eval(t)) yield return (word.Lit.GetType().Name + (word.Positive ? "" : " (negated)"), t);
+        }
+    }
+
+    public static Dnf Of(params IReadOnlyList<Signed>[] alternatives) => new(alternatives);
+
+    /// <summary>The words of an <see cref="ObjectFilter"/>: its structure, never its evaluation.</summary>
+    public static Dnf Of(ObjectFilter filter) => new(Expand(filter, positive: true));
+
+    private static IReadOnlyList<IReadOnlyList<Signed>> Expand(ObjectFilter filter, bool positive)
+    {
+        switch (filter)
+        {
+            case ObjectFilter.And conj when positive:
+                return Product(Expand(conj.A, true), Expand(conj.B, true));
+            case ObjectFilter.And conj:
+                return [.. Expand(conj.A, false), .. Expand(conj.B, false)];
+            case ObjectFilter.Or alt when positive:
+                return [.. Expand(alt.A, true), .. Expand(alt.B, true)];
+            case ObjectFilter.Or alt:
+                return Product(Expand(alt.A, false), Expand(alt.B, false));
+            case ObjectFilter.Not not:
+                return Expand(not.A, !positive);
+            case ObjectFilter.NotTheSource:
+                // "Other": the object is not the source.
+                return [[new Signed(new Lit.IsSource(), !positive)]];
+            default:
+                return [[new Signed(Atom(filter), positive)]];
+        }
+    }
+
+    private static IReadOnlyList<IReadOnlyList<Signed>> Product(IReadOnlyList<IReadOnlyList<Signed>> a, IReadOnlyList<IReadOnlyList<Signed>> b) =>
+        [.. a.SelectMany(x => b.Select(y => (IReadOnlyList<Signed>)[.. x, .. y]))];
+
+    private static Lit Atom(ObjectFilter filter) => filter switch
+    {
+        ObjectFilter.HasCardType t => new Lit.OfType(t.Type),
+        ObjectFilter.HasCardSubtype s => new Lit.OfSubtype(s.Subtype),
+        ObjectFilter.HasCardSupertype s => new Lit.OfSupertype(s.Supertype),
+        ObjectFilter.HasColor c => new Lit.OfColor(c.Color),
+        ObjectFilter.IsAToken => new Lit.IsToken(),
+        ObjectFilter.ControlledByYou => new Lit.YouControl(),
+        ObjectFilter.IsAttackingNow => new Lit.IsAttacking(),
+        ObjectFilter.WithKeyword k => new Lit.HasKeyword(k.Keyword),
+        _ => throw new InvalidOperationException($"{filter.GetType().Name} is a word the pilot's proofs have no object for."),
+    };
+}
+
+/// <summary>A target phrase's words ("target attacking Zombie", "another target creature you control", "target creature with power 5 or greater").
+/// The test side's own table of meanings: a word it does not know fails the proof loudly.</summary>
+public static partial class TargetWords
+{
+    private static readonly string[] ColorWords = ["white", "blue", "black", "red", "green"];
+
+    [GeneratedRegex(@"^(?<another>another )?target (?<body>.+)$")]
+    private static partial Regex Printed();
+
+    [GeneratedRegex(@" with power (?<n>\d+) or (?<dir>greater|less)$")]
+    private static partial Regex PowerSuffix();
+
+    [GeneratedRegex(@"^(?<p>\d+)/(?<t>\d+) (?<rest>.+)$")]
+    private static partial Regex PtPrefix();
+
+    public static Dnf Read(string phrase)
+    {
+        if (Printed().Match(phrase) is not { Success: true } m) throw new InvalidOperationException($"\"{phrase}\" is no target phrase.");
+        var body = m.Groups["body"].Value;
+        var always = new List<Signed>();
+        if (m.Groups["another"].Success) always.Add(new Signed(new Lit.IsSource(), false));
+
+        if (body.EndsWith(" you control", StringComparison.Ordinal))
+        {
+            always.Add(new Signed(new Lit.YouControl(), true));
+            body = body[..^" you control".Length];
+        }
+
+        if (body.EndsWith(" without flying", StringComparison.Ordinal))
+        {
+            always.Add(new Signed(new Lit.HasKeyword("flying"), false));
+            body = body[..^" without flying".Length];
+        }
+        else if (body.EndsWith(" with flying", StringComparison.Ordinal))
+        {
+            always.Add(new Signed(new Lit.HasKeyword("flying"), true));
+            body = body[..^" with flying".Length];
+        }
+
+        if (PowerSuffix().Match(body) is { Success: true } p)
+        {
+            always.Add(new Signed(new Lit.PowerIs(int.Parse(p.Groups["n"].Value), p.Groups["dir"].Value == "greater"), true));
+            body = body[..p.Index];
+        }
+
+        if (PtPrefix().Match(body) is { Success: true } pt)
+        {
+            always.Add(new Signed(new Lit.ExactPt(int.Parse(pt.Groups["p"].Value), int.Parse(pt.Groups["t"].Value)), true));
+            body = pt.Groups["rest"].Value;
+        }
+
+        var words = body.Split(' ').ToList();
+        var typeAlternatives = new List<Signed>();
+        if (words.Count >= 2 && words[^2] == "creature" && words[^1] == "token")
+        {
+            always.Add(new Signed(new Lit.IsToken(), true));
+            typeAlternatives.Add(new Signed(new Lit.OfType(CardType.Creature), true));
+            words.RemoveRange(words.Count - 2, 2);
+        }
+        else if (words.Count >= 3 && words[^2] == "or" && TypeOf(words[^1]) is { } second && TypeOf(words[^3]) is { } first)
+        {
+            typeAlternatives = [new Signed(new Lit.OfType(first), true), new Signed(new Lit.OfType(second), true)];
+            words.RemoveRange(words.Count - 3, 3);
+        }
+        else if (TypeOf(words[^1]) is { } type)
+        {
+            typeAlternatives.Add(new Signed(new Lit.OfType(type), true));
+            words.RemoveAt(words.Count - 1);
+        }
+        else if (words[^1] == "permanent")
+        {
+            words.RemoveAt(words.Count - 1);
+        }
+
+        // The words left: runs joined by "or" are alternatives of one slot, runs side by side all apply ("attacking Zombie").
+        var groups = new List<List<Signed>>();
+        for (var i = 0; i < words.Count; i++)
+        {
+            var group = new List<Signed> { Word(words[i], phrase) };
+            while (i + 2 < words.Count && words[i + 1] == "or")
+            {
+                group.Add(Word(words[i + 2], phrase));
+                i += 2;
+            }
+
+            groups.Add(group);
+        }
+
+        if (typeAlternatives.Count > 0) groups.Add(typeAlternatives);
+        IEnumerable<List<Signed>> terms = [always.ToList()];
+        foreach (var group in groups) terms = terms.SelectMany(t => group.Select(l => (List<Signed>)[.. t, l]));
+        return new Dnf([.. terms]);
+    }
+
+    private static Signed Word(string word, string phrase)
+    {
+        if (word == "attacking") return new Signed(new Lit.IsAttacking(), true);
+        if (word == "blocking") return new Signed(new Lit.IsBlocking(), true);
+        if (ColorWords.Contains(word)) return new Signed(new Lit.OfColor(Enum.Parse<ManaColor>(word, ignoreCase: true)), true);
+        if (word == "legendary") return new Signed(new Lit.OfSupertype(CardSupertype.Legendary), true);
+        if (word == "colorless") return new Signed(new Lit.Colorless(), true);
+        if (word.StartsWith("non-", StringComparison.Ordinal) && SubtypeOf(word[4..]) is { } negated) return new Signed(new Lit.OfSubtype(negated), false);
+        if (SubtypeOf(word) is { } subtype) return new Signed(new Lit.OfSubtype(subtype), true);
+        if (TypeOf(word) is { } type) return new Signed(new Lit.OfType(type), true);
+        throw new InvalidOperationException($"\"{word}\" of \"{phrase}\" is a word the pilot's proofs have no object for.");
+    }
+
+    private static CardType? TypeOf(string word) => word switch
+    {
+        "creature" => CardType.Creature,
+        "artifact" => CardType.Artifact,
+        "enchantment" => CardType.Enchantment,
+        "land" => CardType.Land,
+        "planeswalker" => CardType.Planeswalker,
+        _ => null,
+    };
+
+    private static CardSubtype? SubtypeOf(string word)
+    {
+        var name = word.Replace("-", "");
+        return char.IsUpper(word[0]) && Enum.TryParse<CardSubtype>(name, ignoreCase: false, out var s) && s.ToString() == name ? s : null;
+    }
+}
