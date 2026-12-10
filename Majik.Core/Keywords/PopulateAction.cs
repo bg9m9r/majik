@@ -69,7 +69,7 @@ public static class PopulateAction
         {
             return TokenFactory.CreatePredefined(predefined, player, 1, zones);
         }
-        return TokenFactory.CreateOnBattlefield(TokenFactory.CopiableValuesOf(token), player, count: 1, zones, replacements: null);
+        return TokenFactory.CreateCopies(token, player, 1, zones);
     }
 
     private static async ValueTask<Permanent> ChooseAsync(

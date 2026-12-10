@@ -229,25 +229,9 @@ public static class ReflectionOfKikiJikiFactory
         Player controller,
         ZoneService? zoneService)
     {
-        // CR 706.2 — snapshot copiable values (name, P/T, subtypes, keyword
-        // names, colour). v1 lossy (see Kiki-Jiki factory).
-        var keywords = new List<string>(
-            original.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword));
-        if (!keywords.Contains("Haste")) keywords.Add("Haste");
-
-        var colours = CardColors.GetColors(original).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: original.Name,
-            DefinedPowerToughness: original.CharacteristicPowerToughness,
-            OwnModifier: original.PowerToughnessModifier,
-            Power: original.BasePower,
-            Toughness: original.BaseToughness,
-            Subtypes: original.Subtypes.ToList(),
-            Keywords: keywords,
-            Colors: colours);
-
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+        // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
+        var token = (Creature)TokenFactory.CreateCopies(
+            original, controller, 1, zoneService, new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
         // CR 702.10b — Haste lets the token attack immediately.
         token.HasSummoningSickness = false;

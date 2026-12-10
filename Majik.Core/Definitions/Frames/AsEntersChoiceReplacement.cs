@@ -22,13 +22,20 @@ internal sealed class AsEntersChoiceReplacement : IReplacementEffect<ZoneMoveInt
     private readonly Card _card;
     private readonly AsEntersChoiceDef _choice;
     private readonly ZoneService _zones;
+    private readonly ReplacementBus _bus;
 
-    public AsEntersChoiceReplacement(Card card, AsEntersChoiceDef choice, ZoneService zones)
+    public AsEntersChoiceReplacement(Card card, AsEntersChoiceDef choice, ZoneService zones, ReplacementBus bus)
     {
         _card = card;
         _choice = choice;
         _zones = zones;
+        _bus = bus;
     }
+
+    /// <summary>The choice is made on every path that puts the card onto the battlefield, a token that is a
+    /// copy of it included (CR 614.12, 707.2): where no move can wait for an answer it is asked through the
+    /// game, as a copy's choice is.</summary>
+    public bool AsksOnEveryPath => true;
 
     public bool OneShot => false;
 
@@ -44,7 +51,23 @@ internal sealed class AsEntersChoiceReplacement : IReplacementEffect<ZoneMoveInt
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         Clear();
-        _zones.ReportChoiceSkipped(_card, this);
+        var chooser = intent.Controller ?? _card.Owner;
+        var askNow = _bus.AskNow;
+        var decisions = chooser is null ? null : Decisions.PlayerDecisions.Of(chooser);
+        if (chooser is null || askNow is null || decisions is null || !decisions.IsSeated(chooser))
+        {
+            _zones.ReportChoiceSkipped(_card, this);
+            return intent;
+        }
+
+        var candidates = Candidates(chooser);
+        if (candidates.Count == 0) return intent;
+        // A move with no context to await through: the game asks and its thread waits (CR 616.1).
+        askNow(async ct =>
+        {
+            Write(await decisions.Ask(Question(chooser, candidates), ct).ConfigureAwait(false));
+            return true;
+        });
         return intent;
     }
 
@@ -60,20 +83,28 @@ internal sealed class AsEntersChoiceReplacement : IReplacementEffect<ZoneMoveInt
             return intent;
         }
 
-        // "Another creature you control": the permanents on the battlefield the filter matches,
-        // read for the entering card, which is not on the battlefield yet (CR 614.12).
-        var scope = new LiveScope(_card as Permanent, chooser, null);
-        var candidates = chooser.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Where(permanent => LiveDefinition.Matches(_choice.Among, scope, permanent))
-            .Cast<object>().ToList();
+        var candidates = Candidates(chooser);
         if (candidates.Count == 0) return intent;
-
-        var request = new ChoiceRequest(ChoiceKind.PickOne, _choice.Prompt, Min: 1, Max: 1, candidates, Intent: BotIntent.Protection);
-        var picked = await decisions.Ask(
-            Decisions.DeclarativeChoice.Of(chooser, ctx.Game, request), ctx.Ct).ConfigureAwait(false);
-        _card.ChoicesToWrite.Creature = ((Permanent)picked[0]).Ref;
+        Write(await decisions.Ask(Question(chooser, candidates, ctx.Game), ctx.Ct).ConfigureAwait(false));
         return intent;
     }
+
+    // "Another creature you control": the permanents on the battlefield the filter matches,
+    // read for the entering card, which is not on the battlefield yet (CR 614.12).
+    private List<object> Candidates(Player chooser)
+    {
+        var scope = new LiveScope(_card as Permanent, chooser, null);
+        return chooser.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(permanent => LiveDefinition.Matches(_choice.Among, scope, permanent))
+            .Cast<object>().ToList();
+    }
+
+    private Decisions.DeclarativeChoice Question(Player chooser, List<object> candidates, Majik.Core.Game.GameContext? view = null) =>
+        Decisions.DeclarativeChoice.Of(
+            chooser, view,
+            new ChoiceRequest(ChoiceKind.PickOne, _choice.Prompt, Min: 1, Max: 1, candidates, Intent: BotIntent.Protection));
+
+    private void Write(IReadOnlyList<object> picked) => _card.ChoicesToWrite.Creature = ((Permanent)picked[0]).Ref;
 
     // The choice belongs to one object (CR 400.7): a move that skips this replacement leaves none.
     private void Clear()

@@ -119,30 +119,9 @@ public static class CacklingCounterpartFactory
                         // clean no-op.
                         if (target is not Creature src) return;
 
-                        // CR 706.2 — copy effects snapshot the source's copiable
-                        // values: printed name, P/T, subtypes, keyword abilities,
-                        // and colour identity.
-                        var keywords = src.Abilities
-                            .OfType<KeywordAbility>()
-                            .Select(k => k.Keyword)
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .ToArray();
-                        var colours = CardColors.GetColors(src).ToList();
-
-                        var spec = new TokenFactory.TokenSpec(
-                            Name: src.Name,
-                            DefinedPowerToughness: src.CharacteristicPowerToughness,
-                            OwnModifier: src.PowerToughnessModifier,
-                            Power: src.BasePower,
-                            Toughness: src.BaseToughness,
-                            Subtypes: src.Subtypes.ToArray(),
-                            Keywords: keywords,
-                            Colors: colours);
-
-                        // CR 707.2 — the copy token's controller is the controller
-                        // of the effect creating it (the caster), not the source's
-                        // owner.
-                        TokenFactory.CreateOnBattlefield(spec, caster, zones: null);
+                        // CR 707.2 — a token with every copiable value of the creature, abilities
+                        // included, under the caster's control (the controller of the effect creating it).
+                        TokenFactory.CreateCopies(src, caster);
                     }),
                 };
             });

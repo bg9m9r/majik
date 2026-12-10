@@ -123,7 +123,6 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
             _effects,
             target,
             source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind,
             // The entering permanent (CR 707.9, 400.7).
             tracking: ObjectTracking.NextBattlefieldObject,
             except: _line.Except);

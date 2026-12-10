@@ -150,9 +150,7 @@ public class SplinterTwinTests
         token.BasePower.Should().Be(2);
         token.BaseToughness.Should().Be(2);
         token.IsToken.Should().BeTrue();
-        token.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .Should().Contain("Haste", "the token has haste even if the bearer didn't (CR 702.10)");
+        token.HasEffectiveKeyword("Haste").Should().BeTrue("the token has haste even if the bearer didn't (CR 702.10, 707.9a)");
         token.HasSummoningSickness.Should().BeFalse(
             "Haste lets the token attack the turn it enters (CR 702.10b)");
         token.Controller.Should().BeSameAs(_alice);

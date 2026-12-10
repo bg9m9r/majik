@@ -321,9 +321,9 @@ public sealed class OwnPowerToughnessLayersInAGameTests
             }));
 
         t.Problems.Should().BeEmpty();
-        // Ornithopter and the first Construct. The copy is not yet an artifact:
-        // token copies copy no card types (#3960). It then counts too: 3/3 each.
-        sizes.Should().Equal([(2, 2), (2, 2)], "the copy has the ability, so it is not a 0/0 that died");
+        // Ornithopter, the first Construct and the copy, which is an artifact creature like what it copies
+        // (CR 707.2, #3703): 3/3 each.
+        sizes.Should().Equal([(3, 3), (3, 3)], "the copy has the ability, so it is not a 0/0 that died");
     }
 
     // ── Svogthos — a granted setting ability, layer 7b (CR 604.3a, 613.4b) ──

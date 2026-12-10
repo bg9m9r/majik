@@ -26,22 +26,27 @@ public sealed class PowerToughnessSublayerGuardTests
         uses.Should().BeEmpty();
     }
 
-    /// <summary>CR 707.2 — a token copy passes both of the source's abilities.</summary>
+    /// <summary>CR 707.2 — a token copy passes both of the source's abilities. There is one function that makes
+    /// a token that's a copy (<c>TokenFactory.CreateCopies</c>, #3703); a second place that builds the
+    /// characteristics of a copy by hand fails here.</summary>
     [Fact]
     public void EveryTokenCopyThatPassesTheDefiningAbility_PassesTheModifyingOneToo()
     {
         var copies = new Regex(@"DefinedPowerToughness:\s*(\w+)\.CharacteristicPowerToughness");
         var missing = new List<string>();
+        var sites = new List<string>();
         var seen = 0;
         foreach (var (path, code) in CoreSources())
             foreach (Match m in copies.Matches(code))
             {
                 seen++;
+                sites.Add(Path.GetFileName(path));
                 if (!code.Contains($"OwnModifier: {m.Groups[1].Value}.PowerToughnessModifier"))
                     missing.Add(Path.GetFileName(path));
             }
 
-        seen.Should().BeGreaterThan(10, "the scan found the copy sites");
+        seen.Should().BeGreaterThan(0, "the scan found the copy site");
+        sites.Distinct().Should().BeEquivalentTo(["TokenFactory.cs"], "one function makes a token that's a copy");
         missing.Should().BeEmpty();
     }
 

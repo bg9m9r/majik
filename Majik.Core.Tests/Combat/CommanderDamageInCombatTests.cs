@@ -212,9 +212,10 @@ public class CommanderDamageInCombatTests
         var counterpart = game.Place(game.Alice, "Cackling Counterpart", ZoneType.Hand);
         game.AddMana(game.Alice, "1UU");
         var moves = game.Record<CardMovedEvent>();
-        // If the legend rule (CR 704.5j) asks, keep the token. It does not yet
-        // ask: the token is not legendary (#4956).
+        // The copy is legendary too (CR 707.2): the legend rule (CR 704.5j) asks, and Alice keeps the
+        // token. The commander goes to the graveyard, and its owner may put it into the command zone.
         game.Script(game.Alice).QueueChoice(c => c.Where(o => o is Permanent { IsToken: true }).ToList());
+        game.Script(game.Alice).QueueYesNo(true);
         (await game.CastAsync(game.Alice, counterpart, commander)).Should().BeTrue();
         await game.ResolveAsync();
         game.CheckStateBasedActions();

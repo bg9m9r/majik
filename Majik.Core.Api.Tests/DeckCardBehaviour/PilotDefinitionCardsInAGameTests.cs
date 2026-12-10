@@ -314,9 +314,7 @@ public sealed class PilotDefinitionCardsInAGameTests
     // ---------------------------------------------------------------------------------------------------
 
     /// <summary>CR 707.2, 400.7 — a token that is a copy of Fiery Hellhound has the Hellhound's ability, and
-    /// "this creature" is the token: the token gets +1/+0 and the original does not. Today a token copy of a
-    /// card built from its definition (as of one built by its factory) has no ability (#3703), so the
-    /// token's half is the marker; the original is never pumped by it, which holds now.</summary>
+    /// "this creature" is the token: the token gets +1/+0 and the original does not (#3703).</summary>
     [Fact]
     public async Task ATokenCopyOfFieryHellhound_PumpsItself_AndNotTheOriginal()
     {
@@ -341,7 +339,7 @@ public sealed class PilotDefinitionCardsInAGameTests
         token.Should().NotBeNull("Cackling Counterpart made a token copy of the Hellhound");
         seen.Should().NotBeNull();
         seen!.Value.Item2.Should().Be(2, "the original's ability was never the token's to use");
-        ExpectedFailure.Because(3703, () => seen.Should().Be((3, 2), "the token's own ability gave the token +1/+0"));
+        seen.Should().Be((3, 2), "the token's own ability gave the token +1/+0");
     }
 
     /// <summary>CR 707.2, 613.2a — a permanent that enters as a copy of Fiery Hellhound (Phantasmal Image) has the
@@ -374,6 +372,76 @@ public sealed class PilotDefinitionCardsInAGameTests
         image.Abilities.OfType<ActivatedAbility>().Single().Definition
             .Should().BeSameAs(original.Abilities.OfType<ActivatedAbility>().Single().Definition, "the copy's ability is the same record");
         seen.Should().Be((3, 2), "the copy's ability pumped the copy, not the Hellhound it copied");
+    }
+
+    /// <summary>CR 707.2, 614.12, 607.2d — a permanent that enters as a copy of Dauntless Bodyguard makes the
+    /// Bodyguard's as-enters choice itself (another creature it controls, the original included), and its
+    /// sacrifice gives that creature indestructible: the original's choice is not the copy's.</summary>
+    [Fact]
+    public async Task APermanentEnteringAsACopyOfDauntlessBodyguard_MakesItsOwnChoice_AndItsSacrificeProtectsThatCreature()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Phantasmal Image"], Battlefield: ["Dauntless Bodyguard", "Grizzly Bears", "Island", "Island"]),
+            new Seat());
+        var original = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Dauntless Bodyguard");
+        var bears = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var image = (Creature)t.In(t.Alice, ZoneType.Hand, "Phantasmal Image");
+        var questions = new List<string[]>();
+        t.ChoiceAnswer = p =>
+        {
+            var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
+                ?? p.Candidates!.Select(c => (Id: c.InstanceId, Label: c.Name)).ToList();
+            questions.Add([.. options.Select(o => o.Label).OrderBy(l => l)]);
+            // First what to copy, then whom the copy protects.
+            var label = questions.Count == 1 ? "Dauntless Bodyguard" : "Grizzly Bears";
+            return new ChoiceCommand(p.ChoiceView!.Kind, [options.First(o => o.Label == label).Id]);
+        };
+        (bool Bears, bool Original) seen = default;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(image),
+            () => Activate(image),
+            () =>
+            {
+                seen = (bears.HasEffectiveKeyword("Indestructible"), original.HasEffectiveKeyword("Indestructible"));
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        questions.Should().HaveCount(2, "what to copy, then the copy's own as-enters choice");
+        questions[1].Should().BeEquivalentTo(["Dauntless Bodyguard", "Grizzly Bears"], "another creature Alice controls than the copy");
+        image.Zone.Should().Be(ZoneType.Graveyard, "the copy sacrificed itself");
+        seen.Should().Be((true, false), "the creature the copy chose, and only it, is indestructible");
+    }
+
+    /// <summary>CR 707.2, 614.12 — a copy effect that ends takes its choice with it: Phantasmal Image back in
+    /// play as itself asks nothing of the Bodyguard it once copied.</summary>
+    [Fact]
+    public async Task TheChoiceReplacementOfACopyOfDauntlessBodyguard_EndsWithTheCopy()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Phantasmal Image"], Battlefield: ["Dauntless Bodyguard", "Grizzly Bears", "Island", "Island"]),
+            new Seat());
+        var image = (Creature)t.In(t.Alice, ZoneType.Hand, "Phantasmal Image");
+        var bus = t.Alice.Game!.Services.Replacements;
+        var before = bus.Count;
+        t.ChoiceAnswer = p =>
+        {
+            var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
+                ?? p.Candidates!.Select(c => (Id: c.InstanceId, Label: c.Name)).ToList();
+            return new ChoiceCommand(p.ChoiceView!.Kind, [options.First().Id]);
+        };
+        (int During, int After) seen = default;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(image),
+            () => { seen.During = bus.Count; return Activate(image); },
+            () => { seen.After = bus.Count; return null; }));
+
+        t.Problems.Should().BeEmpty();
+        image.Zone.Should().Be(ZoneType.Graveyard);
+        seen.During.Should().Be(before + 1, "the copy made the Bodyguard's as-enters choice for itself");
+        seen.After.Should().Be(before, "the choice replacement the copy made is gone with the copy");
     }
 
     private static ActivateAbilityCommand Activate(ICard card) =>

@@ -198,7 +198,6 @@ public static class SaheeliSublimeArtificerFactory
                 layers,
                 target,
                 copySource,
-                abilityRebind: CopyEffects.DefaultAbilityRebind,
                 expiresAtEndOfTurn: true,
                 except: new CopyExceptions(AddTypes: [CardType.Artifact]));
         },

@@ -8,6 +8,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Targeting;
+using Majik.Core.Effects;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -237,23 +238,9 @@ public static class CoilingRebirthFactory
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(caster);
 
-        var keywords = source.Abilities
-            .OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var colours = CardColors.GetColors(source).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: source.Name,
-            // "except it's 1/1" — the copy's P/T is overridden to 1/1.
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: source.Subtypes.ToArray(),
-            Keywords: keywords,
-            Colors: colours);
-
-        return TokenFactory.CreateOnBattlefield(spec, caster, zoneService);
+        // CR 707.2, 707.9 — a token with every copiable value of the source, except it's 1/1.
+        return (Creature)TokenFactory.CreateCopies(
+            source, caster, 1, zoneService, new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)))[0];
     }
 
     /// <summary>

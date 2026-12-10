@@ -48,7 +48,21 @@ public static class DefinitionBuild
             if (face.Printed.ColorIndicator.Count > 0) concrete.SetColorIndicator([.. face.Printed.ColorIndicator]);
         }
 
-        var frames = new FrameBuildContext(card, context);
+        MaterializeFace(definition, face, new FrameBuildContext(card, context), owner, markers: true);
+
+        ((Card)card).Definition = definition;
+        return card;
+    }
+
+    /// <summary>
+    /// The one place a face's abilities become runtime objects: for a card being built
+    /// (<paramref name="markers"/>: a keyword line is a marker on the card) and for a copy of one
+    /// (CR 707.2: the same frames, onto the copy; its keywords are copiable values the layers give it).
+    /// </summary>
+    internal static void MaterializeFace(
+        CardDefinition definition, FaceDef face, FrameBuildContext frames, Player owner, bool markers)
+    {
+        var card = frames.Card;
         foreach (var ability in face.Abilities)
         {
             switch (ability)
@@ -58,7 +72,7 @@ public static class DefinitionBuild
                     if (keyword.Value is not null || !KeywordMarkers.IsReadFromMarker(keyword.Name))
                         throw new NotSupportedException(
                             $"{definition.Name}: the keyword {keyword.Name} is more than a marker the rules read; its family brings it.");
-                    card.AddAbility(new KeywordAbility(keyword.Name, card, owner));
+                    if (markers) card.AddAbility(new KeywordAbility(keyword.Name, card, owner));
                     break;
                 case AbilityDef.Static:
                     throw new NotSupportedException($"{definition.Name}: a static ability has no frame yet.");
@@ -69,9 +83,6 @@ public static class DefinitionBuild
                     throw new NotSupportedException($"{definition.Name}: {ability.GetType().Name} has no frame.");
             }
         }
-
-        ((Card)card).Definition = definition;
-        return card;
     }
 
     private static ICard Shell(PrintedFace printed)

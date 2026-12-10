@@ -219,36 +219,10 @@ public static class MishrasSelfReplicatorFactory
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
 
-        // CR 706.2 copiable values snapshot — keyword names, colours.
-        var keywords = source.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).ToList();
-        var colours = CardColors.GetColors(source).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: source.Name,
-            DefinedPowerToughness: source.CharacteristicPowerToughness,
-            OwnModifier: source.PowerToughnessModifier,
-            Power: source.BasePower,
-            Toughness: source.BaseToughness,
-            Subtypes: source.Subtypes.ToList(),
-            Keywords: keywords,
-            Colors: colours);
-
-        var copy = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
-
-        // CR 706.2 — copy the source's card types beyond the Creature stamp
-        // TokenFactory applies. Mishra's is an Artifact Creature, so the copy
-        // must also report Artifact (same additive-type posture as Sai's
-        // Thopter / Whirler Virtuoso).
-        foreach (var t in source.CardTypes)
-        {
-            if (!copy.HasType(t)) copy.AddCardType(t);
-        }
-
-        // CR 706.2 — copiable values include the source's abilities. Re-attach
-        // the cast-historic-spell trigger to the copy so it carries the same
-        // self-replicating behaviour (each copy can make further copies).
-        AttachCastTrigger(copy, controller, triggers, zoneService);
+        // CR 707.2 — a token with every copiable value of the source: it is built as the card is, so it
+        // carries the cast-historic-spell trigger too (the printed self-replicating loop), and its
+        // card types are the source's.
+        var copy = (Creature)TokenFactory.CreateCopies(source, controller, 1, zoneService)[0];
 
         return copy;
     }

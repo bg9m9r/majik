@@ -116,6 +116,18 @@ public static class RuleEffects
         return Lasting(remove, DurationDef.Indefinite);
     }
 
+    /// <summary>What a copy effect's replacement effect is held for (CR 707.2, 614.12): as long as the
+    /// copy lasts, <paramref name="remove"/> runs as it ends. It follows <paramref name="target"/>
+    /// the way the copy effect does.</summary>
+    internal static DefinedEffect WhileCopying(
+        Permanent target, bool untilEndOfTurn, ObjectTracking tracking, Action remove)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(remove);
+        return Created(new RuleChange.Lasting(), target, untilEndOfTurn,
+            new RuleBinding(static _ => false, OnEnd: remove), tracking);
+    }
+
     internal static RuleChange ChangeFor(CombatRestriction restriction) => restriction switch
     {
         CombatRestriction.CannotAttack => new RuleChange.CantAttack(),
