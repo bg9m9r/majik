@@ -1,7 +1,4 @@
 card	line	proved by	text
 Bant Charm	hash	a5ecca445ec4339c	
 Bant Charm	0	-	{G}{W}{U} Instant
-Bant Charm	1	-	Choose one —
-Bant Charm	2	-	• Destroy target artifact.
-Bant Charm	3	-	• Put target creature on the bottom of its owner's library.
-Bant Charm	4	-	• Counter target instant spell.
+Bant Charm	1	-	Choose one — • Destroy target artifact. • Put target creature on the bottom of its owner's library. • Counter target instant spell.

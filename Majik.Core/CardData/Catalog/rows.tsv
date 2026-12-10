@@ -10688,7 +10688,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 539c06597532	As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except its name is ~, it's N/N, and it's a legendary blue and black Zombie in addition to its other colors and types. Put a number of +N/+N counters on Olag equal to the number of creature cards exiled with it.	unique	static		1	1	0	0	Ludevic, Necrogenius // Olag, Ludevic's Hubris	not started		
 539c94ab9bc1	{M}, Remove an oil counter from this creature: Draw a card, then scry N.	unique	activated		1	1	0	0	Serum Sovereign	not started		
 53a0233abb21	{M}: Choose another target creature. Its controller may exile it with an aegis counter on it.	unique	activated		1	1	0	0	Livio, Oathsworn Sentinel	not started		
-53a2c02c6433	• Creatures you control get +N/+N until end of turn.	candidate:53a2c02c6433	spell		19	21	1	0	Black Panther, Vanguard | Borrowed Grace | Captain James T. Kirk	implemented	unowned	
+53a2c02c6433	• Creatures you control get +N/+N until end of turn.	candidate:53a2c02c6433	spell		19	19	1	0	Black Panther, Vanguard | Borrowed Grace | Captain James T. Kirk	implemented	unowned	
 53a32129da85	Sacrifice this creature: Creatures you control with counters on them gain hexproof and indestructible until end of turn.	unique	activated		1	1	0	0	Bulwark Ox	not started		
 53a358c2f334	{M}, {T}: Search your library for a Mercenary permanent card with mana value N or less, put it onto the battlefield, then shuffle.	candidate:53a358c2f334	activated		9	9	0	0	Cateran Brute | Cateran Enforcer | Cateran Kidnappers	not started	unowned	
 53a35f3ced36	When this enchantment enters, exile target creature or enchantment an opponent controls until this enchantment leaves the battlefield.	unique	triggered		1	1	0	0	Isolation Zone	not started		
@@ -21937,7 +21937,7 @@ abdc6a540ee9	{T}, Sacrifice this creature: Target creature can't be blocked this
 abdfb8a6ff3a	Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Suspect it.	unique	spell		1	1	0	0	Caught Red-Handed	not started		
 abe43eb7247d	{M}: Return this card from your graveyard to the battlefield with a finality counter on it. Activate only if you've scried or surveilled this turn.	unique	activated		1	1	0	0	Proctor of Potential	not started		
 abe71cc2e376	Exile target creature with power N or greater.	candidate:abe71cc2e376	spell		2	2	0	0	Blade Banish | Bring to Trial	not started	unowned	
-abeaa7d34a10	• Target creature has base power and toughness N/N until end of turn.	candidate:abeaa7d34a10	spell		3	5	0	0	Perfected Theory | Quandrix Charm | Storvald, Frost Giant Jarl	not started	unowned	
+abeaa7d34a10	• Target creature has base power and toughness N/N until end of turn.	candidate:abeaa7d34a10	spell		3	3	0	0	Perfected Theory | Quandrix Charm | Storvald, Frost Giant Jarl	not started	unowned	
 abebdf78425a	Strange new worlds — ~'s power is equal to the number of differently named lands you control.	unique	static		1	1	0	0	The Traveler	not started		
 abede57cf476	Equipped creature gets +N/+N, where N is the number of charge counters on this Equipment.	unique	static		1	1	0	0	Opaline Bracers	not started		
 abee11c8ebc1	To solve — Creatures you control have total power N or greater.	unique	static		1	1	0	0	Case of the Trampled Garden	not started		

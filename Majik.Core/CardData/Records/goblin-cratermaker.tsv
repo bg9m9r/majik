@@ -1,6 +1,4 @@
 card	line	proved by	text
 Goblin Cratermaker	hash	8863ec11938feb2e	
 Goblin Cratermaker	0	-	{1}{R} Creature — Goblin Warrior 2/2
-Goblin Cratermaker	1	-	{1}, Sacrifice this creature: Choose one —
-Goblin Cratermaker	2	-	• This creature deals 2 damage to target creature.
-Goblin Cratermaker	3	-	• Destroy target colorless nonland permanent.
+Goblin Cratermaker	1	-	{1}, Sacrifice this creature: Choose one — • This creature deals 2 damage to target creature. • Destroy target colorless nonland permanent.

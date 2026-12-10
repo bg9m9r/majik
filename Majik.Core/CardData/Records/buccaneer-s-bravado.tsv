@@ -1,6 +1,4 @@
 card	line	proved by	text
 Buccaneer's Bravado	hash	6cee6a048adede03	
 Buccaneer's Bravado	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
-Buccaneer's Bravado	1	PilotDefinitionCardsInAGameTests.BuccaneersBravado_TheChosenMode_PumpsItsTarget_AndGivesItsKeyword, PilotDefinitionCardsInAGameTests.BuccaneersBravado_WithNoPirate_TheSecondModeCannotBeChosen	Choose one —
-Buccaneer's Bravado	2	PilotDefinitionCardsInAGameTests.BuccaneersBravado_TheChosenMode_PumpsItsTarget_AndGivesItsKeyword	• Target creature gets +1/+1 and gains first strike until end of turn.
-Buccaneer's Bravado	3	PilotDefinitionCardsInAGameTests.BuccaneersBravado_TheChosenMode_PumpsItsTarget_AndGivesItsKeyword, PilotDefinitionCardsInAGameTests.BuccaneersBravado_WithNoPirate_TheSecondModeCannotBeChosen	• Target Pirate gets +1/+1 and gains double strike until end of turn.
+Buccaneer's Bravado	1	PilotDefinitionCardsInAGameTests.BuccaneersBravado_TheChosenMode_PumpsItsTarget_AndGivesItsKeyword, PilotDefinitionCardsInAGameTests.BuccaneersBravado_WithNoPirate_TheSecondModeCannotBeChosen	Choose one — • Target creature gets +1/+1 and gains first strike until end of turn. • Target Pirate gets +1/+1 and gains double strike until end of turn.
