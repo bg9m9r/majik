@@ -24,9 +24,12 @@ public sealed class NodeRuleTests
         var host = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Grizzly Bears");
         var aura = (Majik.Core.Cards.Permanent)game.Place(game.Alice, line.Card.Name);
         aura.AttachTo(host);
+        var newHost = (Majik.Core.Cards.Permanent)game.Place(game.Bob, "Grizzly Bears");
+        game.Script(game.Bob).QueueFromPile(newHost);
 
         var copy = Assert.Single(Majik.Core.Tokens.TokenFactory.CreateCopies(aura, game.Bob, 1, game.Services.Zones));
-        Assert.Same(host, copy.AttachedTo);
+        Assert.Same(newHost, copy.AttachedTo);
+        Assert.Same(host, aura.AttachedTo);
     }
 
     [Fact]

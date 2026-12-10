@@ -47,8 +47,8 @@ public sealed class PerCardGames(ITestOutputHelper output)
     /// <summary>The games whose card has, on the old route, an ability that does what its line says (plain), with the place of that ability.</summary>
     public static IReadOnlyList<(Game Game, int Index)> OnTheOldRoute => _onTheOldRoute.Value;
 
-    private sealed record Attempt(string? Failure, int Candidates);
-    private sealed record OldResult(int? Index, string? Failure);
+    private sealed record Attempt(string? Failure, int Candidates, bool NoBoundActivation);
+    private sealed record OldResult(int? Index, string? Failure, bool NoBoundActivation = false);
     private static readonly Lazy<IReadOnlyDictionary<Game, OldResult>> OldResults = new(() =>
         Games.Where(g => !g.HistoricalOnly).ToDictionary(g => g, g => TryOld(g).GetAwaiter().GetResult()));
     private static readonly Lazy<IReadOnlyList<(Game, int)>> _onTheOldRoute = new(() =>
@@ -60,7 +60,7 @@ public sealed class PerCardGames(ITestOutputHelper output)
         if (first.Failure is null) return new(0, null);
         for (var index = 1; index < first.Candidates; index++)
             if ((await Play(game, Variant.Plain, true, index)).Failure is null) return new(index, null);
-        return new(null, first.Failure);
+        return new(null, first.Failure, first.NoBoundActivation);
     }
 
     internal static async Task<string?> Run(Game game, Variant variant, bool byName, int index = 0) =>
@@ -75,11 +75,11 @@ public sealed class PerCardGames(ITestOutputHelper output)
             run = AbilityRun.ArrangeOccurrence(scene, game, variant, byName, index);
             await run.Play(game.Tree);
             run.Check();
-            return new(null, run.CandidateCount);
+            return new(null, run.CandidateCount, false);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return new($"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}", run?.CandidateCount ?? 0);
+            return new($"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}", run?.CandidateCount ?? 0, run?.BoundActivationCount == 0);
         }
     }
 
@@ -97,12 +97,12 @@ public sealed class PerCardGames(ITestOutputHelper output)
                 noOldRoute.Add($"{game.Card} line {game.Number} (archived printing)");
                 continue;
             }
-            var old = OldResults.Value[game].Failure;
+            var old = OldResults.Value[game];
             var def = await Run(game, Variant.Plain, byName: false);
             if (def is not null) disagree.Add($"{game.Card} line {game.Number}: definition: {Cut(def)}");
-            else if (old is null) agree++;
-            else if (old is not null && old.Contains("; it has []", StringComparison.Ordinal) && !old.Contains("req=", StringComparison.Ordinal)) noOldRoute.Add($"{game.Card} line {game.Number}" + (def is null ? "" : $" [definition: {Cut(def)}]"));
-            else disagree.Add($"{game.Card} line {game.Number} [{(old is null ? "old ok" : "old: " + Cut(old))} | {(def is null ? "definition ok" : "definition: " + Cut(def))}] {game.Line}");
+            else if (old.Failure is null) agree++;
+            else if (old.NoBoundActivation) noOldRoute.Add($"{game.Card} line {game.Number}");
+            else disagree.Add($"{game.Card} line {game.Number} [old: {Cut(old.Failure)} | definition ok] {game.Line}");
         }
 
         output.WriteLine($"{Games.Count} games, {agree} agree, {noOldRoute.Count} have no ability on the old route, {disagree.Count} disagree");

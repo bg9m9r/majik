@@ -311,11 +311,11 @@ public sealed class AffectedAttachedCells
     [ProvesFamily(F, Scenario.Copy)]
     public async Task CopiedAttachment_UsesItsOwnHost_CR303_4f()
     {
+        var failures = new List<string>();
         foreach (var game in PerCardGames.Games.Where(g => PilotReadings.Nodes(g.Tree).Any(n => n is Affected.AttachedHost)))
-        {
-            var failure = await PerCardGames.Run(game, Variant.Copy, byName: false);
-            Assert.True(failure is null, $"{game.Card} line {game.Number}: {failure}");
-        }
+            if (await PerCardGames.Run(game, Variant.Copy, byName: false) is { } failure)
+                failures.Add($"{game.Card} line {game.Number}: {failure}");
+        Assert.Empty(failures);
     }
 
 }

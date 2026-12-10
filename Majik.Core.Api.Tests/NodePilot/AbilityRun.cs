@@ -168,6 +168,7 @@ public sealed partial class AbilityRun
     private string? _cardName;
     private int _abilityIndex;
     internal int CandidateCount { get; private set; }
+    internal int? BoundActivationCount { get; private set; }
 
     private Permanent BuildCard()
     {
@@ -192,11 +193,19 @@ public sealed partial class AbilityRun
 
     private Permanent CopyOf(Permanent original)
     {
+        Permanent? chosenHost = null;
+        if (original.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
+        {
+            var traits = new Traits { Mine = true, Subtypes = new HashSet<CardSubtype> { CardSubtype.Elf } };
+            chosenHost = Zoo.Make(traits);
+            Zoo.Make(traits with { Mine = false }); // A different creature sharing the new host's type.
+            Game.Script(You).QueueFromPile(chosenHost);
+        }
         var copy = TokenFactory.CreateCopies(original, You, 1, Game.Services.Zones).Single();
         copy.IsToken.Should().BeTrue("the ability is exercised on a real token copy");
         copy.Controller.Should().BeSameAs(You);
-        if (original.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
-            copy.AttachedTo.Should().NotBeNull("a token Aura with a legal host must enter attached (CR 303.4f–g)");
+        if (chosenHost is not null)
+            copy.AttachedTo.Should().BeSameAs(chosenHost, "the controller chose a legal host distinct from the donor's host (CR 303.4f–g)");
         copy.ClearSummoningSickness();
         if (copy.IsTapped) copy.Untap();
         _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
@@ -606,6 +615,7 @@ public sealed partial class AbilityRun
     private IActivatedAbility AbilityOf(Permanent source)
     {
         var own = source.Abilities.OfType<ActivatedAbility>().Where(a => ReferenceEquals(a.Source, source)).ToList();
+        BoundActivationCount = own.Count;
         if (_cardName is null)
         {
             var fromDefinition = own.Where(a => a.Definition is ActivatedAbilityDef activated

@@ -5,6 +5,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
+using Majik.Core.Effects;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Game;
@@ -56,6 +57,9 @@ public class DefinitionRecordsTests
         (typeof(ActivatedAbilityDef), () => new ActivatedAbilityDef(
             Seq.Of<CostDef>(new CostDef.Mana("{R}"), new CostDef.TapSelf()), Seq.Of(TargetSpec.Target("target creature")),
             EffectDef.Pump(new Affected.Target(0), QuantityDef.Of(1), QuantityDef.Of(1)), TimingDef.AnyTime)),
+        (typeof(LevelBandActivation), () => new LevelBandActivation(new PtEffects.Band(2, 4, 3, 3),
+            Seq.Of(new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.TapSelf()), default,
+                EffectDef.Grant(new Affected.ThisObject(), "Flying"), TimingDef.AnyTime)))),
         (typeof(AsEntersChoiceDef), Choice),
         (typeof(SpellDef), () => new SpellDef(Seq.Of(TargetSpec.Target("target creature")),
             EffectDef.Grant(new Affected.Target(0), "Flying"))),
