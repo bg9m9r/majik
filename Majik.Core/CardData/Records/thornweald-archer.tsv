@@ -1,0 +1,5 @@
+card	line	proved by	text
+Thornweald Archer	hash	8b2b58eff3a95e7e	
+Thornweald Archer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elf Archer 2/1
+Thornweald Archer	1	family:combat-keyword(reach)	Reach
+Thornweald Archer	2	family:combat-keyword(deathtouch)	Deathtouch

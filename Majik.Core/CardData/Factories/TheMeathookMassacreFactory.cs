@@ -139,7 +139,7 @@ public static class TheMeathookMassacreFactory
                 // (resolver-null bug class). Fall back to controller-only when
                 // no live game is available (shape path).
                 var players = rc.Game?.AllPlayers
-                    ?? (IReadOnlyList<Player>)new[] { card.Controller ?? owner };
+                    ?? (IReadOnlyList<Player>)new[] { rc.You(card) };
 
                 foreach (var p in players)
                 {

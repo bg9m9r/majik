@@ -1,0 +1,5 @@
+card	line	proved by	text
+Cloaked Siren	hash	55ac33377baad9cc	
+Cloaked Siren	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Siren 3/2
+Cloaked Siren	1	family:flash(this)	Flash
+Cloaked Siren	2	family:combat-keyword(flying)	Flying

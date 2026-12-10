@@ -1,0 +1,4 @@
+card	line	proved by	text
+Zealous Guardian	hash	b08b6f569d0e258a	
+Zealous Guardian	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W/U} Creature — Kithkin Soldier 1/1
+Zealous Guardian	1	family:flash(this)	Flash

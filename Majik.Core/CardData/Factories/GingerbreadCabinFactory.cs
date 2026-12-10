@@ -146,7 +146,7 @@ public static class GingerbreadCabinFactory
         // ----------------------------------------------------------------
         var foodEffect = Effect.WithContext(
             "Gingerbread Cabin: create a Food token",
-            rc => TokenFactory.CreateFood(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => TokenFactory.CreateFood(rc.You(land), ResolvingGame.Zones(rc, zoneService)));
 
         var etb = new TriggeredAbility(
             source: land,

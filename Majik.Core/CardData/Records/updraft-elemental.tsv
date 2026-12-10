@@ -1,0 +1,4 @@
+card	line	proved by	text
+Updraft Elemental	hash	570095c99a872aff	
+Updraft Elemental	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Elemental 1/4
+Updraft Elemental	1	family:combat-keyword(flying)	Flying

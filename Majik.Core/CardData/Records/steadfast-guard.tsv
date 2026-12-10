@@ -1,0 +1,4 @@
+card	line	proved by	text
+Steadfast Guard	hash	bc22a6d5927dcce8	
+Steadfast Guard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Human Rebel 2/2
+Steadfast Guard	1	family:combat-keyword(vigilance)	Vigilance

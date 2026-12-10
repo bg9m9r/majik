@@ -1,0 +1,5 @@
+card	line	proved by	text
+Darksteel Gargoyle	hash	662c484a0a2e3243	
+Darksteel Gargoyle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7} Artifact Creature — Gargoyle 3/3
+Darksteel Gargoyle	1	family:combat-keyword(flying)	Flying
+Darksteel Gargoyle	2	family:indestructible(this)	Indestructible

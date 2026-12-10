@@ -1,0 +1,5 @@
+card	line	proved by	text
+Leyline Prowler	hash	976f61831e2eb525	
+Leyline Prowler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{G} Creature — Nightmare Beast 2/3
+Leyline Prowler	1	family:combat-keyword(deathtouch;lifelink)	Deathtouch, lifelink
+Leyline Prowler	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

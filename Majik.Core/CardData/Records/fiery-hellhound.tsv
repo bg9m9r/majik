@@ -1,4 +1,4 @@
 card	line	proved by	text
 Fiery Hellhound	hash	b5066fea77581371	
-Fiery Hellhound	0	-	{1}{R}{R} Creature — Elemental Dog 2/2
-Fiery Hellhound	1	-	{R}: This creature gets +1/+0 until end of turn.
+Fiery Hellhound	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Elemental Dog 2/2
+Fiery Hellhound	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{R}: This creature gets +1/+0 until end of turn.

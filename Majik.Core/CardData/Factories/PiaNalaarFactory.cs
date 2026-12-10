@@ -126,12 +126,12 @@ public static class PiaNalaarFactory
         // (CR 111.1 — Thopter tokens are artifact creatures; the token shell
         // is Creature-only).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Thopter token (flying)",
-            () =>
+            rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,

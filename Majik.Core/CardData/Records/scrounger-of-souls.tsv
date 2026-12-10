@@ -1,0 +1,4 @@
+card	line	proved by	text
+Scrounger of Souls	hash	cd3efab7fd3de8bf	
+Scrounger of Souls	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Horror 3/4
+Scrounger of Souls	1	family:combat-keyword(lifelink)	Lifelink

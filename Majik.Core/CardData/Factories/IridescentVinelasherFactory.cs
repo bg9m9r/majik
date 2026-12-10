@@ -145,7 +145,7 @@ public static class IridescentVinelasherFactory
                 // CR 119.3 — damage to a player reduces their life total. The
                 // player is the one targeted as the trigger went on the stack;
                 // with no target the ability does nothing (CR 608.2b).
-                var opponent = ContextOpponents.Target(landfallTrigger?.ChosenTargets, card.Controller ?? owner);
+                var opponent = ContextOpponents.Target(landfallTrigger?.ChosenTargets, rc.You(card));
                 if (opponent != null) Fx.DealDamage(opponent, DamageAmount);
                 return ValueTask.CompletedTask;
             });

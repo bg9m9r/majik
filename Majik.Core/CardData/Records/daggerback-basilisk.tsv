@@ -1,0 +1,4 @@
+card	line	proved by	text
+Daggerback Basilisk	hash	d09e178c2228092f	
+Daggerback Basilisk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Basilisk 2/2
+Daggerback Basilisk	1	family:combat-keyword(deathtouch)	Deathtouch

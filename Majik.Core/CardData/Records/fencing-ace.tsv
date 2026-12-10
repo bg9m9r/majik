@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fencing Ace	hash	2075a56cc3c9097f	
+Fencing Ace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Soldier 1/1
+Fencing Ace	1	family:combat-keyword(double strike)	Double strike

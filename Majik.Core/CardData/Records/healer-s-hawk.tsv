@@ -1,0 +1,5 @@
+card	line	proved by	text
+Healer's Hawk	hash	45c997ce7300f085	
+Healer's Hawk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Bird 1/1
+Healer's Hawk	1	family:combat-keyword(flying)	Flying
+Healer's Hawk	2	family:combat-keyword(lifelink)	Lifelink

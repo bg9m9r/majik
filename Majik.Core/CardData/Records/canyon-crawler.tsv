@@ -1,6 +1,6 @@
 card	line	proved by	text
 Canyon Crawler	hash	b1a44c4efd7183eb	
 Canyon Crawler	0	-	{4}{B}{B} Creature — Spider Beast 6/6
-Canyon Crawler	1	-	Deathtouch
+Canyon Crawler	1	family:combat-keyword(deathtouch)	Deathtouch
 Canyon Crawler	2	-	When this creature enters, create a Food token.
 Canyon Crawler	3	family:typecycling(Swampcycling;{2})	Swampcycling {2}

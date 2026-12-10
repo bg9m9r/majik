@@ -1,0 +1,4 @@
+card	line	proved by	text
+Orochi Sustainer	hash	2964085ee9bd4779	
+Orochi Sustainer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Snake Shaman 1/2
+Orochi Sustainer	1	family:tap-for-mana(G)	{T}: Add {G}.

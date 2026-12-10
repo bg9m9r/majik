@@ -1,0 +1,4 @@
+card	line	proved by	text
+Soaring Drake	hash	c7dbbf70e49236dc	
+Soaring Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Drake 2/3
+Soaring Drake	1	family:combat-keyword(flying)	Flying

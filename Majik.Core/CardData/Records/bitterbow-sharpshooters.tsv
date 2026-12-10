@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bitterbow Sharpshooters	hash	0ed3f2d389ab30f1	
+Bitterbow Sharpshooters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Jackal Archer 4/4
+Bitterbow Sharpshooters	1	family:combat-keyword(reach;vigilance)	Reach, vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Needlepeak Spider	hash	d66fe0e997eaadd9	
+Needlepeak Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Spider 4/2
+Needlepeak Spider	1	family:combat-keyword(reach)	Reach

@@ -154,7 +154,7 @@ public static class RobberOfTheRichFactory
                 var defender = rc.DefendingPlayer;
                 if (defender == null) return;
 
-                var caster = card.Controller ?? owner;
+                var caster = rc.You(card);
 
                 // CR 603.4 — re-check the intervening "if" on resolution. If
                 // the defender no longer has more cards in hand than the

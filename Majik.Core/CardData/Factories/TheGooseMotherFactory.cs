@@ -208,7 +208,7 @@ public static class TheGooseMotherFactory
                 // CR 400.7d / 608.2h — the X of the spell this Goose was.
                 var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (var i = 0; i < foodCount; i++)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
@@ -239,7 +239,7 @@ public static class TheGooseMotherFactory
             $"{CardName}: you may sacrifice a Food; if you do, draw a card",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // CR 701.21a — "you may sacrifice a Food": the controller
                 // chooses which Food they control (whoever owns it), or none.
                 // No Food → nothing sacrificed → no draw (CR 608.2c).

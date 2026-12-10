@@ -1,0 +1,5 @@
+card	line	proved by	text
+Resistance Skywarden	hash	214ea26b7c24aa60	
+Resistance Skywarden	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Ogre Rebel 5/5
+Resistance Skywarden	1	family:combat-keyword(reach)	Reach
+Resistance Skywarden	2	family:combat-keyword(menace)	Menace

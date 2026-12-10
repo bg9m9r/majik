@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rip-Clan Crasher	hash	47eae4fb7e257a82	
+Rip-Clan Crasher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{G} Creature — Human Warrior 2/2
+Rip-Clan Crasher	1	family:combat-keyword(haste)	Haste

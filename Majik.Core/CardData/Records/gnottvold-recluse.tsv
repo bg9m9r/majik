@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gnottvold Recluse	hash	9408d4a3ac571831	
+Gnottvold Recluse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Spider 4/2
+Gnottvold Recluse	1	family:combat-keyword(reach)	Reach

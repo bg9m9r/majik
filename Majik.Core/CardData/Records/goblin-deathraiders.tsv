@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goblin Deathraiders	hash	5a8385d82af3648d	
+Goblin Deathraiders	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{R} Creature — Goblin Warrior 3/1
+Goblin Deathraiders	1	family:combat-keyword(trample)	Trample

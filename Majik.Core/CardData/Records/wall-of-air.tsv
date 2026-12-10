@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wall of Air	hash	1d65a582bb40bc51	
+Wall of Air	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U}{U} Creature — Wall 1/5
+Wall of Air	1	family:combat-keyword(defender;flying)	Defender, flying

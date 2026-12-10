@@ -1,0 +1,5 @@
+card	line	proved by	text
+Skyline Predator	hash	8a15f9796b8c68a1	
+Skyline Predator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U}{U} Creature — Drake 3/4
+Skyline Predator	1	family:flash(this)	Flash
+Skyline Predator	2	family:combat-keyword(flying)	Flying

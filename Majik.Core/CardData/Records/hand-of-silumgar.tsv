@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hand of Silumgar	hash	2075d6c73c0f7672	
+Hand of Silumgar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Warrior 2/1
+Hand of Silumgar	1	family:combat-keyword(deathtouch)	Deathtouch

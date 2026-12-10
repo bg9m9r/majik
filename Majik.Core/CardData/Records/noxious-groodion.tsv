@@ -1,0 +1,4 @@
+card	line	proved by	text
+Noxious Groodion	hash	6e38349f58824917	
+Noxious Groodion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Beast 2/2
+Noxious Groodion	1	family:combat-keyword(deathtouch)	Deathtouch

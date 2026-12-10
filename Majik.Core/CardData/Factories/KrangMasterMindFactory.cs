@@ -145,11 +145,11 @@ public static class KrangMasterMindFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw cards up to 4-card hand threshold",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var handCount = controller.Zones.Hand.GetCards().Count();
 
                 // Re-check the intervening-if condition at resolution time

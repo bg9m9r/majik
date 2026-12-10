@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wasp Lancer	hash	4628fdba48ae1187	
+Wasp Lancer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U/B}{U/B}{U/B} Creature — Faerie Soldier 3/2
+Wasp Lancer	1	family:combat-keyword(flying)	Flying

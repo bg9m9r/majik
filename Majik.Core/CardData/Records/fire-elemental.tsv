@@ -1,3 +1,3 @@
 card	line	proved by	text
 Fire Elemental	hash	2b1e8c5845545436	
-Fire Elemental	0	-	{3}{R}{R} Creature — Elemental 5/4
+Fire Elemental	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Elemental 5/4

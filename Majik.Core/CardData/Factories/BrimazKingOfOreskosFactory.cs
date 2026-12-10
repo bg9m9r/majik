@@ -102,7 +102,7 @@ public static class BrimazKingOfOreskosFactory
         var attackEffect = new Effect(
             $"{CardName}: create a 1/1 white Cat Soldier (vigilance) attacking",
             async ctx => await EntersAttacking.CreateTokensAsync(
-                ctx, card.Controller ?? owner, CatSoldierSpec(), tapped: false).ConfigureAwait(false));
+                ctx, ctx.You(card), CatSoldierSpec(), tapped: false).ConfigureAwait(false));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -129,7 +129,7 @@ public static class BrimazKingOfOreskosFactory
             ctx =>
             {
                 var token = TokenFactory.CreateOnBattlefield(
-                    CatSoldierSpec(), card.Controller ?? owner, ResolvingGame.Zones(ctx, zones));
+                    CatSoldierSpec(), ctx.You(card), ResolvingGame.Zones(ctx, zones));
                 // CR 509.4 — the Cat is blocking the attacker Brimaz blocked.
                 var blocked = capturedBlockedAttacker;
                 if (blocked != null)

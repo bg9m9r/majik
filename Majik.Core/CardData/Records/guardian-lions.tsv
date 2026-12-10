@@ -1,0 +1,4 @@
+card	line	proved by	text
+Guardian Lions	hash	3210282e7e78be70	
+Guardian Lions	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Cat 1/6
+Guardian Lions	1	family:combat-keyword(vigilance)	Vigilance

@@ -159,7 +159,7 @@ public static class VibranceFactory
             $"{CardName}: tutor a land to hand + gain {LifeGain} life (if GG spent)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorOneLandToHandAsync(controller, ctx).ConfigureAwait(false);
                 Fx.GainLife(controller, LifeGain);
                 if (!ctx.SourceHasLeft(card)) card.ClearPendingCastColors();

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Raging Goblin	hash	376bd8e3dc940d45	
+Raging Goblin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Berserker 1/1
+Raging Goblin	1	family:combat-keyword(haste)	Haste

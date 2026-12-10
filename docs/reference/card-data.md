@@ -28,6 +28,7 @@ How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRule
 
 ## Adding card behaviour
 
+- **Definition (data, L5 #4623):** a card the definition records can say is a `public static CardDefinition Definition { get; }` on a `partial` `[CardName]` class in `Majik.Core/CardData/Defined/<CardName>.cs` (namespace `Majik.Core.CardData.Defined`; the 20 pilot cards, four of them in their old factory class, are the examples), written with `CardDefinition.Creature(...)`/`Instant(...)` and the node records of `Majik.Core/Definitions/`. It is built by `DefinitionBuild.Build` and nothing else: the binders, templates, JSON loader and cast-time lookup refuse it, and a class with a `Definition` and a hand-written `Create` or `Define()` fails the build (MJK006). The generator makes `Create(Player)` and the registry entry. A card whose lines need a node, a frame or a layout that does not exist yet is not defined by hand-built code: the first slice that needs it adds it with its game.
 - **Named factory:** create a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time — no manual registration.
 - **Spell template:** for plain-vanilla spells the binders under `Majik.Core/CardData/SpellTemplates/` may already cover the oracle text via regex; check there first before writing a named factory.
 

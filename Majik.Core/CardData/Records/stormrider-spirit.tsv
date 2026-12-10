@@ -1,0 +1,5 @@
+card	line	proved by	text
+Stormrider Spirit	hash	c2814e19dc63cff1	
+Stormrider Spirit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Spirit 3/3
+Stormrider Spirit	1	family:flash(this)	Flash
+Stormrider Spirit	2	family:combat-keyword(flying)	Flying

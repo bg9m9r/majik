@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wind Strider	hash	c7222d45dc2ca7ad	
+Wind Strider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Merfolk Wizard 3/3
+Wind Strider	1	family:flash(this)	Flash
+Wind Strider	2	family:combat-keyword(flying)	Flying

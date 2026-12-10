@@ -1,0 +1,4 @@
+card	line	proved by	text
+Colossadactyl	hash	04b9272f313bc240	
+Colossadactyl	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Dinosaur 4/5
+Colossadactyl	1	family:combat-keyword(reach;trample)	Reach, trample

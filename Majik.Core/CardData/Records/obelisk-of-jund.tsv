@@ -1,0 +1,4 @@
+card	line	proved by	text
+Obelisk of Jund	hash	313e1d83628d0bf3	
+Obelisk of Jund	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Obelisk of Jund	1	family:tap-for-mana(B or R or G)	{T}: Add {B}, {R}, or {G}.

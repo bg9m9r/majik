@@ -107,7 +107,7 @@ public static class SpringbloomDruidFactory
             $"{CardName}: may sac a land -> tutor up to two basics to battlefield tapped",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return MaybeSacLandThenTutorAsync(controller, ctx);
             });
 

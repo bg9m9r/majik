@@ -1,0 +1,64 @@
+// The engine's names, no engine: just enough for the fixtures to bind against.
+namespace Majik.Core.Players
+{
+    public class Player
+    {
+        public void LoseLife(int amount) { }
+    }
+}
+
+namespace Majik.Core.Cards
+{
+    using Majik.Core.Players;
+
+    public interface ICard
+    {
+        Player? Controller { get; }
+        Player? Owner { get; }
+    }
+
+    public class Card : ICard
+    {
+        public Player? Controller { get; set; }
+        public Player? Owner { get; set; }
+    }
+
+    public class Creature : Card { }
+}
+
+namespace Majik.Core.Abilities
+{
+    using Majik.Core.Cards;
+    using Majik.Core.Players;
+
+    public sealed class ResolutionContext
+    {
+        public Player? Controller { get; init; }
+        public Player You(ICard source) => Controller ?? source.Controller ?? source.Owner!;
+    }
+
+    public interface IEffect { }
+
+    public class Effect : IEffect
+    {
+        public Effect(string description, Action executeAction) { }
+        public Effect(string description, Func<ResolutionContext, ValueTask> executeBody) { }
+        public static Effect WithContext(string description, Action<ResolutionContext> execute) => new(description, () => { });
+    }
+
+    public static class Fx
+    {
+        public static Effect Inline(string description, Action body) => new(description, body);
+    }
+
+    public class TriggeredAbility
+    {
+        public TriggeredAbility(ICard source, Player controller, object? condition = null,
+            IEffect[]? effects = null, Func<bool>? interveningIf = null) { }
+    }
+
+    public class OtherAbility
+    {
+        public OtherAbility(ICard source, Player controller, IEffect[]? effects = null) { }
+    }
+}

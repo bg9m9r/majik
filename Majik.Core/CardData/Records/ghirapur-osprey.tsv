@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ghirapur Osprey	hash	c3c8062c48846813	
+Ghirapur Osprey	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Bird 2/2
+Ghirapur Osprey	1	family:combat-keyword(flying)	Flying

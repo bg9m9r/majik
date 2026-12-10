@@ -1,3 +1,3 @@
 card	line	proved by	text
 Walking Corpse	hash	eae34f5314e4bf76	
-Walking Corpse	0	-	{1}{B} Creature — Zombie 2/2
+Walking Corpse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Zombie 2/2

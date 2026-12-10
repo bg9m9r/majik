@@ -1,0 +1,5 @@
+card	line	proved by	text
+Archers of Qarsi	hash	162f9ca43a4f948f	
+Archers of Qarsi	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Snake Archer 5/2
+Archers of Qarsi	1	family:combat-keyword(defender)	Defender
+Archers of Qarsi	2	family:combat-keyword(reach)	Reach

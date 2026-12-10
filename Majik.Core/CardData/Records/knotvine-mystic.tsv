@@ -1,0 +1,4 @@
+card	line	proved by	text
+Knotvine Mystic	hash	e9151361c62fdcba	
+Knotvine Mystic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{G}{W} Creature — Elf Druid 2/2
+Knotvine Mystic	1	family:pay-and-tap-for-mana(1;RGW)	{1}, {T}: Add {R}{G}{W}.

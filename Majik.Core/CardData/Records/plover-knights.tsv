@@ -1,0 +1,4 @@
+card	line	proved by	text
+Plover Knights	hash	37be1db19f8de8a8	
+Plover Knights	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Kithkin Knight 3/3
+Plover Knights	1	family:combat-keyword(flying;first strike)	Flying, first strike

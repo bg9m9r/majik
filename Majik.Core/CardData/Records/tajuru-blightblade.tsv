@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tajuru Blightblade	hash	cfb264499c6670e6	
+Tajuru Blightblade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Rogue 1/1
+Tajuru Blightblade	1	family:combat-keyword(deathtouch)	Deathtouch

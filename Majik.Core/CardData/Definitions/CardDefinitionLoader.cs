@@ -33,8 +33,10 @@ public static class CardDefinitionLoader
     public static CardDefinition FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        return JsonSerializer.Deserialize<CardDefinition>(json, JsonOpts)
+        var loaded = JsonSerializer.Deserialize<CardDefinition>(json, JsonOpts)
             ?? throw new JsonException("Empty card definition.");
+        Majik.Core.Definitions.DefinitionRoute.RefuseName(loaded.Name, "the JSON card loader");
+        return loaded;
     }
 
     /// <summary>

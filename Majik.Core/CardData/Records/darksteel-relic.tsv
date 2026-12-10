@@ -1,0 +1,4 @@
+card	line	proved by	text
+Darksteel Relic	hash	a8ee4eb2d5bcc3ec	
+Darksteel Relic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{0} Artifact
+Darksteel Relic	1	family:indestructible(this)	Indestructible

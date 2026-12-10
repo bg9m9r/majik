@@ -139,7 +139,7 @@ public static class GoblinBushwhackerFactory
                 // resolution-time re-check pattern.
                 if (card is not Card concrete || !rc.SourceView(concrete).Cast.WasKicked) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 ApplyPumpAndHaste(controller);
             });
 

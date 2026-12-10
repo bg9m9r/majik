@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kelinore Bat	hash	c6a5230e8d4328a3	
+Kelinore Bat	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Bat 2/1
+Kelinore Bat	1	family:combat-keyword(flying)	Flying

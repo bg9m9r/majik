@@ -1,0 +1,4 @@
+card	line	proved by	text
+Silent Observer	hash	69bdf981b0cafc57	
+Silent Observer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Spirit 1/5
+Silent Observer	1	family:combat-keyword(flying)	Flying

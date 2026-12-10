@@ -52,7 +52,10 @@ public class UnsupportedSpellsTests
             if (Repo.GetByName(name) is not { TypeLine: { } typeLine } entity) continue;
             if (typeLine.Contains("//")) continue;
             if (!typeLine.Contains("Instant") && !typeLine.Contains("Sorcery")) continue;
-            var card = DeckCardShellBuilder.Build(entity);
+            // A card defined as data is built from its definition, as a game builds it; the rest as a bare shell.
+            var card = NamedCardFactory.DefinitionOf(name) is { } defined
+                ? Majik.Core.Definitions.DefinitionBuild.Build(defined, facade.Alice)
+                : DeckCardShellBuilder.Build(entity);
             Majik.Core.Game.SpellDefinition? def;
             try { def = resolver(card, facade.Alice, stack); }
             catch (InvalidOperationException) { def = null; }

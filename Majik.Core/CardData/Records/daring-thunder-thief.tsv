@@ -1,0 +1,5 @@
+card	line	proved by	text
+Daring Thunder-Thief	hash	d9c2e9536aebeb68	
+Daring Thunder-Thief	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Turtle Rogue 4/4
+Daring Thunder-Thief	1	family:flash(this)	Flash
+Daring Thunder-Thief	2	family:enters-tapped(this)	This creature enters tapped.

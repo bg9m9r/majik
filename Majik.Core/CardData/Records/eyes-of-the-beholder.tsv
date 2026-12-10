@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eyes of the Beholder	hash	7aeb546bb2f54b5a	
+Eyes of the Beholder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B}{B} Instant
+Eyes of the Beholder	1	family:target-creature-gets(-11/-11)	Target creature gets -11/-11 until end of turn.

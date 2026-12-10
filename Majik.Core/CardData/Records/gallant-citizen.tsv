@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gallant Citizen	hash	bfc1d818ba30484b	
+Gallant Citizen	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G/W}{G/W} Creature — Human Citizen 1/1
+Gallant Citizen	1	family:enters-draw(1)	When this creature enters, draw a card.

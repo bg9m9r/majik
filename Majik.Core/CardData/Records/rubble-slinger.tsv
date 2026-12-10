@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rubble Slinger	hash	172b00e5e48b15e4	
+Rubble Slinger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R/G} Creature — Human Warrior 2/3
+Rubble Slinger	1	family:combat-keyword(reach)	Reach

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pouncing Cheetah	hash	14d1d9a758afda4e	
+Pouncing Cheetah	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Cat 3/2
+Pouncing Cheetah	1	family:flash(this)	Flash

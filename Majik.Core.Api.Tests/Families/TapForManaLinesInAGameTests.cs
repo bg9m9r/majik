@@ -42,6 +42,7 @@ public sealed class TapForManaLinesInAGameTests
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Mirrex"] = "#4954 a game builds it with no \"{T}: Add {C}.\" ability",
+        ["Nightshade Dryad"] = "#5392 a game builds it with neither of its mana abilities",
         ["Spire of Industry"] = "#4954 a game builds it with no \"{T}: Add {C}.\" ability",
     };
 
@@ -90,7 +91,11 @@ public sealed class TapForManaLinesInAGameTests
     private static string Plain(string symbols) =>
         symbols.Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal);
 
-    private static readonly Lazy<IReadOnlyList<ManaLine>> Found = new(() => CardRecords.CardsWithADefinition()
+    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
+    public static IEnumerable<int> LinesRead(CardEntity row) =>
+        UnderNoLevelBand(Records.Lines(row)).Where(l => l.Line > 0 && Read(row.Name, l.Line, l.Text) is not null).Select(l => l.Line);
+
+    private static readonly Lazy<IReadOnlyList<ManaLine>> Found = new(() => FamilyCards.Rows()
         // A card another rule refuses cannot be played: no game proves it.
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => UnderNoLevelBand(Records.Lines(row)).Where(l => l.Line > 0)

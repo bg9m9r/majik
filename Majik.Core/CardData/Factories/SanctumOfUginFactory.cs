@@ -158,7 +158,7 @@ public static class SanctumOfUginFactory
             $"{CardName}: you may sacrifice to tutor a colorless creature to hand",
             async ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 // "You may sacrifice this land. If you do, ..."
                 // Default: YES — tutoring is strictly card-advantageous
                 // (same auto-accept posture as MentorOfTheMeek).

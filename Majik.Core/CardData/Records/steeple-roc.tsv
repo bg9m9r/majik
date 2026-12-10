@@ -1,0 +1,4 @@
+card	line	proved by	text
+Steeple Roc	hash	f2df4dd1e06d8395	
+Steeple Roc	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Bird 3/1
+Steeple Roc	1	family:combat-keyword(flying;first strike)	Flying, first strike

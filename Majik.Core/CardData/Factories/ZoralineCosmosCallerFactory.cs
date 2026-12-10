@@ -242,7 +242,7 @@ public static class ZoralineCosmosCallerFactory
         ZoneService? zoneService, ReplacementBus? replacements,
         IEventBus? eventBus, ResolutionContext ctx)
     {
-        var controller = zoraline.Controller ?? owner;
+        var controller = ctx.You(zoraline);
         var manaCost = ManaCost.Parse(ReflexiveManaCost);
 
         // A null agent (raw shape path) means no decision surface — treat as

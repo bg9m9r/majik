@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rain of Tears	hash	6fb3e53ea4abb50b	
+Rain of Tears	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{B} Sorcery
+Rain of Tears	1	family:destroy-target(land)	Destroy target land.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Living Tempest	hash	a0916f2c327cdaea	
+Living Tempest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Elemental 3/3
+Living Tempest	1	family:flash(this)	Flash
+Living Tempest	2	family:combat-keyword(flying)	Flying

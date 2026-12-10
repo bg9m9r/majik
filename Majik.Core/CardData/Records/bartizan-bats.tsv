@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bartizan Bats	hash	b0f329b140edecb0	
+Bartizan Bats	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Bat 3/1
+Bartizan Bats	1	family:combat-keyword(flying)	Flying

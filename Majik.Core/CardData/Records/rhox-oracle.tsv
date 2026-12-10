@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rhox Oracle	hash	e43acf110007737e	
+Rhox Oracle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Rhino Monk 4/2
+Rhox Oracle	1	family:enters-draw(1)	When this creature enters, draw a card.

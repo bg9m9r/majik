@@ -48,6 +48,9 @@ Status and tasks live on the project board (<https://github.com/users/bg9m9r/pro
 - Merging `main` into a pull request, regenerating tables, re-running a known flaky check and re-enqueuing are
   `tools/pr-refresh.sh`'s job, not an agent's; start an agent only for `NEEDS-AGENT`.
   [ci-and-merging](docs/reference/ci-and-merging.md)
+- Nothing sits stuck for hours: a pull request in conflict, green but not queued, or with auto-merge unset is
+  refreshed or labelled `needs-agent` within minutes (owner, 2026-12-09). The umbrella's
+  `docs/process/merging.md` has the watch; this file does not repeat it.
 - Commits are signed off (`git commit -s`; the `dco` check). A pull request that changes the format of the
   records, the catalog or a generated table says so in its title, and only one such pull request is open at a time.
 - Public repository: no personal details, local paths or card images in files, commits, issues or pull request

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shore Lurker	hash	f69a68f2c8c7e1bd	
+Shore Lurker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Merfolk Scout 3/3
+Shore Lurker	1	family:combat-keyword(flying)	Flying
+Shore Lurker	2	family:surveil(you;1;this enters)	When this creature enters, surveil 1.

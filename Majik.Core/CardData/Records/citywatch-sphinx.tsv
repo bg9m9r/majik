@@ -1,0 +1,5 @@
+card	line	proved by	text
+Citywatch Sphinx	hash	72afbd4cbf4a3d0a	
+Citywatch Sphinx	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{U} Creature — Sphinx 5/4
+Citywatch Sphinx	1	family:combat-keyword(flying)	Flying
+Citywatch Sphinx	2	family:surveil(you;2;this dies)	When this creature dies, surveil 2.

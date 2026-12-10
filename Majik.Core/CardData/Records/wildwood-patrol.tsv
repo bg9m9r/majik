@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wildwood Patrol	hash	8a050f4777c4677f	
+Wildwood Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Centaur Scout 4/2
+Wildwood Patrol	1	family:combat-keyword(trample)	Trample

@@ -601,7 +601,7 @@ public sealed partial class BannedApiAnalyzerTests
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
                     new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
-                    new CardFactoryReferenceAnalyzer(),
+                    new CardFactoryReferenceAnalyzer(), new DefinitionSwitchAnalyzer(),
                     new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();

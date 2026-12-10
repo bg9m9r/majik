@@ -680,10 +680,6 @@ new ReplacementBus	CardData/Factories/DarkslickShoresTests.cs	5
 Card.Zone.set	CardData/Factories/DarksteelAxeFactoryTests.cs	4
 new ContinuousEffectsService	CardData/Factories/DarksteelAxeFactoryTests.cs	2
 new Player	CardData/Factories/DarksteelAxeFactoryTests.cs	1
-Card.Zone.set	CardData/Factories/DauntlessBodyguardFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/DauntlessBodyguardFactoryTests.cs	3
-new ContinuousEffectsService	CardData/Factories/DauntlessBodyguardFactoryTests.cs	1
-new Player	CardData/Factories/DauntlessBodyguardFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/DauntlessVeteranFactoryTests.cs	2
 new ContinuousEffectsService	CardData/Factories/DauntlessVeteranFactoryTests.cs	1
 new Player	CardData/Factories/DauntlessVeteranFactoryTests.cs	1
@@ -1239,7 +1235,7 @@ new ReplacementBus	CardData/Factories/FieldsOfStrifeFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/FierceEmpathFactoryTests.cs	3
 new Player	CardData/Factories/FierceEmpathFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/FieryHellhoundFactoryTests.cs	2
-new ContinuousEffectsService	CardData/Factories/FieryHellhoundFactoryTests.cs	4
+new ContinuousEffectsService	CardData/Factories/FieryHellhoundFactoryTests.cs	1
 new EventBus	CardData/Factories/FieryHellhoundFactoryTests.cs	1
 new Player	CardData/Factories/FieryHellhoundFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/FigureOfDestinyFactoryTests.cs	1
@@ -4672,7 +4668,6 @@ new Player	CardData/Factories/WailOfWarFactoryTests.cs	2
 new Player	CardData/Factories/WalkingCorpseFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/WallOfBlossomsFactoryTests.cs	1
 new Player	CardData/Factories/WallOfBlossomsFactoryTests.cs	3
-new ContinuousEffectsService	CardData/Factories/WallOfFireFactoryTests.cs	3
 new Player	CardData/Factories/WallOfFireFactoryTests.cs	1
 new EventBus	CardData/Factories/WallOfFrostFactoryTests.cs	1
 new Stack	CardData/Factories/WallOfFrostFactoryTests.cs	4

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Opaline Unicorn	hash	e4b74e411d5dd8af	
+Opaline Unicorn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Unicorn 1/2
+Opaline Unicorn	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

@@ -158,11 +158,11 @@ public static class QuantumRiddlerFactory
         // library → hand; empty-library stamps the SBA loss marker per
         // CR 120.3 / 704.5b). Same shape as Silvergill Adept's ETB.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: controller draws a card on ETB",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.DrawCards(controller, 1);
             });
 

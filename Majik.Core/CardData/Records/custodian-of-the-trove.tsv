@@ -1,0 +1,5 @@
+card	line	proved by	text
+Custodian of the Trove	hash	3ed4e3844d351844	
+Custodian of the Trove	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Golem 2/5
+Custodian of the Trove	1	family:combat-keyword(defender)	Defender
+Custodian of the Trove	2	family:enters-tapped(this)	This creature enters tapped.

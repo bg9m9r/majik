@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tower Gargoyle	hash	2d031239a1a40f20	
+Tower Gargoyle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{U}{B} Artifact Creature — Gargoyle 4/4
+Tower Gargoyle	1	family:combat-keyword(flying)	Flying

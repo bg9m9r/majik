@@ -130,9 +130,9 @@ public static class SigardasAidFactory
             return true;
         });
 
-        var attachEffect = new Effect(
+        var attachEffect = Effect.WithContext(
             "Sigarda's Aid — attach Equipment to a creature you control",
-            () =>
+            rc =>
             {
                 var equipment = pendingEquipment;
                 pendingEquipment = null;
@@ -146,7 +146,7 @@ public static class SigardasAidFactory
                 // creature on the controller's battlefield (CR 701.3a
                 // prompt deferred — same simplification as Stoneforge
                 // Mystic's attach step).
-                var you = card.Controller ?? owner;
+                var you = rc.You(card);
                 var bearer = you.Zones.Battlefield.GetCards()
                     .Creatures()
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, you));

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flying Men	hash	70fd14d9ca285b3b	
+Flying Men	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Human 1/1
+Flying Men	1	family:combat-keyword(flying)	Flying

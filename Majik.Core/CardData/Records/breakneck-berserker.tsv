@@ -1,0 +1,4 @@
+card	line	proved by	text
+Breakneck Berserker	hash	7df5d7e053665af6	
+Breakneck Berserker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Dwarf Berserker 3/2
+Breakneck Berserker	1	family:combat-keyword(haste)	Haste

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Squirrelanoids	hash	20a974e2aae10d04	
+Squirrelanoids	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Squirrel Mutant 1/1
+Squirrelanoids	1	family:combat-keyword(deathtouch)	Deathtouch

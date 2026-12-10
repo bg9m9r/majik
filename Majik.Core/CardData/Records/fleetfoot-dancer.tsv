@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fleetfoot Dancer	hash	a6a5e89efebe7d7a	
+Fleetfoot Dancer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{G}{W} Creature — Elf Druid 4/4
+Fleetfoot Dancer	1	family:combat-keyword(trample;lifelink;haste)	Trample, lifelink, haste

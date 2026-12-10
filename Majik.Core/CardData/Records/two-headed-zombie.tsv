@@ -1,0 +1,4 @@
+card	line	proved by	text
+Two-Headed Zombie	hash	926a25f4c2e7520f	
+Two-Headed Zombie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie 4/2
+Two-Headed Zombie	1	family:combat-keyword(menace)	Menace

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Giant Scorpion	hash	6abf1afe35b378ea	
+Giant Scorpion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Scorpion 1/3
+Giant Scorpion	1	family:combat-keyword(deathtouch)	Deathtouch

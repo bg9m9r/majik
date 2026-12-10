@@ -1,0 +1,4 @@
+card	line	proved by	text
+Octoprophet	hash	8010ff527aa1a4b9	
+Octoprophet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Octopus 3/3
+Octoprophet	1	family:scry(you;2;this enters)	When this creature enters, scry 2.

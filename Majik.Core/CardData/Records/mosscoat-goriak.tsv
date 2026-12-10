@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mosscoat Goriak	hash	f32f851f1349be5c	
+Mosscoat Goriak	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Beast 2/4
+Mosscoat Goriak	1	family:combat-keyword(vigilance)	Vigilance

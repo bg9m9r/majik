@@ -114,7 +114,7 @@ public static class CabarettiCourtyardFactory
                 + "-> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = land.Controller ?? land.Owner;
+                var controller = ctx.You(land);
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,

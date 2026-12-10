@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sky Ruin Drake	hash	c0e700c68f45145f	
+Sky Ruin Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Drake 2/5
+Sky Ruin Drake	1	family:combat-keyword(flying)	Flying

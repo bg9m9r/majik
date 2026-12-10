@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goblin Chariot	hash	b992c487f8a94d96	
+Goblin Chariot	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Warrior 2/2
+Goblin Chariot	1	family:combat-keyword(haste)	Haste

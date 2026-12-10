@@ -144,7 +144,7 @@ public static class KrenkoTinStreetKingpinFactory
             $"{CardName}: +1/+1 counter, then create 1/1 red Goblins = Krenko's power",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 608.2 — left-to-right. Step 1: put a +1/+1 counter on
                 // Krenko. With ActiveEffects bound this raises power (a 1/2

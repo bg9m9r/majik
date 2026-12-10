@@ -1,0 +1,4 @@
+card	line	proved by	text
+Greater Basilisk	hash	8c886fd2f9dd1c80	
+Greater Basilisk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Basilisk 3/5
+Greater Basilisk	1	family:combat-keyword(deathtouch)	Deathtouch

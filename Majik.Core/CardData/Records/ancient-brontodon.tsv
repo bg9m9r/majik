@@ -1,3 +1,3 @@
 card	line	proved by	text
 Ancient Brontodon	hash	3ae10f69a8c745db	
-Ancient Brontodon	0	-	{6}{G}{G} Creature — Dinosaur 9/9
+Ancient Brontodon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{G}{G} Creature — Dinosaur 9/9

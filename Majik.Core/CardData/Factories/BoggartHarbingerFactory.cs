@@ -107,7 +107,7 @@ public static class BoggartHarbingerFactory
             $"{CardName}: stack a Goblin card on top of library",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(c => c.HasSubtype(CardSubtype.Goblin))

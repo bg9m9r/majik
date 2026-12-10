@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hearthfire Hobgoblin	hash	75e2a358738f5158	
+Hearthfire Hobgoblin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R/W}{R/W}{R/W} Creature — Goblin Soldier 2/2
+Hearthfire Hobgoblin	1	family:combat-keyword(double strike)	Double strike

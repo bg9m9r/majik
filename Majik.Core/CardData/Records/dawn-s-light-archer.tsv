@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dawn's Light Archer	hash	8253e7a2c2d735d8	
+Dawn's Light Archer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Archer 4/2
+Dawn's Light Archer	1	family:flash(this)	Flash
+Dawn's Light Archer	2	family:combat-keyword(reach)	Reach

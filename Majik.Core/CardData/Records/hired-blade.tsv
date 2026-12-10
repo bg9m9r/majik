@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hired Blade	hash	4986fe1ce885013e	
+Hired Blade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Human Assassin 3/2
+Hired Blade	1	family:flash(this)	Flash

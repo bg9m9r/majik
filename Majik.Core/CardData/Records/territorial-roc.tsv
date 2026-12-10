@@ -1,0 +1,4 @@
+card	line	proved by	text
+Territorial Roc	hash	3ffbdeee9ec57ffd	
+Territorial Roc	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Bird 1/3
+Territorial Roc	1	family:combat-keyword(flying)	Flying

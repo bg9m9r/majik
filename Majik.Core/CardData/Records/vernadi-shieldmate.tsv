@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vernadi Shieldmate	hash	2cc1219b051262ca	
+Vernadi Shieldmate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G/W} Creature — Human Soldier 2/2
+Vernadi Shieldmate	1	family:combat-keyword(vigilance)	Vigilance
