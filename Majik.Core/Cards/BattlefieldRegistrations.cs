@@ -30,18 +30,10 @@ internal sealed class BattlefieldRegistrations
     internal IReadOnlyList<(Func<Action> Register, bool RestrictsCasting)> Made =>
         _entries.Select(e => (e.Register, e.RestrictsCasting)).ToList();
 
-    /// <summary>Undo and forget the registration made from <paramref name="register"/>, as a copy that ends takes its own away.</summary>
-    internal void Remove(Func<Action> register)
-    {
-        var entry = _entries.FirstOrDefault(e => ReferenceEquals(e.Register, register));
-        if (entry is null) return;
-        entry.Deactivate();
-        _entries.Remove(entry);
-    }
+    internal void Remove(Entry entry) => _entries.Remove(entry);
 
-    internal void Add(Func<Action> register, bool onBattlefield, bool restrictsCasting = false)
+    internal void Add(Entry entry, bool onBattlefield)
     {
-        var entry = new Entry(register, restrictsCasting);
         _entries.Add(entry);
         if (onBattlefield) entry.Activate();
     }
@@ -77,7 +69,7 @@ internal sealed class BattlefieldRegistrations
         }
     }
 
-    private sealed class Entry(Func<Action> register, bool restrictsCasting)
+    internal sealed class Entry(Func<Action> register, bool restrictsCasting)
     {
         private Action? _undo;
 

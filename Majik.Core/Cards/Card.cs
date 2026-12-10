@@ -773,9 +773,11 @@ public partial class Card : ICard
     internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false)
     {
         ArgumentNullException.ThrowIfNull(register);
-        (_battlefieldRegistrations ??= new BattlefieldRegistrations())
-            .Add(register, _zone == ZoneType.Battlefield, restrictsCasting);
+        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting));
     }
+
+    internal void InstallBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield);
 
     /// <summary>
     /// #4441 — simulation pass 2c: this copy keeps <paramref name="source"/>'s
@@ -793,7 +795,13 @@ public partial class Card : ICard
         _battlefieldRegistrations?.Made ?? [];
 
     /// <summary>Undo and forget one registration (<see cref="AddBattlefieldRegistration"/>): a copy that ends takes its own away.</summary>
-    internal void RemoveBattlefieldRegistration(Func<Action> register) => _battlefieldRegistrations?.Remove(register);
+    internal void RemoveBattlefieldRegistration(BattlefieldRegistrations.Entry entry)
+    {
+        // The copy effect holds the exact undo for this registration. A simulated game can have
+        // carried its replacement before the entry itself is installed on the simulated card.
+        entry.Deactivate();
+        _battlefieldRegistrations?.Remove(entry);
+    }
 
     /// <summary>Registrations made right now (guard tests).</summary>
     internal int ActiveBattlefieldRegistrations => _battlefieldRegistrations?.ActiveCount ?? 0;

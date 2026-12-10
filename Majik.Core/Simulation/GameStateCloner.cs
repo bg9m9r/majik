@@ -228,8 +228,14 @@ public static class GameStateCloner
             // that need a whole-roster resolver (e.g. future allPlayers-variant lords).
             IReadOnlyList<Player> ClonedPlayersProvider() => clonedPlayers;
 
+            // Rule 613.2a: a copy effect carries its whole materialized set, including suspended
+            // registrations. Rebinding a child a second time here would leave an unowned duplicate.
+            List<(DefinedEffect Effect, CopyGifts Gifts)>? copiesToBind = null;
+            var ownedByCopies = liveCes.RegisteredEffects.OfType<DefinedEffect>()
+                .Where(e => e.Copy is not null).SelectMany(e => e.Copy!.Effects).ToHashSet();
             foreach (var liveEffect in liveCes.RegisteredEffects)
             {
+                if (ownedByCopies.Contains(liveEffect)) continue;
                 // Gate 1: effect must have a sim-anchor permanent that was cloned
                 // (i.e. existed on the original battlefield).
                 // SimAnchorPermanent is the cloner's routing key — it is the
@@ -270,12 +276,19 @@ public static class GameStateCloner
                     // #4757 — what the effect's own copy still shares with the
                     // live effect (a power function, a keyword list) is the
                     // copy's own.
-                    rebinder.RebindInPlace(cloned2);
+                    rebinder.RebindInPlace(liveEffect, cloned2);
+                    if (liveEffect is DefinedEffect { Copy: { } gifts } && cloned2 is DefinedEffect copy)
+                        (copiesToBind ??= []).Add((copy, gifts));
                     cloned2.CopyCreationTimeFrom(liveEffect);
                     cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
                 }
             }
+
+            // A battlefield registration can hold the undo for one of the other effects just cloned.
+            // Bind the receipts after those effects have identities in the shared rebinder.
+            if (copiesToBind is not null)
+                foreach (var (effect, gifts) in copiesToBind) effect.Copy = (CopyGifts)rebinder.Rebind(gifts)!;
 
             // Assign the fresh CES to every cloned battlefield permanent (including
             // non-source permanents that receive incoming buffs from the lord).

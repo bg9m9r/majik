@@ -318,4 +318,53 @@ public sealed class CopiedCardsInAGameTests
         withCopy.Should().BeFalse("Sol Ring, a copy of Cursed Totem, does as well");
         nextTurn.Should().BeTrue("the copy ended with the turn");
     }
+
+    // Rule 613.2a, 707.2, 514.2. Coating makes the Clone an artifact for Saheeli's first target.
+    [Fact]
+    public async Task SaheeliTemporarilyCopiesOverAClonedGoblinKing()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Clone"], Battlefield:
+            ["Goblin King", "Goblin Guide", "Grizzly Bears", "Liquimetal Coating", "Saheeli, Sublime Artificer",
+             "Island", "Island", "Island", "Island"]), new Seat());
+        var clone = (Creature)t.In(t.Alice, ZoneType.Hand, "Clone");
+        var guide = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Goblin Guide");
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var coating = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Liquimetal Coating");
+        var saheeli = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Saheeli, Sublime Artificer");
+        Choose(t, "Goblin King");
+        var seen = new List<(string Name, int Power, int Toughness)>();
+        void ObserveCopy()
+        {
+            var (power, toughness) = Size(t, guide);
+            seen.Add((clone.GetEffectiveName(), power, toughness));
+        }
+
+        var firstTurn = t.InMain(
+            () => LiveTable.Cast(clone),
+            () =>
+            {
+                ObserveCopy();
+                t.TargetOrder.Enqueue(clone.InstanceId);
+                return new ActivateAbilityCommand(coating.InstanceId, coating.Abilities.OfType<ActivatedAbility>().Single().Id);
+            },
+            () =>
+            {
+                t.TargetOrder.Enqueue(clone.InstanceId);
+                t.TargetOrder.Enqueue(bears.InstanceId);
+                return new ActivateLoyaltyAbilityCommand(saheeli.InstanceId,
+                    saheeli.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Id);
+            },
+            () => { ObserveCopy(); return null; });
+
+        await t.RunAsync(p =>
+        {
+            if (t.Facade.CurrentTurn == 1) return firstTurn(p);
+            if (seen.Count == 2) ObserveCopy();
+            return null;
+        }, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        seen.Should().Equal(("Goblin King", 4, 4), ("Grizzly Bears", 3, 3), ("Goblin King", 4, 4));
+    }
+
 }

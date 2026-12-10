@@ -194,6 +194,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         if (anchor is not null) Tracks(anchor, tracking);
     }
 
+    /// <summary>Rule 613.2a: the behaviour owned by this layer 1 copy effect.</summary>
+    internal CopyGifts? Copy { get; set; }
+
     /// <summary>What a control effect does to the game's real state; null for any other.</summary>
     internal ControlGrant? Control { get; init; }
 
@@ -269,11 +272,13 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     {
         _service = service;
         Control?.Begin(this, service);
+        Copy?.Begin(service);
     }
 
     public override void OnExpired()
     {
         Control?.End(this);
+        Copy?.End(_service!);
         Grant?.RevokeAll();
         Rule?.OnEnd?.Invoke();
     }

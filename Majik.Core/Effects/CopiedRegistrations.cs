@@ -16,9 +16,8 @@ namespace Majik.Core.Effects;
 /// continuous effects, event handlers, what the card holds for while it is on the battlefield) is that
 /// card's and nothing else's. Each of those is then made again for the copy
 /// (<see cref="SimRebinder"/>: the same object over the copy, the game's services the copy's game's) and
-/// registered. It lasts as long as the copy effect does
-/// (<see cref="RuleEffects.WhileCopying"/>). A definition card has no such registrations: its frames are
-/// materialized onto the copy (<see cref="Majik.Core.Definitions.CopiedFace"/>), the same call that
+/// registered while its layer 1 copy effect determines the copiable values (<see cref="CopyGifts"/>).
+/// A definition card materializes its frames onto the copy (<see cref="Majik.Core.Definitions.CopiedFace"/>), the same call that
 /// builds the card; a token that is a copy is built as the card (<see cref="Majik.Core.Tokens.TokenFactory.CreateCopies"/>).
 /// </summary>
 internal static class CopiedRegistrations
@@ -31,7 +30,7 @@ internal static class CopiedRegistrations
     /// a land, #5432). When one cannot be made, none is (a part made from a half-rebound capture would
     /// hold the template's card). The guard (CopiedRegistrationsGuardTests) holds the pool to it.</returns>
     internal static Outcome Give(
-        Permanent target, string origin, ContinuousEffectsService effects, bool expiresAtEndOfTurn, ObjectTracking tracking)
+        Permanent target, string origin, CopyGifts gifts)
     {
         var controller = target.Controller ?? target.Owner;
         if (controller?.Game is not { } game || game.Services.Cards is not { } cards || cards.GetByName(origin) is null)
@@ -81,17 +80,17 @@ internal static class CopiedRegistrations
             }
         }
 
+        var replacements = game.Services.Replacements;
         foreach (var replacement in scratch.Replacements.All.Except(replacementsBefore, ReferenceEqualityComparer.Instance))
         {
             if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out object again)) continue;
-            registrations.Add((() => game.Services.Replacements.RegisterAny(again), () => game.Services.Replacements.UnregisterAny(again)));
+            registrations.Add((() => replacements.RegisterAny(again), () => replacements.UnregisterAny(again)));
         }
 
         foreach (var effect in scratch.Effects.RegisteredEffects.Except(effectsBefore))
         {
             if (!Rebound($"continuous effect {effect?.GetType().Name}", effect, out ContinuousEffect again)) continue;
             reboundEffects.Add(again);
-            registrations.Add((static () => { }, () => effects.Unregister(again)));
         }
 
         if (game.Services.EventBus is EventBus bus)
@@ -106,26 +105,18 @@ internal static class CopiedRegistrations
         foreach (var (register, restrictsCasting) in made.BattlefieldRegistrationsMade)
         {
             if (!Rebound("registration while on the battlefield", register, out Func<Action> again)) continue;
-            registrations.Add((
-                () => ((Card)target).AddBattlefieldRegistration(again, restrictsCasting),
-                () => ((Card)target).RemoveBattlefieldRegistration(again)));
+            var entry = new Cards.BattlefieldRegistrations.Entry(again, restrictsCasting);
+            registrations.Add((() => target.InstallBattlefieldRegistration(entry), () => target.RemoveBattlefieldRegistration(entry)));
         }
 
         if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
 
-        foreach (var (register, _) in registrations) register();
+        foreach (var (give, take) in registrations) gifts.Add(give, take);
         foreach (var effect in reboundEffects)
         {
-            // CR 613.7b — made now, in the copy's game.
+            // Rule 613.7b: created once, even if this copy later resumes.
             effect.RenewCreationTime(game.Timestamps);
-            effects.Register(effect);
-        }
-        if (registrations.Count > 0)
-        {
-            effects.Register(RuleEffects.WhileCopying(target, expiresAtEndOfTurn, tracking, () =>
-            {
-                foreach (var (_, take) in registrations) take();
-            }));
+            gifts.Add(effect);
         }
 
         return new Outcome(found, found, []);
