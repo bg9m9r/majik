@@ -1,0 +1,41 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Keywords;
+using Majik.Core.Tokens;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.Families;
+
+public sealed class PrintedCopyInstructionsInAGameTests
+{
+    [Theory]
+    [InlineData("Sacred Cat", "Embalm", "W", ManaColor.White, 1)]
+    [InlineData("Proven Combatant", "Eternalize", "4UU", ManaColor.Black, 4)]
+    public async Task GraveyardActivationCreatesACopiableZombie(string name, string keyword, string mana, ManaColor color, int power)
+    {
+        using var game = new TestGame();
+        var card = game.Place(game.Alice, name, ZoneType.Graveyard);
+        game.AddMana(game.Alice, mana);
+        (await game.ActivateAsync(game.Alice, ZoneKeywords.AbilityOf(card, keyword)!)).Should().BeTrue();
+        card.Zone.Should().Be(ZoneType.Exile);
+        await game.ResolveAsync();
+
+        var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
+        var next = TokenFactory.CreateCopies(token, game.Bob).Single();
+        foreach (var copy in new Permanent[] { token, next })
+        {
+            var values = game.Services.Effects.Compute(copy);
+            values.Name.Should().Be(name);
+            values.ManaCost.Should().BeEmpty();
+            values.Colors.Should().Equal(color);
+            values.Subtypes.Should().Contain(CardSubtype.Zombie);
+            copy.GetEffectivePower().Should().Be(power);
+            copy.HasEffectiveKeyword("Lifelink").Should().Be(name == "Sacred Cat");
+        }
+    }
+}
