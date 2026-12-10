@@ -183,7 +183,7 @@ rule	status	mechanism	owner
 108.5	not started		
 108.6	not started		
 109.1	proved in a game	IPlayerAgent	
-109.2	proved in a game	OracleActivatedAbilityBinder; ConditionalEntersTappedBinder; EveryBattlefield; ...	
+109.2	proved in a game	OracleActivatedAbilityBinder; Affected; ConditionalEntersTappedBinder; ...	
 109.2a	not started		
 109.2b	not started		
 109.2c	not started		
@@ -525,7 +525,7 @@ rule	status	mechanism	owner
 201.4e	not started		
 201.4f	not started		
 201.4g	not started		
-201.5	proved in a game	OracleActivatedAbilityBinder; GrantedActivatedAbilities; AbilityDto; ...	
+201.5	proved in a game	OracleActivatedAbilityBinder; GrantedActivatedAbilities; SelfReference; ...	
 201.5a	not started		
 201.5b	not started		
 201.5c	implemented	OracleActivatedAbilityBinder	
@@ -607,7 +607,7 @@ rule	status	mechanism	owner
 208.2a	proved in a game	CharacteristicPowerToughness	
 208.2b	not started		
 208.3	proved in a game	Permanent; LayerEngine; Affected; ...	
-208.3a	not started		
+208.3a	implemented	Affected	
 208.4	not started		
 208.4a	not started		
 208.4b	not started		
@@ -633,13 +633,13 @@ rule	status	mechanism	owner
 301.2	not started		
 301.3	not started		
 301.4	not started		
-301.5	proved in a game	AffectedAttachedFamily; Affected; PermanentState; ...	
+301.5	proved in a game	AffectedAttachedFamily; PermanentState; Affected; ...	
 301.5a	not started		
 301.5b	not started		
 301.5c	proved in a game	EquipActivatedAbility; AttachmentLegalityCheck; Permanent	
 301.5d	proved in a game	OracleActivatedAbilityBinder	
 301.5e	cited elsewhere		
-301.5f	not started		
+301.5f	implemented	Affected; AffectedAttachedFamily; Attachment	
 301.6	not started		
 301.7	proved in a game	HeuristicBotAgent; Permanent; PrintedCharacteristics	
 301.7a	proved in a game	CardDefRuntime; CardDefinition; ContinuousEffectsService; ...	
@@ -657,7 +657,7 @@ rule	status	mechanism	owner
 303.1	tested only		
 303.2	not started		
 303.3	not started		
-303.4	proved in a game	AffectedAttachedFamily; Affected; AffectedGroupFamily; ...	
+303.4	proved in a game	AffectedAttachedFamily; AffectedGroupFamily; Permanent; ...	
 303.4a	proved in a game	AuraEnchant; AuraEnchantClauseParser; Permanent; ...	
 303.4b	not started		
 303.4c	proved in a game	AttachmentLegalityCheck; AuraEnchant; AuraEnchantClauseParser; ...	
@@ -669,7 +669,7 @@ rule	status	mechanism	owner
 303.4i	proved in a game	TokenFactory; CreatePredefinedTokenEffect	
 303.4j	not started		
 303.4k	not started		
-303.4m	not started		
+303.4m	implemented	Affected; AffectedAttachedFamily; Attachment	
 303.5	not started		
 303.6	not started		
 303.7	implemented	PredefinedToken; TokenFactory	
@@ -1356,7 +1356,7 @@ rule	status	mechanism	owner
 700.5	proved in a game	Devotion; CounterSpellFactory; CounterUnlessPayTemplate; ...	
 700.5a	not started		
 700.6	proved in a game	CardDefRuntime; IPlayerAgent; Triggers; ...	
-700.7	not started		
+700.7	implemented	SelfReference	
 700.8	not started		
 700.8a	not started		
 700.8b	not started		

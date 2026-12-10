@@ -114,6 +114,23 @@ public class AuraEnchantGuardTests
         AuraEnchant.Definition(line).Should().BeNull();
     }
 
+    [Fact]
+    public void EnchantWithACounter_ChecksItsKindAndItsContinuedPresence_CR303_4c()
+    {
+        const string oracle = "Enchant creature with a +1/+1 counter on it";
+        var target = AuraEnchant.Definition(oracle)!.TargetRequests.Single().Spec;
+        var game = new Majik.TestSupport.TestGame();
+        var creature = game.Place(game.Alice, new Majik.Core.Cards.Creature("Probe", "1", 2, 2));
+        var counter = Majik.Core.Counters.CounterType.PlusOnePlusOne;
+        creature.Counters.Add(Majik.Core.Counters.CounterType.MinusOneMinusOne, 1);
+        bool CanEnchant() => TargetCandidateService.MatchesPhrase(creature, target.Description, game.Alice);
+        CanEnchant().Should().BeFalse();
+        creature.Counters.Add(counter, 1);
+        CanEnchant().Should().BeTrue();
+        creature.Counters.Remove(counter, 1);
+        CanEnchant().Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("Enchant creature\nEnchanted creature gets +1/+1.", "creature")]
     [InlineData("Enchant creature with a +1/+1 counter on it\nEnchanted creature gets +1/+1.", "creature with a +1/+1 counter on it")]

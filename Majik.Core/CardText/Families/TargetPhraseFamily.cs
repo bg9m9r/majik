@@ -32,7 +32,8 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         if (text.Contains(" gets ") || text.Contains(" gains ") || text.Contains('.') || text.Contains(',')) return null;
         // The engine's target reader reads words; the card's own mark is no word to it, so "target green creature blocking ~"
         // would offer every blocking green creature and "target ~ creature" (Assembly-Worker) every creature (CR 115.1).
-        if (text.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
+        var references = phrase.Card is null ? text : SelfReference.Normalise(phrase.Text, phrase.Card);
+        if (references.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
         if (TargetCandidateService.UnreadRestriction(text) is not null) return null;
         if (StatusOfTheFirstOfAList(text)) return null;
         return TargetSpec.Target(text);
@@ -54,5 +55,11 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         return parts.Skip(1).Any(part => !status.All(part.Split(' ').Contains));
     }
 
-    public string Render(TargetSpec node, IRenderer renderer) => node.Description;
+    public string Render(TargetSpec node, IRenderer renderer)
+    {
+        if (node.Filter is not DescribedSelector filter || node.Min != 1 || node.Max != 1
+            || node.Rules != TargetRules.FromPhrase(filter.Description) || node.Description != filter.Description)
+            throw new InvalidOperationException("The target selector, cardinality, rules and prompt do not describe the same printed target.");
+        return filter.Description;
+    }
 }

@@ -25,10 +25,10 @@ public static partial class PilotSlice
     private static partial Regex Effect();
 
     // The crude split's own reading of a row (L3, <see cref="NodeSplitter"/>): the cost parts it cut and the one effect it cut.
-    [GeneratedRegex(@"^(?:\{M\}|\{T\}|Sacrifice (?:~|(?:an?|another|this) .*)|<F> a <F>|Discard a <F>)$")]
+    [GeneratedRegex(@"^(?:(?:\{[MX]\})+|\{T\}|Sacrifice (?:~|(?:an?|another|this) .*)|<F> a <F>|Discard a <F>)$")]
     private static partial Regex CrudeCost();
 
-    [GeneratedRegex(@"^[^.]*?\b(?:gets?|gains?) (?:[+-]N/[+-]N(?: and gains? <KW>)?|<KW>) <DUR>$")]
+    [GeneratedRegex(@"^[^.]*?\b(?:gets?|gains?) (?:[+-][NX]/[+-][NX](?: and gains? <KW>)?|<KW>) <DUR>$")]
     private static partial Regex CrudeEffect();
 
     /// <summary>The lines the crude split assigns to the slice (spec L3, 2.4; L11 criterion 1): an activated row it cuts into
@@ -44,7 +44,7 @@ public static partial class PilotSlice
     }
 
     /// <summary>A pool line with the card it is on.</summary>
-    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude);
+    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude, bool HistoricalOnly = false);
 
     public static bool IsSlice(string normalisedLine) =>
         Activated().Match(normalisedLine) is { Success: true } m
@@ -75,6 +75,26 @@ public static partial class PilotSlice
             if (IsSlice(normalised) || crude) lines.Add(new SliceLine(card, printed.Number, printed.Text, normalised, crude));
         }
 
-        return lines;
+        // The owner's fixed part-1 cohort (PR #5427, head 2984aeadb). Each row is the
+        // output of that revision's PilotSlice.CrudeLines, before changes to the pool
+        // and the catalog. Union by occurrence: errata and rotated cards stay visible.
+        var byOccurrence = lines.ToDictionary(l => (l.Card.Name, l.Number, l.Printed));
+        foreach (var row in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-lines.tsv")).Skip(1))
+        {
+            var fields = row.Split('\t');
+            var number = int.Parse(fields[1], System.Globalization.CultureInfo.InvariantCulture);
+            var key = (fields[0], number, fields[3]);
+            if (byOccurrence.TryGetValue(key, out var live))
+            {
+                byOccurrence[key] = live with { Crude = true, Normalised = fields[4] };
+                continue;
+            }
+
+            var historical = new CardEntity { Name = fields[0], TypeLine = fields[2] };
+            byOccurrence.Add(key, new SliceLine(historical, number, fields[3],
+                fields[4], Crude: true, HistoricalOnly: true));
+        }
+
+        return [.. byOccurrence.Values];
     }
 }

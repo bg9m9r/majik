@@ -50,10 +50,6 @@ public sealed record FamilyInfo
     /// "each player", "an opponent", "defending player"). Empty for a node that names no player.</summary>
     public IReadOnlyList<string> Wordings { get; init; } = [];
 
-    /// <summary>The cards whose old-route ability and definition-built card disagree in the generated per-card games (spec 4.9, 10.4):
-    /// the proof of the line is not claimed for them until the two routes agree.</summary>
-    public IReadOnlyList<string> OldRouteDisagreements { get; init; } = [];
-
     /// <summary>How the family is proved today.</summary>
     public ProofForm Form { get; init; } = ProofForm.Scenarios;
 

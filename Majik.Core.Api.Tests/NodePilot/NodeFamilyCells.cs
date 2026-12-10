@@ -307,6 +307,17 @@ public sealed class AffectedAttachedCells
     [Fact]
     [ProvesFamily(F, Scenario.ThreeSeats)]
     public Task ThreeSeats_TheControllerSitsThird_AndNoOtherSeatChanges() => NodeCells.Under(Proof, Variant.ThreeSeats);
+    [Fact]
+    [ProvesFamily(F, Scenario.Copy)]
+    public async Task CopiedAttachment_UsesItsOwnHost_CR303_4f()
+    {
+        foreach (var game in PerCardGames.Games.Where(g => PilotReadings.Nodes(g.Tree).Any(n => n is Affected.AttachedHost)))
+        {
+            var failure = await PerCardGames.Run(game, Variant.Copy, byName: false);
+            Assert.True(failure is null, $"{game.Card} line {game.Number}: {failure}");
+        }
+    }
+
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]

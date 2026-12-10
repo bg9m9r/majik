@@ -1,9 +1,7 @@
-using Majik.Core.Cards;
-
 namespace Majik.Core.Definitions;
 
 /// <summary>Which word an attachment's text uses for the permanent it is attached to: an Aura's "enchanted creature"
-/// (CR 303.4), an Equipment's "equipped creature" (CR 301.5). The object is the same either way.</summary>
+/// (CR 303.4), an Equipment's "equipped creature" (CR 301.5). The referent is the host even if the source changes subtype (CR 301.5f, 303.4m).</summary>
 public enum Attachment
 {
     Enchanted,
@@ -17,10 +15,10 @@ public abstract partial record Affected
     /// (CR 608.2h); a host that has left the battlefield is not affected (CR 608.2b, 400.7).</summary>
     public sealed record AttachedHost(Attachment Attachment) : Affected
     {
-        internal override IReadOnlyList<object> Resolve(EffectContext context) =>
-            context.Source is { } source && Is(source) && context.SourceView.Status.AttachedTo is { Zone: Zones.ZoneType.Battlefield } host ? [host] : [];
+        // CR 303.4m names the attached object. CR 301.5f specifies an attached creature.
+        internal override bool OnlyWhileACreature => Attachment == Definitions.Attachment.Equipped;
 
-        /// <summary>An Aura enchants (CR 303.4) and an Equipment equips (CR 301.5): the word is the source's own kind of attachment.</summary>
-        private bool Is(Permanent source) => CurrentTypes.HasSubtype(source, Attachment == Attachment.Enchanted ? Cards.Types.CardSubtype.Aura : Cards.Types.CardSubtype.Equipment);
+        internal override IReadOnlyList<object> Resolve(EffectContext context) =>
+            context.SourceView.Status.CurrentHost is { Zone: Zones.ZoneType.Battlefield } host ? [host] : [];
     }
 }

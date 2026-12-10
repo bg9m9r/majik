@@ -14,6 +14,76 @@ namespace Majik.Core.Api.Tests.NodePilot;
 public sealed class NodeRuleTests
 {
     [Fact]
+    public void TokenCopyOfAPrintedAura_EntersAttachedToALegalCreature_CR303_4f()
+    {
+        using var scene = new Scene();
+        var game = scene.Game;
+        var line = PilotSlice.Lines.First(l => l.Card.TypeLine.Contains("Aura", StringComparison.Ordinal)
+            && Majik.Core.CardText.PrintedLines.Of(l.Card).Any(p => p.Text == "Enchant creature")
+            && l.Printed.Contains(": Enchanted creature ", StringComparison.Ordinal));
+        var host = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var aura = (Majik.Core.Cards.Permanent)game.Place(game.Alice, line.Card.Name);
+        aura.AttachTo(host);
+
+        var copy = Assert.Single(Majik.Core.Tokens.TokenFactory.CreateCopies(aura, game.Bob, 1, game.Services.Zones));
+        Assert.Same(host, copy.AttachedTo);
+    }
+
+    [Fact]
+    public void AnAttachmentThatLeft_CannotAffectAReturnedHost_CR400_7()
+    {
+        using var scene = new Scene();
+        var game = scene.Game;
+        var zones = game.Services.Zones;
+        var host = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var equipment = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Bonesplitter");
+        equipment.AttachTo(host);
+        var state = equipment.LiveState;
+        zones.MoveCard(equipment, Majik.Core.Zones.ZoneType.Battlefield, Majik.Core.Zones.ZoneType.Graveyard, game.Alice);
+        Assert.Same(host, state.CurrentHost);
+        zones.MoveCard(host, Majik.Core.Zones.ZoneType.Battlefield, Majik.Core.Zones.ZoneType.Exile, game.Alice);
+        zones.MoveCard(host, Majik.Core.Zones.ZoneType.Exile, Majik.Core.Zones.ZoneType.Battlefield, game.Alice);
+        Assert.Null(state.CurrentHost);
+    }
+
+    [Fact]
+    public async Task TargetPermanent_AffectsALegalNoncreature_CR608_2b()
+    {
+        using var scene = new Scene();
+        var game = scene.Game;
+        game.SetTurn(game.Alice);
+        var tree = Majik.Core.CardText.Grammar.Engine.ReadLine<Majik.Core.Definitions.ActivatedAbilityDef>(
+            "{0}: Target permanent you control gains indestructible until end of turn.", new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Artifact" }, out _)!;
+        var def = Majik.Core.Definitions.CardDefinition.Artifact("Probe", "").WithAbility(tree).Build();
+        var source = (Majik.Core.Cards.Permanent)Majik.Core.Definitions.DefinitionBuild.Build(def, game.Alice);
+        game.Place(game.Alice, source);
+        var ability = Assert.Single(source.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>());
+        Assert.True(await game.ActivateAsync(game.Alice, ability, source));
+        await game.ResolveAsync();
+        Assert.False(source.IsEffectivelyCreature());
+        Assert.True(source.HasEffectiveKeyword("Indestructible"));
+    }
+
+    [Fact]
+    public async Task APluralSubtypeIncludesANoncreatureKindredPermanent_CR109_2()
+    {
+        using var scene = new Scene();
+        var card = new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Creature" };
+        var tree = Majik.Core.CardText.Grammar.Engine.ReadLine<Majik.Core.Definitions.ActivatedAbilityDef>(
+            "{G}: Elves you control gain trample until end of turn.", card, out _)!;
+        var run = AbilityRun.Arrange(scene, tree);
+        var kindred = run.Zoo.Make(new Traits
+        {
+            Type = Majik.Core.Cards.Types.CardType.Artifact,
+            Extra = new HashSet<Majik.Core.Cards.Types.CardType> { Majik.Core.Cards.Types.CardType.Kindred },
+            Subtypes = new HashSet<Majik.Core.Cards.Types.CardSubtype> { Majik.Core.Cards.Types.CardSubtype.Elf },
+        });
+        await run.Play(tree);
+        Assert.False(kindred.IsEffectivelyCreature());
+        Assert.True(kindred.HasEffectiveKeyword("Trample"));
+    }
+
+    [Fact]
     public Task Each_IsFixedOnResolution_ACreatureThatEntersLaterIsNotAffected_CR611_2c() =>
         NodeCells.Under(new AffectedGroupProof(), Variant.LateEntrant);
 

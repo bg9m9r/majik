@@ -12,7 +12,7 @@ namespace Majik.Core.CardText.Families;
 /// </summary>
 public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityDef>
 {
-    [GeneratedRegex(@"^(?:(?<word>[A-Z][A-Za-z' ]+?) — )?(?<cost>[^:—]+): (?<effect>[^:]+?)\.$")]
+    [GeneratedRegex(@"^(?:(?<word>[A-Z][A-Za-z' ]+?) â€” )?(?<cost>[^:â€”]+): (?<effect>[^:]+?)\.$")]
     private static partial Regex Printed();
 
     /// <summary>The words before a dash that stand for a rule (CR 207.2c, 702): the ability that follows is restricted by it, or is
@@ -34,35 +34,6 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         Rules = ["CR 602.1", "CR 602.2", "CR 602.5a", "CR 118.3"],
         Item = SliceInfo.Item,
         Form = ProofForm.Scenarios,
-        OldRouteDisagreements =
-        [
-            "Arcbound Whelp",
-            "Artificer's Dragon",
-            "Bulwark Ox",
-            "Cromat",
-            "Dracoplasm",
-            "Dragon Whisperer",
-            "Ghost-Lit Nourisher",
-            "Hackrobat",
-            "Invasion of Gobakhan // Lightshield Array",
-            "Kavu Glider",
-            "Kessig Wolf Run",
-            "Knight of Stromgald",
-            "Morphling",
-            "Order of Leitbur",
-            "Order of the Ebon Hand",
-            "Order of the White Shield",
-            "Rakdos Pit Dragon",
-            "Savage Knuckleblade",
-            "Skyship Stalker",
-            "Stillmoon Cavalier",
-            "Stromgald Crusader",
-            "Thornling",
-            "Truefire Paladin",
-            "Vibranium Mining Mech",
-            "White Shield Crusader",
-            "Windreaver",
-        ],
     };
 
     public ActivatedAbilityDef? Read(Phrase phrase, IGrammar grammar)
@@ -86,6 +57,6 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         if (node.Timing != TimingDef.AnyTime) throw new InvalidOperationException("Only an ability at any time is read.");
         renderer.UseTargets([.. node.Targets]);
         var costs = string.Join(", ", node.Costs.Select(c => renderer.Render(NodeKind.Cost, c)));
-        return $"{(node.FlavorWord is null ? "" : node.FlavorWord + " — ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
+        return $"{(node.FlavorWord is null ? "" : node.FlavorWord + " â€” ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
     }
 }

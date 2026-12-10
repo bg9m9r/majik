@@ -37,4 +37,8 @@
 
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
 
+  <ItemGroup>
+    <None Update="NodePilot/part1-lines.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

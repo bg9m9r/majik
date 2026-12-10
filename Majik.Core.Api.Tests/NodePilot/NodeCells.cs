@@ -47,23 +47,9 @@ public static class NodeCells
         }
     }
 
-    /// <summary>The permanent is copied (CR 707.2): each reading that a card of the old route holds is played as a copy of that card, which the engine
-    /// builds by the card's name. The readings no such card holds are those that only the definition route has.</summary>
-    public static async Task Copied<TNode>(TreeProof<TNode> proof, Func<TNode, bool>? only = null)
-        where TNode : notnull, IEquatable<TNode>
-    {
-        var played = new HashSet<(string, int)>();
-        foreach (var reading in proof.Cases.Where(r => only?.Invoke(r) ?? true))
-        {
-            if (PerCardGames.OldRouteHolding(reading) is not { } holding) continue;
-            var (game, index) = holding;
-            if (!played.Add((game.Card, game.Number))) continue;
-            var failure = await PerCardGames.Run(game, Variant.Copy, byName: true, index);
-            failure.Should().BeNull($"{game.Card}: {game.Line}");
-        }
-
-        played.Should().NotBeEmpty("a card of the old route holds a reading of the family");
-    }
+    /// <summary>Play every reading through a real copy of the definition-built permanent (CR 707.2).</summary>
+    public static Task Copied<TNode>(TreeProof<TNode> proof)
+        where TNode : notnull, IEquatable<TNode> => Under(proof, Variant.Copy);
 
     private static string Describe(ActivatedAbilityDef tree) =>
         $"[{string.Join(", ", tree.Costs.Select(c => c.GetType().Name))}] {tree.Effect.GetType().Name} ({tree.Targets.Count} target(s))";

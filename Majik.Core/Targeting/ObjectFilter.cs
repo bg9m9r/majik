@@ -158,9 +158,11 @@ public abstract record ObjectFilter
     internal sealed record PowerCompared(int Value, bool AtLeast) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
-            now.Power is { } power && (AtLeast ? power >= Value : power <= Value);
+            (obj.Zone != ZoneType.Battlefield || now.Types.Contains(CardType.Creature))
+            && now.Power is { } power && (AtLeast ? power >= Value : power <= Value);
 
-        internal override CharacteristicSet Reads => CharacteristicSet.Power;
+        // CR 208.3: a noncreature permanent has no power, even if its printed card does.
+        internal override CharacteristicSet Reads => CharacteristicSet.Types | CharacteristicSet.Power;
     }
 
     internal sealed record ControlledByYou : ObjectFilter

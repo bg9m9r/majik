@@ -181,7 +181,7 @@ public static partial class TargetCandidateService
     private static readonly Regex CounterWith = new(
         @"\bwith an? (\+1/\+1 |-1/-1 )?counter on it\b", RegexOptions.CultureInvariant);
 
-    /// <summary>CR 122.1 — "creature with a +1/+1 counter on it", "creature you control with a counter on it": whether the
+    /// <summary>CR 122.1 â€” "creature with a +1/+1 counter on it", "creature you control with a counter on it": whether the
     /// permanent has a counter of that kind now ("a counter" is a counter of any kind). Null when the description has no such
     /// rider.</summary>
     internal static Func<ICard, bool>? CounterRider(string? description)

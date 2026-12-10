@@ -147,23 +147,34 @@ public sealed partial class AbilityRun
     {
         var game = Game;
         var original = (Permanent)game.Place(Owner, _cardName!);
+        // Place arranges a permanent already on the battlefield and skips entry replacements.
+        // Start the isolated activation with a surviving source (CR 122.1a, 704.5f).
+        if (original.IsEffectivelyCreature() && original.GetEffectiveToughness() <= 0)
+            original.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1 - original.GetEffectiveToughness());
         original.ClearSummoningSickness();
         if (original.IsTapped) original.Untap();
-        // An Aura or an Equipment is attached to what the proof built for it (CR 303.4, 301.5); a copy of it is not (CR 707.2).
+        // An Aura or an Equipment is attached to what the proof built for it (CR 303.4, 301.5); a copy chooses its own host when required (CR 303.4f).
         if (_host is not null) original.AttachTo(_host);
         SourceTraits = TraitsOf(original) with { IsSource = true, Mine = true };
         if (Variant == Variant.Copy)
         {
-            var copy = TokenFactory.CreateCopies(original, You, 1, game.Services.Zones).Single();
-            copy.ClearSummoningSickness();
-            if (copy.IsTapped) copy.Untap();
-            _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
-            SourceTraits = TraitsOf(copy) with { IsSource = true, Mine = true };
-            return copy;
+            return CopyOf(original);
         }
 
         if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(original, You));
         return original;
+    }
+
+    private Permanent CopyOf(Permanent original)
+    {
+        var copy = TokenFactory.CreateCopies(original, You, 1, Game.Services.Zones).Single();
+        if (original.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
+            copy.AttachedTo.Should().NotBeNull("a token Aura with a legal host must enter attached (CR 303.4f–g)");
+        copy.ClearSummoningSickness();
+        if (copy.IsTapped) copy.Untap();
+        _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
+        SourceTraits = TraitsOf(copy) with { IsSource = true, Mine = true };
+        return copy;
     }
 
     private static Traits TraitsOf(Permanent p) => new()
@@ -328,7 +339,8 @@ public sealed partial class AbilityRun
 
     private Permanent? _host;
 
-    private static readonly ObjectFilter AuraGroup = ObjectFilter.AttachedHost | ObjectFilter.SharesCreatureTypeWithAttachedHost;
+    private static readonly ObjectFilter AuraGroup = ObjectFilter.AttachedHost
+        | (ObjectFilter.Is(CardType.Creature) & ObjectFilter.SharesCreatureTypeWithAttachedHost);
 
     /// <summary>The kind of attachment the tree's effects name, if any: an Aura for "enchanted creature", an Equipment for "equipped creature".</summary>
     private static Definitions.Attachment? Attachment(ActivatedAbilityDef tree) =>
@@ -518,12 +530,10 @@ public sealed partial class AbilityRun
             var attached = (Permanent)DefinitionBuild.Build(kind.WithAbility(tree).Build(), Owner);
             SourceTraits = new Traits { Type = attachment == Definitions.Attachment.Enchanted ? CardType.Enchantment : CardType.Artifact, IsSource = true };
             game.Place(Owner, attached);
-            if (Variant == Variant.Copy)
-                throw new InvalidOperationException("The engine builds a copy of a card from the card's name: a Copy run is made with ArrangeCard.");
-            if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(attached, You));
+            if (Variant != Variant.Copy && !ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(attached, You));
             attached.ClearSummoningSickness();
             if (_host is not null) attached.AttachTo(_host);
-            Source = attached;
+            Source = Variant == Variant.Copy ? CopyOf(attached) : attached;
             return;
         }
 
@@ -533,7 +543,10 @@ public sealed partial class AbilityRun
         game.Place(Owner, original);
         original.ClearSummoningSickness();
         if (Variant == Variant.Copy)
-            throw new InvalidOperationException("The engine builds a copy of a card from the card's name: a Copy run is made with ArrangeCard.");
+        {
+            Source = CopyOf(original);
+            return;
+        }
 
         if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(original, You));
         original.ClearSummoningSickness();
@@ -714,7 +727,7 @@ public sealed partial class AbilityRun
                     : [],
                 Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits)).Select(u => u.Object),
                 // What the source is attached to as the ability resolves, and when the source has left, what it was attached to (CR 608.2h).
-                Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, _host) && Variant != Variant.Copy).Select(u => u.Object),
+                Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, Variant == Variant.Copy ? Source.AttachedTo : _host)).Select(u => u.Object),
                 _ => throw new InvalidOperationException($"{step.Who.GetType().Name} is no subject the pilot proves."),
             };
             // A target that is illegal fizzles the whole ability (CR 608.2b): the source and the group are left alone too.

@@ -5,12 +5,12 @@ namespace Majik.Core.CardText;
 
 /// <summary>
 /// How a printed line names its own card (line-shape proof design 2.1, "Row"): the card's name, or
-/// "this &lt;one of its own types or subtypes&gt;" (CR 201.5). A node does not carry the noun: it is the
-/// card's own, so it is read and rendered as <see cref="Mark"/>, the way the catalog's row has it.
+/// "this &lt;one of its own types or subtypes&gt;" (CR 201.5). The catalog uses <see cref="Mark"/> to group equivalent self-references. The grammar
+/// keeps the validated spelling on each leaf for the printed round trip.
 /// </summary>
 public static class SelfReference
 {
-    /// <summary>What stands for the card itself in the text the families read and render.</summary>
+    /// <summary>The catalog marker for the card itself.</summary>
     public const string Mark = "~";
 
     private static readonly Regex TypeWord = new(@"[A-Za-z]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -28,6 +28,10 @@ public static class SelfReference
             ? text
             : Regex.Replace(text, $@"\b[Tt]his (?:{words})\b", Mark, RegexOptions.CultureInvariant);
     }
+
+    /// <summary>Recognise only a complete reference to this card (CR 201.5, 700.7).</summary>
+    public static bool IsWholeReference(string words, CardEntity? card) =>
+        words == Mark || (card is not null && Normalise(words, card) == Mark);
 
     private static IEnumerable<string> Names(CardEntity card) =>
         new[] { card.Name }.Concat(card.Name.Split(" // ")).Concat(card.Faces.Select(f => f.Name))

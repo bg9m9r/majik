@@ -93,11 +93,16 @@ public sealed class PermanentState
     // CR 603.10a — the links of an object that has ended, as they were when it
     // ended: its last known information does not change with what happens to
     // the other objects afterwards.
-    private (Permanent? AttachedTo, IReadOnlyList<Permanent> Attachments)? _asItEnded;
+    private (Permanent? AttachedTo, ObjectRef? HostRef, IReadOnlyList<Permanent> Attachments)? _asItEnded;
+
+    /// <summary>The host as a current object. Returning the same card creates a new object (CR 400.7).</summary>
+    internal Permanent? CurrentHost => _asItEnded is { } ended
+        ? ended.AttachedTo is { } host && host.Ref == ended.HostRef ? host : null
+        : Host?.Current as Permanent;
 
     /// <summary>The object this was the state of has ended: keep what it was
     /// attached to, and what was attached to it, as they are now.</summary>
-    internal void EndLinks() => _asItEnded = (AttachedTo, Attachments);
+    internal void EndLinks() => _asItEnded = (AttachedTo, AttachedTo?.Ref, Attachments);
 
     /// <summary>What it names as attached to it no longer is one (the object
     /// left, or was attached elsewhere).</summary>
@@ -179,6 +184,7 @@ public sealed class PermanentState
         {
             _asItEnded = (
                 ended.AttachedTo is { } host ? (Permanent)copyOf(host) : null,
+                ended.HostRef,
                 ended.Attachments.Select(a => (Permanent)copyOf(a)).ToList());
         }
     }

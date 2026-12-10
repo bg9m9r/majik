@@ -36,7 +36,7 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     public TimingDef Timing { get; }
 
-    /// <summary>The word the printed ability starts with ("Leap of Faith — {3}: ..."). It has no rules meaning (CR 207.2c): the ability
+    /// <summary>The word the printed ability starts with ("Leap of Faith â€” {3}: ..."). It has no rules meaning (CR 207.2c): the ability
     /// does what its costs and effect say, and a word that stands for a rule is no flavor word.</summary>
     public string? FlavorWord { get; }
 
@@ -60,6 +60,7 @@ public sealed record ActivatedAbilityDef : FrameDef
             rebindSafe: true)
         {
             Definition = this,
+            Label = FlavorWord,
         };
         context.Add(ability);
     }

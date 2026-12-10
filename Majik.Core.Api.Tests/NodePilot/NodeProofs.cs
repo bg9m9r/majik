@@ -18,13 +18,14 @@ public sealed class ActivatedFrameProof : TreeProof<ActivatedAbilityDef>
     public override IEnumerable<ActivatedAbilityDef> Mutations(ActivatedAbilityDef node)
     {
         // What is not paid is what is left over: a cost that is the same unpaid ({0}) is added to instead.
-        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing);
+        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing, node.FlavorWord);
         // A tap is unseen on a source that is sacrificed with it: the cost dropped is one that shows.
         var dropped = node.Costs.Where(c => c is not CostDef.TapSelf && !Equals(c, new CostDef.Mana("{0}"))).Concat(node.Costs.Where(c => c is CostDef.TapSelf)).Cast<CostDef?>().FirstOrDefault();
-        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing);
-        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing);
-        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing);
-        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery);
+        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing, node.FlavorWord);
+        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing, node.FlavorWord);
+        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing, node.FlavorWord);
+        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery, node.FlavorWord);
+        yield return new(node.Costs, node.Targets, node.Effect, node.Timing, node.FlavorWord is null ? "Ability word" : null);
     }
 }
 
@@ -59,7 +60,7 @@ public sealed class SacrificeSelfCostProof : TreeProof<CostDef.SacrificeSelf>
 
     public override ActivatedAbilityDef Wrap(CostDef.SacrificeSelf node) => Ability([node], [], PumpOf(new Affected.Each(Selector.Permanents(ObjectFilter.Any)), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    public override IEnumerable<CostDef.SacrificeSelf> Mutations(CostDef.SacrificeSelf node) => [];
+    public override IEnumerable<CostDef.SacrificeSelf> Mutations(CostDef.SacrificeSelf node) => [node with { PrintedReference = "a different referent" }];
 }
 
 public sealed class SacrificeCostProof : TreeProof<CostDef.Sacrifice>
@@ -102,9 +103,8 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
         yield return node with { Min = 0 };
         yield return node with { Max = 2 };
         yield return node with { Filter = player.Filter };
-        // The rules of a described phrase are what the phrase says ("another"), so they alone change nothing a game shows: the phrase is changed
-        // with them (the structured record of #5429 has one source for both).
-        yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource }, Description = player.Description };
+        // A rules-only mutation must change what the game accepts on its own.
+        yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource } };
         yield return node with { Description = player.Description };
     }
 }
@@ -115,7 +115,7 @@ public sealed class AffectedThisProof : TreeProof<Affected.ThisObject>
 
     public override ActivatedAbilityDef Wrap(Affected.ThisObject node) => Around(PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    public override IEnumerable<Affected.ThisObject> Mutations(Affected.ThisObject node) => [];
+    public override IEnumerable<Affected.ThisObject> Mutations(Affected.ThisObject node) => [node with { PrintedReference = "a different referent" }];
 }
 
 public sealed class AffectedAttachedProof : TreeProof<Affected.AttachedHost>
@@ -124,7 +124,7 @@ public sealed class AffectedAttachedProof : TreeProof<Affected.AttachedHost>
 
     public override ActivatedAbilityDef Wrap(Affected.AttachedHost node) => Around(PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    // An Aura enchants and an Equipment equips: the other word names nothing on this source (CR 303.4, 301.5).
+    // The two words are distinct in print, with the same host in play (CR 301.5f, 303.4m).
     public override IEnumerable<Affected.AttachedHost> Mutations(Affected.AttachedHost node) =>
         [new(node.Attachment == Attachment.Enchanted ? Attachment.Equipped : Attachment.Enchanted)];
 }

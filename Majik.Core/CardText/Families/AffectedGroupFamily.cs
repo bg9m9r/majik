@@ -24,6 +24,9 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
     private const string AuraGroup = "enchanted creature and other creatures that share a creature type with it";
 
+    private static readonly ObjectFilter AuraCreatures = ObjectFilter.AttachedHost
+        | (ObjectFilter.Is(CardType.Creature) & ObjectFilter.SharesCreatureTypeWithAttachedHost);
+
     /// <summary>The creature types by their plural, as the printed text pluralises them (CR 205.3m).</summary>
     private static readonly System.Collections.Frozen.FrozenDictionary<string, CardSubtype> Plurals = Enum.GetValues<CardSubtype>()
         .Where(Majik.Core.Effects.CreatureTypes.IsCreatureType)
@@ -61,7 +64,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     {
         if (string.Equals(phrase.Text, AuraGroup, StringComparison.OrdinalIgnoreCase))
             return phrase.Card?.TypeLine.Contains(nameof(CardSubtype.Aura), StringComparison.Ordinal) == true
-                ? new Affected.Each(Selector.Permanents(ObjectFilter.AttachedHost | ObjectFilter.SharesCreatureTypeWithAttachedHost))
+                ? new Affected.Each(Selector.Permanents(AuraCreatures))
                 : null;
 
         var words = phrase.Text.Split(' ');
@@ -83,6 +86,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         var token = false;
         var head = i == 0 ? SliceInfo.Lower(words[i]) : words[i];
         if (head == "creatures") { noun = ObjectFilter.Is(CardType.Creature); i++; }
+        else if (head == "permanents") { noun = ObjectFilter.Any; i++; }
         else if (head == "creature" && i + 1 < words.Length && words[i + 1] == "tokens") { noun = ObjectFilter.Is(CardType.Creature); token = true; i += 2; }
         else if (i + 1 < words.Length && words[i + 1] == "creatures" && SubtypeOf(words[i]) is { } single)
         {
@@ -114,6 +118,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         if (plural && !mine && all && mod is not null) return null;
         if (!plural && !mine && mod is null && !token && !other && with is null && noun is ObjectFilter.HasCardType) return null;
 
+        if (Equals(noun, ObjectFilter.Any) && !mine) return null;
         var filter = noun!;
         if (mod is not null) filter &= mod;
         if (token) filter &= ObjectFilter.Token;
@@ -157,14 +162,16 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     public string Render(Affected.Each node, IRenderer renderer)
     {
         var filter = ((ZoneSelector)node.Filter).Filter;
-        if (filter.Equals(ObjectFilter.AttachedHost | ObjectFilter.SharesCreatureTypeWithAttachedHost)) return AuraGroup;
+        if (filter.Equals(AuraCreatures)) return AuraGroup;
         bool other = false, mine = false, token = false, creature = false;
+        bool permanent = false;
         string? mod = null, with = null;
         ObjectFilter? types = null;
         foreach (var term in Terms(filter))
         {
             switch (term)
             {
+                case ObjectFilter.AnyObject: permanent = true; break;
                 case ObjectFilter.NotTheSource: other = true; break;
                 case ObjectFilter.ControlledByYou: mine = true; break;
                 case ObjectFilter.IsAToken: token = true; break;
@@ -185,7 +192,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         if (types is not null && !creature) noun = string.Join(" and ", Alternatives(types).Select(t => Plural(t)));
         else if (types is ObjectFilter.HasCardSubtype one) noun = $"{one.Subtype} creatures";
         else if (types is not null) throw new InvalidOperationException("A list of types takes no creature type term.");
-        else noun = token ? "creature tokens" : "creatures";
+        else noun = permanent ? "permanents" : token ? "creature tokens" : "creatures";
 
         var plural = types is not null && !creature;
         if (!other && !mine && !token && mod is null && types is null && with is null) return "all creatures";

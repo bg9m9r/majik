@@ -46,10 +46,29 @@ public sealed partial class AbilityRun
     public void Check()
     {
         Violations.Should().BeEmpty("the engine offers what the tree allows, and no more");
+        if (_cardName is null)
+        {
+            var ability = (Majik.Core.Abilities.ActivatedAbility)Ability;
+            ability.Label.Should().Be(_tree.FlavorWord, "the ability word is displayed to its controller (CR 207.2c–d)");
+            // Aliases have identical rules meaning under CR 201.5 and 700.7. Check the spelling
+            // carried by the materialized ability separately from the payments and game effects below.
+            var played = (ActivatedAbilityDef)ability.Definition!;
+            ReferencesOf(played).Should().Equal(ReferencesOf(_tree));
+        }
         CheckCosts();
         CheckEffects();
         CheckOthers();
     }
+
+    private static IEnumerable<string?> ReferencesOf(ActivatedAbilityDef tree) =>
+        PilotReadings.Nodes(tree).Where(n => n is CostDef.SacrificeSelf or Affected.ThisObject or Affected.AttachedHost)
+            .Select(n => n switch
+            {
+                CostDef.SacrificeSelf cost => cost.PrintedReference,
+                Affected.ThisObject subject => subject.PrintedReference,
+                Affected.AttachedHost attached => attached.Attachment.ToString(),
+                _ => throw new InvalidOperationException(),
+            });
 
     private ZoneType Gone => Variant == Variant.Replaced ? ZoneType.Exile : ZoneType.Graveyard;
 

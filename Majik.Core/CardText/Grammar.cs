@@ -23,13 +23,12 @@ public sealed class Grammar
 
     public Session Start(CardEntity? card = null) => new(this, card);
 
-    /// <summary>A line of a card read whole into an ability, or null. The card's own name and "this ..." are read as
-    /// <see cref="SelfReference.Mark"/> (it is the card's own, not the node's).</summary>
+    /// <summary>A printed line read whole into an ability, or null. Its leaves retain their printed self-references.</summary>
     public TNode? ReadLine<TNode>(string line, CardEntity card, out Session session)
         where TNode : notnull, IEquatable<TNode>
     {
         session = Start(card);
-        return session.Read<TNode>(NodeKind.Ability, new Phrase(SelfReference.Normalise(line, card), card));
+        return session.Read<TNode>(NodeKind.Ability, new Phrase(line, card));
     }
 
     private sealed class Entry
