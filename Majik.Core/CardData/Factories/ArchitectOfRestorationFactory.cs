@@ -92,7 +92,7 @@ public static class ArchitectOfRestorationFactory
 
         // CR 712 — this face only exists as the transformed back face.
         card.MdfcState = new MdfcState(FrontName, CardName);
-        if (!card.MdfcState.IsBackFace) card.MdfcState.Transform();
+        if (!card.MdfcState.IsBackFace) card.MdfcState.TurnBackFaceUpToEnter();
 
         // CR 702.21 — Vigilance.
         card.AddAbility(new KeywordAbility("Vigilance", card, owner));

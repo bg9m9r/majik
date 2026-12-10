@@ -101,7 +101,7 @@ public static class AvatarRokuFactory
 
         // CR 712 — this face only exists as the transformed back face.
         card.MdfcState = new MdfcState(FrontName, CardName);
-        if (!card.MdfcState.IsBackFace) card.MdfcState.Transform();
+        if (!card.MdfcState.IsBackFace) card.MdfcState.TurnBackFaceUpToEnter();
 
         // Firebending 4 — attack trigger adding {R}{R}{R}{R} until end of combat.
         AttachFirebending(card, owner, FirebendingAmount, triggers);

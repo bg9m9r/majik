@@ -127,7 +127,6 @@ hand-add	CardData/Factories/TezzeretAgentOfBolasFactory.cs	1
 hand-add	CardData/Factories/TezzeretsTouchFactory.cs	1
 hand-add	CardData/Factories/ThaliasLancersFactory.cs	1
 hand-add	CardData/Factories/TheUnderworldCookbookFactory.cs	1
-hand-add	CardData/Factories/ThingInTheIceFactory.cs	1
 hand-add	CardData/Factories/ThisTownAintBigEnoughFactory.cs	1
 hand-add	CardData/Factories/ThundertrapTrainerFactory.cs	1
 hand-add	CardData/Factories/TidehollowScullerFactory.cs	1

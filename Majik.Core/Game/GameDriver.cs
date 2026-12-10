@@ -136,6 +136,7 @@ public sealed class GameDriver
             DecisionsOf(game))
     {
         _game = game;
+        _turnDriver.UseGame(game);
     }
 
     /// <summary>The agent the driver asks <paramref name="player"/>'s questions

@@ -838,6 +838,14 @@ public partial class ZoneService
             && Definitions.SelectedFaces.Physical(room) is { IsRoom: true }
             ? castDoor.Selection == Definitions.FaceSelection.Back ? 1 : 0 : null;
         if (finalToZone == ZoneType.Battlefield) TakeController(card, finalToZone, finalController ?? card.Owner);
+        if (fromZone != ZoneType.Battlefield && finalToZone == ZoneType.Battlefield && card is Permanent entering)
+        {
+            if (entering is { IsFaceDown: false, CastFace.Selection: Definitions.FaceSelection.Back,
+                PrintedDefinition.Layout: Definitions.Layout.Transform, MdfcState: { } faces })
+                faces.TurnBackFaceUpToEnter();
+            if ((finalController ?? card.Owner)?.Game is { } game)
+                Keywords.DayboundNightbound.OnEnter(entering, game.DayNight.Designation);
+        }
         if (card is Card moving) moving.ChangeZone(finalToZone, enchant, deferEntryNotification);
         else card.SetZone(finalToZone);
         if (enteringDoor is { } door) ((Permanent)card).SetDoor(door, true);

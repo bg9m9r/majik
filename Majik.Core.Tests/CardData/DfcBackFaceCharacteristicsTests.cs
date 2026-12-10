@@ -148,7 +148,7 @@ public class DfcBackFaceCharacteristicsTests
     public void GraveyardTrespasser_TransformViaDayNight_YieldsFourFourBackBody()
     {
         var gt = (Creature)_game.Game.CreateCard(_alice, "Graveyard Trespasser");
-        Wire(gt);
+        _game.Place(_alice, gt);
 
         Majik.Core.Keywords.DayboundNightbound.OnDayNightChanged(
             new[] { (Card)gt }, Majik.Core.Game.DayNightDesignation.Night);

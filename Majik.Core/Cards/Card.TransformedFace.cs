@@ -13,6 +13,9 @@ namespace Majik.Core.Cards;
 /// </summary>
 public partial class Card
 {
+    internal void StampFaceChange() =>
+        StampAgain(Game.TimestampAuthority.For(this).ForATransformedPermanent());
+
     // The abilities printed on one face only; every other ability (printed on
     // both, or granted by an effect) is there whichever face is up.
     private HashSet<IAbility>? _frontFaceAbilities;
@@ -96,7 +99,9 @@ public partial class Card
     internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
     {
         gone.LeftWithBackFaceUp = UpBackFace is not null;
-        if (gone.LeftWithBackFaceUp) _mdfcState!.ReturnToFrontFace();
+        if (_mdfcState is { } faces && (faces.BackFaceCharacteristics is not null
+            || PrintedDefinition?.Layout is Definitions.Layout.Transform or Definitions.Layout.ModalDfc))
+            faces.ReturnToFrontFace();
     }
 
     // The back face's printed keywords are abilities it has while that face is up.

@@ -34,12 +34,16 @@ public enum DayNightDesignation
 ///   730.2b — if it's night and they cast two or more spells, it becomes day;
 ///   730.2c — if it's neither, the check doesn't happen.
 ///
-/// Owned by the turn engine (<see cref="TurnDriver"/>), one per game.
+/// The game owns the designation. The turn engine (<see cref="TurnDriver"/>) runs the untap check.
 /// </summary>
 public sealed class DayNightState
 {
     /// <summary>The current day/night designation (CR 730.1).</summary>
     public DayNightDesignation Designation { get; private set; } = DayNightDesignation.Neither;
+
+    internal Action? Changed { get; set; }
+
+    internal void RestoreDesignation(DayNightDesignation designation) => Designation = designation;
 
     /// <summary>True iff the game currently has neither day nor night (CR 730.1).</summary>
     public bool IsNeither => Designation == DayNightDesignation.Neither;
@@ -60,6 +64,7 @@ public sealed class DayNightState
     {
         if (IsDay) return false;
         Designation = DayNightDesignation.Day;
+        Changed?.Invoke();
         return true;
     }
 
@@ -73,6 +78,7 @@ public sealed class DayNightState
     {
         if (IsNight) return false;
         Designation = DayNightDesignation.Night;
+        Changed?.Invoke();
         return true;
     }
 

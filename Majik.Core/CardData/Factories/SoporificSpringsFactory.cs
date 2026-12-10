@@ -108,7 +108,7 @@ public static class SoporificSpringsFactory
         // exists on the battlefield). Mirrors AvatarRokuFactory's
         // back-face posture.
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ----------------------------------------------------------------

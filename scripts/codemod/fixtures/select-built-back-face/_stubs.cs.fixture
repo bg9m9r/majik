@@ -1,0 +1,6 @@
+namespace Majik.Core.CardData.MDFCs;
+public sealed class MdfcState
+{
+    public void Transform() { }
+    public void TurnBackFaceUpToEnter() { }
+}

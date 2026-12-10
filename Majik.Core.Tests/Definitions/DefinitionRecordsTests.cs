@@ -61,6 +61,7 @@ public class DefinitionRecordsTests
         (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
         (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
         (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),
+        (typeof(EffectDef.ConvertSelf), () => new EffectDef.ConvertSelf()),
         (typeof(EffectDef.RevealTopIf), () => new EffectDef.RevealTopIf(Seq.Of(CardType.Instant), new EffectDef.TransformSelf())),
         (typeof(SpellDef), () => new SpellDef(Seq.Of(TargetSpec.Target("target creature")),
             EffectDef.Grant(new Affected.Target(0), "Flying"))),

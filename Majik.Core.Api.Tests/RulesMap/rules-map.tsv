@@ -471,7 +471,7 @@ rule	status	mechanism	owner
 122.1i	not started		
 122.1j	not started		
 122.2	proved in a game	ExileStatus; StateSnapshotter	
-122.3	implemented	CardDefRuntime	
+122.3	proved in a game	CardDefRuntime	
 122.4	cited elsewhere		
 122.5	implemented	AdditionalCost	
 122.6	proved in a game	ZoneService; CounterAddIntent; EntryCounters; ...	
@@ -1491,23 +1491,23 @@ rule	status	mechanism	owner
 701.26	proved in a game	Fx; UntapAllOtherCreaturesYouControlEffect	
 701.26a	proved in a game	Fx; ITapChoiceCost; PermanentTappedPayload; ...	
 701.26b	proved in a game	Fx; Permanent; PermanentUntappedEvent	
-701.27	proved in a game	EffectDef; MdfcState; PermanentFaceChanged; ...	
+701.27	proved in a game	EffectDef; PermanentFaceChanged; TokenFactory; ...	
 701.27a	proved in a game	OracleActivatedAbilityBinder; MdfcState; ReturnTransformed	
 701.27b	not started		
-701.27c	proved in a game	Transforming	
+701.27c	tested only		
 701.27d	not started		
-701.27e	not started		
+701.27e	implemented	Triggers	
 701.27f	proved in a game	Activatable; ActivatedAbility; MdfcState; ...	
 701.27g	not started		
 701.27h	not started		
 701.27i	not started		
 701.27j	not started		
-701.28	tested only		
-701.28a	not started		
+701.28	proved in a game	EffectDef; PermanentFaceChanged; Transforming	
+701.28a	implemented	Triggers	
 701.28b	not started		
 701.28c	not started		
 701.28d	not started		
-701.28e	not started		
+701.28e	implemented	Transforming	
 701.28f	not started		
 701.28g	not started		
 701.28h	not started		
@@ -2264,11 +2264,11 @@ rule	status	mechanism	owner
 702.145	proved in a game	TurnDriver; DayNightChangedEvent; DayNightState; ...	
 702.145a	not started		
 702.145b	proved in a game	DayboundNightbound	
-702.145c	proved in a game	DayboundNightbound; TurnDriver	
+702.145c	proved in a game	DayboundNightbound; Transforming	
 702.145d	proved in a game	DayboundNightbound	
-702.145e	implemented	DayboundNightbound	
-702.145f	proved in a game	DayboundNightbound; TurnDriver	
-702.145g	proved in a game	DayboundNightbound	
+702.145e	not started		
+702.145f	proved in a game	Transforming	
+702.145g	tested only		
 702.146	not started		
 702.146a	not started		
 702.146b	not started		
@@ -2319,7 +2319,7 @@ rule	status	mechanism	owner
 702.160a	not started		
 702.161	not started		
 702.161a	not started		
-702.162	not started		
+702.162	implemented	CastConvertedCost; CostReduction	
 702.162a	not started		
 702.163	not started		
 702.163a	not started		
@@ -2613,7 +2613,7 @@ rule	status	mechanism	owner
 711.2	proved in a game	PtEffects; ObjectFilter; OracleActivatedAbilityBinder; ...	
 711.2a	tested only		
 711.2b	not started		
-711.3	implemented	TriggeredAbility	
+711.3	proved in a game	TriggeredAbility	
 711.4	implemented	BackFaceCharacteristics	
 711.5	not started		
 711.6	not started		
@@ -2831,7 +2831,7 @@ rule	status	mechanism	owner
 730.2	proved in a game	TurnDriver; DayNightState; DayNightChangedEvent	
 730.2a	implemented	DayNightState	
 730.2b	implemented	DayNightState	
-730.2c	proved in a game	DayNightState; DayboundNightbound; TurnDriver	
+730.2c	proved in a game	DayNightState; TurnDriver	
 730.3	not started		
 730.4	not started		
 730.4a	not started		

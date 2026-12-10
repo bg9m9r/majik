@@ -10,5 +10,6 @@ public static class Registry
         new YouFromResolution(),
         new PermanentSource(),
         new LibraryAction(),
+        new SelectBuiltBackFace(),
     ];
 }

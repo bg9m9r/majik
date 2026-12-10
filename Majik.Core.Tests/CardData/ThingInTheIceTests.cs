@@ -12,6 +12,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -46,8 +47,6 @@ public class ThingInTheIceTests
 {
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
-
-    private List<Player> AllPlayers => new() { _alice, _bob };
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Bolt")
     {
@@ -145,7 +144,7 @@ public class ThingInTheIceTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var thing = ThingInTheIceFactory.Create(_alice, triggers, () => AllPlayers);
+        var thing = ThingInTheIceFactory.Create(_alice, triggers);
         _alice.Zones.Battlefield.AddCard(thing);
         thing.SetZone(ZoneType.Battlefield);
 
@@ -168,7 +167,7 @@ public class ThingInTheIceTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var thing = ThingInTheIceFactory.Create(_alice, triggers, () => AllPlayers);
+        var thing = ThingInTheIceFactory.Create(_alice, triggers);
         _alice.Zones.Battlefield.AddCard(thing);
         thing.SetZone(ZoneType.Battlefield);
 
@@ -186,7 +185,7 @@ public class ThingInTheIceTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var thing = ThingInTheIceFactory.Create(_alice, triggers, () => AllPlayers);
+        var thing = ThingInTheIceFactory.Create(_alice, triggers);
         _alice.Zones.Battlefield.AddCard(thing);
         thing.SetZone(ZoneType.Battlefield);
 
@@ -209,7 +208,7 @@ public class ThingInTheIceTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var thing = ThingInTheIceFactory.Create(_alice, triggers, () => AllPlayers);
+        var thing = ThingInTheIceFactory.Create(_alice, triggers);
         _alice.Zones.Battlefield.AddCard(thing);
         thing.SetZone(ZoneType.Battlefield);
 
@@ -228,55 +227,33 @@ public class ThingInTheIceTests
     }
 
     [Fact]
-    public void TransformIntoAwokenHorror_BouncesAllNonHorrorCreatures()
+    public async Task TransformIntoAwokenHorror_BouncesAllNonHorrorCreatures()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        using var game = new TestGame();
+        var thing = (Creature)game.Enter(game.Alice, "Thing in the Ice // Awoken Horror");
+        thing.Counters.Count(ThingInTheIceFactory.IceCounter).Should().Be(4);
+        var bear = game.Place(game.Alice, "Grizzly Bears");
+        var goblin = game.Place(game.Bob, "Goblin Guide");
+        var horror = game.Place(game.Bob, "Spellskite");
+        var events = new List<PermanentFaceChanged>();
+        game.Services.EventBus.Subscribe<PermanentFaceChanged>(events.Add);
 
-        var thing = ThingInTheIceFactory.Create(_alice, triggers, () => AllPlayers);
-        _alice.Zones.Battlefield.AddCard(thing);
-        thing.SetZone(ZoneType.Battlefield);
-
-        // A non-Horror creature on Alice's side and on Bob's side — both bounce.
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2,
-            subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
-        bear.SetController(_alice);
-
-        var goblin = new Creature("Goblin Guide", "R", 2, 2,
-            subtypes: new[] { CardSubtype.Goblin }) { Owner = _bob };
-        _bob.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
-        goblin.SetController(_bob);
-
-        // A Horror creature — NOT bounced.
-        var spellskite = new Creature("Spellskite", "2", 0, 4,
-            subtypes: new[] { CardSubtype.Horror }) { Owner = _bob };
-        _bob.Zones.Battlefield.AddCard(spellskite);
-        spellskite.SetZone(ZoneType.Battlefield);
-        spellskite.SetController(_bob);
-
-        // Drain the four counters to force the transform.
+        game.SetTurn(game.Alice);
         for (var i = 0; i < 4; i++)
         {
-            bus.Publish(new SpellCastEvent(NewSorcerySpell(_alice, $"Lava{i}")));
-            triggers.PutPendingTriggersOnStack(_alice);
-            stack.Pop()!.Resolve();
+            var spell = game.Place(game.Alice, "Opt", ZoneType.Hand);
+            game.Place(game.Alice, "Island", ZoneType.Library);
+            game.AddMana(game.Alice, "{U}");
+            (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+            await game.ResolveAsync();
+            thing.Counters.Count(ThingInTheIceFactory.IceCounter).Should().Be(3 - i);
         }
 
-        thing.MdfcState!.IsBackFace.Should().BeTrue("transformed into Awoken Horror");
-
-        // CR 701.10 — all non-Horror creatures returned to owners' hands.
+        events.Should().ContainSingle().Which.Permanent.Should().BeSameAs(thing);
+        thing.GetEffectiveName().Should().Be("Awoken Horror");
         bear.Zone.Should().Be(ZoneType.Hand);
-        _alice.Zones.Hand.GetCards().Should().Contain(bear);
         goblin.Zone.Should().Be(ZoneType.Hand);
-        _bob.Zones.Hand.GetCards().Should().Contain(goblin);
-
-        // Horror creatures stay — Spellskite and Thing/Awoken Horror itself.
-        spellskite.Zone.Should().Be(ZoneType.Battlefield);
-        thing.Zone.Should().Be(ZoneType.Battlefield,
-            "Awoken Horror is a Horror, so its own trigger never bounces it");
+        horror.Zone.Should().Be(ZoneType.Battlefield);
+        thing.Zone.Should().Be(ZoneType.Battlefield);
     }
 }

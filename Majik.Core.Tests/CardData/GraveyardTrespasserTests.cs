@@ -135,8 +135,8 @@ public class GraveyardTrespasserTests
     [Fact]
     public void GraveyardTrespasser_TransformsToGlutton_WhenItBecomesNight()
     {
-        var gt = GraveyardTrespasserFactory.Create(_alice);
-
+        using var game = new Majik.TestSupport.TestGame();
+        var gt = (Creature)game.Place(game.Alice, "Graveyard Trespasser");
         DayboundNightbound.OnDayNightChanged(new[] { (Card)gt }, DayNightDesignation.Night);
 
         gt.MdfcState!.IsBackFace.Should().BeTrue();

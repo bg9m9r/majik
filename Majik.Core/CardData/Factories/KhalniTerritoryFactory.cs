@@ -88,7 +88,7 @@ public static class KhalniTerritoryFactory
         // back face (Khalni Territory is the back face that actually exists
         // on the battlefield).
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ----------------------------------------------------------------

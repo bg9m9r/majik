@@ -1,0 +1,10 @@
+using Majik.Core.CardData.MDFCs;
+public static class Factory
+{
+    public static MdfcState Build()
+    {
+        var faces = new MdfcState();
+        System.Action effect = () => faces.Transform();
+        return faces;
+    }
+}
