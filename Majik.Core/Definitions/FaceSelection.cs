@@ -8,13 +8,18 @@ namespace Majik.Core.Definitions;
 /// <summary>CR 709, 712, 715. Which ordinals of an immutable definition supply the current object.</summary>
 public enum FaceSelection { Front, Back, Both, Neither }
 
-public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Selection) : IDefinitionData
+public static class FaceSelections
 {
-    public IEnumerable<int> Ordinals => Selection switch
+    public static IReadOnlyList<int> Ordinals(this FaceSelection selection) => selection switch
     {
         FaceSelection.Front => [0], FaceSelection.Back => [1], FaceSelection.Both => [0, 1],
         FaceSelection.Neither => [], _ => throw new ArgumentOutOfRangeException(),
     };
+}
+
+public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Selection) : IDefinitionData
+{
+    public IReadOnlyList<int> Ordinals => Selection.Ordinals();
 
     public IEnumerable<FaceDef> Faces => Ordinals.Select(i => Definition.Faces[i]);
 
@@ -23,11 +28,17 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
 
     public IEnumerable<PrintedFace> Printed => Faces.Select(f => f.Printed);
     public IReadOnlyList<string> Names => Printed.Select(f => f.Name).Distinct(StringComparer.Ordinal).ToArray();
-    public string Cost => string.Concat(Printed.Select(p => p.ManaCost));
-    public string DisplayCost => string.Join(" // ", Printed.Select(p => p.ManaCost));
+    public string Cost => Selection == FaceSelection.Both
+        ? Game.SplitCardCast.FuseCost(Definition.Faces[0].Printed.ManaCost, Definition.Faces[1].Printed.ManaCost).ToBraceString()
+        : Printed.FirstOrDefault()?.ManaCost ?? "";
+    public string DisplayCost => Selection == FaceSelection.Both
+        ? string.Join(" // ", Printed.Select(p => string.IsNullOrEmpty(p.ManaCost) ? "" : ValueObjects.ManaCost.Parse(p.ManaCost).ToBraceString()))
+        : Cost;
     public string ManaValueBasis => Selection == FaceSelection.Back && Definition.Layout is Layout.Transform or Layout.Flip
         ? Definition.Faces[0].Printed.ManaCost : Cost;
     public IEnumerable<PrintedFace> TypeLine => IsRoom ? [Definition.Faces[0].Printed] : Printed;
+    internal SpellFace AsSpellFace() => new(string.Join(" // ", Names), ValueObjects.ManaCost.Parse(Cost),
+        TypeLine.SelectMany(p => p.Types).Distinct().ToArray(), TypeLine.SelectMany(p => p.Subtypes).Distinct().ToArray(), Selection);
     public int? Power => Printed.FirstOrDefault()?.Power;
     public int? Toughness => Printed.FirstOrDefault()?.Toughness;
     public (int Power, int Toughness)? Stats => Printed.FirstOrDefault() is { PrintedPower: not null, PrintedToughness: not null } p

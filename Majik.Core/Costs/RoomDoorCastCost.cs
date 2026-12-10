@@ -17,8 +17,8 @@ internal sealed record RoomDoorCastCost(CardDefinition Print, int Ordinal) : IFa
     public bool IsSorcerySpeed => true;
     public bool ConditionsHold(ICard card, Player caster) => card is Card c && ReferenceEquals(Print, c.PrintedDefinition);
     public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
-    public SpellFace Face(ICard card) => new(FaceName, ManaCost.Parse(Door.ManaCost), Door.Types, Door.Subtypes,
-        Ordinal == 0 ? FaceSelection.Front : FaceSelection.Back);
+    public SpellFace Face(ICard card) =>
+        new SelectedFaces(Print, Ordinal == 0 ? FaceSelection.Front : FaceSelection.Back).AsSpellFace();
     public SpellDefinition Definition(ICard card, Player caster, GameContext ctx) =>
         SpellDefinition.Vanilla(static _ => []);
     public void OnResolved(ICard card, Player caster) { }

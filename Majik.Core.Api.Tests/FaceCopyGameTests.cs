@@ -16,6 +16,29 @@ namespace Majik.Core.Api.Tests;
 
 public sealed class FaceCopyGameTests
 {
+    [Fact]
+    public async Task ACopiedAuraSpellEntersAttachedToItsTarget()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["All That Glitters"], Battlefield: ["Plains", "Plains"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        var target = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.PreferTargets.Add(target.InstanceId);
+        bool copied = false;
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "All That Glitters"))), _ =>
+        {
+            var stack = t.Bob.Game!.Services.Stack;
+            if (!copied && stack.GetAll().OfType<Spell>().SingleOrDefault() is { } aura)
+            {
+                SpellCopier.PushCopyOfTopSpell(stack, aura, t.Bob);
+                copied = true;
+            }
+            return null;
+        });
+        t.Problems.Should().BeEmpty();
+        var token = t.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Single(p => p.IsToken);
+        token.Enchanted.Should().BeSameAs(target);
+    }
+
     [Theory]
     [InlineData("Silundi Vision // Silundi Isle", "Silundi Isle", false)]
     [InlineData("Birgi, God of Storytelling // Harnfel, Horn of Bounty", "Harnfel, Horn of Bounty", true)]

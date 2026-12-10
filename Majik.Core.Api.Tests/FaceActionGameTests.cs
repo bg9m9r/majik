@@ -51,7 +51,7 @@ public sealed class FaceActionGameTests
     {
         var t = LiveTable.Create(new Seat(Hand: [Room], Battlefield: [.. Enumerable.Repeat("Island", 6)]), new Seat());
         var id = t.Alice.Zones.Hand.GetCards().Single().InstanceId;
-        bool cast = false, seenOnStack = false;
+        bool cast = false, seenOnStack = false, copied = false;
         await t.RunAsync(p =>
         {
             var state = t.Facade.GetStateFor(t.Bob.Id)!;
@@ -66,9 +66,23 @@ public sealed class FaceActionGameTests
             offers.Should().HaveCount(2);
             cast = true;
             return new CastSpellCommand(id, [], null, null, offers.Single(o => o.FaceSelection!.Single() == ordinal).Id);
+        }, _ =>
+        {
+            var stack = t.Bob.Game!.Services.Stack;
+            if (!copied && stack.GetAll().OfType<Majik.Core.Spells.Spell>().SingleOrDefault() is { } spell)
+            {
+                Majik.Core.Services.SpellCopier.PushCopyOfTopSpell(stack, spell, t.Bob);
+                copied = true;
+            }
+            return null;
         });
         t.Problems.Should().BeEmpty();
         seenOnStack.Should().BeTrue();
+        copied.Should().BeTrue();
+        var tokenId = t.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Single(p => p.IsToken).InstanceId;
+        var copiedRoom = t.Facade.GetStateFor(t.Bob.Id)!.Players[1].Battlefield.Cards.Single(c => c.InstanceId == tokenId);
+        copiedRoom.FaceStatus!.UnlockedDoorOrdinals.Should().Equal(ordinal);
+        copiedRoom.Name.Should().Be(name);
         var room = t.Facade.GetStateFor(t.Bob.Id)!.Players[0].Battlefield.Cards.Single(c => c.InstanceId == id);
         room.Name.Should().Be(name);
         room.FaceStatus!.UnlockedDoorOrdinals.Should().Equal(ordinal);

@@ -156,7 +156,7 @@ public static class SpellCopier
         {
             IsCopy = true,
             CopiedAppearance = spell.CopiedAppearance ?? spell.Controller.Game?.ObserveCard?.Invoke(spell.Card, Zones.ZoneType.Stack),
-            PermanentCopy = spell.PermanentCopy ?? (spell.Card is Cards.Permanent permanent
+            PermanentCopy = spell.IsCopy ? spell.PermanentCopy : (spell.Card is Cards.Permanent permanent
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Instant)
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Sorcery)
                 ? Effects.CopyEffects.CopiableValuesOf(permanent) : null),

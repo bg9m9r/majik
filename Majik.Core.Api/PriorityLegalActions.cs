@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Game.Offering;
@@ -179,14 +180,7 @@ public static class PriorityLegalActions
 
     private static CastOptionDto ToDto(CastOption option) =>
         new(option.Id, option.Card.InstanceId, option.Zone.ToString(), option.Kind,
-            CastOptions.Braces(option.ManaCost), option.Label, option.Id switch
-            {
-                CastOptions.SplitLeftId => [0],
-                CastOptions.SplitRightId or CastOptions.AdventureId => [1],
-                CastOptions.FuseId => [0, 1],
-                _ when option.BackFace.HasValue => [option.BackFace.Value ? 1 : 0],
-                _ => null,
-            });
+            CastOptions.Braces(option.ManaCost), option.Label, option.SelectedFace?.Ordinals());
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>

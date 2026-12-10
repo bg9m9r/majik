@@ -234,12 +234,16 @@ public static class TokenFactory
     }
 
     // Rule 111.12. A resolving permanent spell copy becomes a token without a creation event or doubler.
-    internal static void ResolvePermanentCopy(CopyEffects.Snapshot copy, Player controller, ZoneService? zones) =>
-        MintCopy(copy, AsTokenSpec(copy), controller, zones, entersTapped: false, auraEntry: null, onEntered: static _ => { });
+    internal static void ResolvePermanentCopy(CopyEffects.Snapshot copy, Spells.Spell spell, ZoneService? zones)
+    {
+        var attachment = copy.Spec.Values.Subtypes.Contains(CardSubtype.Aura)
+            ? AuraEntry.AttachedTo(spell.ChosenTargets.FirstOrDefault()) : null;
+        MintCopy(copy, AsTokenSpec(copy), spell.Controller, zones, false, attachment, static _ => { }, ZoneType.Stack);
+    }
 
     private static void MintCopy(
         CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped,
-        AuraEntry? auraEntry, Action<Permanent> onEntered)
+        AuraEntry? auraEntry, Action<Permanent> onEntered, ZoneType from = ZoneType.None)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
@@ -276,7 +280,9 @@ public static class TokenFactory
         var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts, otherFace);
         try
         {
-            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
+            if (from == ZoneType.Stack && copied.Spec.Faces is { IsRoom: true } doors)
+                token.SetCastFace(doors.AsSpellFace());
+            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, from: from, entersTapped: entersTapped,
                 auraEntry: auraEntry, onEntered: onEntered);
         }
         finally

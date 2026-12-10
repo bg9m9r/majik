@@ -211,7 +211,7 @@ public class StackResolver
         if (spell is Majik.Core.Spells.Spell { IsCopy: true } copy)
         {
             if (copy.PermanentCopy is { } permanent)
-                Tokens.TokenFactory.ResolvePermanentCopy(permanent, spell.Controller, _zoneService);
+                Tokens.TokenFactory.ResolvePermanentCopy(permanent, copy, _zoneService);
             return;
         }
 

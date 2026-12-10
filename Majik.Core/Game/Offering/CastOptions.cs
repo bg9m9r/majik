@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Definitions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -24,7 +25,15 @@ internal sealed record CastOption(
     string Label,
     IAlternativeCost? Alternative,
     IReadOnlyList<IAdditionalCost>? Additional,
-    bool? BackFace = null);
+    bool? BackFace = null)
+{
+    internal FaceSelection? SelectedFace => BackFace switch
+    {
+        true => FaceSelection.Back,
+        false => FaceSelection.Front,
+        null => CastFaces.For(Card, Alternative)?.Selection,
+    };
+}
 
 /// <summary>
 /// Enumerates the ways a player could cast each card, before feasibility

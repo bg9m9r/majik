@@ -616,7 +616,12 @@ public partial class Card : ICard
                 Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
-            else (this as Permanent)?.NameAgainOnItsHost();
+            else
+            {
+                // A permanent spell copy gets its physical token here. Its announced face ends with the spell.
+                if (previousZone == ZoneType.Stack) SetCastFace(null);
+                (this as Permanent)?.NameAgainOnItsHost();
+            }
         }
         // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
         // new object with no damage marked on it, including a card set up
