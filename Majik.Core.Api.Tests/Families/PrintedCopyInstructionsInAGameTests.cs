@@ -59,4 +59,25 @@ public sealed class PrintedCopyInstructionsInAGameTests
         game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.IsToken)
             .Should().HaveCount(2).And.OnlyContain(c => c.Power == 7);
     }
+
+    [Fact]
+    public async Task VaultbornDeathCopiesTheObjectThatDiedAndTheArtifactTokenCannotReplaceItself()
+    {
+        using var game = new TestGame(new TestSeat(Deck: ["Mountain", "Forest", "Island"]), new TestSeat());
+        var tyrant = game.Place(game.Bob, "Vaultborn Tyrant");
+        game.Script(game.Alice).QueueFromPile(tyrant);
+        var giant = (Creature)await game.EnterAsync(game.Alice, "Quicksilver Gargantuan");
+        await game.ResolveAsync();
+        game.Services.Zones.MoveCard(giant, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+
+        var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
+        token.GetEffectiveName().Should().Be("Vaultborn Tyrant");
+        (token.Power, token.Toughness).Should().Be((7, 7));
+        CurrentTypes.HasType(token, CardType.Artifact).Should().BeTrue();
+        game.Alice.LifeTotal.Should().Be(26, "both the Gargantuan and the token triggered on their own entry");
+        game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty();
+    }
 }
