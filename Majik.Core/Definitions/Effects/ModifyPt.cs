@@ -38,6 +38,9 @@ public abstract partial record EffectDef
 
         internal override ValueTask Resolve(EffectContext context)
         {
+            // The one duration built (CR 514.2, 611.2a): a node that holds another is not played as if it held this one.
+            if (!Equals(Duration, DurationDef.UntilEndOfTurn))
+                throw new NotSupportedException($"A {Duration.GetType().Name} change is not built: only until end of turn.");
             var power = Power.Evaluate(context);
             var toughness = Toughness.Evaluate(context);
             foreach (var affected in Who.Resolve(context))

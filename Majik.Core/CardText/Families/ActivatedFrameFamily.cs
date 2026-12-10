@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 using Majik.Core.Definitions;
 
@@ -11,8 +12,16 @@ namespace Majik.Core.CardText.Families;
 /// </summary>
 public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityDef>
 {
-    [GeneratedRegex(@"^(?<cost>[^:]+): (?<effect>[^:]+?)\.$")]
+    [GeneratedRegex(@"^(?:(?<word>[A-Z][A-Za-z' ]+?) — )?(?<cost>[^:—]+): (?<effect>[^:]+?)\.$")]
     private static partial Regex Printed();
+
+    /// <summary>The words before a dash that stand for a rule (CR 207.2c, 702): the ability that follows is restricted by it, or is
+    /// not activated from the battlefield. A line that starts with one is not read.</summary>
+    private static readonly System.Collections.Frozen.FrozenSet<string> RulesWords = new[]
+    {
+        "Boast", "Max speed", "Exhaust", "Forecast", "Cohort", "Channel", "Cycling", "Level up", "Equip", "Crew", "Saddle", "Ninjutsu",
+        "Unearth", "Embalm", "Eternalize", "Scavenge", "Transmute", "Reinforce", "Bloodrush", "Landcycling", "Typecycling", "Suspend",
+    }.ToFrozenSet(StringComparer.Ordinal);
 
     public string Id => "frame.activated";
 
@@ -24,12 +33,43 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
     {
         Rules = ["CR 602.1", "CR 602.2", "CR 602.5a", "CR 118.3"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        OldRouteDisagreements =
+        [
+            "Arcbound Whelp",
+            "Artificer's Dragon",
+            "Bulwark Ox",
+            "Cromat",
+            "Dracoplasm",
+            "Dragon Whisperer",
+            "Ghost-Lit Nourisher",
+            "Hackrobat",
+            "Invasion of Gobakhan // Lightshield Array",
+            "Kavu Glider",
+            "Kessig Wolf Run",
+            "Knight of Stromgald",
+            "Morphling",
+            "Order of Leitbur",
+            "Order of the Ebon Hand",
+            "Order of the White Shield",
+            "Rakdos Pit Dragon",
+            "Savage Knuckleblade",
+            "Skyship Stalker",
+            "Stillmoon Cavalier",
+            "Stromgald Crusader",
+            "Thornling",
+            "Truefire Paladin",
+            "Vibranium Mining Mech",
+            "White Shield Crusader",
+            "Windreaver",
+        ],
     };
 
     public ActivatedAbilityDef? Read(Phrase phrase, IGrammar grammar)
     {
         if (Printed().Match(phrase.Text) is not { Success: true } m) return null;
+        var word = m.Groups["word"].Success ? m.Groups["word"].Value : null;
+        if (word is not null && RulesWords.Contains(word)) return null;
         var costs = new List<CostDef>();
         foreach (var part in m.Groups["cost"].Value.Split(", "))
         {
@@ -38,7 +78,7 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         }
 
         if (grammar.Read<EffectDef>(NodeKind.Effect, phrase with { Text = m.Groups["effect"].Value }) is not { } effect) return null;
-        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect, TimingDef.AnyTime);
+        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect, TimingDef.AnyTime, word);
     }
 
     public string Render(ActivatedAbilityDef node, IRenderer renderer)
@@ -46,6 +86,6 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         if (node.Timing != TimingDef.AnyTime) throw new InvalidOperationException("Only an ability at any time is read.");
         renderer.UseTargets([.. node.Targets]);
         var costs = string.Join(", ", node.Costs.Select(c => renderer.Render(NodeKind.Cost, c)));
-        return $"{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
+        return $"{(node.FlavorWord is null ? "" : node.FlavorWord + " — ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
     }
 }

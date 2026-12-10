@@ -29,11 +29,14 @@ public sealed class FamilyProofGuardTests(ITestOutputHelper output)
         FamilyAudit.Cells(FamilyRegistry.Audited, FamilyRegistry.Cells, FamilyRegistry.IsRealGame).Should().BeEmpty();
     }
 
+    // The node proofs refuse near misses by answering a target prompt with an object it does not allow (CR 115.1, 601.2c).
     [Fact]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryReading_IsPlayed() =>
         (await FamilyAudit.Readings(FamilyRegistry.Audited, FamilyRegistry.Cells)).Should().BeEmpty();
 
     [Fact]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryProof_FailsWhenItsReadingIsMutated() =>
         (await FamilyAudit.Mutations(FamilyRegistry.Audited)).Should().BeEmpty();
 

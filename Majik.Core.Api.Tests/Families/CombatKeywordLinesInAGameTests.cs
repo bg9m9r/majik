@@ -362,12 +362,12 @@ public sealed class CombatKeywordLinesInAGameTests
 
     private static readonly string[] Library = ["Wastes", "Wastes", "Wastes"];
 
-    private static TestGame NewGame() => new(alice: new(Deck: Library), bob: new(Deck: Library));
+    internal static TestGame NewGame() => new(alice: new(Deck: Library), bob: new(Deck: Library));
 
     /// <summary>The card on Alice's battlefield since an earlier turn.</summary>
-    private static Permanent Subject(TestGame g, string name) => (Permanent)g.Place(g.Alice, name);
+    internal static Permanent Subject(TestGame g, string name) => (Permanent)g.Place(g.Alice, name);
 
-    private static Permanent Other(TestGame g, Player player, string name) => (Permanent)g.Place(player, name);
+    internal static Permanent Other(TestGame g, Player player, string name) => (Permanent)g.Place(player, name);
 
     /// <summary>Whether the printed card has the keyword on any line (reminder text aside).</summary>
     private static bool Prints(string name, string keyword) =>
@@ -396,7 +396,7 @@ public sealed class CombatKeywordLinesInAGameTests
     }
 
     /// <summary>What one combat did, and the declarations the game refused.</summary>
-    private sealed record Fought(
+    internal sealed record Fought(
         List<CreatureAttacksEvent> Attacks, List<CreatureBlocksEvent> Blocks, List<CombatDamageDealtEvent> Damage,
         IReadOnlyList<string> Refused)
     {
@@ -414,7 +414,7 @@ public sealed class CombatKeywordLinesInAGameTests
     /// declared as attackers and the blocks as blocks. A declaration the
     /// rules do not allow is refused by the game and reported
     /// (<see cref="Fought.Refused"/>; CR 508.1, 509.1).</summary>
-    private static async Task<Fought> Fight(
+    internal static async Task<Fought> Fight(
         TestGame g, Player attacker, IReadOnlyList<Permanent> attackers, params (Permanent Blocker, Permanent Attacker)[] blocks)
     {
         var defender = attacker == g.Alice ? g.Bob : g.Alice;

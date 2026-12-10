@@ -23,7 +23,8 @@ public sealed partial class SignedQuantityFamily : INodeFamily<QuantityDef>
     {
         Rules = ["CR 107.1", "CR 107.3", "CR 608.2h", "CR 613.4c"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 107.1, 614.1: a number is no event; no replacement effect applies to it")],
     };
 
     public QuantityDef? Read(Phrase phrase, IGrammar grammar)

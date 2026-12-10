@@ -20,7 +20,8 @@ public sealed partial class ManaCostFamily : INodeFamily<CostDef.Mana>
     {
         Rules = ["CR 107.4", "CR 118.1", "CR 602.2b"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 601.2h: a mana cost is paid by spending mana already in the pool, an action and no event a replacement effect modifies (CR 614.1); the production of mana is another event, and is the production family's")],
     };
 
     public CostDef.Mana? Read(Phrase phrase, IGrammar grammar) =>

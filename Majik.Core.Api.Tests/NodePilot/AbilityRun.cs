@@ -67,6 +67,9 @@ public sealed partial class AbilityRun
     private readonly Dictionary<CostDef.Sacrifice, List<(Permanent Object, Traits Traits)>> _sacrificeMatches = [];
     private readonly Dictionary<CostDef.Sacrifice, Dnf> _sacrificeYours = [];
     private readonly HashSet<Permanent> _ownedByOthers = [];
+
+    /// <summary>What left the battlefield after the ability was activated: what returns is a new object (CR 400.7: persist, undying), no more the one that was affected.</summary>
+    private readonly HashSet<Permanent> _left = [];
     private Card? _discarded;
     private Snapshot? _snapshot;
 
@@ -145,11 +148,15 @@ public sealed partial class AbilityRun
         var game = Game;
         var original = (Permanent)game.Place(Owner, _cardName!);
         original.ClearSummoningSickness();
+        if (original.IsTapped) original.Untap();
+        // An Aura or an Equipment is attached to what the proof built for it (CR 303.4, 301.5); a copy of it is not (CR 707.2).
+        if (_host is not null) original.AttachTo(_host);
         SourceTraits = TraitsOf(original) with { IsSource = true, Mine = true };
         if (Variant == Variant.Copy)
         {
             var copy = TokenFactory.CreateCopies(original, You, 1, game.Services.Zones).Single();
             copy.ClearSummoningSickness();
+            if (copy.IsTapped) copy.Untap();
             _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
             SourceTraits = TraitsOf(copy) with { IsSource = true, Mine = true };
             return copy;
@@ -227,6 +234,12 @@ public sealed partial class AbilityRun
         foreach (var step in Steps(tree.Effect)) PlanStep(step);
         foreach (var cost in tree.Costs) _costs.Add(PlanCost(cost));
         TailorSource(tree);
+        // What the source is attached to: the permanent that "enchanted creature" and "equipped creature" name (CR 303.4, 301.5).
+        if (Attachment(tree) is not null && !Zoo.All.Any(o => o.Traits.IsHost)) Zoo.Make(new Traits { Mine = true, IsHost = true });
+        _host = Zoo.All.Select(o => o.Object).FirstOrDefault(o => Zoo.All.First(z => ReferenceEquals(z.Object, o)).Traits.IsHost);
+        // An object of each seat the tree names nothing of: what an effect with the wrong scope would touch (CR 611.2c).
+        Zoo.Make(new Traits { Mine = true });
+        Zoo.Make(new Traits { Mine = false });
     }
 
     private static IEnumerable<EffectDef> Steps(EffectDef effect) =>
@@ -254,7 +267,7 @@ public sealed partial class AbilityRun
         {
             var baseTraits = Dnf.Build(alternative, new Traits());
             // A phrase that says nothing of its controller is matched under either player's.
-            var variants = alternative.Any(l => l.Lit is Lit.YouControl)
+            var variants = alternative.Any(l => l.Lit is Lit.YouControl or Lit.IsHost)
                 ? new[] { baseTraits }
                 : [baseTraits, baseTraits with { Mine = false }];
             foreach (var traits in variants)
@@ -312,6 +325,19 @@ public sealed partial class AbilityRun
             return;
         }
     }
+
+    private Permanent? _host;
+
+    private static readonly ObjectFilter AuraGroup = ObjectFilter.AttachedHost | ObjectFilter.SharesCreatureTypeWithAttachedHost;
+
+    /// <summary>The kind of attachment the tree's effects name, if any: an Aura for "enchanted creature", an Equipment for "equipped creature".</summary>
+    private static Definitions.Attachment? Attachment(ActivatedAbilityDef tree) =>
+        Steps(tree.Effect).Select(WhoOf).Select(who => who switch
+        {
+            Affected.AttachedHost host => (Definitions.Attachment?)host.Attachment,
+            Affected.Each each when ((ZoneSelector)each.Filter).Filter.Equals(AuraGroup) => Definitions.Attachment.Enchanted,
+            _ => null,
+        }).FirstOrDefault(a => a is not null);
 
     private static Affected WhoOf(EffectDef effect) => effect switch
     {
@@ -425,6 +451,17 @@ public sealed partial class AbilityRun
         if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
         BuildSource(tree);
         Ability = AbilityOf(Source);
+        // A phrase that does not say "another" may name the source itself (CR 115.1): it is the target where it matches.
+        for (var slot = 0; slot < _tree.Targets.Count; slot++)
+            if (Variant != Variant.TargetLeaves && !_tree.Costs.Any(c => c is CostDef.SacrificeSelf) && TargetWords.Read(_tree.Targets[slot].Description).Eval(SourceTraits)) _chosen[slot] = Source;
+
+        // A copy that enters may put an ability on the stack (CR 603.6a): it is let go, with no choice made, before the ability under proof is played.
+        if (Variant == Variant.Copy)
+        {
+            foreach (var player in game.Players) for (var i = 0; i < 4; i++) game.Script(player).QueueTargets([]);
+            await game.ResolveAsync();
+            foreach (var player in game.Players) game.Script(player).DiscardQueuedAnswers();
+        }
 
         // The ability is activated with another spell on the stack: it is not a sorcery's timing (CR 602.5a).
         game.PushSpell(Game.Bob, game.Game.CreateCard(game.Bob, "Shock"), Fx.Inline("a spell that does nothing", () => { }));
@@ -442,9 +479,9 @@ public sealed partial class AbilityRun
         accepted.Should().BeTrue($"the ability is activated with everything it needs; battlefield: {string.Join(", ", Game.Players.SelectMany(p => p.Zones.Battlefield.GetCards().Select(c => $"{p.Name}:{c.Name}:{(c as Permanent)?.Controller?.Name}:{string.Join('/', c.CardTypes)}")))}; pool {You.ManaPool}; chosen {string.Join(',', _chosen.Select(c => c.Name))}");
 
         // Between the activation and the resolution (CR 608.2b, 113.7a).
-        if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) ScenarioKit.Leave(game, Source);
+        if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) { ScenarioKit.Leave(game, Source); _left.Add(Source); }
         if (Variant == Variant.TargetLeaves)
-            foreach (var target in _chosen) ScenarioKit.Leave(game, target);
+            foreach (var target in _chosen) { ScenarioKit.Leave(game, target); _left.Add(target); }
         FixAffected();
         await game.ResolveAsync();
         if (Variant == Variant.LateEntrant) EnterLate();
@@ -471,6 +508,25 @@ public sealed partial class AbilityRun
             Majik.Core.ValueObjects.ManaColor.Red => "{R}",
             _ => "{G}",
         }));
+        // "Enchanted creature" is an Aura's and "equipped creature" an Equipment's, attached to what the proof built for it (CR 303.4, 301.5).
+        // The source is what the arranged tree needs, so a mutant is played on the source of the original.
+        if (Attachment(_tree) is { } attachment)
+        {
+            var kind = attachment == Definitions.Attachment.Enchanted
+                ? CardDefinition.Enchantment(SourceName, "").WithSubtypes([CardSubtype.Aura])
+                : CardDefinition.Artifact(SourceName, "").WithSubtypes([CardSubtype.Equipment]);
+            var attached = (Permanent)DefinitionBuild.Build(kind.WithAbility(tree).Build(), Owner);
+            SourceTraits = new Traits { Type = attachment == Definitions.Attachment.Enchanted ? CardType.Enchantment : CardType.Artifact, IsSource = true };
+            game.Place(Owner, attached);
+            if (Variant == Variant.Copy)
+                throw new InvalidOperationException("The engine builds a copy of a card from the card's name: a Copy run is made with ArrangeCard.");
+            if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(attached, You));
+            attached.ClearSummoningSickness();
+            if (_host is not null) attached.AttachTo(_host);
+            Source = attached;
+            return;
+        }
+
         var builder = CardDefinition.Creature(SourceName, cost, traits.Power, traits.Toughness).WithSubtypes([.. traits.Subtypes]);
         foreach (var supertype in traits.Supertypes) builder = builder.WithSupertype(supertype);
         var original = (Creature)DefinitionBuild.Build(builder.WithAbility(tree).Build(), Owner);
@@ -571,6 +627,16 @@ public sealed partial class AbilityRun
     {
         if (_tree.Targets.Count == 0) return;
         await RefuseTargetCounts();
+        // "Another": the source itself is the near miss (CR 115.1).
+        for (var slot = 0; slot < _tree.Targets.Count; slot++)
+        {
+            if (!TargetWords.Read(_tree.Targets[slot].Description).Alternatives.All(a => a.Any(l => l.Lit is Lit.IsSource && !l.Positive))) continue;
+            var before = Scene.Snapshot();
+            (await Attempt(Source)).Should().BeFalse("the source is no target of a phrase that says another (CR 115.1)");
+            Scene.Snapshot().Should().BeEquivalentTo(before, "nothing is paid or moved when the source is refused as a target");
+            Refusals.Add("source as target of another");
+        }
+
         foreach (var (miss, missTraits) in _targetMisses)
         {
             var before = Scene.Snapshot();
@@ -613,9 +679,7 @@ public sealed partial class AbilityRun
         foreach (var (sacrifice, matches) in _sacrificeMatches)
         {
             var allowed = matches.Select(m => (object)m.Object).ToList();
-            // The engine asks only when there is more than one thing to sacrifice (the source may be one).
-            var eligible = Universe.Count(u => u.Object.Zone == ZoneType.Battlefield && _sacrificeYours[sacrifice].Eval(u.Traits));
-            if (eligible <= 1) continue;
+            // The engine asks when there is more than one thing it may be offered; the answer is queued for it, and is checked when it is asked.
             Game.Script(You).QueueChoice(candidates =>
             {
                 var offered = eligibleObjects(sacrifice);
@@ -649,6 +713,8 @@ public sealed partial class AbilityRun
                     ? alive.Where(u => ReferenceEquals(u.Object, _chosen[target.Slot])).Select(u => u.Object)
                     : [],
                 Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits)).Select(u => u.Object),
+                // What the source is attached to as the ability resolves, and when the source has left, what it was attached to (CR 608.2h).
+                Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, _host) && Variant != Variant.Copy).Select(u => u.Object),
                 _ => throw new InvalidOperationException($"{step.Who.GetType().Name} is no subject the pilot proves."),
             };
             // A target that is illegal fizzles the whole ability (CR 608.2b): the source and the group are left alone too.
@@ -665,7 +731,9 @@ public sealed partial class AbilityRun
         {
             var each = (Affected.Each)step.Who;
             var words = Dnf.Of(((ZoneSelector)each.Filter).Filter);
-            var traits = Dnf.Build(words.Alternatives[0], new Traits());
+            // The one the source is attached to is no late entrant: another with its type is.
+            var traits = Dnf.Build(words.Alternatives.FirstOrDefault(a => a.All(l => l.Lit is not Lit.IsHost)) ?? words.Alternatives[0], new Traits());
+            if (traits.IsHost) continue;
             if (traits.IsSource || traits.Attacking || traits.Blocking || !words.Eval(traits)) continue;
             var entered = Zoo.Make(traits);
             _late.Add((entered, traits));

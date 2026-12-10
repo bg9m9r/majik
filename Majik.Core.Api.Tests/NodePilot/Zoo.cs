@@ -18,6 +18,9 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
 {
     private static readonly ManaColor[] Colors = [ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green];
 
+    /// <summary>The creature type that the permanent a source is attached to and what shares a type with it have.</summary>
+    public const Majik.Core.Cards.Types.CardSubtype HostType = Majik.Core.Cards.Types.CardSubtype.Sliver;
+
     private int _count;
 
     public IList<(Permanent Object, Traits Traits)> All { get; } = [];
@@ -33,13 +36,18 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
         var owner = exchangeOwners ? seat(!traits.Mine) : controller;
         var name = $"Probe {(char)('A' + _count % 26)}{_count++}";
         var supertypes = traits.Supertypes.ToArray();
-        var subtypes = traits.Subtypes.ToArray();
+        // What the source is attached to, and what shares a creature type with it, have the type the proofs give them for the purpose.
+        var subtypes = (traits.IsHost || traits.SharesHost ? traits.Subtypes.Append(HostType) : traits.Subtypes).Distinct().ToArray();
+        // A +1/+1 counter is counted in the power and toughness the traits say: the object is built with it taken off.
+        var plus = traits.Counters.Contains("+1/+1") ? 1 : 0;
+        var minus = traits.Counters.Contains("-1/-1") ? 1 : 0;
+        var (power, toughness) = (traits.Power - plus + minus, traits.Toughness - plus + minus);
         var cost = string.Concat(Colors.Where(traits.Colors.Contains).Select(c => $"{{{Symbol(c)}}}"));
         Permanent made;
         if (traits.Token)
         {
             made = TokenFactory.CreateOnBattlefield(
-                new TokenFactory.TokenSpec(name, traits.Power, traits.Toughness, subtypes, traits.Keyword is null ? null : [Capitalise(traits.Keyword)],
+                new TokenFactory.TokenSpec(name, power, toughness, subtypes, traits.Keyword is null ? null : [Capitalise(traits.Keyword)],
                     [.. traits.Colors], ExtraTypes: [.. traits.Extra], Supertypes: supertypes),
                 controller, game.Services.Zones);
             made.ClearSummoningSickness();
@@ -48,7 +56,7 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
         {
             Permanent card = traits.Type switch
             {
-                CardType.Creature => new Creature(name, cost, traits.Power, traits.Toughness, supertypes, subtypes),
+                CardType.Creature => new Creature(name, cost, power, toughness, supertypes, subtypes),
                 CardType.Artifact => new Artifact(name, cost, supertypes, subtypes),
                 CardType.Enchantment => new Enchantment(name, cost, supertypes, subtypes),
                 CardType.Land => new Land(name, supertypes, subtypes),
@@ -65,6 +73,9 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
             made = card;
         }
 
+        foreach (var kind in traits.Counters)
+            Majik.Core.Services.CountersService.Add(made, kind == "+1/+1" ? Majik.Core.Counters.CounterType.PlusOnePlusOne : Majik.Core.Counters.CounterType.MinusOneMinusOne, 1);
+        if (traits.Tapped) made.Tap();
         All.Add((made, traits));
         return made;
     }

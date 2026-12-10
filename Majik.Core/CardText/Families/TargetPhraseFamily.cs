@@ -21,7 +21,8 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
     {
         Rules = ["CR 115.1", "CR 601.2c", "CR 602.2b", "CR 608.2b"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 115.1, 614.1: choosing a target is the controller's choice as the ability is put on the stack, not an event a replacement effect modifies")],
     };
 
     public TargetSpec? Read(Phrase phrase, IGrammar grammar)

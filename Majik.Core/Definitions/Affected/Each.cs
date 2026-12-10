@@ -26,7 +26,8 @@ public abstract partial record Affected
 
         internal override IReadOnlyList<object> Resolve(EffectContext context)
         {
-            var scope = context.Scope;
+            // What the source was attached to when it has left is what "enchanted creature" names (CR 608.2h).
+            var scope = context.Scope with { Host = context.Source is null ? null : context.SourceView.Status.AttachedTo };
             return [.. scope.Players
                 .SelectMany(player => player.Zones.Battlefield.GetCards().OfType<Permanent>())
                 .Where(permanent => LiveDefinition.Picks(Filter, scope, permanent))];

@@ -46,6 +46,12 @@ public abstract record ObjectFilter
     /// <summary>"With flying".</summary>
     public static ObjectFilter HasKeyword(string keyword) => new WithKeyword(keyword);
 
+    /// <summary>"With power 5 or greater" (CR 208.1): the object's power, through the layers, is at least <paramref name="value"/>.</summary>
+    public static ObjectFilter PowerAtLeast(int value) => new PowerCompared(value, AtLeast: true);
+
+    /// <summary>"With power 2 or less" (CR 208.1): the object's power, through the layers, is at most <paramref name="value"/>.</summary>
+    public static ObjectFilter PowerAtMost(int value) => new PowerCompared(value, AtLeast: false);
+
     /// <summary>"You control": the object's controller is the effect's.</summary>
     public static ObjectFilter YouControl { get; } = new ControlledByYou();
 
@@ -147,6 +153,14 @@ public abstract record ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.HasKeyword(Keyword);
         internal override CharacteristicSet Reads => CharacteristicSet.Abilities;
+    }
+
+    internal sealed record PowerCompared(int Value, bool AtLeast) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            now.Power is { } power && (AtLeast ? power >= Value : power <= Value);
+
+        internal override CharacteristicSet Reads => CharacteristicSet.Power;
     }
 
     internal sealed record ControlledByYou : ObjectFilter

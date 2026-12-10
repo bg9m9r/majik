@@ -15,7 +15,7 @@ public sealed class SacrificeSelfCostFamily : INodeFamily<CostDef.SacrificeSelf>
     {
         Rules = ["CR 701.21a", "CR 118.3", "CR 113.7a"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public CostDef.SacrificeSelf? Read(Phrase phrase, IGrammar grammar) =>

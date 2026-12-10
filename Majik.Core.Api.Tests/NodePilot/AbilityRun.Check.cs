@@ -8,14 +8,30 @@ namespace Majik.Core.Api.Tests.NodePilot;
 /// <summary>What an object was before the ability: its power and toughness, and whether it had each keyword the ability grants.</summary>
 public sealed record ObjectBefore(int Power, int Toughness, IReadOnlyDictionary<string, bool> Keywords)
 {
+    /// <summary>Whether the object has the keyword now: protection is an ability object that the protection rules read (CR 702.16), the rest are read by name.</summary>
+    internal static bool Has(Permanent o, string keyword) =>
+        keyword.StartsWith("protection from ", StringComparison.OrdinalIgnoreCase)
+            ? o.Abilities.OfType<Majik.Core.Abilities.ProtectionAbility>().Any(p => p.IsCurrentlyActive
+                && string.Equals(p.Quality, keyword["protection from ".Length..], StringComparison.OrdinalIgnoreCase))
+            : o.HasEffectiveKeyword(keyword);
+
     internal static ObjectBefore Of(Permanent o, IEnumerable<string> keywords) =>
-        new(o.GetEffectivePower(), o.GetEffectiveToughness(), keywords.Distinct().ToDictionary(k => k, o.HasEffectiveKeyword));
+        new(o.GetEffectivePower(), o.GetEffectiveToughness(), keywords.Distinct().ToDictionary(k => k, k => Has(o, k)));
 }
 
 public sealed partial class AbilityRun
 {
     /// <summary>The names of the keywords the tree grants.</summary>
-    private IEnumerable<string> Granted => _steps.Select(s => s.Effect).OfType<EffectDef.GrantKeywords>().SelectMany(g => g.Keywords).Select(k => k.Name).Distinct();
+    private IEnumerable<string> Granted => Vocabulary.Concat(_steps.Select(s => s.Effect).OfType<EffectDef.GrantKeywords>().SelectMany(g => g.Keywords).Select(k => k.Name))
+        .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The keywords the pilot's grant can name: every object is watched for each, so one the tree did not name is a keyword gained that it did not give.</summary>
+    private static readonly string[] Vocabulary =
+    [
+        "Flying", "First strike", "Double strike", "Deathtouch", "Haste", "Hexproof", "Indestructible", "Lifelink", "Menace", "Reach", "Trample",
+        "Vigilance", "Shroud", "Fear", "Intimidate", "Defender", "Shadow", "Infect", "Wither", "Islandwalk", "Swampwalk", "Forestwalk", "Mountainwalk",
+        "Plainswalk", "Protection from red", "Protection from white", "Protection from black", "Protection from blue", "Protection from green",
+    ];
 
     private static int Eval(QuantityDef quantity, int x) => quantity switch
     {
@@ -103,7 +119,7 @@ public sealed partial class AbilityRun
             }
         }
 
-        var objects = Universe.Concat(_late).Where(u => u.Object.Zone == ZoneType.Battlefield).Select(u => u.Object).ToList();
+        var objects = Universe.Concat(_late).Where(u => u.Object.Zone == ZoneType.Battlefield && !_left.Contains(u.Object)).Select(u => u.Object).ToList();
         foreach (var o in objects)
         {
             var before = _before[o];
@@ -111,7 +127,7 @@ public sealed partial class AbilityRun
             o.GetEffectivePower().Should().Be(before.Power + dp, $"{o.Name}: power as the ability affects exactly the objects it names");
             o.GetEffectiveToughness().Should().Be(before.Toughness + dt, $"{o.Name}: toughness");
             foreach (var keyword in Granted)
-                o.HasEffectiveKeyword(keyword).Should().Be(before.Keywords[keyword] || granted.GetValueOrDefault(o)?.Contains(keyword) == true,
+                ObjectBefore.Has(o, keyword).Should().Be(before.Keywords[keyword] || granted.GetValueOrDefault(o)?.Contains(keyword, StringComparer.OrdinalIgnoreCase) == true,
                     $"{o.Name}: {keyword} is there exactly when the ability gave it");
         }
 
@@ -122,7 +138,7 @@ public sealed partial class AbilityRun
             var before = _before[o];
             o.GetEffectivePower().Should().Be(before.Power, $"{o.Name}: power is back as the turn ends");
             o.GetEffectiveToughness().Should().Be(before.Toughness);
-            foreach (var keyword in Granted) o.HasEffectiveKeyword(keyword).Should().Be(before.Keywords[keyword], $"{o.Name}: {keyword} is gone as the turn ends");
+            foreach (var keyword in Granted) ObjectBefore.Has(o, keyword).Should().Be(before.Keywords[keyword], $"{o.Name}: {keyword} is gone as the turn ends");
         }
     }
 

@@ -34,13 +34,26 @@ public abstract partial record EffectDef
 
         internal override ValueTask Resolve(EffectContext context)
         {
+            // The one duration built (CR 514.2, 611.2a): a node that holds another is not played as if it held this one.
+            if (!Equals(Duration, DurationDef.UntilEndOfTurn))
+                throw new NotSupportedException($"A {Duration.GetType().Name} change is not built: only until end of turn.");
             foreach (var affected in Who.Resolve(context))
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;
                 foreach (var keyword in Keywords)
-                    creature.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(creature, keyword.Name));
+                    GrantTo(creature, keyword.Name);
             }
             return ValueTask.CompletedTask;
+        }
+
+        /// <summary>One keyword given to one permanent until end of turn (CR 613.1f). Protection is an ability object
+        /// that the protection rules read (CR 702.16), so it is given as one; the other keywords are read by name.</summary>
+        internal static void GrantTo(Cards.Permanent creature, string keyword)
+        {
+            const string protection = "protection from ";
+            creature.ActiveEffects!.Register(keyword.StartsWith(protection, StringComparison.OrdinalIgnoreCase)
+                ? AbilityEffects.Gains(creature, GrantedAbility.Protection(keyword[protection.Length..]))
+                : AbilityEffects.GrantUntilEndOfTurn(creature, keyword));
         }
     }
 }

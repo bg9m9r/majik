@@ -13,7 +13,7 @@ namespace Majik.Core.CardText.Families;
 /// </summary>
 public sealed partial class PermanentNounFamily : INodeFamily<ObjectFilter>
 {
-    [GeneratedRegex(@"^(?<article>an?|another) (?<words>[A-Za-z]+(?: or [A-Za-z]+)*(?: permanent)?)$")]
+    [GeneratedRegex(@"^(?<article>an?|another) (?<status>untapped |tapped )?(?<words>[A-Za-z]+(?: or [A-Za-z]+)*(?: permanent)?)(?: with (?<keyword>flying|reach|defender|trample|haste|deathtouch|lifelink|vigilance|menace|shadow|fear|intimidate|shroud|hexproof|indestructible|first strike|double strike|infect|wither))?$")]
     private static partial Regex Printed();
 
     private static readonly System.Collections.Frozen.FrozenDictionary<string, CardType> Types = new Dictionary<string, CardType>
@@ -32,7 +32,8 @@ public sealed partial class PermanentNounFamily : INodeFamily<ObjectFilter>
     {
         Rules = ["CR 205.2a", "CR 205.3", "CR 111.1", "CR 115.1"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 205.2a, 614.1: a noun that names permanents is a description of objects, not an event; no replacement effect applies to it")],
     };
 
     public ObjectFilter? Read(Phrase phrase, IGrammar grammar)
@@ -40,16 +41,22 @@ public sealed partial class PermanentNounFamily : INodeFamily<ObjectFilter>
         if (Printed().Match(phrase.Text) is not { Success: true } m) return null;
         var article = m.Groups["article"].Value;
         var words = m.Groups["words"].Value;
+        var status = m.Groups["status"].Success ? m.Groups["status"].Value.Trim() : null;
+        var keyword = m.Groups["keyword"].Success ? m.Groups["keyword"].Value : null;
         ObjectFilter? picked = null;
         var first = true;
         foreach (var alternative in words.Split(" or "))
         {
             if (Alternative(alternative) is not { } filter) return null;
-            if (first && article != "another" && article != SliceInfo.Article(alternative)) return null;
+            if (first && article != "another" && article != SliceInfo.Article(status ?? alternative)) return null;
             first = false;
             picked = picked is null ? filter : picked | filter;
         }
 
+        // "an untapped creature or Vehicle": the status is a word of the first alternative only, so a list takes none.
+        if ((status is not null || keyword is not null) && words.Contains(" or ", StringComparison.Ordinal)) return null;
+        if (status is not null) picked = picked! & (status == "tapped" ? ObjectFilter.Tapped : !ObjectFilter.Tapped);
+        if (keyword is not null) picked = picked! & ObjectFilter.HasKeyword(keyword);
         return article == "another" ? picked! & ObjectFilter.Other : picked;
     }
 
@@ -65,10 +72,17 @@ public sealed partial class PermanentNounFamily : INodeFamily<ObjectFilter>
 
     public string Render(ObjectFilter node, IRenderer renderer)
     {
-        var other = node is ObjectFilter.And { B: ObjectFilter.NotTheSource } and;
-        var alternatives = Alternatives(other ? ((ObjectFilter.And)node).A : node);
+        var other = node is ObjectFilter.And { B: ObjectFilter.NotTheSource };
+        var rest = other ? ((ObjectFilter.And)node).A : node;
+        string? keyword = null, status = null;
+        if (rest is ObjectFilter.And { B: ObjectFilter.WithKeyword with } withKeyword) { keyword = with.Keyword; rest = withKeyword.A; }
+        if (rest is ObjectFilter.And { B: ObjectFilter.IsTappedNow } tapped) { status = "tapped"; rest = tapped.A; }
+        else if (rest is ObjectFilter.And { B: ObjectFilter.Not { A: ObjectFilter.IsTappedNow } } untapped) { status = "untapped"; rest = untapped.A; }
+        var alternatives = Alternatives(rest);
         var text = string.Join(" or ", alternatives);
-        return other ? $"another {text}" : $"{SliceInfo.Article(alternatives[0])} {text}";
+        if (status is not null) text = $"{status} {text}";
+        if (keyword is not null) text += $" with {keyword}";
+        return other ? $"another {text}" : $"{SliceInfo.Article(status ?? alternatives[0])} {text}";
     }
 
     private static List<string> Alternatives(ObjectFilter node) => node switch

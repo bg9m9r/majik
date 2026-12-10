@@ -21,8 +21,18 @@ public sealed record Traits
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
     public string? Keyword { get; init; }
+    public bool Tapped { get; init; }
+
+    /// <summary>The kinds of counter on it ("+1/+1", "-1/-1").</summary>
+    public IReadOnlySet<string> Counters { get; init; } = new HashSet<string>();
+
+    /// <summary>It is what the source is attached to ("enchanted creature").</summary>
+    public bool IsHost { get; init; }
+
+    /// <summary>It shares a creature type with what the source is attached to.</summary>
+    public bool SharesHost { get; init; }
     public int Power { get; init; } = 2;
-    public int Toughness { get; init; } = 2;
+    public int Toughness { get; init; } = 9;
 
     public bool Is(CardType type) => Type == type || Extra.Contains(type);
 }
@@ -158,6 +168,46 @@ public abstract record Lit
         public override Traits Violate(Traits t) => t with { Keyword = null };
     }
 
+    public sealed record IsTapped : Lit
+    {
+        public override bool Eval(Traits t) => t.Tapped;
+
+        public override Traits Satisfy(Traits t) => t with { Tapped = true };
+
+        public override Traits Violate(Traits t) => t with { Tapped = false };
+    }
+
+    /// <summary>"With a +1/+1 counter on it", or with a counter of any kind.</summary>
+    public sealed record HasCounter(string? Kind) : Lit
+    {
+        public override bool Eval(Traits t) => Kind is null ? t.Counters.Count > 0 : t.Counters.Contains(Kind);
+
+        public override Traits Satisfy(Traits t) => t with { Counters = With(t.Counters, Kind ?? "+1/+1") };
+
+        // A counter of another kind is the near miss of a kind; none at all is that of "a counter".
+        public override Traits Violate(Traits t) => t with { Counters = Kind is null ? new HashSet<string>() : new HashSet<string> { "-1/-1" } };
+    }
+
+    /// <summary>The permanent the source is attached to.</summary>
+    public sealed record IsHost : Lit
+    {
+        public override bool Eval(Traits t) => t.IsHost;
+
+        public override Traits Satisfy(Traits t) => t with { IsHost = true };
+
+        public override Traits Violate(Traits t) => t with { IsHost = false };
+    }
+
+    /// <summary>"Shares a creature type with" the permanent the source is attached to; that permanent shares one with itself.</summary>
+    public sealed record SharesHostType : Lit
+    {
+        public override bool Eval(Traits t) => t.SharesHost || t.IsHost;
+
+        public override Traits Satisfy(Traits t) => t with { SharesHost = true };
+
+        public override Traits Violate(Traits t) => t with { SharesHost = false, IsHost = false };
+    }
+
     /// <summary>"Power N or greater" (or less).</summary>
     public sealed record PowerIs(int N, bool AtLeast) : Lit
     {
@@ -233,6 +283,9 @@ public sealed record Dnf(IReadOnlyList<IReadOnlyList<Signed>> Alternatives)
             case ObjectFilter.NotTheSource:
                 // "Other": the object is not the source.
                 return [[new Signed(new Lit.IsSource(), !positive)]];
+            case ObjectFilter.AnyObject:
+                // Every object: one conjunction that asks nothing; the negation of it matches nothing.
+                return positive ? [[]] : [];
             default:
                 return [[new Signed(Atom(filter), positive)]];
         }
@@ -251,6 +304,14 @@ public sealed record Dnf(IReadOnlyList<IReadOnlyList<Signed>> Alternatives)
         ObjectFilter.ControlledByYou => new Lit.YouControl(),
         ObjectFilter.IsAttackingNow => new Lit.IsAttacking(),
         ObjectFilter.WithKeyword k => new Lit.HasKeyword(k.Keyword),
+        ObjectFilter.IsTappedNow => new Lit.IsTapped(),
+        ObjectFilter.WithCounters c => new Lit.HasCounter(c.Kind is not { } kind ? null
+            : kind == Majik.Core.Counters.CounterType.PlusOnePlusOne ? "+1/+1"
+            : kind == Majik.Core.Counters.CounterType.MinusOneMinusOne ? "-1/-1"
+            : throw new InvalidOperationException($"{kind} is a counter the pilot's proofs have no object for.")),
+        ObjectFilter.PowerCompared p => new Lit.PowerIs(p.Value, p.AtLeast),
+        ObjectFilter.IsTheAttachedHost => new Lit.IsHost(),
+        ObjectFilter.SharesTypeWithHost => new Lit.SharesHostType(),
         _ => throw new InvalidOperationException($"{filter.GetType().Name} is a word the pilot's proofs have no object for."),
     };
 }
@@ -276,6 +337,17 @@ public static partial class TargetWords
         var body = m.Groups["body"].Value;
         var always = new List<Signed>();
         if (m.Groups["another"].Success) always.Add(new Signed(new Lit.IsSource(), false));
+
+        if (body.EndsWith(" with a +1/+1 counter on it", StringComparison.Ordinal))
+        {
+            always.Add(new Signed(new Lit.HasCounter("+1/+1"), true));
+            body = body[..^" with a +1/+1 counter on it".Length];
+        }
+        else if (body.EndsWith(" with a counter on it", StringComparison.Ordinal))
+        {
+            always.Add(new Signed(new Lit.HasCounter(null), true));
+            body = body[..^" with a counter on it".Length];
+        }
 
         if (body.EndsWith(" you control", StringComparison.Ordinal))
         {

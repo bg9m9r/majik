@@ -17,7 +17,8 @@ public sealed class AffectedTargetFamily : INodeFamily<Affected.Target>
     {
         Rules = ["CR 115.1", "CR 608.2b", "CR 601.2c"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 611.1, 614.1: what an effect affects is a description of objects, not an event; no replacement effect applies to it")],
     };
 
     public Affected.Target? Read(Phrase phrase, IGrammar grammar) =>

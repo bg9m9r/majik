@@ -24,7 +24,7 @@ internal static class LiveDefinition
     {
         SourceSelector source => ReferenceEquals(permanent, scope.Source) && Matches(source.Filter, scope, permanent),
         AttachedToSelector attached =>
-            ReferenceEquals(scope.Source?.AttachedTo, permanent) && Matches(attached.Filter, scope, permanent),
+            ReferenceEquals(scope.HostOfSource, permanent) && Matches(attached.Filter, scope, permanent),
         ZoneSelector zone => permanent.Zone == zone.Zone && Matches(zone.Filter, scope, permanent),
         _ => throw Refused(selector),
     };
@@ -47,6 +47,8 @@ internal static class LiveDefinition
         ObjectFilter.DevotionBelow f => Devotion.To(scope.You, f.Colors.AsSpan()) < f.Threshold,
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
+        ObjectFilter.PowerCompared f => obj is Permanent strong
+            && (f.AtLeast ? strong.GetEffectivePower() >= f.Value : strong.GetEffectivePower() <= f.Value),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
         ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),
         ObjectFilter.And f => Matches(f.A, scope, obj) && Matches(f.B, scope, obj),
@@ -61,8 +63,8 @@ internal static class LiveDefinition
         ObjectFilter.SourceCounters f => Within(scope.Source?.Counters.Count(f.Kind) ?? 0, f.Min, f.Max),
         ObjectFilter.WithCounters f => obj is Permanent counted
             && (f.Kind is { } kind ? counted.Counters.Count(kind) > 0 : counted.Counters.HasAny),
-        ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.Source?.AttachedTo, obj),
-        ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.Source?.AttachedTo, obj),
+        ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.HostOfSource, obj),
+        ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.HostOfSource, obj),
         _ => throw Refused(filter),
     };
 

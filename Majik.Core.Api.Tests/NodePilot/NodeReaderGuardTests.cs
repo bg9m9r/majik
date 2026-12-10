@@ -16,12 +16,12 @@ namespace Majik.Core.Api.Tests.NodePilot;
 public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 {
     /// <summary>L11 criterion 1: at least this share of the lines the crude split assigns to the slice is read whole and renders back.
-    /// The share is posted with the pull request; the criterion is met or not by it, and a miss goes to the owner (D0).</summary>
+    /// The share is posted with the pull request. The owner's decision (2026-12-10): the gate passes at 90% or more, with no waiver, so the test fails below it.</summary>
     public const double Gate = 0.90;
 
     /// <summary>What the families read today, as a floor: it only rises. The unread lines are each a node of their own
     /// (attached host, snow mana, a rider on a target, an ability word, a duration, a choice) and are printed by the test.</summary>
-    public const double Floor = 0.829;
+    public const double Floor = 0.9;
 
     private static readonly Grammar Engine = Grammar.Engine;
 
@@ -60,6 +60,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         var back = outcomes.Where(o => o.Rendered == o.Line.Normalised).Select(o => o.Line.Normalised).Distinct().Count();
         var share = back / (double)outcomes.Select(o => o.Line.Normalised).Distinct().Count();
         output.WriteLine($"criterion 1: {share:P1} read whole and rendered back; the gate is {Gate:P0}: {(share >= Gate ? "met" : "NOT met")}");
+        share.Should().BeGreaterThanOrEqualTo(Gate, "L11 criterion 1: the families read at least 90% of the slice whole, and the node renders back to the line");
         share.Should().BeGreaterThanOrEqualTo(Floor, "the families read at least what they read when this floor was set");
     }
 
