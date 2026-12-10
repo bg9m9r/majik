@@ -22,10 +22,7 @@ public static class AnimateDeadFactory
     public const string CardName = "Animate Dead";
     public const string PrintedManaCost = "{1}{B}";
 
-    /// <summary>Printed oracle text — informational. NOT consumed by
-    /// <see cref="AuraEnchantClauseParser"/> because "Enchant creature
-    /// card in a graveyard" is a bespoke clause (the parser only handles
-    /// the simple single-noun forms; see its xmldoc).</summary>
+    /// <summary>The enchant ability used for casting, entry and continued attachment.</summary>
     public const string OracleText =
         "Enchant creature card in a graveyard.\n" +
         "When Animate Dead enters, if it's on the battlefield, it loses " +

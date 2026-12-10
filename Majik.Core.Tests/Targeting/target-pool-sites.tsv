@@ -190,7 +190,6 @@ own-pool	CardData/Factories/AbolethSpawnFactory.cs	1
 own-pool	CardData/Factories/AbradeFactory.cs	1
 own-pool	CardData/Factories/AcidicSlimeFactory.cs	1
 own-pool	CardData/Factories/AcrobaticManeuverFactory.cs	1
-own-pool	CardData/Factories/AnimateDeadFactory.cs	1
 own-pool	CardData/Factories/BalaGedRecoveryFactory.cs	1
 own-pool	CardData/Factories/BileBlightFactory.cs	1
 own-pool	CardData/Factories/BituminousBlastFactory.cs	1

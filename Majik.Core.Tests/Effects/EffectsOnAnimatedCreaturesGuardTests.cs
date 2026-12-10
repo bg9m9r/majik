@@ -164,7 +164,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     {
         ["AetherSpellbombFactory.cs"] = 1,
         ["AgadeemsAwakeningFactory.cs"] = 1,
-        ["AnimateDeadFactory.cs"] = 1,
         ["AugurOfAutumnFactory.cs"] = 1,
         ["BeastbondOutcasterFactory.cs"] = 1,
         ["BigGameHunterFactory.cs"] = 1,

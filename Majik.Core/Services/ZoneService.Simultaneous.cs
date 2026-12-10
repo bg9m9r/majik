@@ -66,7 +66,8 @@ public partial class ZoneService
         MoveLki Lki,
         IReadOnlyCollection<Player>? FaceDownLookers,
         (Zone Zone, int? Index)? Direct,
-        Action<Permanent>? OnEntered);
+        Action<Permanent>? OnEntered,
+        Decisions.IDecisions? Decisions);
 
     /// <summary>Whether a simultaneous move is open (its moves are waiting).</summary>
     internal bool IsMovingSimultaneously => _simultaneous is not null;

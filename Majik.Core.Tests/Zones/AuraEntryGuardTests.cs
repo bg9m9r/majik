@@ -62,6 +62,7 @@ public sealed class AuraEntryGuardTests
                 break;
             case "specified undefined":
                 game.Place(you, "Grizzly Bears");
+                game.Place(you, "Runeclaw Bear");
                 game.Script(you).QueueFromPile(_ => throw new InvalidOperationException("A specified host requires zero questions"));
                 TokenFactory.CreatePredefined(PredefinedToken.RoyalRole, you).Should().BeEmpty();
                 break;

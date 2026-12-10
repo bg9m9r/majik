@@ -23,6 +23,13 @@ public partial class ZoneService
 {
     private readonly record struct PreparedMove(PendingMove Move, HeldTarget? Host);
 
+    private static void ReleaseReplacedEntry(ZoneMoveIntent original, ZoneMoveIntent? result)
+    {
+        if (original.ToZone == ZoneType.Battlefield && result?.ToZone != ZoneType.Battlefield
+            && original.Card is Permanent permanent)
+            CopyGifts.AbandonEntry(permanent);
+    }
+
     private PreparedMove? Prepare(PendingMove move)
     {
         if (move.Intent.ToZone != ZoneType.Battlefield || move.From == ZoneType.Battlefield
@@ -64,8 +71,8 @@ public partial class ZoneService
                 if (legal.Length != 0)
                 {
                     var host = category is TargetCategory.Player or TargetCategory.Opponent
-                        ? (object)ChooseHost(aura, you, legal.Cast<Player>().ToArray(), DecisionReason.Player)
-                        : ChooseHost(aura, you, legal.Cast<ICard>().ToArray(), DecisionReason.FromPile);
+                        ? (object)ChooseHost(move.Decisions, aura, you, legal.Cast<Player>().ToArray(), DecisionReason.Player)
+                        : ChooseHost(move.Decisions, aura, you, legal.Cast<ICard>().ToArray(), DecisionReason.FromPile);
                     return new(move, HeldTarget.Take(host));
                 }
             }
@@ -92,7 +99,7 @@ public partial class ZoneService
         MoveCardTo(outgoing, ZoneType.Hand);
     }
 
-    private T ChooseHost<T>(Permanent aura, Player you, T[] hosts, DecisionReason reason) where T : class
+    private T ChooseHost<T>(IDecisions? decisions, Permanent aura, Player you, T[] hosts, DecisionReason reason) where T : class
     {
         var chosen = hosts[0];
         if (hosts.Length > 1)
@@ -102,7 +109,7 @@ public partial class ZoneService
                 hosts);
             _replacements?.AskNow?.Invoke(async ct =>
             {
-                chosen = await PlayerDecisions.Of(you).Ask(question, ct).ConfigureAwait(false) ?? hosts[0];
+                chosen = await (decisions ?? PlayerDecisions.Of(you)).Ask(question, ct).ConfigureAwait(false) ?? hosts[0];
                 return true;
             });
         }

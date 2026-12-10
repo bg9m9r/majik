@@ -86,11 +86,8 @@ public partial class ZoneService
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
-            if (replaced is null)
-            {
-                if (intent.ToZone == ZoneType.Battlefield && card is Permanent refused) CopyGifts.AbandonEntry(refused);
-                return;
-            }
+            ReleaseReplacedEntry(intent, replaced);
+            if (replaced is null) return;
             intent = replaced;
         }
 
@@ -159,18 +156,15 @@ public partial class ZoneService
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
-            if (replaced is null)
-            {
-                if (intent.ToZone == ZoneType.Battlefield && card is Permanent refused) CopyGifts.AbandonEntry(refused);
-                return;
-            }
+            ReleaseReplacedEntry(intent, replaced);
+            if (replaced is null) return;
             intent = replaced;
         }
 
         // #4425 — CR 616.1: the entering permanent's controller orders the
         // counter-placement replacements for its entry counters (CR 122.6).
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
-        CommitMove(card, fromZone, intent);
+        CommitMove(card, fromZone, intent, decisions: ctx.Decisions);
     }
 
     /// <summary>CR 111.8 — a token that has left the battlefield can't move to
@@ -534,9 +528,8 @@ public partial class ZoneService
     /// battlefield enters under that battlefield's player's control (CR 110.2)
     /// and gets its enters-the-battlefield replacements here (enters tapped,
     /// enters with counters, CR 614.1c-d). When a replacement sends it
-    /// elsewhere it goes to its owner's zone there; a cancelled move still
-    /// ends in <paramref name="destination"/>, since the caller has already
-    /// removed the card.
+    /// elsewhere it goes to the replacement destination. A refused battlefield entry
+    /// leaves the card at its original position (Rule 303.4g).
     /// <para>
     /// The caller's effect is synchronous, so a replacement that needs a
     /// player's choice (a shock land's "you may pay 2 life", "you may have it
@@ -572,11 +565,8 @@ public partial class ZoneService
         {
             var replaced = _replacements.ApplyWithoutChoices(intent,
                 skipped => ChoiceReplacementSkipped?.Invoke(card, skipped));
-            if (replaced is null && destination.Type == ZoneType.Battlefield)
-            {
-                if (card is Permanent permanent) CopyGifts.AbandonEntry(permanent);
-                return;
-            }
+            ReleaseReplacedEntry(intent, replaced);
+            if (replaced is null && destination.Type == ZoneType.Battlefield) return;
             intent = replaced ?? intent;
         }
 
@@ -622,11 +612,8 @@ public partial class ZoneService
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
-            if (replaced is null)
-            {
-                if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
-                return;
-            }
+            ReleaseReplacedEntry(intent, replaced);
+            if (replaced is null) return;
             intent = replaced;
         }
 
@@ -746,7 +733,8 @@ public partial class ZoneService
         ZoneChangedOutsideCommit?.Invoke(card, from, to);
 
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+        IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null,
+        Decisions.IDecisions? decisions = null)
     {
         // #4425 — CR 614.12: entry counters are checked against the
         // counter-placement replacements before the permanent is on the
@@ -755,7 +743,7 @@ public partial class ZoneService
         intent = EntryCounters.Resolve(intent, _replacements);
         // CR 603.10a — what it was immediately before the move.
         var lki = CaptureLki(card, fromZone);
-        var move = new PendingMove(card, fromZone, intent, lki, faceDownLookers, direct, onEntered);
+        var move = new PendingMove(card, fromZone, intent, lki, faceDownLookers, direct, onEntered, decisions);
         if (_simultaneous is { } together && (direct is null || intent.ToZone == ZoneType.Battlefield || direct.Value.Zone.Type == ZoneType.Battlefield))
         {
             together.Add(move);

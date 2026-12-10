@@ -96,6 +96,25 @@ public sealed class AuraEntryInAGameTests
     }
 
     [Fact]
+    public void ACopyRedirectedByAnEntryReplacementLeavesNoPendingRegistration()
+    {
+        using var game = new TestGame();
+        game.Place(game.Bob, "Grizzly Bears");
+        var aura = (Permanent)game.Enter(game.Bob, "Pacifism");
+        Permanent? diverted = null;
+        game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            (move, _) => move.ToZone == ZoneType.Battlefield && move.Card is Permanent { IsToken: true },
+            (move, _) =>
+            {
+                diverted = (Permanent)move.Card;
+                return move with { ToZone = ZoneType.Exile };
+            }));
+        TokenFactory.CreateCopies(aura, game.Alice).Should().BeEmpty();
+        diverted.Should().NotBeNull();
+        CopyGifts.Latest(game.Services.Effects, diverted!, asEntering: true).Should().BeNull();
+    }
+
+    [Fact]
     public void ARoleCreatedAttachedToASpecifiedCreature_EntersOnThatCreature()
     {
         using var game = new TestGame();
@@ -270,6 +289,37 @@ public sealed class AuraEntryInAGameTests
             copier.Enchanted.Should().BeSameAs(other);
         }
         donor.Enchanted.Should().BeSameAs(originalHost);
+    }
+
+    [Fact]
+    public void AnEarlierInstructionCanSupplyTheHostThatASimultaneousMoveCouldNot()
+    {
+        using var game = new TestGame();
+        var creature = game.Place(game.Bob, "Slippery Bogle", ZoneType.Library);
+        var aura = (Permanent)game.Place(game.Alice, "Pacifism", ZoneType.Library);
+        game.Services.Zones.MoveCardsTo([new(creature, ZoneType.Battlefield), new(aura, ZoneType.Battlefield)]);
+        aura.Zone.Should().Be(ZoneType.Library);
+        game.Services.Zones.MoveCardTo(aura, ZoneType.Battlefield);
+        aura.Enchanted.Should().BeSameAs(creature);
+    }
+
+    [Fact]
+    public void CopyExceptionsUseTheDonorsEnchantAbilityAndTheEffectiveTypes()
+    {
+        using var game = new TestGame();
+        var creature = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var land = game.Place(game.Alice, "Forest");
+        var donor = new Enchantment("Unprinted enchantment", "G", subtypes: [CardSubtype.Aura]);
+        donor.AddAbility(new KeywordAbility("Enchant land", donor, game.Bob));
+        game.Place(game.Bob, donor);
+        donor.AttachTo((Permanent)land);
+        var copy = TokenFactory.CreateCopies(donor, game.Alice, except: new CopyExceptions(Name: "Renamed copy"))
+            .Should().ContainSingle().Subject;
+        copy.Enchanted.Should().BeSameAs(land);
+        creature.Attachments.Should().BeEmpty();
+        // Rule 303.4d prohibits a creature from enchanting anything.
+        TokenFactory.CreateCopies(donor, game.Alice, except: new CopyExceptions(AddTypes: [CardType.Creature]))
+            .Should().BeEmpty();
     }
 
     [Fact]

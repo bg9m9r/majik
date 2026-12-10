@@ -151,16 +151,7 @@ public sealed class ExileUntilSourceLeaves
         // CR 111.8 / 704.5d — a token that left the battlefield has ceased to exist.
         if (card is Permanent { IsToken: true }) return;
 
-        if (h.From != ZoneType.Battlefield)
-        {
-            // A card exiled from a hand (Brain Maggot) returns to its owner's hand.
-            h.Owner.Zones.Exile.RemoveCard(card);
-            h.Owner.Zones.GetZone(h.From).AddCard(card);
-            // A hand add is not funnelled yet (#3932): set the zone.
-            if (card.Zone != h.From) card.SetZone(h.From);
-            return;
-        }
-
-        (ZoneServiceRegistry.Get(h.Owner) ?? Game.GameBuilder.BuildDetached().Services.Zones).MoveCardTo(card, ZoneType.Battlefield, h.Owner);
+        var zones = ZoneServiceRegistry.Get(h.Owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        zones.MoveCardTo(card, h.From, h.From == ZoneType.Battlefield ? h.Owner : null);
     }
 }

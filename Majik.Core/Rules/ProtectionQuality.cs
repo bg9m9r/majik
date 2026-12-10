@@ -244,6 +244,9 @@ public abstract record ProtectionQuality
         return false;
     }
 
+    /// <summary>Rule 614.12. The incoming face and controller before the permanent exists.</summary>
+    internal sealed record Entering(Permanent Aura, Player You, Layers.CopySpec? Copy);
+
     /// <summary>
     /// The characteristics of a source (CR 702.16: protection looks at the
     /// source's characteristics). A permanent is read through its effective
@@ -252,9 +255,6 @@ public abstract record ProtectionQuality
     /// stack keeps the characteristics it last had there (CR 113.7a, 608.2h),
     /// which the card object retains.
     /// </summary>
-    // Rule 614.12. The incoming face and controller, before the permanent exists.
-    internal sealed record Entering(Permanent Aura, Player You, Layers.CopySpec? Copy);
-
     internal static class Characteristics
     {
         public static ICard? Card(object source) => source switch
@@ -267,33 +267,43 @@ public abstract record ProtectionQuality
             _ => null,
         };
 
-        public static IReadOnlySet<ManaColor> Colors(object source) => source is Entering { Copy: { } copy } ? copy.Values.Colors : Card(source) switch
-        {
-            Permanent p => p.GetEffectiveColors(),
-            { } c => CardColors.GetColors(c),
-            null => new HashSet<ManaColor>(),
-        };
+        public static IReadOnlySet<ManaColor> Colors(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Colors
+            : Card(source) switch
+            {
+                Permanent p => p.GetEffectiveColors(),
+                { } c => CardColors.GetColors(c),
+                null => new HashSet<ManaColor>(),
+            };
 
-        public static IReadOnlyCollection<CardType> Types(object source) => source is Entering { Copy: { } copy } ? copy.Values.Types : Card(source) switch
-        {
-            Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
-            { } c => CurrentTypes.Types(c),
-            null => Array.Empty<CardType>(),
-        };
+        public static IReadOnlyCollection<CardType> Types(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Types
+            : Card(source) switch
+            {
+                Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
+                { } c => CurrentTypes.Types(c),
+                null => Array.Empty<CardType>(),
+            };
 
-        public static IReadOnlySet<CardSubtype> Subtypes(object source) => source is Entering { Copy: { } copy } ? copy.Values.Subtypes : Card(source) switch
-        {
-            Permanent p => p.GetEffectiveSubtypes(),
-            { } c => CurrentTypes.Subtypes(c).ToHashSet(),
-            null => new HashSet<CardSubtype>(),
-        };
+        public static IReadOnlySet<CardSubtype> Subtypes(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Subtypes
+            : Card(source) switch
+            {
+                Permanent p => p.GetEffectiveSubtypes(),
+                { } c => CurrentTypes.Subtypes(c).ToHashSet(),
+                null => new HashSet<CardSubtype>(),
+            };
 
-        public static int? ManaValue(object source) => source is Entering { Copy: { } copy } ? ValueObjects.ManaCost.Parse(copy.Values.ManaCost).TotalValue : Card(source) switch
+        public static int? ManaValue(object source)
         {
-            Permanent p => p.GetEffectiveManaValue(),
-            Cards.Card c => c.ManaCostValue.TotalValue,
-            _ => null,
-        };
+            var card = Card(source);
+            if (card is Permanent permanent && source is not Entering { Copy: not null })
+                return permanent.GetEffectiveManaValue();
+            var cost = source is Entering { Copy: { } copy }
+                ? ValueObjects.ManaCost.Parse(copy.Values.ManaCost)
+                : (card as Cards.Card)?.ManaCostValue;
+            return cost?.TotalValue;
+        }
 
         public static Player? Controller(object source) => source switch
         {

@@ -86,14 +86,14 @@ public sealed class ZoneFunnelScanTests
     };
 
     [Fact]
-    public void OnlyTheZoneServiceMarksACardAsCommitted()
+    public void OnlyTheZoneServiceCommitsAChangeOfZone()
     {
         var root = CoreRoot();
         var offenders = SourceFiles(root)
             .Where(rel => rel is not "Services/ZoneService.cs" and not "Cards/Card.cs")
-            .Where(rel => File.ReadAllText(Path.Combine(root, rel)).Contains("BeginCommit(", StringComparison.Ordinal))
+            .Where(rel => Regex.IsMatch(File.ReadAllText(Path.Combine(root, rel)), @"\.\s*(BeginCommit|ChangeZone|StartAsNewObjectIn|Place)\s*\("))
             .ToList();
-        offenders.Should().BeEmpty("a card marked as committed changes zone with no announcement (#3929)");
+        offenders.Should().BeEmpty("raw placement or a committed zone change would bypass entry replacements, Aura attachment and move announcements");
     }
 
     /// <summary>

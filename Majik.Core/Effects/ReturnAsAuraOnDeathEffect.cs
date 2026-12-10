@@ -72,9 +72,6 @@ public static class ReturnAsAuraOnDeathEffect
         aura.SetController(controller);
 
         aura.AddAbility(new KeywordAbility(enchant, aura, controller));
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
-        if (aura.Zone != ZoneType.Battlefield) return null;
-
         // CR 613.1f — grant each ability to the host while the Aura is
         // attached. The selector follows the Aura's AttachedTo so the grant
         // tracks re-attachment and drops when the Aura leaves play.
@@ -82,14 +79,17 @@ public static class ReturnAsAuraOnDeathEffect
         {
             foreach (var ability in grantedAbilities)
             {
-                var grant = AbilityEffects.AttachedHas(aura, ability);
-                continuousEffects.Register(grant);
-                // Reconcile the grant immediately so the host carries the
-                // ability without waiting for the next Compute pass.
-                grant.Sync();
+                aura.AddBattlefieldRegistration(() =>
+                {
+                    var grant = AbilityEffects.AttachedHas(aura, ability);
+                    continuousEffects.Register(grant);
+                    grant.Sync();
+                    return () => continuousEffects.Unregister(grant);
+                });
             }
         }
 
-        return aura;
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        return aura.Zone == ZoneType.Battlefield ? aura : null;
     }
 }
