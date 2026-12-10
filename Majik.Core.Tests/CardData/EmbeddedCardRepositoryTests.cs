@@ -394,8 +394,8 @@ public class EmbeddedCardRepositoryTests
         ModernBannedOnceMissing.Should().HaveCount(52);
         ModernBannedOnceMissing.Where(n => repo.GetByName(n)?.LegalityIn(GameFormat.Modern) != CardLegality.Banned)
             .Should().BeEmpty();
-        // A card banned wherever it exists still has its row.
-        repo.GetByName("Contract from Below")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Banned);
+        // A card every supported format bans or lacks has no row (#5428).
+        repo.GetByName("Contract from Below").Should().BeNull();
         repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Restricted);
         repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.NotLegal);
     }

@@ -2,9 +2,9 @@ family	rows	rows done	cards	lines	status	owner	kind	readings	cells	exclusions	pe
 adapt	1	0	22	22	per-card games	unowned	activated		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 amass	6	0	23	23	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 blood	3	0	7	7	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-candidate	3394	108	20148	20307	-		keyword		-	-	-	
+candidate	3389	108	20115	20274	-		keyword		-	-	-	
 clue	2	0	6	6	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-combat-keyword	11	0	7874	7946	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+combat-keyword	11	0	7873	7945	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 counter-target-spell	5	0	57	57	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 cursed-role	2	0	2	2	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 cycling	3	0	298	298	per-card games	#5337	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
@@ -13,7 +13,7 @@ destroy-target	14	0	121	121	per-card games	unowned	spell		0/6	0	per-card games	t
 draw-cards	2	0	327	327	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 embalm	1	0	15	15	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 enters-draw	3	0	75	75	per-card games	unowned	triggered		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
-enters-tapped	3	0	544	544	per-card games	unowned	replacement		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+enters-tapped	3	0	543	543	per-card games	unowned	replacement		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 enters-tapped-unless-basic-lands	1	0	10	10	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 enters-tapped-unless-fewer-other-lands	1	0	11	11	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 enters-tapped-unless-more-other-lands	1	0	15	15	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
@@ -55,6 +55,6 @@ transmute	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not reg
 treasure	7	0	38	38	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 typecycling	9	0	104	104	per-card games	#5337	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 unearth	1	0	55	55	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-unique	29448	200	29448	29468	-		triggered		-	-	-	
+unique	29405	200	29405	29425	-		triggered		-	-	-	
 young-hero-role	1	0	1	1	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 zone-ability	52	0	93	93	per-card games	unowned	activated		0/6	0	per-card games	not registered: no family object, so no six-scenario proof

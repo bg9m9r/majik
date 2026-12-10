@@ -8,7 +8,7 @@ namespace Majik.Console.Commands;
 
 /// <summary>
 /// Streams a Scryfall bulk card export (JSON Lines or a JSON array, gzipped or
-/// not), filters down to the cards of the pool (<see cref="PoolFormats"/>),
+/// not), filters down to the cards of the pool (<see cref="CardPoolRule"/>),
 /// dedupes by card name, and writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
 /// seed consumed by <see cref="EmbeddedCardRepository"/> (format:
 /// <see cref="CardSeed"/>). With <c>--diff</c> it also reports what changed
@@ -43,7 +43,9 @@ namespace Majik.Console.Commands;
 /// ## What gets dropped
 ///
 /// <list type="bullet">
-/// <item>A card none of <see cref="PoolFormats"/> has (<c>not_legal</c> in each).</item>
+/// <item>A card no supported format lets into a deck (<see cref="CardPoolRule"/>:
+/// legal or restricted in none of Commander, Modern, Vintage, Standard, Pioneer,
+/// Pauper, Legacy); #5428.</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
 /// <item>A sticker sheet (type line <c>Stickers</c>): it is no card and has no
 /// characteristics (CR 123.2), so it is no card of any deck and its name is no
@@ -53,7 +55,7 @@ namespace Majik.Console.Commands;
 /// stay until #4642.</item>
 /// </list>
 ///
-/// No card is dropped for being banned or restricted anywhere (#4677).
+/// A card banned in one supported format and legal or restricted in another stays (#4677).
 ///
 /// ## Legalities
 ///
@@ -68,13 +70,6 @@ public static class ExportModernCardsCommand
     /// EmbeddedResource <c>Include</c> in <c>Majik.Core.csproj</c>.</summary>
     public const string DefaultOutputPath =
         "Majik.Core/CardData/Embedded/modern-cards.json.gz";
-
-    /// <summary>The formats whose cards the pool holds (#4700): a card legal,
-    /// restricted or banned in any of them has a row. Legacy and Vintage hold
-    /// every card of the other constructed formats, Pauper's among them;
-    /// Modern and Commander (#4882) are named so that their cards never depend
-    /// on that.</summary>
-    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage", "commander"];
 
     /// <summary>The type line the input gives a sticker sheet, which the pool
     /// leaves out (CR 123.2: "Sticker sheets are not cards").</summary>
@@ -108,6 +103,9 @@ public static class ExportModernCardsCommand
     public static Task<int> RunAsync(string[] args, TextWriter? log = null)
     {
         log ??= System.Console.Out;
+        if (args is ["--filter-seed", var seedPath, ..] && args.Length <= 3)
+            return Task.FromResult(FilterSeed(seedPath, args.ElementAtOrDefault(2) ?? seedPath, log));
+
         var positional = new List<string>();
         var options = new Options();
         for (int i = 0; i < args.Length; i++)
@@ -265,6 +263,26 @@ public static class ExportModernCardsCommand
             log.WriteLine($"wrote {options.ReportPath}.md and {options.ReportPath}.tsv");
         }
 
+        return 0;
+    }
+
+    /// <summary>Applies <see cref="CardPoolRule"/> to an existing seed from the
+    /// legalities it already stores, with no new Scryfall download (#5428).
+    /// Every other field of a kept row is written as it was.</summary>
+    internal static int FilterSeed(string seedPath, string outputPath, TextWriter log)
+    {
+        if (!File.Exists(seedPath))
+        {
+            log.WriteLine($"error: input not found: {seedPath}");
+            return 1;
+        }
+
+        var rows = CardSeed.ReadFile(seedPath);
+        var kept = rows.Where(r => CardPoolRule.Keeps(r.Legalities)).ToList();
+        foreach (var row in rows.Where(r => !CardPoolRule.Keeps(r.Legalities)))
+            log.WriteLine($"removed: {row.Name}");
+        CardSeed.WriteFile(outputPath, kept);
+        log.WriteLine($"{rows.Count} rows, {rows.Count - kept.Count} removed, {kept.Count} kept; wrote {outputPath}");
         return 0;
     }
 
@@ -663,8 +681,8 @@ public static class ExportModernCardsCommand
 
         if (!card.TryGetProperty("legalities", out var legalities)
             || legalities.ValueKind != JsonValueKind.Object) return null;
-        if (!PoolFormats.Any(format => TryGetString(legalities, format) is "legal" or "restricted" or "banned"))
-            return null;
+        var projected = ProjectLegalities(legalities);
+        if (!CardPoolRule.Keeps(projected)) return null;
 
         var faces = card.TryGetProperty("card_faces", out var f) && f.ValueKind == JsonValueKind.Array
             ? f.EnumerateArray().ToList()
@@ -688,7 +706,7 @@ public static class ExportModernCardsCommand
                        ?? (faces is [var first, ..] ? TryGetString(first, "oracle_id") : null),
             Layout = TryGetString(card, "layout"),
             Keywords = TryGetStringList(card, "keywords") ?? [],
-            Legalities = ProjectLegalities(legalities),
+            Legalities = projected,
             Faces = faces is { Count: > 1 } ? faces.Select(ProjectFace).ToList() : null,
         };
 
@@ -809,11 +827,13 @@ public static class ExportModernCardsCommand
         export-modern-cards <scryfall-bulk-file> [output-path]
             [--diff <old-seed.json.gz>] [--report <path>]
             [--fields-only <seed.json.gz>]
+        export-modern-cards --filter-seed <seed.json.gz> [output-path]
 
           Stream-parses a Scryfall bulk card export (JSON Lines or a JSON
-          array, gzipped or not), keeps printings with legalities.modern,
-          .legacy or .vintage in {legal, restricted, banned}, so a banned card
-          keeps its row, stores every format's legality, dedupes by card name (preferring the
+          array, gzipped or not), keeps printings that a supported format
+          (Commander, Modern, Vintage, Standard, Pioneer, Pauper, Legacy)
+          lets into a deck, legal or restricted (CardPoolRule), stores every
+          format's legality, dedupes by card name (preferring the
           printing with the highest released_at), and writes
           Majik.Core/CardData/Embedded/modern-cards.json.gz (or the supplied
           output-path) in the schema consumed by EmbeddedCardRepository.
@@ -822,6 +842,9 @@ public static class ExportModernCardsCommand
                     first set) and removed, changed text, type line, cost,
                     power, toughness, loyalty, layout and legality. Cards
                     are matched by Oracle id. <report> is seed-diff by default.
+          --filter-seed
+                    no bulk file: apply the same rule to that seed's own
+                    stored legalities and write it back (or to output-path).
           --fields-only
                     keep that seed's cards and printed fields as they are and
                     take only oracleId, sets, release date, layout, keywords,
