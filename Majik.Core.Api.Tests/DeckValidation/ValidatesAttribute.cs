@@ -20,7 +20,8 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// characteristics, what may legally be done. Asserting only that a prompt
 /// appeared does not prove a line. Where the line has a condition,
 /// restriction or cost, the negative case is tested too. Reviewers enforce
-/// the asserted gameplay. The guard checks that the claims cover every printed mode.
+/// the asserted gameplay. The guard replays modal tests and checks their claims
+/// against the modes the game resolves.
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]

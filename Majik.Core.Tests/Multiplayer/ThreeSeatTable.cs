@@ -4,6 +4,7 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.CardText;
 using Majik.TestSupport;
+using Xunit.Sdk;
 
 namespace Majik.Core.Tests.Multiplayer;
 
@@ -36,11 +37,12 @@ public static class ThreeSeatTable
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes().OfType<IThreeSeatProof>().Select(a => (a, m)))
             .ToLookup(x => (x.a.Card, x.a.Line, x.a.Wording),
-                x => new LineProofClaim($"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes));
+                x => new LineProofClaim($"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes, Method: x.m, Case: x.a as DataAttribute));
 
     public static IReadOnlyList<Row> Rows()
     {
         var proofs = Proofs();
+        var replay = new ModalProofReplay();
         var cards = EmbeddedCardRepository.Shared;
         // Every card a game could play: the implemented ones, and the ones
         // built from their text alone that a test claims a line of (#4937).
@@ -53,18 +55,31 @@ public static class ThreeSeatTable
             .Select(cards.GetByName)
             .Where(c => c is not null)
             .DistinctBy(c => c!.Name, StringComparer.Ordinal) // a face name and the full name are one card
-            .SelectMany(c => PrintedLines.Of(c!).Where(l => l.Number > 0)
-                .SelectMany(l => RowsOf(c!.Name, l, proofs)))
+            .SelectMany(c =>
+            {
+                var lines = PrintedLines.Of(c!);
+                return lines.Where(line => line.Number > 0)
+                    .SelectMany(line => RowsOf(c!.Name, line, proofs, replay, lines));
+            })
             .ToList();
     }
 
     internal static IEnumerable<Row> RowsOf(
-        string card, PrintedLine line, ILookup<(string Card, int Line, OpponentWordings Wording), LineProofClaim> proofs)
+        string card, PrintedLine line, ILookup<(string Card, int Line, OpponentWordings Wording), LineProofClaim> proofs,
+        ModalProofReplay? replay = null, IReadOnlyList<PrintedLine>? lines = null)
     {
-        var wordings = OpponentWording.Of(line.Text);
+        var wordings = line.Parts.Aggregate(OpponentWordings.None, (set, part) => set | OpponentWording.Of(part.Text));
         return OpponentWording.All.Where(w => wordings.HasFlag(w))
-            .Select(w => new Row(card, line.Number, w, line.Text,
-                ModalProofCoverage.TestsOf(card, line, proofs[(card, line.Number, w)], w)));
+            .Select(w =>
+            {
+                var claims = proofs[(card, line.Number, w)];
+                var tests = ModalProofCoverage.TestsOf(card, line, claims, w);
+                if (line.IsModal && replay is not null)
+                {
+                    foreach (var claim in claims) replay.Verify(card, lines!, line, claim, seats: 3);
+                }
+                return new Row(card, line.Number, w, line.Text, tests);
+            });
     }
 
     /// <summary>The file's text: a fixed header, rows in a stable order and no

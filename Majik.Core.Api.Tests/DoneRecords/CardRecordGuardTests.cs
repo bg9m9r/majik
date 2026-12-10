@@ -61,6 +61,20 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ATestThatResolvesOneMode_CannotClaimTheOthers()
+    {
+        var (key, claim) = DeckValidation.DeckValidation.Attributed().Single(entry =>
+            entry.Item1 == ("Pick Your Poison", 1)
+            && entry.Claim.Test.EndsWith(".PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses",
+                StringComparison.Ordinal));
+
+        Action overclaim = () => DeckValidation.DeckValidation.CheckClaims(
+            [(key, claim with { Modes = [1, 2, 3] })], new ModalProofReplay());
+        overclaim.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Pick Your Poison*did not resolve mode(s) 2, 3*");
+    }
+
+    [Fact]
     public void EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent()
     {
         var expected = DoneRecords.Expected();

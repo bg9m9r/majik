@@ -155,6 +155,7 @@ public sealed class LiveTable
     private LiveTable(GameFacade facade)
     {
         Facade = facade;
+        Majik.TestSupport.ModalProofReplay.Observe(facade.Game);
         facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
         {
             if (e.Card is not Card moved) return;

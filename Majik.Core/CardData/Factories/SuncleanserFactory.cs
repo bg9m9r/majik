@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Players.Agents;
@@ -150,14 +151,17 @@ public static class SuncleanserFactory
                 if (etbTrigger == null) return;
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
-                if (mode == ModeCreature)
-                {
-                    ExecuteCreatureMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
-                }
-                else
-                {
-                    ExecutePlayerMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
-                }
+                var bus = ResolvingGame.Replacements(rc, replacements);
+                var played = mode == ModeCreature ? ModeCreature : ModePlayer;
+                var executed = played == ModeCreature
+                    ? ExecuteCreatureMode(etbTrigger, card, bus)
+                    : ExecutePlayerMode(etbTrigger, card, bus);
+
+                // #4959: this legacy trigger uses a fixed mode. Report the branch it
+                // executed until it chooses through the shared modal trigger path.
+                if (executed && rc.Controller.Game?.ObserveModalResolution is not null)
+                    ModalResolutionTrace.Resolved(rc.Controller,
+                        ModalResolutionTrace.Capture(card, rc.Controller, Modes.Count, [played]));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -191,14 +195,13 @@ public static class SuncleanserFactory
     /// counters put on it for as long as this creature remains on the
     /// battlefield." (CR 122 / CR 614.)
     /// </summary>
-    private static void ExecuteCreatureMode(
+    private static bool ExecuteCreatureMode(
         TriggeredAbility trigger,
         Creature source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
-        if (chosen.Count == 0 || chosen[0].Count == 0) return;
-        if (chosen[0][0] is not Permanent target) return;
+        if (chosen.Count == 0 || chosen[0].Count == 0 || chosen[0][0] is not Permanent target) return false;
 
         // (1) Wipe existing counters (CR 122).
         CountersService.RemoveAll(target);
@@ -207,6 +210,7 @@ public static class SuncleanserFactory
         // placement on this creature while Suncleanser is on the battlefield.
         replacements?.Register<CounterAddIntent>(
             new SuncleanserCreatureLockReplacement(source, target));
+        return true;
     }
 
     /// <summary>
@@ -215,14 +219,13 @@ public static class SuncleanserFactory
     /// (CR 122 / CR 107.16 / CR 107.14 / CR 704.5c / CR 614.) The gap this
     /// card closes.
     /// </summary>
-    private static void ExecutePlayerMode(
+    private static bool ExecutePlayerMode(
         TriggeredAbility trigger,
         Creature source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
-        if (chosen.Count < 2 || chosen[1].Count == 0) return;
-        if (chosen[1][0] is not Player target) return;
+        if (chosen.Count < 2 || chosen[1].Count == 0 || chosen[1][0] is not Player target) return false;
 
         // (1) "loses all counters" — wipe poison / energy / experience /
         // generic in one shot (CR 122).
@@ -233,6 +236,7 @@ public static class SuncleanserFactory
         // battlefield. Only this player is affected.
         replacements?.Register<PlayerCounterAddIntent>(
             new SuncleanserPlayerLockReplacement(source, target));
+        return true;
     }
 }
 

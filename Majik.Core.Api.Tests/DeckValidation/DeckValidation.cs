@@ -55,10 +55,11 @@ public static class DeckValidation
     public static ILookup<(string Card, int Line), string> Proofs() =>
         CheckClaims(Attributed()
             .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), new LineProofClaim(CharacteristicsInAGameTests.ProofName, []))))
-            .Concat(Families.FamilyProofs.Claims().Select(c => (c.Item1, new LineProofClaim(c.Citation, [])))));
+            .Concat(Families.FamilyProofs.Claims().Select(c => (c.Item1, new LineProofClaim(c.Citation, [])))),
+            new ModalProofReplay());
 
     internal static ILookup<(string Card, int Line), string> CheckClaims(
-        IEnumerable<((string Card, int Line) Key, LineProofClaim Claim)> claims)
+        IEnumerable<((string Card, int Line) Key, LineProofClaim Claim)> claims, ModalProofReplay? replay = null)
     {
         var checkedClaims = new List<((string Card, int Line) Key, string Test)>();
         foreach (var card in claims.GroupBy(c => c.Key.Card, StringComparer.Ordinal))
@@ -69,7 +70,12 @@ public static class DeckValidation
             {
                 var printed = lines.SingleOrDefault(l => l.Number == line.Key)
                     ?? throw new InvalidOperationException($"{card.Key} has no printed line {line.Key}.");
-                var tests = ModalProofCoverage.TestsOf(card.Key, printed, line.Select(c => c.Claim));
+                var lineClaims = line.Select(c => c.Claim).ToArray();
+                var tests = ModalProofCoverage.TestsOf(card.Key, printed, lineClaims);
+                if (printed.IsModal && replay is not null)
+                {
+                    foreach (var claim in lineClaims) replay.Verify(card.Key, lines, printed, claim);
+                }
                 checkedClaims.AddRange(tests.Select(test => ((card.Key, line.Key), test)));
             }
         }
@@ -82,7 +88,7 @@ public static class DeckValidation
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes<ValidatesAttribute>().Select(a => (a, m)))
             .Select(x => ((x.a.Card, x.a.Line), new LineProofClaim(
-                $"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes, x.a.IsRestrictionCheck)));
+                $"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes, x.a.IsRestrictionCheck, x.m)));
 
     public static IReadOnlyList<Row> Rows(string deck)
     {

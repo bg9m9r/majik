@@ -24,7 +24,8 @@ public interface IThreeSeatProof
 /// reaches both opponents; "target opponent" and "an opponent" can name the
 /// third seat and touch only that one; "each player" reaches all three;
 /// "defending player" is the attacked one. Reviewers enforce this; the guard
-/// checks that the claims cover every printed mode using the wording.
+/// replays each modal claim and checks that the modes the game resolves at
+/// three seats cover every printed mode using the wording.
 /// Name those modes by their one-based printed positions. A wording in the
 /// header has its own claim without a mode number.
 /// </para>

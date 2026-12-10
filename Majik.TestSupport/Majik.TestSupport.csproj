@@ -7,8 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Assertion types only (ExpectedFailure): this project holds no tests. -->
+    <!-- Assertions and theory data for proof replay. This project holds no tests. -->
     <PackageReference Include="xunit.assert" />
+    <PackageReference Include="xunit.extensibility.core" />
   </ItemGroup>
 
   <ItemGroup>

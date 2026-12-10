@@ -76,6 +76,21 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         Row(header, modes).Tests.Should().Equal("Proof.Header", "Proof.Modes");
     }
 
+    [Fact]
+    public void AThreeSeatTheoryCase_CannotClaimModesFromOtherCases()
+    {
+        var card = EmbeddedCardRepository.Shared.GetByName("Pick Your Poison")!;
+        var lines = PrintedLines.Of(card);
+        var line = lines.Single(l => l.IsModal);
+        var key = (card.Name, line.Number, OpponentWordings.EachOpponent);
+        var first = ThreeSeatTable.Proofs()[key].Single(proof => proof.Modes.SequenceEqual([1]));
+        var claims = new[] { first with { Modes = [1, 2, 3] } }.ToLookup(_ => key);
+
+        Action overclaim = () => ThreeSeatTable.RowsOf(card.Name, line, claims, new ModalProofReplay(), lines).Single();
+        overclaim.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Pick Your Poison*did not resolve mode(s) 2, 3 at 3 seats*");
+    }
+
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     [Fact]

@@ -1,11 +1,14 @@
 using System.Globalization;
+using System.Reflection;
 using Majik.Core.CardData;
 using Majik.Core.CardText;
+using Xunit.Sdk;
 
 namespace Majik.TestSupport;
 
 /// <summary>A test's claim on one printed line. Modes use their one-based printed positions.</summary>
-public sealed record LineProofClaim(string Test, IReadOnlyList<int> Modes, bool IsRestrictionCheck = false);
+public sealed record LineProofClaim(string Test, IReadOnlyList<int> Modes, bool IsRestrictionCheck = false,
+    MethodInfo? Method = null, DataAttribute? Case = null);
 
 /// <summary>Accepts claims on a modal line only when they show every required mode in play (CR 700.2).</summary>
 public static class ModalProofCoverage
