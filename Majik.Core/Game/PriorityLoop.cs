@@ -470,18 +470,8 @@ public sealed class PriorityLoop
     /// </summary>
     private void TripSafetyNet(string what, int actions)
     {
-        var message =
-            $"Loop safety net tripped on turn {_turnNumberAccessor()}, step {_phaseAccessor()}: {what}. " +
-            "The game is ended as a draw (CR 104.4b). This is an engine safety net against a " +
-            "runaway loop, not the CR 732 loop shortcut.";
-        var depth = _stack.Count;
-        var losers = _players.Where(p => !p.HasLost).ToList();
-        // The report first (it says why), then the draw: the game is one for
-        // every player still in it, who all leave at once (CR 104.4b, 104.5),
-        // published like every other departure (SBA 704.5a, a concession) so
-        // the game-over gates and clients see it.
-        _eventBus?.Publish(new LoopSafetyNetTrippedEvent(message, actions, depth));
-        Game.LeaveTheirGame(losers, LeaveReason.Draw, _eventBus);
+        LoopSafetyNet.EndAsDraw(_players, _eventBus, $"turn {_turnNumberAccessor()}, step {_phaseAccessor()}",
+            what, actions, _stack.Count);
     }
 
     /// <summary>

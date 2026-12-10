@@ -1,4 +1,5 @@
 using Majik.Core.Events;
+using Majik.Core.Players;
 
 namespace Majik.Core.Game;
 
@@ -8,7 +9,7 @@ namespace Majik.Core.Game;
 /// game that has stopped advancing (an engine bug, or an agent that repeats
 /// an optional action forever), so a live match or a test run never hangs.
 ///
-/// <para>Two caps, both counted by <see cref="PriorityLoop"/> over ONE step
+/// <para>Two caps are counted by <see cref="PriorityLoop"/> over ONE step
 /// (one <c>RunUntilRoundEndsAsync</c> call; the game "advances" when the step
 /// ends):</para>
 /// <list type="bullet">
@@ -18,7 +19,8 @@ namespace Majik.Core.Game;
 /// </list>
 /// <para>Both are far above anything a real game reaches. The gate's measured
 /// maxima are recorded next to each constant; each cap is at least 20 times
-/// its maximum (LoopSafetyNetTests pins that).</para>
+/// its maximum (LoopSafetyNetTests pins that). Triggered mana resolves before
+/// either step counter advances, so it has a separate firing cap per resolution.</para>
 ///
 /// <para>When a cap trips, the game ends as a draw. CR 104.4b makes a loop of
 /// mandatory actions that no player can stop a draw; this is the closest rule.
@@ -36,6 +38,20 @@ public static class LoopSafetyNet
     /// <summary>Most objects on the stack at once. The full-game gate peaked at
     /// 12; this is about 83 times that.</summary>
     public const int MaxStackDepth = 1_000;
+
+    // Mana triggers resolve inside one action, before priority can count another action.
+    internal const int MaxManaFiringsPerResolution = 4096;
+
+    internal static void EndAsDraw(IReadOnlyList<Player> players, IEventBus? bus, string position,
+        string reason, int actions, int stackDepth)
+    {
+        var message = $"Loop safety net tripped on {position}: {reason}. " +
+            "The game is ended as a draw (CR 104.4b). This is an engine safety net against a " +
+            "runaway loop, not the CR 732 loop shortcut.";
+        var remaining = players.Where(p => !p.HasLost).ToList();
+        bus?.Publish(new LoopSafetyNetTrippedEvent(message, actions, stackDepth));
+        Game.LeaveTheirGame(remaining, LeaveReason.Draw, bus);
+    }
 
     // Test seams: a lower cap for the current async flow only, so a test can
     // trip the net with a short constructed loop without affecting parallel

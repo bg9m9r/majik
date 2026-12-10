@@ -18,18 +18,15 @@ internal sealed record ManaBundle(IReadOnlyList<ManaUnit> Units, IReadOnlyList<M
 /// use the same firings. Only the live path asks players or applies effects.</summary>
 internal static class TriggeredMana
 {
-    // The same addition can occur in independent sibling branches. Only a
-    // recurrence on the current chain of consequences signals a mana loop.
-    private sealed record Chain(ManaProduction Addition, Chain? Parent)
+    // A dry run does not apply effects. A repeated addition on this path cannot
+    // certify a payment, but sibling choices can still have terminating outputs.
+    private sealed record ProjectionPath(ManaProduction Addition, ProjectionPath? Parent)
     {
-        public static Chain? Follow(ManaFiring firing, ManaCost output, IReadOnlyList<ManaFiring> children, Chain? path)
+        public bool Contains(ManaProduction addition)
         {
-            if (children.Count == 0) return path;
-            var addition = Added(firing.Recipient, firing.Card, output);
-            for (var ancestor = path; ancestor != null; ancestor = ancestor.Parent)
-                if (ancestor.Addition == addition)
-                    throw new ManaTriggerLoopException($"Repeated triggered mana production by {firing.Card?.Name}: {output.ToBraceString()} (CR 104.4b).");
-            return new Chain(addition, path);
+            for (var ancestor = this; ancestor != null; ancestor = ancestor.Parent)
+                if (ancestor.Addition == addition) return true;
+            return false;
         }
     }
 
@@ -65,14 +62,15 @@ internal static class TriggeredMana
         public IReadOnlyList<ManaFiring> Firings { get; } = firings;
         public Group?[][] Children { get; } = new Group?[firings.Count][];
         public int[] Previous { get; } = new int[firings.Count];
-        public int Maximum { get; set; }
+        public int? Maximum { get; set; } = 0;
     }
 
-    private static List<Group> Groups(IReadOnlyList<ManaFiring> firings, bool compact)
+    private static Group ProjectFirings(IReadOnlyList<ManaFiring> firings, Player payer, bool compact)
     {
         var root = new Group(firings);
         var groups = new List<Group> { root };
-        var work = new Stack<(Group Group, Chain? Path)>();
+        var unfinished = new Group([]) { Maximum = null };
+        var work = new Stack<(Group Group, ProjectionPath? Path)>();
         work.Push((root, null));
         while (work.TryPop(out var item))
         {
@@ -86,10 +84,16 @@ internal static class TriggeredMana
                     var output = firing.Options[j];
                     var next = AfterAddition(firing, output);
                     if (next.Count == 0) continue;
+                    var addition = Added(firing.Recipient, firing.Card, output);
+                    if (item.Path?.Contains(addition) == true || groups.Count >= LoopSafetyNet.MaxManaFiringsPerResolution)
+                    {
+                        children[j] = unfinished;
+                        continue;
+                    }
                     var child = new Group(next);
                     children[j] = child;
                     groups.Add(child);
-                    work.Push((child, Chain.Follow(firing, output, next, item.Path)));
+                    work.Push((child, new ProjectionPath(addition, item.Path)));
                 }
                 group.Previous[i] = -1;
                 if (!compact || children.Length == 1 || firing.Rider != null || children.Any(c => c != null)) continue;
@@ -101,26 +105,28 @@ internal static class TriggeredMana
                 }
             }
         }
-        return groups;
-    }
-
-    internal static int MaximumTotal(IManaAbility ability)
-    {
-        var (mana, firings) = ReadActivation(ability);
-        if (firings.Count == 0) return mana.TotalValue;
-        var groups = Groups(firings, compact: false);
         for (var g = groups.Count - 1; g >= 0; g--)
         {
             var group = groups[g];
             for (var i = 0; i < group.Firings.Count; i++)
             {
                 var firing = group.Firings[i];
-                group.Maximum += firing.Options.Select((output, j) =>
-                    (ReferenceEquals(firing.Recipient, ability.Controller) ? output.TotalValue : 0)
-                    + (group.Children[i][j]?.Maximum ?? 0)).Max();
+                // A null child is a leaf (zero further mana). A child with a
+                // null maximum has no complete payment route through it.
+                var best = firing.Options.Select((output, j) =>
+                    (group.Children[i][j] is { } child ? child.Maximum : 0)
+                    + (ReferenceEquals(firing.Recipient, payer) ? output.TotalValue : 0)).Max();
+                group.Maximum += best;
             }
         }
-        return mana.TotalValue + groups[0].Maximum;
+        return root;
+    }
+
+    internal static int MaximumTotal(IManaAbility ability)
+    {
+        var (mana, firings) = ReadActivation(ability);
+        if (firings.Count == 0) return mana.TotalValue;
+        return (mana.TotalValue + ProjectFirings(firings, ability.Controller, compact: false).Maximum) ?? 0;
     }
 
     private sealed record Cursor(Group Group, int Index, int[] Selected, Cursor? Next)
@@ -138,7 +144,9 @@ internal static class TriggeredMana
             yield break;
         }
         var work = new Stack<(Cursor? Cursor, ManaBundle Bundle)>();
-        work.Push((Cursor.Start(Groups(firings, compact)[0]), initial));
+        var root = ProjectFirings(firings, ability.Controller, compact);
+        if (root.Maximum is null) yield break;
+        work.Push((Cursor.Start(root), initial));
         while (work.TryPop(out var entry))
         {
             var (cursor, bundle) = entry;
@@ -154,6 +162,7 @@ internal static class TriggeredMana
             // Stack order preserves the output numbers in recorded games.
             for (var j = firing.Options.Count - 1; j >= first; j--)
             {
+                if (group.Children[i][j] is { Maximum: null }) continue;
                 var rest = next;
                 if (i + 1 < group.Firings.Count)
                 {
@@ -224,31 +233,33 @@ internal static class TriggeredMana
 
     private sealed class Resolution
     {
-        private readonly Stack<(ManaFiring Firing, Chain? Path)> pending = new();
-        private Chain? path;
-        internal Resolution(IReadOnlyList<ManaFiring> roots) => Push(roots, null);
-        internal bool Next(out ManaFiring firing)
-        {
-            if (pending.TryPop(out var entry))
-            {
-                (firing, path) = entry;
-                return true;
-            }
-            firing = null!;
-            return false;
-        }
+        private readonly Stack<ManaFiring> pending = new();
+        private int firings;
+
+        internal Resolution(IReadOnlyList<ManaFiring> roots) => Push(roots);
+
+        internal bool Next(out ManaFiring firing) => pending.TryPop(out firing!);
+
         internal void ApplyOutput(ManaFiring firing, ManaCost output, Action? retain)
         {
             var children = Apply(firing, output, retain);
-            // A chooser may repeat an addition and then take an exit.
-            // A mandatory choice between colours need not provide an exit.
-            bool hasExit = children.Count > 0 && firing.Options.Count > 1
-                && firing.Options.Any(option => AfterAddition(firing, option).Count == 0);
-            Push(children, hasExit ? null : Chain.Follow(firing, output, children, path));
+            // A condition or a rider may change at every firing. Only trip the
+            // safety net if the live resolution still produces more firings.
+            if (++firings >= LoopSafetyNet.MaxManaFiringsPerResolution && children.Count > 0
+                && firing.Recipient.Game is { } game)
+            {
+                pending.Clear();
+                LoopSafetyNet.EndAsDraw(game.Players, game.Services.EventBus, $"turn {game.TurnNumber}",
+                    $"triggered mana from {firing.Card?.Name} continued after {firings} firings in one resolution",
+                    0, game.Services.Stack.Count);
+                return;
+            }
+            Push(children);
         }
-        private void Push(IReadOnlyList<ManaFiring> children, Chain? ancestry)
+
+        private void Push(IReadOnlyList<ManaFiring> children)
         {
-            for (var i = children.Count - 1; i >= 0; i--) pending.Push((children[i], ancestry));
+            for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
         }
     }
 
@@ -279,5 +290,3 @@ internal static class TriggeredMana
             && ReferenceEquals(choice.Chooser, firing.Chooser) && firing.Options.Contains(choice.Output)
             ? choices.Dequeue().Output : null;
 }
-
-internal sealed class ManaTriggerLoopException(string message) : Exception(message);

@@ -13,6 +13,7 @@ using ManaCost = Majik.Core.ValueObjects.ManaCost;
 using Majik.Core.Cards;
 using Majik.Core.CardData;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -379,27 +380,132 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         alice.ManaPool.Blue.Should().Be(65);
     }
 
+    private static Card RegisterForestTrigger(LiveTable table,
+        Func<ManaProduction, bool> matches, Func<ManaProduction, IReadOnlyList<ManaCost>> outputs)
+    {
+        var forest = (Card)table.In(table.Alice, ZoneType.Battlefield, "Forest");
+        var trigger = new TriggeredManaAbility(forest, table.Alice, ManaTriggerEvent.Added,
+            (_, production) => ReferenceEquals(production.Source, forest) && matches(production),
+            (_, production) => outputs(production));
+        forest.AddAbility(trigger);
+        table.Facade.Triggers.RegisterTriggeredAbility(trigger);
+        return forest;
+    }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MandatoryManaLoopIsReportedAtProjectionAndAtResolution(bool chooseColor)
+    [InlineData(2)]
+    [InlineData(3)]
+    [ExpectsContainedFault] // The existing loop safety net also reports its trip to host diagnostics.
+    public async Task MandatoryManaLoopDrawsForEverySeatOnlyOnCommit(int seatCount)
+    {
+        var alice = new Seat(Battlefield: ["Forest"]);
+        var table = seatCount == 2 ? LiveTable.Create(alice, new()) : LiveTable.Create(alice, new(), new());
+        using var diagnostics = EngineDiagnostics.Collect();
+        var reasons = new List<string>();
+        using var sub = table.Facade.Subscribe(e =>
+        {
+            if (e.Type == nameof(LoopSafetyNetTrippedEvent)) reasons.Add(e.Payload.GetProperty("message").GetString()!);
+        });
+        await table.RunAsync(table.InMain(() =>
+        {
+            var forest = RegisterForestTrigger(table, _ => true, _ => [ManaCost.Parse("G")]);
+            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
+        }));
+
+        table.Problems.Should().BeEmpty();
+        var result = await table.Facade.FullGameTask!;
+        result.Winner.Should().BeNull();
+        result.Standing.Rows.Should().HaveCount(seatCount).And.OnlyContain(r => r.Place == 1 && r.Left == LeaveReason.Draw);
+        foreach (var seat in table.Facade.Seats)
+            table.Facade.GetStateFor(seat.Id)!.Standing!.Rows.Should().HaveCount(seatCount)
+                .And.OnlyContain(r => r.Place == 1 && r.Left == "Draw");
+        var reason = reasons.Should().ContainSingle().Which;
+        reason.Should().Match("*mana*draw*104.4b*");
+        diagnostics.Faults.Should().ContainSingle().Which.Exception.Should().BeOfType<LoopSafetyNetException>()
+            .Which.Message.Should().Be(reason);
+    }
+
+    [Fact]
+    public async Task ProjectingALoopingForestLeavesOtherManaAvailable()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Island"], Hand: ["Opt"]), new());
+        int? blue = null;
+        await table.RunAsync(table.InMain(() =>
+        {
+            var forest = RegisterForestTrigger(table, _ => true, _ => [ManaCost.Parse("G")]);
+            var ability = forest.Abilities.OfType<IManaAbility>().Single();
+            TriggeredMana.MaximumTotal(ability).Should().Be(0);
+            ProjectedManaAbility.For(ability, null).Should().BeEmpty();
+            return new ActivateManaAbilityCommand(table.In(table.Alice, ZoneType.Battlefield, "Island").InstanceId, "U");
+        }, () => { blue = table.Alice.ManaPool.Blue; return null; }));
+
+        table.Problems.Should().BeEmpty();
+        blue.Should().Be(1);
+        table.Facade.Seats.Should().OnlyContain(p => !p.HasLost);
+    }
+
+    [Fact]
+    public void MandatoryChoiceOfColorWithNoExitAlsoDrawsInSynchronousResolution()
     {
         using var game = new TestGame();
-        var source = game.Place(game.Alice, "Forest");
-        var trigger = new TriggeredManaAbility(source, game.Alice, ManaTriggerEvent.Added,
-            (_, p) => ReferenceEquals(source, p.Source), (_, _) => chooseColor ? TriggeredManaAbility.AnyColor : [ManaCost.Parse("G")]);
-        source.AddAbility(trigger);
+        var forest = game.Place(game.Alice, "Forest");
+        var trigger = new TriggeredManaAbility(forest, game.Alice, ManaTriggerEvent.Added,
+            (_, p) => ReferenceEquals(p.Source, forest), (_, _) => TriggeredManaAbility.AnyColor);
+        forest.AddAbility(trigger);
         game.Services.Triggers.RegisterTriggeredAbility(trigger);
-        var ability = source.Abilities.OfType<IManaAbility>().Single();
-        Action project = () => ProjectedManaAbility.For(ability, null).ToList();
-        Action activate = () => new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(ability, game.Alice);
-        if (chooseColor)
+        game.Services.Triggers.ChooseManaForSynchronousEffect = firing => firing.Options[0];
+        var ability = forest.Abilities.OfType<IManaAbility>().Single();
+
+        ProjectedManaAbility.For(ability, null).Should().BeEmpty();
+        new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(ability, game.Alice);
+
+        game.Alice.Game!.Standing.Rows.Should().HaveCount(2).And.OnlyContain(r => r.Left == LeaveReason.Draw);
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(201)] // Initial green, followed by 200 firings of the same trigger.
+    public async Task SameSourceManaChainStopsAtItsPoolCondition(int goal)
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest"]), new());
+        int? green = null;
+        await table.RunAsync(table.InMain(() =>
         {
-            game.Script(game.Alice).QueueMode(0);
-            game.Script(game.Alice).QueueMode(0);
-        }
-        project.Should().Throw<ManaTriggerLoopException>().WithMessage("*104.4b*");
-        activate.Should().Throw<ManaTriggerLoopException>().WithMessage("*104.4b*");
+            var forest = RegisterForestTrigger(table, _ => table.Alice.ManaPool.Green < goal, _ => [ManaCost.Parse("G")]);
+            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
+        }, () => { green = table.Alice.ManaPool.Green; return null; }));
+
+        table.Problems.Should().BeEmpty();
+        green.Should().Be(goal);
+        table.Facade.Seats.Should().OnlyContain(p => !p.HasLost);
+    }
+
+    [Fact]
+    public async Task RepeatingManaChoiceCanExitThroughADownstreamTrigger()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest"]), new());
+        int choices = 0;
+        table.Observe = prompt =>
+        {
+            if (prompt.ExpectedKinds.Contains(nameof(ChooseModeCommand)))
+                table.ModeAnswer = ++choices == 3 ? 1 : 0;
+        };
+        int? total = null;
+        await table.RunAsync(table.InMain(() =>
+        {
+            // Green offers blue or red. Both trigger once more: blue produces
+            // green and repeats the choice, red produces black and ends it.
+            var forest = RegisterForestTrigger(table, p => p.Mana.Green > 0, _ => [ManaCost.Parse("U"), ManaCost.Parse("R")]);
+            RegisterForestTrigger(table, p => p.Mana.Blue > 0, _ => [ManaCost.Parse("G")]);
+            RegisterForestTrigger(table, p => p.Mana.Red > 0, _ => [ManaCost.Parse("B")]);
+            var ability = forest.Abilities.OfType<IManaAbility>().Single();
+            ProjectedManaAbility.For(ability, null).Should().Contain(a => a.ManaGenerated.Black == 1);
+            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
+        }, () => { total = table.Alice.ManaPool.Total; return null; }));
+
+        table.Problems.Should().BeEmpty();
+        choices.Should().Be(3);
+        total.Should().Be(7);
     }
 
     [Theory]
