@@ -26,6 +26,12 @@ public partial class Card : ICard
     private CastPermissions PermissionWrite => CurrentObject.Permissions ??= new CastPermissions();
     private ExileStatus ExileWrite => CurrentObject.Exile ??= new ExileStatus();
 
+    /// <summary>The card's definition, when it was built from one
+    /// (<see cref="Majik.Core.Definitions.DefinitionBuild.Build"/>): the shared immutable
+    /// instance, never a copy. Null for a card an old route built; the old routes refuse a
+    /// card that has one.</summary>
+    public Majik.Core.Definitions.CardDefinition? Definition { get; internal set; }
+
     /// <summary>CR 614.12 — what this object chose as it entered; null when it
     /// has chosen nothing.</summary>
     internal ChoiceSlots? ChoicesMade => _object?.Choices;

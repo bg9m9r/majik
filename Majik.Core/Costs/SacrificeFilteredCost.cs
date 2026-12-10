@@ -119,6 +119,30 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
     public static SacrificeFilteredCost ForSubtype(CardSubtype subtype, IEventBus? eventBus = null) =>
         new(p => CurrentTypes.HasSubtype(p, subtype), $"sacrifice a {subtype}", eventBus);
 
+    // A definition's filter (Definitions.CostDef.Sacrifice): read from the characteristics
+    // of each permanent against the source it was bound to, which RebindTo moves.
+    private Targeting.ObjectFilter? _objectFilter;
+
+    /// <summary>
+    /// "Sacrifice an artifact", "Sacrifice another creature you control" from a
+    /// definition: one permanent the player controls that <paramref name="filter"/>
+    /// matches, read for <paramref name="source"/> (CR 701.21a). "Another" is the
+    /// filter's other-than-source term, so a re-sourced ability (CR 707.2) excludes
+    /// its new bearer.
+    /// </summary>
+    internal static SacrificeFilteredCost ForFilter(
+        Targeting.ObjectFilter filter, Permanent source, string description, IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(source);
+        var scope = new Effects.LiveScope(source, source.Controller ?? source.Owner, null);
+        return new SacrificeFilteredCost(p => Effects.LiveDefinition.Matches(filter, scope, p), description, eventBus)
+        {
+            _objectFilter = filter,
+            Source = source,
+        };
+    }
+
     private bool IsEligible(Permanent p) =>
         p.Zone == ZoneType.Battlefield
         && !ReferenceEquals(p, _excludeSelf)
@@ -137,6 +161,11 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
     /// </remarks>
     public ICost RebindTo(object oldSource, object newSource)
     {
+        if (_objectFilter is not null)
+            return ReferenceEquals(Source, oldSource) && newSource is Permanent bearer
+                ? ForFilter(_objectFilter, bearer, Description, _eventBus)
+                : this;
+
         var rehomeExclusion = _excludeSelf is not null && ReferenceEquals(_excludeSelf, oldSource);
         var rehomeSource = Source is not null && ReferenceEquals(Source, oldSource);
         if (!rehomeExclusion && !rehomeSource)

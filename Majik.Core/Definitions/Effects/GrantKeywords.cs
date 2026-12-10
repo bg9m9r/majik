@@ -1,0 +1,46 @@
+using Majik.Core.Effects;
+using Majik.Core.Layers;
+
+namespace Majik.Core.Definitions;
+
+public abstract partial record EffectDef
+{
+    /// <summary>"Gains flying and first strike until end of turn": a layer 6 effect for each
+    /// keyword, in printed order (CR 613.1f), that ends in cleanup (CR 514.2).</summary>
+    public sealed record GrantKeywords : EffectDef
+    {
+        public GrantKeywords(Affected who, Seq<AbilityDef.Keyword> keywords, DurationDef duration)
+        {
+            ArgumentNullException.ThrowIfNull(who);
+            if (keywords.Count == 0) throw new ArgumentException("At least one keyword.", nameof(keywords));
+            if (keywords.Any(k => k.Value is not null))
+                throw new ArgumentException("A keyword with a number is not granted by this node yet.", nameof(keywords));
+            if (!Equals(duration, DurationDef.UntilEndOfTurn))
+                throw new ArgumentException("Only an until-end-of-turn grant is built.", nameof(duration));
+            Who = who;
+            Keywords = keywords;
+            Duration = duration;
+        }
+
+        public Affected Who { get; }
+
+        public Seq<AbilityDef.Keyword> Keywords { get; }
+
+        public DurationDef Duration { get; }
+
+        internal override IEnumerable<LinkDef> Links => Who.Links;
+
+        internal override Cards.BotIntent Intent => Cards.BotIntent.Buff | Cards.BotIntent.CombatTrick;
+
+        internal override ValueTask Resolve(EffectContext context)
+        {
+            foreach (var affected in Who.Resolve(context))
+            {
+                if (Affecting.Creature(affected) is not { } creature) continue;
+                foreach (var keyword in Keywords)
+                    creature.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(creature, keyword.Name));
+            }
+            return ValueTask.CompletedTask;
+        }
+    }
+}

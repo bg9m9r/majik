@@ -282,6 +282,13 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public bool RebindSafe { get; init; }
 
+    /// <summary>
+    /// The definition this ability was made from (<see cref="Majik.Core.Definitions.FrameDef"/>),
+    /// when its card is a definition card; null for an ability built by an old route. The
+    /// ability holds the record and its card, never a closure over a factory's locals.
+    /// </summary>
+    public Majik.Core.Layers.AbilityDef? Definition { get; init; }
+
     /// <summary>CR 602.5b — "Activate only once each turn": once for each
     /// object that has the ability (CR 400.7). The one mechanism for that
     /// rider: card code keeps no per-turn lock of its own (guard:
@@ -496,6 +503,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
+            Definition = Definition,
         };
 
     /// <summary>
