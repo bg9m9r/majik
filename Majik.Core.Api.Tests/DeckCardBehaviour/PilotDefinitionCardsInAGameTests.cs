@@ -313,7 +313,7 @@ public sealed class PilotDefinitionCardsInAGameTests
     // A copy (CR 707.2): the copy's ability is its own.
     // ---------------------------------------------------------------------------------------------------
 
-    /// <summary>CR 707.2, 400.7 � a token that is a copy of Fiery Hellhound has the Hellhound's ability, and
+    /// <summary>CR 707.2, 400.7 — a token that is a copy of Fiery Hellhound has the Hellhound's ability, and
     /// "this creature" is the token: the token gets +1/+0 and the original does not. Today a token copy of a
     /// card built from its definition (as of one built by its factory) has no ability (#3703), so the
     /// token's half is the marker; the original is never pumped by it, which holds now.</summary>
@@ -342,6 +342,38 @@ public sealed class PilotDefinitionCardsInAGameTests
         seen.Should().NotBeNull();
         seen!.Value.Item2.Should().Be(2, "the original's ability was never the token's to use");
         ExpectedFailure.Because(3703, () => seen.Should().Be((3, 2), "the token's own ability gave the token +1/+0"));
+    }
+
+    /// <summary>CR 707.2, 613.2a — a permanent that enters as a copy of Fiery Hellhound (Phantasmal Image) has the
+    /// Hellhound's activated ability as its own: the copy effect re-sources the definition's ability to the copy
+    /// (<c>CopyEffects.DefaultAbilityRebind</c>), so "this creature" is the Image, which gets +1/+0, and the
+    /// original does not.</summary>
+    [Fact]
+    public async Task APermanentEnteringAsACopyOfFieryHellhound_PumpsItself_AndNotTheOriginal()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Phantasmal Image"], Battlefield: ["Fiery Hellhound", "Island", "Island", "Mountain"]),
+            new Seat());
+        var original = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Fiery Hellhound");
+        var image = (Creature)t.In(t.Alice, ZoneType.Hand, "Phantasmal Image");
+        t.ChoiceAnswer = p =>
+        {
+            var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
+                ?? p.Candidates!.Select(c => (Id: c.InstanceId, Label: c.Name)).ToList();
+            return new ChoiceCommand(p.ChoiceView!.Kind, [options.First(o => o.Label == "Fiery Hellhound").Id]);
+        };
+        (int Image, int Original)? seen = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(image),
+            () => Activate(image),
+            () => { seen = (t.Facade.ContinuousEffects.Compute(image).Power, original.Power); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        image.Zone.Should().Be(ZoneType.Battlefield);
+        image.Abilities.OfType<ActivatedAbility>().Single().Definition
+            .Should().BeSameAs(original.Abilities.OfType<ActivatedAbility>().Single().Definition, "the copy's ability is the same record");
+        seen.Should().Be((3, 2), "the copy's ability pumped the copy, not the Hellhound it copied");
     }
 
     private static ActivateAbilityCommand Activate(ICard card) =>
