@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Rules;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
+using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.ValueObjects;
@@ -31,6 +32,65 @@ public sealed class CopiedPermanentAbilitiesInAGameTests
         clone.Zone.Should().Be(ZoneType.Battlefield);
         game.Services.Effects.Compute(clone).Name.Should().Be(original.Name);
         return clone;
+    }
+
+    // Rule 707.2: the actual frame supplies the costs, target and effect, including whose
+    // creature can be targeted. Rule 113.7a: sacrificing the copy leaves its activation on the stack.
+    [Theory]
+    [InlineData("Clone", "Unregistered donor")]
+    [InlineData("Clone", "Fiery Hellhound")]
+    [InlineData("Rite of Replication", "Unregistered donor")]
+    [InlineData("Rite of Replication", "Elvish Visionary")]
+    [ExpectsRefusedAnswer(typeof(Decisions.ChooseTargets))]
+    public async Task CopyPlaysTheDonorsActualDefinition(string copier, string name)
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var definition = CardDefinition.Creature(name, "{1}", 1, 3)
+            .Activated(static c => c.SacrificeSelf(), static t => t.Target("target creature you control"),
+                EffectDef.Pump(new Affected.Target(0), QuantityDef.Of(3), QuantityDef.Of(1))).Build();
+        var donor = game.Place(game.Bob, (Creature)DefinitionBuild.Build(definition, game.Bob));
+        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        Creature copy;
+        if (copier == "Clone")
+        {
+            copy = await CastClone(game, donor);
+        }
+        else
+        {
+            var rite = game.Place(game.Alice, copier, ZoneType.Hand);
+            game.AddMana(game.Alice, "2UU");
+            (await game.CastAsync(game.Alice, rite, donor)).Should().BeTrue();
+            await game.ResolveAsync();
+            copy = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
+        }
+
+        game.Alice.Zones.Hand.GetCards().Should().BeEmpty("the in-memory donor has no enters trigger");
+        var ability = copy.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
+        ability.Definition.Should().BeSameAs(definition.Faces[0].Abilities.Single());
+        ability.Source.Should().BeSameAs(copy);
+        (await game.ActivateAsync(game.Alice, ability, donor)).Should().BeFalse();
+        copy.Zone.Should().Be(ZoneType.Battlefield);
+        (await game.ActivateAsync(game.Alice, ability, bears)).Should().BeTrue();
+        copy.Zone.Should().NotBe(ZoneType.Battlefield);
+        await game.ResolveAsync();
+        (bears.Power, bears.Toughness).Should().Be((5, 3));
+        donor.Zone.Should().Be(ZoneType.Battlefield);
+        game.Services.Effects.ExpireEndOfTurn();
+        (bears.Power, bears.Toughness).Should().Be((2, 2));
+    }
+
+    [Fact]
+    public async Task ReplicatingTheFactoryBuiltVisionaryDrawsForTheTokenController()
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var original = game.Place(game.Bob, "Elvish Visionary");
+        var rite = game.Place(game.Alice, "Rite of Replication", ZoneType.Hand);
+        var top = game.Alice.Zones.Library.GetCards().First();
+        game.AddMana(game.Alice, "2UU");
+        (await game.CastAsync(game.Alice, rite, original)).Should().BeTrue();
+        await game.ResolveAsync();
+        game.Alice.Zones.Hand.GetCards().Should().ContainSingle().Which.Should().BeSameAs(top);
+        game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
     }
 
     [Theory]

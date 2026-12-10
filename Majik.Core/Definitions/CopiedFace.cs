@@ -17,10 +17,6 @@ namespace Majik.Core.Definitions;
 /// </summary>
 internal static class CopiedFace
 {
-    /// <summary>The definition of the card named <paramref name="origin"/>, null when it is no definition card.</summary>
-    internal static CardDefinition? DefinitionOf(string? origin) =>
-        string.IsNullOrEmpty(origin) ? null : NamedCardFactory.DefinitionOf(origin);
-
     /// <summary>
     /// Give <paramref name="target"/> the frames of the face of <paramref name="definition"/>, bound to it.
     /// </summary>
