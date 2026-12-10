@@ -11,7 +11,7 @@ namespace Majik.Core.Abilities;
 /// 207.2c) works from its owner's hand, and "Exile this card from your
 /// graveyard" works from its owner's graveyard; an ability whose cost does not
 /// say so declares its zone (<see cref="ActivatedAbility.ActivatedFrom"/>:
-/// unearth, CR 702.84a). The costs themselves can only
+/// unearth, Squee's reanimation). The costs themselves can only
 /// be paid from that zone; this names the zone so the priority offer and the
 /// command translation look in the right place.
 /// </summary>
