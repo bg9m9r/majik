@@ -467,8 +467,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 var orderedTriggers = new List<ITriggeredAbility>(ot.StackObjectIdsInOrder.Count);
                 foreach (var id in ot.StackObjectIdsInOrder)
                 {
-                    if (!byId.TryGetValue(id, out var ability))
+                    if (!byId.Remove(id, out var ability))
                     {
+                        if (entryIds.Contains(id))
+                            throw new InvalidOperationException($"OrderTriggersCommand chose the same option twice ({id}).");
                         throw new InvalidOperationException(
                             $"OrderTriggersCommand referenced unknown stack object {id}.");
                     }

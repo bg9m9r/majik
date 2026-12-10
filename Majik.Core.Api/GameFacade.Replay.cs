@@ -36,26 +36,17 @@ public sealed partial class GameFacade
 
     private IEnumerable<(Guid Id, ReplayTriggerEntry Entry)> ReplayTriggerOptions(RemoteAgent agent)
     {
-        var occurrences = new Dictionary<(ReplayInstanceKey? Source, int? Incarnation, int? AbilitySlot), int>();
+        var occurrences = new Dictionary<ITriggeredAbility, int>(ReferenceEqualityComparer.Instance);
         foreach (var (id, trigger) in agent.ReplayTriggerOptions())
         {
-            ReplayInstanceKey? key = null;
-            int? incarnation = null;
-            int? slot = null;
-            if (trigger.Source is Card card && _game.ReplayInstances.For(card) is { } source)
+            if (trigger is TriggeredAbility { Source: Card card, ReplayTriggerSlot: int slot }
+                && _game.ReplayInstances.For(card) is { } source)
             {
-                key = source;
-                incarnation = card.Ref.Incarnation;
-                // Attached abilities keep their source order across rebuilds. Standalone triggers
-                // (such as delayed and reflexive abilities) use their firing order within the source.
-                var abilities = card.Abilities.OfType<ITriggeredAbility>().ToList();
-                var index = abilities.FindIndex(a => ReferenceEquals(a, trigger));
-                if (index >= 0) slot = index;
+                var occurrence = occurrences.GetValueOrDefault(trigger);
+                occurrences[trigger] = occurrence + 1;
+                yield return (id, new ReplayTriggerEntry(source, card.Ref.Incarnation, slot, occurrence));
             }
-            var group = (key, incarnation, slot);
-            var occurrence = occurrences.GetValueOrDefault(group);
-            occurrences[group] = occurrence + 1;
-            yield return (id, new ReplayTriggerEntry(key, incarnation, slot, occurrence));
+            else yield return (id, new ReplayTriggerEntry(null, null, null, 0, id));
         }
     }
 
@@ -66,14 +57,17 @@ public sealed partial class GameFacade
         var offered = (prompt.TriggerOptions ?? []).Select(option => option.TriggerId).ToHashSet();
         var savedIds = order.StackObjectIdsInOrder;
         var bindings = action.TriggerEntries;
-        var rebuilt = bindings is null ? null : ReplayTriggerOptions(agent).ToDictionary(option => option.Entry, option => option.Id);
+        var rebuilt = bindings is null ? null : ReplayTriggerOptions(agent)
+            .GroupBy(option => option.Entry).Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single().Id);
+        var seenSaved = new HashSet<Guid>();
         var rebound = new Guid[savedIds.Count];
         for (var i = 0; i < savedIds.Count; i++)
         {
             var savedId = savedIds[i];
             var id = savedId;
             if ((bindings is not null && (i >= bindings.Count || bindings[i] is not { } binding
-                    || !rebuilt!.TryGetValue(binding, out id))) || !offered.Remove(id))
+                    || !rebuilt!.TryGetValue(binding, out id))) || !seenSaved.Add(savedId) || !offered.Remove(id))
             {
                 throw new InvalidOperationException(
                     $"Cannot match {nameof(order.StackObjectIdsInOrder)}[{i}] ({savedId}) to a unique rebuilt trigger entry.");

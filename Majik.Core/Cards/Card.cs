@@ -522,6 +522,10 @@ public partial class Card : ICard
     /// </summary>
     public ObjectRef Ref => new(Identity.InstanceId, Identity.ZoneChangeCount);
 
+    // Host recovery identifies even unattached delayed triggers within the physical source.
+    private int _nextTriggerSlot;
+    internal int NextReplayTriggerSlot() => Identity._nextTriggerSlot++;
+
     /// <summary>
     /// CR 613.7 — this object's timestamp, given by the game's
     /// <see cref="Majik.Core.Game.TimestampAuthority"/>: when it entered the zone
@@ -2639,6 +2643,7 @@ public partial class Card : ICard
         // Overwrite the InstanceId that the field initialiser just minted so
         // the clone carries the SAME stable identity as the original.
         InstanceId = src.InstanceId;
+        _nextTriggerSlot = src._nextTriggerSlot;
 
         // -- definition data: shared by reference (immutable after construction) --
         PrintedName = src.PrintedName;

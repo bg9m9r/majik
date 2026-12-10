@@ -17,25 +17,61 @@ namespace Majik.Core.Api.Tests;
 public sealed class TriggerOrderRecoveryTests
 {
     [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, true)]
-    public async Task ReplaysTheChosenOrderWithFreshIds(bool repeat, bool sharedSource, bool swapProposedOrder)
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, true, true, false)]
+    public async Task ReplaysTheChosenOrderWithFreshIds(bool repeat, bool sharedSource, bool swapProposedOrder, bool attach)
     {
         var originalEffects = new List<int>();
         var restoredEffects = new List<int>();
-        using var game = Position(originalEffects, repeat, sharedSource);
+        using var game = Position(originalEffects, repeat, sharedSource, attach: attach);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var saved = await PlayThroughTriggerResolution(game, originalEffects, repeat, timeout.Token);
         originalEffects.Should().Equal(repeat ? [1, 2, 1] : [1, 2]);
 
         using var restored = await GameFacade.FromSnapshot(saved,
-            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder), ct: timeout.Token);
+            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder, attach), ct: timeout.Token);
         restoredEffects.Should().Equal(originalEffects);
         var oldOrder = saved.Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();
         var newOrder = restored.SaveSnapshot().Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();
         newOrder.StackObjectIdsInOrder.Should().HaveCount(oldOrder.StackObjectIdsInOrder.Count)
             .And.OnlyHaveUniqueItems().And.NotIntersectWith(oldOrder.StackObjectIdsInOrder);
+    }
+
+    [Fact]
+    public async Task FiringCopiesResolveWithTheirOwnEventAmountsAfterRecovery()
+    {
+        GameFacade PositionWithFirings(List<int> effects, bool swap)
+        {
+            var game = LiveTable.Create(new Seat(), new Seat()).Facade;
+            var source = new Creature("Test source", "{1}", 1, 1);
+            game.Place(game.Alice, source, ZoneType.Battlefield);
+            var ability = new TriggeredAbility(source, game.Alice, Triggers.OnEnterBattlefieldSelf(source),
+                effects: [new Effect("Record the amount.", ctx =>
+                {
+                    effects.Add(ctx.TriggeringAmount!.Value);
+                    return ValueTask.CompletedTask;
+                })]);
+            source.AddAbility(ability);
+            var first = ability.NewFiring();
+            first.SetTriggeringAmount(3);
+            var second = ability.NewFiring();
+            second.SetTriggeringAmount(7);
+            game.Triggers.EnqueuePending(swap ? second : first);
+            game.Triggers.EnqueuePending(swap ? first : second);
+            return game;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var effects = new List<int>();
+        using var game = PositionWithFirings(effects, false);
+        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false, timeout.Token);
+        effects.Should().Equal(3, 7);
+        var restoredEffects = new List<int>();
+        using var restored = await GameFacade.FromSnapshot(snapshot,
+            () => PositionWithFirings(restoredEffects, true), ct: timeout.Token);
+        restoredEffects.Should().Equal(effects);
     }
 
     [Theory]
@@ -78,7 +114,45 @@ public sealed class TriggerOrderRecoveryTests
             .StackObjectIdsInOrder.Should().Equal(log.Select(l => l.Command).OfType<OrderTriggersCommand>().Single().StackObjectIdsInOrder);
     }
 
-    private static GameFacade Position(List<int> effects, bool repeat, bool sharedSource = false, bool swapProposedOrder = false)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LegacyHostSnapshotRequiresEveryWireId(bool replaceSecondId)
+    {
+        const int seed = 19;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var originalIds = DeterministicIdScope.Push(new DeterministicIdSource(seed));
+        var effects = new List<int>();
+        using var game = Position(effects, repeat: false);
+        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false, timeout.Token);
+        var log = snapshot.Log.ToArray();
+        var index = Array.FindIndex(log, entry => entry.Command is OrderTriggersCommand);
+        var order = (OrderTriggersCommand)log[index].Command;
+        var ids = order.StackObjectIdsInOrder.ToArray();
+        if (replaceSecondId) ids[1] = ids[0];
+        log[index] = log[index] with { TriggerEntries = null, Command = order with { StackObjectIdsInOrder = ids } };
+        var json = JsonSerializer.Serialize(snapshot with { Log = log, InstanceKeys = null });
+        json.Should().NotContain(nameof(LoggedCommand.TriggerEntries));
+        var legacy = JsonSerializer.Deserialize<GameSnapshot>(json)!;
+
+        using var rebuiltIds = DeterministicIdScope.Push(new DeterministicIdSource(seed));
+        var restoredEffects = new List<int>();
+        var restore = () => GameFacade.FromSnapshot(legacy,
+            () => Position(restoredEffects, repeat: false, swapProposedOrder: true), ct: timeout.Token);
+        if (replaceSecondId)
+        {
+            await restore.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage($"*command {index + 1} (OrderTriggersCommand)*StackObjectIdsInOrder[1]*{ids[1]}*");
+            restoredEffects.Should().BeEmpty();
+        }
+        else
+        {
+            using var restored = await restore();
+            restoredEffects.Should().Equal(effects);
+        }
+    }
+
+    private static GameFacade Position(List<int> effects, bool repeat, bool sharedSource = false, bool swapProposedOrder = false, bool attach = false)
     {
         var game = LiveTable.Create(new Seat(), new Seat()).Facade;
         var firstSource = new Creature("Test source", "{1}", 1, 1);
@@ -88,7 +162,7 @@ public sealed class TriggerOrderRecoveryTests
                 effects: [new Effect("Record resolution.", () => effects.Add(marker))]);
         var first = CreateTrigger(firstSource, 1);
         var second = CreateTrigger(secondSource, 2);
-        if (sharedSource)
+        if (attach)
         {
             firstSource.AddAbility(first);
             firstSource.AddAbility(second);
