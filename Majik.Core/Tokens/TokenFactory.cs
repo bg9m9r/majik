@@ -368,6 +368,7 @@ public static class TokenFactory
     private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
     {
         var aura = BuildRole(role, controller);
+        // CR 303.4i, 702.16c — protection prevents the proposed attachment.
         if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
         // CR 303.4f, 701.3 — it enters attached to that creature.
         aura.AttachTo(host);
@@ -506,6 +507,7 @@ public static class TokenFactory
     internal static Permanent BuildPredefined(PredefinedToken token, Player controller)
     {
         if (token.IsAura) return BuildRole(token, controller);
+        // CR 111.10d — the Walker is a creature with no abilities.
         if (token.Size is { } size)
             return BuildToken(new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors), controller);
 
