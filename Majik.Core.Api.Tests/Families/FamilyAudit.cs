@@ -117,6 +117,23 @@ public static partial class FamilyAudit
         return failures;
     }
 
+    /// <summary>The part of guard 2 that plays nothing (the catalog asks it, L8): every distinct reading the pool prints is among the
+    /// <c>Baseline</c> cases and belongs to a declared partition. A family proved in the scenarios has every one of its readings.</summary>
+    public static IReadOnlyList<AuditFailure> Planned(AuditedFamily family)
+    {
+        var failures = new List<AuditFailure>();
+        if (family.Info.Form != ProofForm.Scenarios || family.Proof is not { } proof) return failures;
+        var cases = proof.Cases.ToHashSet();
+        foreach (var reading in proof.PoolReadings)
+        {
+            if (!cases.Contains(reading))
+                failures.Add(new(family.Id, FailureKind.ReadingNotPlayed, $"the pool prints {reading}, which no Baseline case plays"));
+            if (!family.Info.PartitionsOrDefault.Contains(proof.PartitionOf(reading)))
+                failures.Add(new(family.Id, FailureKind.ReadingWithoutPartition, $"{reading} belongs to no declared partition"));
+        }
+        return failures;
+    }
+
     // ── Guard 2: EveryReading_IsPlayed ────────────────────────────────────
 
     /// <summary>A distinct reading in the pool with no <c>Baseline</c> case, or one that does not pass;
@@ -127,14 +144,7 @@ public static partial class FamilyAudit
         foreach (var family in Proved(families).Where(f => f.Proof is not null))
         {
             var proof = family.Proof!;
-            var cases = proof.Cases.ToHashSet();
-            foreach (var reading in proof.PoolReadings)
-            {
-                if (!cases.Contains(reading))
-                    failures.Add(new(family.Id, FailureKind.ReadingNotPlayed, $"the pool prints {reading}, which no Baseline case plays"));
-                if (!family.Info.PartitionsOrDefault.Contains(proof.PartitionOf(reading)))
-                    failures.Add(new(family.Id, FailureKind.ReadingWithoutPartition, $"{reading} belongs to no declared partition"));
-            }
+            failures.AddRange(Planned(family));
 
             foreach (var reading in proof.Cases)
             {

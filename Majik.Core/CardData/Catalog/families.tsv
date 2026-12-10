@@ -1,60 +1,60 @@
-family	rows	rows done	cards	lines	status	owner
-adapt	1	1	22	22	family proved	unowned
-amass	6	6	23	23	family proved	unowned
-blood	3	3	7	7	family proved	unowned
-candidate	3392	112	20246	20434	-	
-clue	2	2	6	6	family proved	unowned
-combat-keyword	11	11	7887	7966	family proved	unowned
-counter-target-spell	5	5	57	57	family proved	unowned
-cursed-role	2	2	2	2	family proved	unowned
-cycling	2	2	298	298	family proved	#5337
-damage-to-any-target	1	1	110	110	family proved	unowned
-destroy-target	14	14	121	121	family proved	unowned
-draw-cards	2	2	333	333	family proved	unowned
-embalm	1	1	15	15	family proved	unowned
-enters-draw	3	3	75	75	family proved	unowned
-enters-tapped	3	3	543	543	family proved	unowned
-enters-tapped-unless-basic-lands	1	1	10	10	family proved	unowned
-enters-tapped-unless-fewer-other-lands	1	1	11	11	family proved	unowned
-enters-tapped-unless-more-other-lands	1	1	15	15	family proved	unowned
-enters-tapped-unless-you-control	10	10	15	15	family proved	unowned
-equip	1	1	574	577	family proved	#5337
-eternalize	2	2	12	12	family proved	unowned
-exert	1	1	5	5	family proved	unowned
-explore	1	1	15	15	family proved	unowned
-fetch-land	10	10	10	10	family proved	unowned
-fight	1	1	7	7	family proved	unowned
-filter-mana	10	10	10	10	family proved	unowned
-flash	1	1	620	621	family proved	unowned
-food	6	6	22	22	family proved	unowned
-incubator	2	2	5	5	family proved	unowned
-indestructible	1	1	114	117	family proved	unowned
-infect	1	1	46	47	family proved	unowned
-investigate	3	3	19	19	family proved	unowned
-junk	1	1	1	1	family proved	unowned
-land-enters-gain-life	1	1	45	45	family proved	unowned
-land-enters-return-a-land	1	1	11	11	family proved	unowned
-lander	2	2	5	5	family proved	unowned
-map	1	1	4	4	family proved	unowned
-mill	4	4	41	41	family proved	unowned
-pay-and-tap-for-mana	12	12	57	57	family proved	unowned
-pay-and-tap-to-surveil	1	1	17	17	family proved	unowned
-pay-life-or-enters-tapped	1	1	30	35	family proved	unowned
-populate	1	1	1	1	family proved	unowned
-powerstone	2	2	6	6	family proved	unowned
-reinforce	1	1	11	11	family proved	unowned
-royal-role	1	1	2	2	family proved	unowned
-sacrifice-for-a-basic-land	2	2	9	9	family proved	unowned
-scavenge	1	1	14	14	family proved	unowned
-scry	4	4	67	67	family proved	unowned
-surveil	5	5	62	62	family proved	unowned
-tap-for-mana	41	41	1318	1320	family proved	unowned
-tap-for-mana-and-damage	20	20	26	26	family proved	unowned
-target-creature-gets	3	3	140	146	family proved	unowned
-transmute	1	1	14	14	family proved	unowned
-treasure	7	7	38	38	family proved	unowned
-typecycling	9	9	104	104	family proved	#5337
-unearth	1	1	55	55	family proved	unowned
-unique	29196	192	29196	29217	-	
-young-hero-role	1	1	1	1	family proved	unowned
-zone-ability	52	52	93	93	family proved	unowned
+family	rows	rows done	cards	lines	status	owner	kind	readings	cells	exclusions	per-card form	blocks
+adapt	1	0	22	22	per-card games	unowned	activated		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+amass	6	0	23	23	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+blood	3	0	7	7	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+candidate	3389	108	20115	20274	-		keyword		-	-	-	
+clue	2	0	6	6	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+combat-keyword	11	0	7873	7945	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+counter-target-spell	5	0	57	57	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+cursed-role	2	0	2	2	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+cycling	3	0	298	298	per-card games	#5337	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+damage-to-any-target	1	0	101	101	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+destroy-target	14	0	121	121	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+draw-cards	2	0	327	327	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+embalm	1	0	15	15	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+enters-draw	3	0	75	75	per-card games	unowned	triggered		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+enters-tapped	3	0	543	543	per-card games	unowned	replacement		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+enters-tapped-unless-basic-lands	1	0	10	10	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+enters-tapped-unless-fewer-other-lands	1	0	11	11	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+enters-tapped-unless-more-other-lands	1	0	15	15	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+enters-tapped-unless-you-control	10	0	15	15	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+equip	1	0	574	577	per-card games	#5337	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+eternalize	2	0	12	12	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+exert	1	0	5	5	per-card games	unowned	static		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+explore	1	0	15	15	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+fetch-land	10	0	10	10	per-card games	unowned	activated		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+fight	1	0	7	7	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+filter-mana	10	0	10	10	per-card games	unowned	mana		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+flash	1	0	620	621	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+food	6	0	22	22	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+incubator	2	0	5	5	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+indestructible	1	0	113	116	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+infect	1	0	46	47	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+investigate	3	0	19	19	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+junk	1	0	1	1	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+land-enters-gain-life	1	0	45	45	per-card games	unowned	triggered		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+land-enters-return-a-land	1	0	11	11	per-card games	unowned	triggered		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+lander	2	0	5	5	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+map	1	0	4	4	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+mill	4	0	41	41	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+pay-and-tap-for-mana	12	0	57	57	per-card games	unowned	mana		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+pay-and-tap-to-surveil	1	0	17	17	per-card games	unowned	activated		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+pay-life-or-enters-tapped	1	0	30	35	per-card games	unowned	replacement		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+populate	1	0	1	1	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+powerstone	2	0	6	6	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+reinforce	2	0	11	11	per-card games	unowned	static		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+royal-role	1	0	2	2	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+sacrifice-for-a-basic-land	2	0	9	9	per-card games	unowned	activated		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+scavenge	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+scry	4	0	67	67	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+surveil	5	0	62	62	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+tap-for-mana	41	0	1317	1319	per-card games	unowned	mana		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+tap-for-mana-and-damage	20	0	26	26	per-card games	unowned	mana		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+target-creature-gets	3	0	130	136	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+transmute	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+treasure	7	0	38	38	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+typecycling	9	0	104	104	per-card games	#5337	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+unearth	1	0	55	55	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+unique	29405	200	29405	29425	-		triggered		-	-	-	
+young-hero-role	1	0	1	1	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
+zone-ability	52	0	93	93	per-card games	unowned	activated		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
