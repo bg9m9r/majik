@@ -9,8 +9,7 @@ namespace Majik.Core.Tests.CardData;
 /// #4191 guard, over every Aura in the card pool: what the engine reads of
 /// its printed Enchant line (<see cref="AuraEnchant.Spec"/>). An Aura whose
 /// line is read is cast with one target, what the line says (CR 303.4a); one
-/// whose line is not read has no cast definition and stays refused. The
-/// wordings not read are listed, and the list only shrinks (#4895).
+/// whose line is not read has no cast definition and stays refused.
 /// </summary>
 [Trait("Category", "Guard")]
 public class AuraEnchantGuardTests
@@ -22,35 +21,20 @@ public class AuraEnchantGuardTests
             .Where(e => TypeLineParser.Parse(e.TypeLine).Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Aura))
             .ToList();
 
-    /// <summary>Enchant wordings the engine does not read as a target of an
-    /// Aura spell. Shrink-only; each is #4895 unless it names its own item.</summary>
-    private static readonly HashSet<string> NotRead = new(StringComparer.Ordinal)
-    {
-        // #4207 — a player is not a permanent (CR 303.4a).
-        "player", "opponent",
-        // A card in a graveyard (Animate Dead's kind).
-        "creature card in a graveyard", "instant card in a graveyard",
-        // A restriction with unread words. (#4908: a subtype named as an
-        // alternative and two card types side by side are read.)
-        "creature with another Aura attached to it", "noncommander creature", "modified creature",
-        "snow land you control",
-    };
-
     [Fact]
-    public void EveryAuraInThePool_HasAnEnchantLineTheEngineReads_OrAListedWording()
+    public void EveryAuraInThePool_HasAnEnchantLineTheEngineReads()
     {
         var auras = Auras(implementedOnly: false);
         auras.Count.Should().BeGreaterThan(1000);
-        var unread = new SortedSet<string>(StringComparer.Ordinal);
         var read = 0;
         foreach (var e in auras)
         {
             var clause = AuraEnchant.Clause(e.OracleText);
             if (clause is null) continue; // no enchant line: a card that only becomes an Aura (a back face, a Role)
             var spec = AuraEnchant.Spec(e.OracleText);
-            if (spec is null) { unread.Add(clause); continue; }
+            spec.Should().NotBeNull($"{e.Name} must read its full enchant clause: {clause}");
             read++;
-            spec.Description.Should().Be($"target {clause}");
+            spec!.Description.Should().Be($"target {clause}");
             spec.Min.Should().Be(1);
             spec.Max.Should().Be(1);
             TargetCandidateService.UnreadRestriction(spec.Description).Should().BeNull($"{e.Name}: every word of \"{clause}\" restricts the target");
@@ -58,9 +42,6 @@ public class AuraEnchantGuardTests
             definition!.TargetRequests.Should().ContainSingle().Which.Spec.Filter.Should().Be(spec.Filter);
         }
 
-        unread.Except(NotRead).Should().BeEmpty(string.Join(" | ", unread.Except(NotRead)));
-        unread.Except(NotRead).Should().BeEmpty("a wording the engine does not read is listed, and its Auras are refused");
-        NotRead.Except(unread).Should().BeEmpty("a wording now read leaves the list (shrink-only): " + string.Join(" | ", NotRead.Except(unread)));
         read.Should().BeGreaterThan(1100, "the common wordings are read");
     }
 
@@ -103,10 +84,6 @@ public class AuraEnchantGuardTests
     /// <summary>A wording is read whole or not at all: what the reader takes
     /// only part of gives no spec, so the Aura has no cast definition.</summary>
     [Theory]
-    [InlineData("Enchant creature with another Aura attached to it")]
-    [InlineData("Enchant snow land you control")]
-    [InlineData("Enchant player")]
-    [InlineData("Enchant creature card in a graveyard")]
     [InlineData("Enchant creature with a +1/+1 counter on it")]
     [InlineData("Enchant enchanted creature")]
     public void AWordingNotReadWhole_GivesNoSpec_AndNoCastDefinition(string line)

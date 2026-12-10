@@ -3,6 +3,12 @@ using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
+using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
+using Majik.Core.Layers;
+using Majik.Core.Players;
+using Majik.Core.Rules;
+using Majik.Core.Zones;
 using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
 
@@ -25,11 +31,7 @@ namespace Majik.Core.CardData;
 /// (CR 608.3c): the definition's one effect attaches it before the
 /// card moves.
 /// <para>
-/// An Aura whose line the engine does not read in full (a player, a card in
-/// a graveyard, a restriction with unread words) has no spec: it gets no
-/// cast definition here, and <see cref="CanEnchant"/> does not judge it.
-/// A wording must be read whole or not at all: a spec that leaves out a
-/// printed restriction would offer targets the Aura cannot enchant.
+/// Rule 303.4f uses the same reading for a nontargeting entry choice.
 /// </para>
 /// </summary>
 public static class AuraEnchant
@@ -60,7 +62,8 @@ public static class AuraEnchant
     {
         if (Clause(oracleText) is not { } clause) return null;
         var phrase = $"target {clause}";
-        if (!EnchantsPermanents(TargetCandidateService.Classify(phrase))) return null;
+        if (!EnchantsPermanents(TargetCandidateService.Classify(phrase)) && clause is not
+            ("player" or "opponent" or "instant card in a graveyard" or "creature card in a graveyard")) return null;
         if (TargetCandidateService.UnreadRestriction(phrase) is not null) return null;
         // #4908 — types side by side ("artifact creature") and alternatives
         // ("creature or Vehicle") are read exactly by the one reader.
@@ -98,31 +101,55 @@ public static class AuraEnchant
         {
             if (rc.SourceCard is Permanent aura
                 && rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
-                && rc.ChosenTargets[0][0] is Permanent host)
+                && rc.ChosenTargets[0][0] is { } host)
             {
-                aura.AttachTo(host);
+                aura.AttachAura(host);
             }
         }),
     };
 
-    /// <summary>
-    /// CR 303.4c, 704.5m — whether <paramref name="host"/> is an object
-    /// <paramref name="aura"/>'s enchant ability allows, as things are now:
-    /// its current types and characteristics, and "you" as the Aura's
-    /// controller ("Enchant creature you control" after the creature changes
-    /// controller, CR 303.4e). Not a targeting question: hexproof and shroud
-    /// do not matter (protection is its own rule, CR 702.16c). True for an
-    /// Aura whose enchant line the engine does not read.
-    /// </summary>
-    public static bool CanEnchant(Permanent aura, Permanent host)
+    // Rule 707.2. Take the enchant ability from the face being copied, including
+    // an in-memory definition or a Role with no printed card in the repository.
+    internal static TargetSpec? Printed(Permanent aura)
     {
-        ArgumentNullException.ThrowIfNull(aura);
-        ArgumentNullException.ThrowIfNull(host);
-        // CR 111.10j-r — a Role token has "enchant creature"; it is no card to read the line from.
-        var spec = aura.IsToken && CurrentTypes.HasSubtype(aura, Cards.Types.CardSubtype.Role) ? RoleEnchants : SpecOf(aura.Name);
-        if (spec is null) return true;
-        return aura.Controller is not { } you
-            || TargetCandidateService.MatchesPhrase(host, spec.Description, you);
+        if (CurrentTypes.HasSubtype(aura, CardSubtype.Role)) return RoleEnchants;
+        foreach (var ability in aura.Abilities.OfType<KeywordAbility>())
+            if (ability.Keyword.StartsWith("Enchant ", StringComparison.OrdinalIgnoreCase))
+                return Spec(ability.Keyword);
+        return aura.UpBackFace is { } back ? Spec(back.OracleText) : SpecOf(aura.PrintedName);
+    }
+
+    internal static TargetSpec? Reading(Permanent aura, CopySpec? copy) =>
+        copy is null ? Printed(aura) : copy.Enchant is { } text ? Spec(text) : null;
+
+    /// <summary>Rule 303.4c, 704.5m. Ongoing legality on the battlefield.</summary>
+    public static bool CanEnchant(Permanent aura, object host)
+    {
+        var copy = aura.ActiveEffects is { } effects ? CopyGifts.Latest(effects, aura) : null;
+        var spec = Reading(aura, (copy?.Def.Parts[0] as LayerPart.Copy)?.Spec);
+        if (aura.LiveState.EnchantOnly is { } returned)
+        {
+            if (!ReferenceEquals(returned.Current, host)) return false;
+            spec = RoleEnchants; // "enchant creature put onto the battlefield with [this Aura]"
+        }
+        return !aura.IsEffectivelyCreature() && aura.Controller is { } you && Allows(aura, spec, host, you, aura, entering: false);
+    }
+
+    internal static bool Allows(Permanent aura, TargetSpec? spec, object host, Player you, object source, bool entering)
+    {
+        if (spec is null || ReferenceEquals(host, aura)) return false;
+        var phrase = spec.Description;
+        // Rule 113.6. A creature card's protection functions on the battlefield.
+        if (TargetCandidateService.Classify(phrase) == TargetCategory.GraveyardCard)
+            return host is Card card && TargetCandidateService.MatchesGraveyardCard(card, phrase);
+        if (Protection.IsProtectedFrom(host, source)) return false;
+        if (host is Player seat)
+            return !seat.HasLost && (phrase == "target player" || (phrase == "target opponent" && seat != you));
+        if (host is not Permanent { Zone: ZoneType.Battlefield } permanent) return false;
+        if (permanent.ActiveEffects?.ForbidsEnchanting(permanent, entering) == true) return false;
+        if (phrase.Contains("with another Aura attached to it", StringComparison.OrdinalIgnoreCase)
+            && !permanent.Attachments.Any(other => other != aura && CurrentTypes.HasSubtype(other, CardSubtype.Aura))) return false;
+        return TargetCandidateService.MatchesPhrase(host, phrase, you);
     }
 
     private static bool EnchantsPermanents(TargetCategory category) => category is

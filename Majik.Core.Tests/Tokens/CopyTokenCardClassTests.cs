@@ -37,7 +37,8 @@ public sealed class CopyTokenCardClassTests
 
         // Makers that take a Creature-class source make a non-Creature-class token without failing.
         var oneOne = CoilingRebirthFactory.CreateOnePowerOneToughnessCopy(bears, game.Alice, game.Services.Zones);
-        oneOne.HasType(CardType.Land).Should().BeTrue();
+        oneOne.Should().NotBeNull();
+        oneOne!.HasType(CardType.Land).Should().BeTrue();
         DoppelgangFactory.Resolve(game.Alice, [bears], game.Services.Zones).Should().NotBeEmpty();
     }
 
@@ -53,21 +54,36 @@ public sealed class CopyTokenCardClassTests
                 (i, _) => i.Card is Permanent { IsToken: true }, (_, _) => null));
         var before = game.Services.Effects.EffectCount;
 
-        Permanent token;
+        IReadOnlyList<Permanent> created;
         using (game.Services.Zones.Simultaneously())
-            token = TokenFactory.CreateCopies(bears, game.Alice, 1, game.Services.Zones,
-                except: new CopyExceptions(PowerToughness: (7, 7))).Single();
+            created = TokenFactory.CreateCopies(bears, game.Alice, 1, game.Services.Zones,
+                except: new CopyExceptions(PowerToughness: (7, 7)));
 
         if (preventEntry)
         {
-            token.Zone.Should().NotBe(ZoneType.Battlefield);
+            created.Should().BeEmpty();
             game.Services.Effects.EffectCount.Should().Be(before);
         }
         else
         {
+            var token = created.Should().ContainSingle().Subject;
             token.Zone.Should().Be(ZoneType.Battlefield);
             ((Creature)token).Power.Should().Be(7);
         }
+    }
+
+    [Fact]
+    public void AFactoryWhoseCopyIsPreventedReturnsNoToken()
+    {
+        using var game = new TestGame();
+        var source = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        game.Services.Replacements.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
+            (move, _) => move.Card is Permanent { IsToken: true }, (_, _) => null));
+        var moves = game.Record<CardMovedEvent>();
+
+        CoilingRebirthFactory.CreateOnePowerOneToughnessCopy(source, game.Alice, game.Services.Zones)
+            .Should().BeNull();
+        moves.Should().BeEmpty();
     }
 
     /// <summary>A token copy can be of any card type, so no caller casts it to <see cref="Creature"/>.</summary>

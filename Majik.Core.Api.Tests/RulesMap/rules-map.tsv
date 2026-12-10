@@ -212,7 +212,7 @@ rule	status	mechanism	owner
 110.5b	proved in a game	ZoneService; CardDefRuntime; EarthbendAction; ...	
 110.5c	not started		
 110.5d	proved in a game	Fx	
-111.1	proved in a game	TokenFactory; LandActivatedAbilityBinder; AffectedGroupFamily; ...	
+111.1	proved in a game	TokenFactory; LandActivatedAbilityBinder; TargetCandidateService; ...	
 111.2	proved in a game	CardDefRuntime; OracleTriggeredAbilityBinder	
 111.3	proved in a game	TokenFactory	
 111.4	proved in a game	TokenFactory; CardColors; TokensSpellFactory; ...	
@@ -231,13 +231,13 @@ rule	status	mechanism	owner
 111.10g	proved in a game	TokenFactory	
 111.10h	proved in a game	TokenFactory	
 111.10i	proved in a game	TokenFactory; CardSubtype; ContinuousEffectsService; ...	
-111.10j	proved in a game	PredefinedToken; TokenFactory; AuraEnchant; ...	
-111.10k	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
-111.10m	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
-111.10n	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
-111.10p	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
-111.10q	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
-111.10r	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10j	proved in a game	PredefinedToken; TokenFactory; CardDefRuntime; ...	
+111.10k	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
+111.10m	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
+111.10n	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
+111.10p	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
+111.10q	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
+111.10r	proved in a game	TokenFactory; CardDefRuntime; CreatePredefinedTokenEffectDef; ...	
 111.10s	implemented	TokenFactory	
 111.10t	proved in a game	CardSubtype; TokenFactory	
 111.10u	proved in a game	CardSubtype; TokenFactory	
@@ -657,16 +657,16 @@ rule	status	mechanism	owner
 303.1	tested only		
 303.2	not started		
 303.3	not started		
-303.4	proved in a game	Permanent; PermanentState; ReturnAsAuraOnDeathEffect; ...	
+303.4	proved in a game	PermanentState; Permanent; AttachedAuraRetypeStaticEffect; ...	
 303.4a	proved in a game	AuraEnchant; AuraEnchantClauseParser; Permanent; ...	
 303.4b	not started		
-303.4c	proved in a game	AttachmentLegalityCheck; AuraEnchant; AuraEnchantClauseParser; ...	
+303.4c	proved in a game	AuraEnchant; AttachmentLegalityCheck; AuraEnchantClauseParser; ...	
 303.4d	tested only		
-303.4e	proved in a game	AttachmentLegalityCheck; AuraEnchant	
-303.4f	proved in a game	AuraSpellDefinitionBuilder; ReturnAsAuraOnDeathEffect; AttachmentLegalityCheck; ...	
-303.4g	proved in a game	ReturnAsAuraOnDeathEffect; ExileUntilSourceLeaves	
+303.4e	tested only		
+303.4f	proved in a game	AuraSpellDefinitionBuilder; ReturnAsAuraOnDeathEffect; ZoneService; ...	
+303.4g	proved in a game	ZoneService; ReturnAsAuraOnDeathEffect; Card; ...	
 303.4h	not started		
-303.4i	proved in a game	TokenFactory; CreatePredefinedTokenEffect	
+303.4i	proved in a game	AuraEntry; CreatePredefinedTokenEffect; StackResolver; ...	
 303.4j	not started		
 303.4k	not started		
 303.4m	not started		
@@ -1181,7 +1181,7 @@ rule	status	mechanism	owner
 608.3	proved in a game	AuraEnchant; Card; MdfcFace; ...	
 608.3a	not started		
 608.3b	proved in a game	ScryfallCardFactory	
-608.3c	implemented	AuraEnchant	
+608.3c	implemented	AuraEnchant; StackResolver	
 608.3d	not started		
 608.3e	not started		
 608.3f	not started		#5306
@@ -1200,11 +1200,11 @@ rule	status	mechanism	owner
 609.7c	not started		
 610.1	not started		
 610.2	not started		
-610.3	proved in a game	CardDefRuntime; ExileUntilSourceLeaves; TriggerManager; ...	
+610.3	proved in a game	CardDefRuntime; TriggerManager; ExileUntilSourceLeaves; ...	
 610.3a	not started		
 610.3b	cited elsewhere		
 610.3c	proved in a game	ExileUntilSourceLeaves; CardDefRuntime; ExileUntilLeavesEffectDef; ...	
-610.3d	not started		
+610.3d	implemented	TriggerManager	
 610.4	not started		
 610.4a	not started		
 610.4b	not started		
@@ -1297,7 +1297,7 @@ rule	status	mechanism	owner
 614.11	not started		
 614.11a	not started		
 614.11b	not started		
-614.12	proved in a game	AsEntersChoiceReplacement; OracleManaBinder; ChooseColorReplacement; ...	
+614.12	proved in a game	AsEntersChoiceReplacement; OracleManaBinder; ZoneService; ...	
 614.12a	not started		#5316; #5318
 614.12b	not started		#5316; #5318
 614.12c	not started		#5316; #5318
@@ -1375,7 +1375,7 @@ rule	status	mechanism	owner
 701.1	not started		
 701.2	not started		
 701.2a	not started		
-701.3	implemented	EquipActivatedAbility; TokenFactory	
+701.3	implemented	EquipActivatedAbility	
 701.3a	tested only		
 701.3b	proved in a game	Permanent	
 701.3c	not started		
@@ -1414,10 +1414,10 @@ rule	status	mechanism	owner
 701.11b	not started		
 701.11c	not started		
 701.12	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; CardDefAbilityEffects; ...	
-701.12a	proved in a game	Fx; FightEffectDef	
+701.12a	proved in a game	Fx; FightEffectDef; ZoneService	
 701.12b	tested only		
 701.12c	proved in a game	CardDefRuntime; FightEffectDef; FightTemplate	
-701.12d	not started		
+701.12d	implemented	ZoneService	
 701.12e	not started		
 701.12f	not started		
 701.12g	not started		
@@ -1760,7 +1760,7 @@ rule	status	mechanism	owner
 702.16	proved in a game	Protection; Domain; ActionValidator; ...	
 702.16a	proved in a game	ProtectionQuality; ProtectionAbility	
 702.16b	proved in a game	ActionValidator; TargetChooser; TargetFeasibility; ...	
-702.16c	proved in a game	AttachmentLegalityCheck; AuraEnchant; TokenFactory	
+702.16c	proved in a game	AttachmentLegalityCheck	
 702.16d	proved in a game	AttachmentLegalityCheck	
 702.16e	proved in a game	PreventDamageToPlayerFromCardTypeShield; CombatFlow; CombatValidator; ...	
 702.16f	proved in a game	BlockLegality; CombatValidator	
@@ -1979,7 +1979,7 @@ rule	status	mechanism	owner
 702.64b	not started		
 702.64c	not started		
 702.65	not started		
-702.65a	not started		
+702.65a	tested only		
 702.65b	not started		
 702.66	proved in a game	DelveAltCostProbe; DelveCost; DelveAlternativeCost; ...	
 702.66a	proved in a game	DelveAlternativeCost; DelveCost; ActivateManaAbilities; ...	
@@ -2109,7 +2109,7 @@ rule	status	mechanism	owner
 702.103c	not started		
 702.103d	not started		
 702.103e	proved in a game	BestowKeyword	
-702.103f	proved in a game	BestowKeyword; AttachmentLegalityCheck	
+702.103f	proved in a game	BestowKeyword	
 702.103g	not started		
 702.104	implemented	TurnDriver; TurnState	
 702.104a	implemented	RevoltEntersWithCountersReplacement; TurnState	
@@ -2202,10 +2202,10 @@ rule	status	mechanism	owner
 702.127	proved in a game	ImproviseAltCostProbe; ImproviseAlternativeCost; AlternativeCostProbeRegistry; ...	
 702.127a	proved in a game	CostReduction; IPaysPartOfTotalCost; ImproviseAlternativeCost	
 702.128	proved in a game	Embalm; UnimplementedCards	
-702.128a	proved in a game	Embalm; Card	
+702.128a	proved in a game	Embalm	
 702.128b	implemented	Embalm	
 702.129	proved in a game	UnimplementedCards	
-702.129a	proved in a game	Embalm; Card	
+702.129a	proved in a game	Embalm	
 702.130	implemented	Fx	
 702.130a	not started		
 702.130b	not started		
@@ -2539,14 +2539,14 @@ rule	status	mechanism	owner
 707.2c	not started		#5301; #5302; #5320
 707.3	proved in a game	TokenFactory; CopyEffects	
 707.4	proved in a game	ExileUntilSourceLeaves	
-707.5	proved in a game	CopySources; EntersAsCopyBinder; EntersAsCopyReplacement; ...	
+707.5	proved in a game	ZoneService; CopySources; EntersAsCopyBinder; ...	
 707.6	not started		
 707.7	proved in a game	ActivatedAbility; ExileLinks; Permanent; ...	
 707.8	implemented	Card; TokenFactory	
 707.8a	implemented	CopyEffects; TokenFactory	
 707.9	proved in a game	EntersAsCopyReplacement; TokenFactory; CopyEffects; ...	
 707.9a	proved in a game	CopyExceptions; CopySpec; LiveDefinition; ...	
-707.9b	proved in a game	CopySpec; Embalm; AbilityOrigin; ...	
+707.9b	proved in a game	CopySpec; Embalm; TokenFactory; ...	
 707.9c	not started		
 707.9d	implemented	CopyExceptions	
 707.9e	not started		

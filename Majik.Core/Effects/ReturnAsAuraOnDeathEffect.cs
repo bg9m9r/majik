@@ -24,27 +24,16 @@ namespace Majik.Core.Effects;
 ///   3. the ability-granting rail (<see cref="Majik.Core.Effects.AbilityEffects"/> grant, CR 613.1f
 ///      — the granted abilities live on the host while the Aura is attached).
 ///
-/// <para>Host selection (CR 303.4 — an Aura can only enter if there is a legal
-/// object to enchant): the effect reads the controller's battlefield through a
-/// caller-supplied predicate and takes the first match. If there is no legal
-/// host, the return does not happen (the dead card stays in the graveyard) —
-/// CR 303.4g, an Aura with no legal object to enchant can't enter.</para>
-///
-/// <para>v1 host-pick is deterministic (first matching permanent) rather than
-/// agent-driven; "which host" is a target detail, not the return-as-Aura
-/// mechanic this primitive ships. Granted abilities are reconciled by the
-/// <see cref="ContinuousEffectsService.Compute"/> pass via each
-/// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (keyed on the Aura's
-/// <see cref="Permanent.AttachedTo"/>), so they follow the Aura and drop when
-/// it leaves play (CR 613.6e).</para>
+/// The enchant ability is part of the returning face. Rule 303.4f/g selects a
+/// host through the zone service before the return is observable.
 /// </summary>
 public static class ReturnAsAuraOnDeathEffect
 {
     /// <summary>
     /// Perform the return-as-Aura. Builds a fresh Enchantment — Aura named
     /// <paramref name="auraName"/> for the dead permanent's controller, picks
-    /// the first host on the controller's battlefield matching
-    /// <paramref name="hostPredicate"/>, puts the Aura onto the battlefield
+    /// a legal host as it enters under
+    /// <paramref name="enchant"/>, puts the Aura onto the battlefield
     /// attached to that host (CR 303.4f), and registers a
     /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant for each ability built by
     /// <paramref name="grantedAbilities"/> against the supplied
@@ -56,29 +45,18 @@ public static class ReturnAsAuraOnDeathEffect
         Permanent deadPermanent,
         string auraName,
         string auraManaCost,
-        Func<Permanent, bool> hostPredicate,
+        string enchant,
         IReadOnlyList<GrantedAbility> grantedAbilities,
         ContinuousEffectsService? continuousEffects,
         ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(deadPermanent);
         ArgumentNullException.ThrowIfNull(auraName);
-        ArgumentNullException.ThrowIfNull(hostPredicate);
+        ArgumentNullException.ThrowIfNull(enchant);
         ArgumentNullException.ThrowIfNull(grantedAbilities);
 
         var controller = deadPermanent.Controller ?? deadPermanent.Owner;
         if (controller == null)
-        {
-            return null;
-        }
-
-        // CR 303.4 / 303.4g — an Aura can only enter the battlefield if there
-        // is a legal object for it to enchant.
-        var host = controller.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .FirstOrDefault(p => p.Zone == ZoneType.Battlefield && hostPredicate(p));
-
-        if (host == null)
         {
             return null;
         }
@@ -93,13 +71,7 @@ public static class ReturnAsAuraOnDeathEffect
         aura.SetOwner(deadPermanent.Owner ?? controller);
         aura.SetController(controller);
 
-        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
-        // replaced and announced once by the zone service (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
-
-        // CR 303.4f — the Aura enters already attached to the chosen host.
-        aura.AttachTo(host);
-
+        aura.AddAbility(new KeywordAbility(enchant, aura, controller));
         // CR 613.1f — grant each ability to the host while the Aura is
         // attached. The selector follows the Aura's AttachedTo so the grant
         // tracks re-attachment and drops when the Aura leaves play.
@@ -107,14 +79,17 @@ public static class ReturnAsAuraOnDeathEffect
         {
             foreach (var ability in grantedAbilities)
             {
-                var grant = AbilityEffects.AttachedHas(aura, ability);
-                continuousEffects.Register(grant);
-                // Reconcile the grant immediately so the host carries the
-                // ability without waiting for the next Compute pass.
-                grant.Sync();
+                aura.AddBattlefieldRegistration(() =>
+                {
+                    var grant = AbilityEffects.AttachedHas(aura, ability);
+                    continuousEffects.Register(grant);
+                    grant.Sync();
+                    return () => continuousEffects.Unregister(grant);
+                });
             }
         }
 
-        return aura;
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        return aura.Zone == ZoneType.Battlefield ? aura : null;
     }
 }

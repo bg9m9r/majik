@@ -111,6 +111,7 @@ internal sealed class ObjectState
             IsTapped = was.IsTapped,
             LoyaltyBody = was.LoyaltyBody,
             Host = resolved ? was.Host : null,
+            PlayerHost = resolved ? was.PlayerHost : null,
             EvokeWasPaid = resolved && was.EvokeWasPaid,
             BlitzWasPaid = resolved && was.BlitzWasPaid,
         };

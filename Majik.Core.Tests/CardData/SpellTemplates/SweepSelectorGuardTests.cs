@@ -34,9 +34,9 @@ public class SweepSelectorGuardTests
         ["Templates/Counters/VarPumpPerCreatureTemplate.cs: var n = you.Zones.Battlefield.GetCards().Creatures().Count();"] = "+1/+1 for each creature you control",
         ["Templates/Misc/StubBindTemplates.cs: foreach (var p in you.Zones.Battlefield.GetCards().Creatures())"] = "untap all creatures you control",
         ["Templates/Misc/StubBindTemplates.cs: foreach (var c in you.Zones.Battlefield.GetCards().Creatures())"] = "a +1/+1 counter on each creature you control",
-        ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return target.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creatures target player controls",
+        ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return target.Zones.Battlefield.GetCards().Creatures().ToList();"] = "creatures target player controls",
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards()"] = "token you control",
-        ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creature you control",
+        ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards().Creatures().ToList();"] = "creature you control",
     };
 
     [Fact]

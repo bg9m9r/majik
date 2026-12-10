@@ -33,13 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Attack trigger</b> (CR 508.1f / 706 — copy effects):
 ///   "Whenever Esika's Chariot attacks, create a token that's a copy of
 ///    target token you control." Wired via <see cref="Triggers.OnAttackSelf"/>.
-///   The copy snapshots the target token's copiable values (name, P/T,
-///   subtypes, keyword names) into a fresh <see cref="TokenFactory.CreateOnBattlefield"/>
-///   token, mirroring the v1 lossy <see cref="Majik.Core.Effects.CopyEffects"/>
-///   semantics already used by Splinter Twin. Targeting is selector-driven
-///   (deterministic auto-pick on the single-arg dispatcher path; production
-///   callers supply a <c>Func&lt;Player, Creature?&gt;</c> picker to scope
-///   to "target token you control").
+///   The token copies the chosen permanent through the shared token factory.
 /// - <b>Crew 4</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
 ///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
 ///   from the printed keyword line (<c>KeywordBinder</c>).
@@ -56,12 +50,6 @@ namespace Majik.Core.CardData.Factories;
 ///   deterministic-first picker only when no agent recorded a choice
 ///   (shape/dispatcher tests).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Layer 1 copy effect on the spawned attack-copy token</b>: the
-///   token's P/T + keywords are snapshotted at resolve time. If the
-///   targeted token's characteristics change later (counters, lord
-///   anthems), the copy does NOT track them — aligns with existing
-///   <see cref="Majik.Core.Effects.CopyEffects"/> v1 lossiness.
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory
@@ -100,7 +88,7 @@ public static class EsikasChariotFactory
         ZoneService? zoneService,
         IEventBus? eventBus,
         TriggerManager? triggers,
-        Func<Player, Creature?>? copyTargetPicker)
+        Func<Player, Permanent?>? copyTargetPicker)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -162,7 +150,7 @@ public static class EsikasChariotFactory
                 picker: copyTargetPicker,
                 zones: ResolvingGame.Zones(ctx, zoneService)));
 
-        var copyTargetRequest = BuildCopyTargetRequest(card, owner);
+        var copyTargetRequest = TargetRequest.For(TargetSpec.Target("target token you control"));
 
         attackTrigger = new TriggeredAbility(
             source: card,
@@ -199,29 +187,6 @@ public static class EsikasChariotFactory
     }
 
     /// <summary>
-    /// CR 115.1 — the "target token you control" request for the attack
-    /// trigger. Candidates are enumerated live at agent-prompt time from the
-    /// chariot's CURRENT controller's battlefield (so a controller change
-    /// still scopes "you control" correctly) and restricted to token
-    /// permanents (CR 111.10). MinTargets/MaxTargets = 1.
-    /// </summary>
-    private static TargetRequest BuildCopyTargetRequest(Permanent card, Player owner)
-    {
-        return TargetRequest.For(
-            TargetSpec.Matching(
-                "target token you control",
-                static view => {
-                    var ctrl = view.Viewer;
-                    if (ctrl == null) return Array.Empty<object>();
-                    return ctrl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
-                        .Cast<object>()
-                        .ToList();
-                }));
-    }
-
-    /// <summary>
     /// CR 508.1f attack-trigger effect — create a token that's a copy of
     /// the chosen token <paramref name="controller"/> controls.
     ///
@@ -236,7 +201,7 @@ public static class EsikasChariotFactory
     ///   <item><description>The explicit <paramref name="picker"/> closure
     ///   (used by shape/dispatcher tests that call <c>effect.Execute()</c>
     ///   directly without an agent loop).</description></item>
-    ///   <item><description>The deterministic-first token-creature fallback
+    ///   <item><description>The deterministic-first token fallback
     ///   (no agent, no picker — keeps the single-arg dispatcher path
     ///   behaviour-preserving).</description></item>
     /// </list>
@@ -252,53 +217,15 @@ public static class EsikasChariotFactory
     internal static Permanent? CreateCopyOfTargetToken(
         Player controller,
         TriggeredAbility? trigger,
-        Func<Player, Creature?>? picker,
+        Func<Player, Permanent?>? picker,
         ZoneService? zones)
     {
-        var target = ResolveChosenTarget(trigger, controller)
-            ?? picker?.Invoke(controller)
-            ?? DefaultPickTokenCreature(controller);
-        if (target == null) return null;
+        var target = trigger?.ChosenTargets.FirstOrDefault() is { Count: > 0 } chosen
+            ? chosen[0] as Permanent
+            : picker?.Invoke(controller) ?? controller.Zones.Battlefield.CardsView.OfType<Permanent>().FirstOrDefault(p => p.IsToken);
+        if (target is not { IsToken: true, Zone: ZoneType.Battlefield } || target.Controller != controller) return null;
 
         // CR 707.2 — a token with every copiable value of the target token.
-        return TokenFactory.CreateCopies(target, controller, 1, zones)[0];
-    }
-
-    /// <summary>
-    /// CR 608.2b — read the agent-chosen target recorded on the trigger
-    /// (stamped by the prod TriggerManager seam after prompting the
-    /// activating player), re-checking legality at resolution: it must still
-    /// be a token <see cref="Creature"/> the controller still controls.
-    /// Returns null when no legal choice was recorded so the caller falls
-    /// through to the explicit picker / deterministic fallback.
-    /// </summary>
-    private static Creature? ResolveChosenTarget(
-        TriggeredAbility? trigger, Player controller)
-    {
-        if (trigger is null
-            || trigger.ChosenTargets.Count == 0
-            || trigger.ChosenTargets[0].Count == 0)
-        {
-            return null;
-        }
-
-        return trigger.ChosenTargets[0][0] is Creature chosen
-            && chosen.IsToken
-            && ReferenceEquals(chosen.Controller, controller)
-            ? chosen
-            : null;
-    }
-
-    /// <summary>
-    /// Deterministic v1 fallback picker — first token Creature on
-    /// <paramref name="controller"/>'s battlefield. "Target token you
-    /// control" is scoped here to creature-token permanents (the typical
-    /// game-state shape for this card: the two Cat tokens it just made).
-    /// </summary>
-    private static Creature? DefaultPickTokenCreature(Player controller)
-    {
-        return controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.IsToken);
+        return TokenFactory.CreateCopies(target, controller, 1, zones).FirstOrDefault();
     }
 }

@@ -105,8 +105,17 @@ public class Zone : IZone
 
     public bool RemoveCard(ICard card)
     {
-        var removed = _cards.Remove(card);
-        if (removed && card is Card held && ReferenceEquals(held.HeldBy, this)) held.HeldBy = null;
+        var index = _cards.IndexOf(card);
+        var removed = index >= 0;
+        if (removed)
+        {
+            _cards.RemoveAt(index);
+            if (card is Card held && ReferenceEquals(held.HeldBy, this))
+            {
+                held.HeldBy = null;
+                held.RemovedFrom = (this, index);
+            }
+        }
         // CR 403.1 — one battlefield: another player controls the permanent.
         if (!removed && Type == ZoneType.Battlefield && _player is not null
             && card is Card { HeldBy: Zone { Type: ZoneType.Battlefield } elsewhere } && !ReferenceEquals(elsewhere, this))
@@ -177,7 +186,11 @@ public class Zone : IZone
         if (_cards.Contains(card)) return;
         if (index is { } at) _cards.Insert(Math.Clamp(at, 0, _cards.Count), card);
         else _cards.Add(card);
-        if (card is Card held) held.HeldBy = this;
+        if (card is Card held)
+        {
+            held.HeldBy = this;
+            held.RemovedFrom = null;
+        }
         card.SetZone(Type);
         if (Type == ZoneType.Battlefield) JoinTheGamesLayers(card);
     }

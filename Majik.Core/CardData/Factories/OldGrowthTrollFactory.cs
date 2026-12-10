@@ -145,8 +145,7 @@ public static class OldGrowthTrollFactory
                     auraName: CardName,
                     auraManaCost: PrintedManaCost,
                     // "enchant Forest you control" (CR 702.5b / 303.4).
-                    hostPredicate: static p =>
-                        p.HasType(CardType.Land) && p.HasSubtype(CardSubtype.Forest),
+                    enchant: "Enchant Forest you control",
                     grantedAbilities: new[]
                     {
                         GrantedAbility.Activated("{T}: Add {G}{G}.", BuildGrantedManaAbility),

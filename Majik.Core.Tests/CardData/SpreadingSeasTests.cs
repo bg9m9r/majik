@@ -171,11 +171,13 @@ public class SpreadingSeasTests
         var trigger = triggers[0];
         trigger.Controller.Should().BeSameAs(_alice);
 
-        // Fire a synthetic CardMovedEvent for this card hitting the
-        // battlefield — IsTriggered should be true.
-        // Library → Battlefield via ZoneService to set zone state too.
-        _alice.Zones.Library.AddCard(ss); // on the battlefield for real, so it can be targeted
+        var host = new Land("Forest", subtypes: [CardSubtype.Forest]);
+        host.SetOwner(_alice);
+        _alice.Zones.Library.AddCard(host);
+        _zones.MoveCard(host, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _alice.Zones.Library.AddCard(ss);
         _zones.MoveCard(ss, ZoneType.Library, ZoneType.Battlefield, _alice);
+        ss.AttachedTo.Should().BeSameAs(host);
         var etb = new CardMovedEvent(ss, ZoneType.Library, ZoneType.Battlefield);
         trigger.IsTriggered(etb).Should().BeTrue();
     }
