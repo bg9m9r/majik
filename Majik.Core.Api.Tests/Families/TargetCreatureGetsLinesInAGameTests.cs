@@ -61,6 +61,7 @@ public sealed class TargetCreatureGetsLinesInAGameTests
 
     private const string Big = "Scaled Wurm";   // 7/6
     private const string Small = "Memnite";     // 1/1
+    private static readonly (string Name, int Power, int Toughness) Huge = ("Impervious Greatwurm", 16, 16);
 
     [Theory]
     [MemberData(nameof(Cards))]
@@ -133,6 +134,21 @@ public sealed class TargetCreatureGetsLinesInAGameTests
                 memnite.MarkedDamage.Should().Be(0);
             }
             damage.Should().BeEmpty("no damage is dealt");
+        }
+
+        // A change that kills the 7/6 shows its power on a creature that outlasts it (Eyes of the Beholder's -11).
+        if (6 + toughness <= 0 && Huge.Toughness + toughness > 0)
+        {
+            using var game = new TestGame();
+            var card = Castable(game, row);
+            var huge = (Permanent)game.Place(game.Bob, Huge.Name);
+            (await game.CastAsync(game.Alice, card, huge)).Should().BeTrue($"{name} is cast at {Huge.Name}");
+            await game.ResolveAsync();
+            SpellLines.HasResolved(game, card, row);
+            huge.Zone.Should().Be(ZoneType.Battlefield);
+            (huge.GetEffectivePower(), huge.GetEffectiveToughness()).Should().Be(
+                (Huge.Power + power, Huge.Toughness + toughness),
+                $"{name} gives the {Huge.Power}/{Huge.Toughness} {Huge.Name} {line.Parameters} (CR 613.4c)");
         }
 
         // "Target creature": each creature, whoever controls it, and nothing
