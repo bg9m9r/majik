@@ -13,9 +13,9 @@ namespace Majik.Core.Definitions;
 /// The one path from a <see cref="CardDefinition"/> to a card. The card it makes is wholly
 /// the definition's: the printed line 0, a keyword marker for each keyword line and the
 /// runtime object each frame makes (<see cref="FrameDef.Materialize"/>), and nothing else.
-/// It fails closed: a layout it has no handler for, a keyword that is more than a marker, a
-/// static ability and an ability with no frame are refused with the reason, never built
-/// partly (a later slice brings each with its game).
+/// The builder refuses layouts and authored abilities it cannot materialize. The printed
+/// transform reader records unread paragraphs on the face so partial printings stay in
+/// the missing-face ledger.
 /// </summary>
 public static class DefinitionBuild
 {
@@ -45,6 +45,7 @@ public static class DefinitionBuild
             throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
 
         var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
+        if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
         var front = definition.Faces[0].Printed;
         var card = DeckCardShellBuilder.Shell(front,
             printedTransformCreature ? CardType.Creature : front.Types[0], requireStats: true);
@@ -61,14 +62,22 @@ public static class DefinitionBuild
                 back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
                 loyalty: back.Loyalty, oracleText: back.OracleText));
         }
+        var readFaces = printedTransformCreature ? definition.Faces.ToArray() : null;
         for (var i = 0; i < expectedFaces; i++)
         {
             var face = definition.Faces[i];
-            var frames = new FrameBuildContext(card, context, i);
+            var unread = readFaces is null ? null : new List<FaceParagraph>();
+            var frames = new FrameBuildContext(card, context, i, reportUnread: unread is null ? null : unread.Add);
             MaterializeFace(definition, face, frames, owner, markers: true);
-            if (printedTransformCreature) PrintedTransformCreatureFaces.Materialize(face, frames);
+            if (readFaces is not null)
+                readFaces[i] = PrintedTransformCreatureFaces.WithUnread(face, unread!);
         }
 
+        if (readFaces is not null)
+        {
+            definition = new CardDefinition(definition.Name, definition.Layout, new Seq<FaceDef>(readFaces), definition.DefinitionKey);
+            card.PrintedDefinition = definition;
+        }
         card.PrintedBuild = definition;
         return card;
     }

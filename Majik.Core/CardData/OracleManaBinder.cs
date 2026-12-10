@@ -297,6 +297,18 @@ public static class OracleManaBinder
     /// each band's abilities while the band holds (Joraga Treespeaker's
     /// "{T}: Add {G}{G}" is no mana ability at level 0).
     /// </summary>
+    // CR 605.1a. A face can claim the entire paragraph only if it is the
+    // unrestricted tap-mana form. The general parser also finds embedded clauses.
+    internal static IReadOnlyList<ManaCost> ReadUnrestrictedTapManaLine(string line)
+    {
+        if (!line.EndsWith('.')) return [];
+        var text = line[..^1].TrimEnd();
+        foreach (var pattern in new[] { TapForAnyColorRegex, TapForModalManaRegex, TapForManaRegex })
+            if (pattern.Match(text) is { Success: true, Index: 0 } match && match.Length == text.Length)
+                return ParseTapManaCosts(text);
+        return [];
+    }
+
     private static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
 
     private static readonly Regex LevelBands = new(

@@ -33,4 +33,8 @@ public sealed record FaceDef : IDefinitionData
     public Seq<Layers.AbilityDef> Abilities { get; }
 
     public SpellDef? Spell { get; }
+
+    internal Seq<FaceParagraph>? UnreadParagraphs { get; init; }
 }
+
+internal readonly record struct FaceParagraph(int Number, string Text);

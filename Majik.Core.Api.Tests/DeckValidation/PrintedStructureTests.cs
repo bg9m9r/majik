@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -20,6 +22,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 [Trait("Category", "Guard")]
 public sealed class PrintedStructureTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions UnreadTextJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;
 
     [Fact]
@@ -56,7 +59,9 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         var live = PrintedStructure.FacesNotBuilt().Select(name =>
         {
             var row = Repo.GetByName(name)!;
-            return $"{name}\t{row.Layout}\t{row.OracleId}";
+            var unread = PrintedStructure.Results()[name].UnreadParagraphs;
+            var identity = $"{name}\t{row.Layout}\t{row.OracleId}";
+            return unread.Count == 0 ? identity : $"{identity}\t{JsonSerializer.Serialize(unread, UnreadTextJson)}";
         }).ToList();
         var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
@@ -94,6 +99,19 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
 
     private static IEnumerable<string> NewMissing(Dictionary<string, string> now, Dictionary<string, string> before) =>
         now.Keys.Except(before.Keys, StringComparer.Ordinal).Select(key => $"{key} ({now[key]})");
+
+    [Fact]
+    public void EveryTransformPrintingOutsideTheLedgerHasAllItsParagraphs()
+    {
+        const string path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        var ledger = Ratchet.Rows(Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path))
+            .Select(row => row[0]).ToHashSet(StringComparer.Ordinal);
+        var unreadOutsideLedger = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(row => row.Layout == "transform" && !ledger.Contains(row.Name))
+            .SelectMany(row => PrintedStructure.Results()[row.Name].UnreadParagraphs
+                .Select(line => $"{row.Name}: {line}"));
+        unreadOutsideLedger.Should().BeEmpty();
+    }
 
     [Fact]
     public void OneRepairCannotPayForAnotherPrintingLosingAFace()

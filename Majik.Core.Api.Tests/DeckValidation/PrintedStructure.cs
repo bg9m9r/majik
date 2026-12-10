@@ -45,6 +45,8 @@ public static class PrintedStructure
     /// <param name="FacesNotBuilt">Names of the faces the card data prints that the built card does not carry.</param>
     public sealed record Result(string Card, IReadOnlyList<string> Differences, IReadOnlyList<string> FacesNotBuilt)
     {
+        public IReadOnlyList<string> UnreadParagraphs { get; init; } = [];
+
         /// <summary>Every face is built and equal to the card data.</summary>
         public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0;
     }
@@ -157,7 +159,22 @@ public static class PrintedStructure
             foreach (var d in Diff(canonical, match))
                 differences.Add($"{expected.Name}: {d}");
         }
-        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList());
+        var unread = new List<string>();
+        if (built is Card { Definition: { Layout: Definitions.Layout.Transform } definition })
+        {
+            foreach (var face in definition.Faces)
+            {
+                if (face.UnreadParagraphs is { Count: > 0 }) notBuilt.Add(face.Printed.Name);
+                var paragraphs = face.UnreadParagraphs?.AsEnumerable()
+                    ?? CardText.LineSplitter.Lines(face.Printed.OracleText, face: face.Printed.Name)
+                        .Select(line => new Definitions.FaceParagraph(line.Number, line.Text));
+                unread.AddRange(paragraphs.Select(line => $"{face.Printed.Name} [{line.Number}]: {line.Text}"));
+            }
+        }
+        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList())
+        {
+            UnreadParagraphs = unread,
+        };
     }
 
     // Independent of the compiler: compare the record on the returned instance, in seed order.

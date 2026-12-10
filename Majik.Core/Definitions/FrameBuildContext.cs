@@ -26,14 +26,17 @@ public sealed class FrameBuildContext
 {
     private readonly IFrameHost? _host;
     private readonly Card _card;
+    private readonly Action<FaceParagraph>? _reportUnread;
     internal int FaceOrdinal { get; }
 
-    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null)
+    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null,
+        Action<FaceParagraph>? reportUnread = null)
     {
         _card = card;
         Build = build;
         _host = host;
         FaceOrdinal = faceOrdinal;
+        _reportUnread = reportUnread;
     }
 
     /// <summary>The card being built, or the permanent that is the copy.</summary>
@@ -48,6 +51,22 @@ public sealed class FrameBuildContext
     {
         if (_host is not null) _host.Add(ability);
         else _card.AddFaceAbility(FaceOrdinal, ability);
+    }
+
+    // The existing binder returns unattached abilities. Put them on this face or
+    // copy through the same host as any other frame.
+    internal void AddPrintedActivation(FaceParagraph line, string faceName)
+    {
+        var abilities = OracleActivatedAbilityBinder.RebuildActivatedAbilities(
+            line.Text, (Permanent)Card, Owner, faceName);
+        if (abilities.Count == 0) _reportUnread?.Invoke(line);
+        foreach (var ability in abilities) Add(ability);
+    }
+
+    // CR 707.2. A copy effect gets its keyword markers from the copiable values.
+    internal void AddMarker(KeywordAbility marker)
+    {
+        if (_host is null) Add(marker);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>

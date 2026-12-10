@@ -11,6 +11,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Layers;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Definitions;
 
@@ -36,7 +37,7 @@ internal static partial class PrintedTransformCreatureFaces
             && HasKeyword(print.Faces[1], DayboundNightbound.NightboundKeyword)) return true;
 
         var printed = FaceRow(front.Printed);
-        return Lines(front).Any(line =>
+        return Lines(front).Where(line => line.Section.Kind == SectionKind.None && !line.IsModal).Any(line =>
         {
             var text = SelfReference.Normalise(line.Text, printed);
             var (mana, tap) = TransformCosts(text);
@@ -47,9 +48,8 @@ internal static partial class PrintedTransformCreatureFaces
     private static bool HasKeyword(FaceDef face, string name) =>
         PrintedKeywordLines.Parse(face.Printed.OracleText).Any(keyword => keyword.Name == name);
 
-    private static IEnumerable<PrintedLine> Lines(FaceDef face) =>
-        LineSplitter.Lines(face.Printed.OracleText, face: face.Printed.Name)
-            .Where(line => line.Section.Kind == SectionKind.None && !line.IsModal);
+    private static IReadOnlyList<PrintedLine> Lines(FaceDef face) =>
+        LineSplitter.Lines(face.Printed.OracleText, face: face.Printed.Name);
 
     private static CardEntity FaceRow(PrintedFace face) => new()
     {
@@ -57,37 +57,123 @@ internal static partial class PrintedTransformCreatureFaces
         TypeLine = face.TypeLine ?? "Creature",
     };
 
-    internal static void Materialize(FaceDef face, FrameBuildContext context)
-    {
-        foreach (var keyword in PrintedKeywordLines.Parse(face.Printed.OracleText))
-        {
-            if ((KeywordMarkers.IsReadFromMarker(keyword.Name)
-                    || keyword.Name is DayboundNightbound.DayboundKeyword or DayboundNightbound.NightboundKeyword)
-                && !face.Abilities.OfType<AbilityDef.Keyword>().Any(existing => existing.Name == keyword.Name))
-                context.Add(new KeywordAbility(keyword.Name, context.Card, context.Owner, keyword.Arg)
-                {
-                    Parameter = keyword.Parameter,
-                });
-        }
+    internal static CardDefinition Read(CardDefinition print) =>
+        new(print.Name, print.Layout, new Seq<FaceDef>(print.Faces.Select(ReadFace)), print.DefinitionKey);
 
+    private static FaceDef ReadFace(FaceDef face)
+    {
+        var frames = new List<AbilityDef>();
+        var unread = new List<FaceParagraph>();
         var printed = FaceRow(face.Printed);
         foreach (var line in Lines(face))
         {
-            var text = SelfReference.Normalise(line.Text, printed);
-            var (mana, tap) = TransformCosts(text);
-            if (mana is not null)
+            var start = frames.Count;
+            if (line.Section.Kind == SectionKind.None && !line.IsModal)
             {
-                var transform = new ActivatedAbilityDef(Seq.Of<CostDef>(mana), default,
-                    new EffectDef.TransformSelf(), TimingDef.AnyTime);
-                context.Add(transform.Bind(context.Card, context.Owner, line.Text));
+                var keywords = PrintedKeywordLines.Parse(line.Text);
+                if (keywords.Count > 0)
+                {
+                    foreach (var keyword in keywords)
+                        if (ReadKeyword(keyword, face) is { } frame) frames.Add(frame);
+                    if (frames.Count - start == keywords.Count) continue;
+                }
+                else if (ReadAbility(line, printed) is { } frame)
+                {
+                    frames.Add(frame);
+                    continue;
+                }
             }
-            else if (tap is not null)
-                BindTapTransform(tap, line.Text, context);
-            else if (LifeThreshold(text) is { } life)
-                BindEndStepTransform(life, line.Text, context);
-            else if (text.Contains(':') && Grammar.Engine.ReadLine<ActivatedAbilityDef>(line.Text, printed, out _) is { } frame)
-                context.Add(frame.Bind(context.Card, context.Owner, line.Text));
+            unread.Add(new FaceParagraph(line.Number, line.Text));
         }
+
+        return new FaceDef(face.Printed, new Seq<AbilityDef>(frames), face.Spell)
+        {
+            UnreadParagraphs = new Seq<FaceParagraph>(unread),
+        };
+    }
+
+    private static FrameDef? ReadKeyword(PrintedKeyword keyword, FaceDef face)
+    {
+        if (keyword.Name == "Ward" && keyword.Parameter is { } cost
+            && Grammar.Engine.Start().Read<CostDef.Mana>(NodeKind.Cost, new Phrase(cost)) is { } mana
+            && !mana.Cost.Contains("{X}", StringComparison.Ordinal))
+            return new ManaWard(keyword, mana);
+        if (KeywordMarkers.IsReadFromMarker(keyword.Name)
+            || keyword.Name is DayboundNightbound.DayboundKeyword or DayboundNightbound.NightboundKeyword
+            || keyword.Name == "Devoid" && face.Abilities.OfType<AbilityDef.Keyword>().Any(k => k.Name == keyword.Name))
+            return new PrintedMarker(keyword);
+        return null;
+    }
+
+    internal static FaceDef WithUnread(FaceDef face, List<FaceParagraph> unread)
+    {
+        if (unread.Count == 0) return face;
+        var abilities = face.Abilities.Where(frame =>
+            frame is not BinderActivation activation || !unread.Contains(activation.Line));
+        return new FaceDef(face.Printed, new Seq<AbilityDef>(abilities), face.Spell)
+        {
+            UnreadParagraphs = new Seq<FaceParagraph>(unread.Concat(face.UnreadParagraphs.GetValueOrDefault())
+                .OrderBy(line => line.Number)),
+        };
+    }
+
+    private static FrameDef? ReadAbility(PrintedLine paragraph, CardEntity printed)
+    {
+        var line = paragraph.Text;
+        var text = SelfReference.Normalise(line, printed);
+        var (mana, tap) = TransformCosts(text);
+        if (mana is not null)
+            return new PrintedActivation(new ActivatedAbilityDef(Seq.Of<CostDef>(mana), default,
+                new EffectDef.TransformSelf(), TimingDef.AnyTime), line);
+        if (tap is not null) return new TapTransform(tap.Text, line);
+        if (LifeThreshold(text) is { } life) return new EndStepTransform(life, line);
+        if (!text.Contains(':')) return null;
+        if (Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _) is { } activation)
+            return new PrintedActivation(activation, line);
+        var tapMana = OracleManaBinder.ReadUnrestrictedTapManaLine(line);
+        return tapMana.Count > 0 ? new TapMana(new Seq<string>(tapMana.Select(cost => cost.ToBraceString())))
+            : new BinderActivation(new FaceParagraph(paragraph.Number, line), printed.Name);
+    }
+
+    internal sealed record PrintedMarker(PrintedKeyword Printed) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context) => context.AddMarker(Marker(Printed, context));
+    }
+
+    internal sealed record ManaWard(PrintedKeyword Printed, CostDef.Mana Mana) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context)
+        {
+            context.AddMarker(Marker(Printed, context));
+            var ward = new WardEffect((Permanent)context.Card, ManaCost.Parse(Mana.Cost));
+            context.Add(WardTriggerWiring.Build(ward, context.Owner));
+        }
+    }
+
+    private static KeywordAbility Marker(PrintedKeyword keyword, FrameBuildContext context) =>
+        new(keyword.Name, context.Card, context.Owner, keyword.Arg) { Parameter = keyword.Parameter };
+
+    internal sealed record PrintedActivation(ActivatedAbilityDef Ability, string Line) : FrameDef
+    {
+        internal override IEnumerable<LinkDef> Reads => Ability.Reads;
+
+        internal override void Materialize(FrameBuildContext context) =>
+            context.Add(Ability.Bind(context.Card, context.Owner, Line));
+    }
+
+    internal sealed record TapMana(Seq<string> Outputs) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context)
+        {
+            foreach (var output in Outputs)
+                context.Add(new ManaAbility(context.Card, context.Owner, ManaCost.Parse(output)));
+        }
+    }
+
+    internal sealed record BinderActivation(FaceParagraph Line, string FaceName) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context) =>
+            context.AddPrintedActivation(Line, FaceName);
     }
 
     // An activation with a rider or additional instruction belongs to its own shape.
@@ -106,23 +192,30 @@ internal static partial class PrintedTransformCreatureFaces
             && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var amount)
                 ? amount : null;
 
-    private static void BindTapTransform(PermanentNoun noun, string line, FrameBuildContext frames)
+    internal sealed record TapTransform(string Noun, string Line) : FrameDef
     {
-        var source = (Permanent)frames.Card;
-        // CR 118.10: the same creature cannot pay both tap costs.
-        frames.Add(new ActivatedAbility(source, frames.Owner,
-            costs: [Primitives.Costs.TapSelf(source), new TapUntappedPermanentsCost(1, noun, source)],
-            effects: [Turn(source, line)]) { Label = line });
+        internal override void Materialize(FrameBuildContext context)
+        {
+            var source = (Permanent)context.Card;
+            var noun = PermanentNoun.Parse(Noun) ?? throw new InvalidOperationException($"Invalid tap cost noun: {Noun}");
+            // CR 118.10: the same creature cannot pay both tap costs.
+            context.Add(new ActivatedAbility(source, context.Owner,
+                costs: [Primitives.Costs.TapSelf(source), new TapUntappedPermanentsCost(1, noun, source)],
+                effects: [Turn(source, Line)]) { Label = Line });
+        }
     }
 
-    private static void BindEndStepTransform(int life, string line, FrameBuildContext frames)
+    internal sealed record EndStepTransform(int Life, string Line) : FrameDef
     {
-        var owner = frames.Owner;
-        var source = (Permanent)frames.Card;
-        // CR 603.4: check this condition both when the ability triggers and at resolution.
-        frames.Add(new TriggeredAbility(source, owner, Triggers.OnStepBegin(owner, StepStateType.End),
-            effects: [Turn(source, line)], activeZones: [ZoneType.Battlefield],
-            interveningIfFor: ability => ability.Controller.LifeGainedThisTurn >= life));
+        internal override void Materialize(FrameBuildContext context)
+        {
+            var owner = context.Owner;
+            var source = (Permanent)context.Card;
+            // CR 603.4: check this condition both when the ability triggers and at resolution.
+            context.Add(new TriggeredAbility(source, owner, Triggers.OnStepBegin(owner, StepStateType.End),
+                effects: [Turn(source, Line)], activeZones: [ZoneType.Battlefield],
+                interveningIfFor: ability => ability.Controller.LifeGainedThisTurn >= Life));
+        }
     }
 
     private static IEffect Turn(Permanent source, string line)
