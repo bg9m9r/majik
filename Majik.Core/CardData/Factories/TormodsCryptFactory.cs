@@ -124,7 +124,7 @@ public static class TormodsCryptFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         crypt.AddAbility(ability);
 
