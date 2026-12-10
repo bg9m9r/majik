@@ -152,7 +152,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// the engine loop — handlers must not block.</summary>
     public event Action<IReadOnlyList<Type>>? PromptRequested;
 
-    public void Submit(GameCommand command)
+    public void Submit(GameCommand command) => Submit(command, null);
+
+    internal void Submit(GameCommand command, Action<IReadOnlyList<object>?>? accepted)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -194,7 +196,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             var complete = Resolve(_pending, command, _pendingTriggerOrder, _pendingLibraryCandidates,
                 _pendingSurveilPeeked, _pendingScryPeeked, _pendingRevealedEligible,
                 _pendingChoiceCandidates, _pendingChoiceKind, _pendingTargetCandidates,
-                _pendingDamageDivisionTargets);
+                _pendingDamageDivisionTargets, out var selected);
+
+            accepted?.Invoke(selected);
 
             // Valid: retire the prompt, then hand the engine its answer — still
             // under the lock, so a concurrent Close can't slip in between. The
@@ -224,8 +228,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         IReadOnlyList<object>? choiceCandidates,
         ChoiceKind? choiceKind,
         IReadOnlyList<object>? targetCandidates,
-        IReadOnlyList<object>? damageDivisionTargets)
+        IReadOnlyList<object>? damageDivisionTargets,
+        out IReadOnlyList<object>? selected)
     {
+        selected = null;
         Action complete;
         switch (command)
         {
@@ -331,6 +337,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                     resolved = picked;
                 }
                 complete = Done<IReadOnlyList<object>>(tcs, resolved);
+                selected = resolved;
                 break;
             }
             case ChooseXCommand x:
@@ -686,6 +693,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                     result = picked;
                 }
                 complete = Done<IReadOnlyList<object>>(tcs, result);
+                selected = choiceKind == ChoiceKind.YesNo ? [] : result;
                 break;
             }
             default:
@@ -774,6 +782,14 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
+    internal ICard? ReplayCard(Guid id)
+    {
+        var candidates = _pendingTargetCandidates ?? _pendingChoiceCandidates ?? _pendingDamageDivisionTargets;
+        if (candidates is not null)
+            return candidates.FirstOrDefault(c => CandidateMatchesId(c, id)) as ICard;
+        return _cardLookup?.Invoke(id);
+    }
+
     private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player) == id,

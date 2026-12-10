@@ -1,0 +1,190 @@
+using Majik.Core.Abilities;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Game;
+using Majik.Core.Game.Offering;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Api;
+
+public sealed partial class GameFacade
+{
+    private IReadOnlyList<ReplayOperand> BindOperands(GameCommand command, RemoteAgent agent, IReadOnlyList<object>? selected)
+    {
+        var bindings = new List<ReplayOperand>();
+        RewriteOperands(command, (id, field, index) =>
+        {
+            // Target and choice answers already carry the exact objects the prompt judge accepted.
+            var source = selected is null ? agent.ReplayCard(id) : selected.ElementAtOrDefault(index) as ICard;
+            if (source is Card card && _game.ReplayInstances.For(card) is { } key)
+            {
+                int? abilityIndex = command switch
+                {
+                    ActivateAbilityCommand a => AbilityIds(card, command).IndexOf(a.AbilityId),
+                    ActivateLoyaltyAbilityCommand a => AbilityIds(card, command).IndexOf(a.LoyaltyAbilityId),
+                    _ => null,
+                };
+                bindings.Add(new(field, index, key, card.Ref.Incarnation, abilityIndex));
+            }
+            return id;
+        });
+        return bindings;
+    }
+
+    private GameCommand RebindForReplay(LoggedCommand action, PromptDto prompt,
+        IReadOnlyDictionary<Guid, Player> seats, IReadOnlyDictionary<Guid, string> names,
+        IReadOnlyDictionary<Guid, ReplayInstanceKey>? keys, Dictionary<Guid, Guid> legacyBindings)
+    {
+        var seat = _seatsById[prompt.PlayerId];
+        if (seats.TryGetValue(action.Command.PlayerId, out var expected) && expected != seat.Player)
+            throw new InvalidOperationException("The next prompt belongs to another seat.");
+
+        Guid? abilityId = null;
+        Guid? relatedCard = null;
+        Guid Bind(Guid original, string field, int position)
+        {
+            if (seats.TryGetValue(original, out var player)) return player.Id;
+            var binding = keys is null ? null : action.Operands?.SingleOrDefault(b => b.Field == field && b.Position == position);
+            // The damage judge ignores extraneous rows. Preserve its answer even if an unused ID
+            // also occurs in the host's physical-ID map.
+            if (keys is not null && binding is null && action.Command is ChooseDamageDivisionCommand) return original;
+            var key = binding?.Key ?? keys?.GetValueOrDefault(original);
+            var name = names.GetValueOrDefault(original);
+            if (key is null && name is null) return original; // seat, stack entry, or ID-identical replay
+            var offered = Offered(field)?.ToHashSet();
+            List<Card> candidates;
+            if (binding is not null)
+                candidates = _game.ReplayInstances.Resolve(_game, binding.Key, binding.ZoneChangeCount)
+                    .Where(c => offered is null || offered.Contains(StateSnapshotter.IdFor(c, seat.Player))).ToList();
+            else
+            {
+                if (keys is not null) throw new InvalidOperationException($"Missing accepted binding for {field}[{position}].");
+                IEnumerable<Card> choices = offered is null
+                    ? Seats.SelectMany(p => Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None)
+                        .SelectMany(z => p.Zones.GetZone(z).GetCards())).OfType<Card>()
+                    : offered.Select(seat.Remote.ReplayCard).OfType<Card>();
+                candidates = choices.Distinct().ToList();
+                if (legacyBindings.TryGetValue(original, out var prior))
+                    candidates = candidates.Where(c => c.InstanceId == prior).ToList();
+                else if (candidates.FirstOrDefault(c => c.InstanceId == original) is { } exact)
+                    candidates = [exact];
+                else
+                    candidates = candidates.Where(c => Named(c, name!)).ToList();
+            }
+            if (candidates.Count != 1)
+                throw new InvalidOperationException($"{field}[{position}] ({name ?? key?.ToString()}) has {candidates.Count} legal matches.");
+            var match = candidates[0];
+            if (keys is null) legacyBindings[original] = match.InstanceId;
+            if (binding?.AbilityIndex is int slot)
+            {
+                var abilities = AbilityIds(match, action.Command);
+                if (slot < 0 || slot >= abilities.Count)
+                    throw new InvalidOperationException($"Ability index {slot} is missing from {field}[{position}].");
+                abilityId = abilities[slot];
+            }
+            var id = StateSnapshotter.IdFor(match, seat.Player);
+            if (field is "CardInstanceId" or "AttackerInstanceId" or "BlockerInstanceId") relatedCard = id;
+            return id;
+        }
+
+        IEnumerable<Guid>? Offered(string field) => field switch
+        {
+            "LandInstanceId" => prompt.LegalActions?.PlayableLandIds,
+            "CardInstanceId" => prompt.LegalActions?.CastableCardIds,
+            "CastOptionId" when action.Command is CastSpellCommand cast && CardOption(cast.CastOptionId) is { } originalOption =>
+                prompt.LegalActions?.CastOptions?.Where(o => o.CardInstanceId == relatedCard)
+                    .Select(o => CardOption(o.Id)).Where(o => o?.Prefix == originalOption.Prefix).Select(o => o!.Value.Id),
+            "TargetInstanceIds" when action.Command is ChooseTargetsCommand => (prompt.Candidates ?? []).Select(c => c.InstanceId),
+            "SelectedInstanceIds" => prompt.Candidates?.Select(c => c.InstanceId),
+            "PermanentInstanceId" => prompt.LegalActions?.ActivatableAbilities.Select(a => a.PermanentInstanceId),
+            "SourceInstanceIds" => prompt.ManaPayment?.PayableSources?.Select(s => s.PermanentId),
+            "Plan.Activations" => prompt.ManaPayment?.Abilities?.Select(a => a.PermanentId),
+            "SelectedInstanceId" => prompt.LibraryView?.Select(c => c.InstanceId),
+            "InstanceId" => prompt.RevealView?.EligibleInstanceIds,
+            "AttackerInstanceId" when action.Command is DeclareBlockersCommand =>
+                prompt.BlockOptions?.FirstOrDefault(b => b.BlockerId == relatedCard)?.AttackerIds ?? prompt.AttackerIds,
+            "AttackerInstanceId" => prompt.EligibleAttackerIds,
+            "DefenderId" => prompt.AttackOptions?.FirstOrDefault(a => a.AttackerId == relatedCard)?.DefenderIds,
+            "BlockerInstanceId" => prompt.EligibleBlockerIds,
+            "ToBottomInstanceIds" => prompt.ScryView?.Select(c => c.InstanceId),
+            "ToGraveyardInstanceIds" => prompt.SurveilView?.Select(c => c.InstanceId),
+            "TopOrderInstanceIds" => (prompt.ScryView ?? prompt.SurveilView)?.Select(c => c.InstanceId),
+            "Allocations" => prompt.DamageDivisionView?.Targets.Select(t => t.TargetId),
+            "CardInstanceIds" when action.Command is ChooseCardsToBottomCommand => seat.Player.Zones.Hand.GetCards().Select(c => c.InstanceId),
+            _ => null,
+        };
+
+        var rebound = RewriteOperands(action.Command with { PlayerId = prompt.PlayerId }, Bind);
+        return rebound switch
+        {
+            ActivateAbilityCommand a when abilityId is Guid id => a with { AbilityId = id },
+            ActivateLoyaltyAbilityCommand a when abilityId is Guid id => a with { LoyaltyAbilityId = id },
+            _ => rebound,
+        };
+    }
+
+    // The source's abilities keep their printed/granted order across a rebuild. Submit validates
+    // the recovered ability against the current offer, including timing and cost (CR 602.2, 606.3).
+    private static List<Guid> AbilityIds(ICard source, GameCommand command) => command is ActivateLoyaltyAbilityCommand
+        ? source.Abilities.OfType<LoyaltyAbility>().Select(a => a.Id).ToList()
+        : source.Abilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility).Select(a => a.Id).ToList();
+
+    private static bool Named(Card card, string saved)
+    {
+        string canonical = CardNameAliases.Resolve(saved);
+        bool Matches(string? name) => name is not null && CardNameAliases.Resolve(name) == canonical;
+        return Matches(card.Name) || Matches(card.MdfcState?.FrontFaceName) || Matches(card.MdfcState?.BackFaceName)
+            || card.PrintedDefinition?.Faces.Any(f => Matches(f.Printed.Name)) == true;
+    }
+
+    private static (string Prefix, Guid Id)? CardOption(string? option)
+    {
+        foreach (var prefix in new[] { CastOptions.PitchIdPrefix, CastOptions.EvokeIdPrefix })
+            if (option?.StartsWith(prefix, StringComparison.Ordinal) == true && Guid.TryParse(option[prefix.Length..], out var card))
+                return (prefix, card);
+        return null;
+    }
+
+    // The trusted log and the reader walk exactly the same field paths, including repeated operands.
+    private static GameCommand RewriteOperands(GameCommand command, Func<Guid, string, int, Guid> map)
+    {
+        Guid One(Guid id, string field) => map(id, field, 0);
+        Guid? Optional(Guid? id, string field) => id is { } value ? One(value, field) : null;
+        Guid[] Many(IReadOnlyList<Guid> ids, string field) => ids.Select((id, i) => map(id, field, i)).ToArray();
+        string? Option(string? id) => CardOption(id) is { } option ? option.Prefix + One(option.Id, "CastOptionId") : id;
+        return command switch
+        {
+            PlayLandCommand c => c with { LandInstanceId = One(c.LandInstanceId, nameof(c.LandInstanceId)) },
+            CastSpellCommand c => c with { CardInstanceId = One(c.CardInstanceId, nameof(c.CardInstanceId)),
+                TargetInstanceIds = Many(c.TargetInstanceIds, nameof(c.TargetInstanceIds)), CastOptionId = Option(c.CastOptionId) },
+            ChooseTargetsCommand c => c with { TargetInstanceIds = Many(c.TargetInstanceIds, nameof(c.TargetInstanceIds)) },
+            ChooseManaCommand c => c with { SourceInstanceIds = c.Plan is null ? Many(c.SourceInstanceIds, nameof(c.SourceInstanceIds)) : [],
+                Plan = c.Plan is { } p ? p with { Activations = (p.Activations ?? []).Select((a, i) =>
+                    a with { PermanentId = map(a.PermanentId, "Plan.Activations", i) }).ToArray() } : null },
+            ActivateManaAbilityCommand c => c with { PermanentInstanceId = One(c.PermanentInstanceId, nameof(c.PermanentInstanceId)) },
+            ActivateAbilityCommand c => c with { PermanentInstanceId = One(c.PermanentInstanceId, nameof(c.PermanentInstanceId)) },
+            ActivateLoyaltyAbilityCommand c => c with { PermanentInstanceId = One(c.PermanentInstanceId, nameof(c.PermanentInstanceId)) },
+            ChooseCardsToBottomCommand c => c with { CardInstanceIds = Many(c.CardInstanceIds, nameof(c.CardInstanceIds)) },
+            ChooseLibraryPickCommand c => c with { SelectedInstanceId = Optional(c.SelectedInstanceId, nameof(c.SelectedInstanceId)) },
+            ChooseSurveilCommand c => c with { ToGraveyardInstanceIds = Many(c.ToGraveyardInstanceIds, nameof(c.ToGraveyardInstanceIds)),
+                TopOrderInstanceIds = Many(c.TopOrderInstanceIds, nameof(c.TopOrderInstanceIds)) },
+            ChooseScryCommand c => c with { ToBottomInstanceIds = Many(c.ToBottomInstanceIds, nameof(c.ToBottomInstanceIds)),
+                TopOrderInstanceIds = Many(c.TopOrderInstanceIds, nameof(c.TopOrderInstanceIds)) },
+            ChooseFromRevealedCommand c => c with { InstanceId = Optional(c.InstanceId, nameof(c.InstanceId)) },
+            ChoiceCommand c when !c.Kind.Equals("YesNo", StringComparison.OrdinalIgnoreCase) =>
+                c with { SelectedInstanceIds = Many(c.SelectedInstanceIds, nameof(c.SelectedInstanceIds)) },
+            DeclareAttackersCommand c => c with { Attackers = c.Attackers.Select((a, i) => a with
+                { AttackerInstanceId = map(a.AttackerInstanceId, nameof(a.AttackerInstanceId), i),
+                  DefenderId = map(a.DefenderId, nameof(a.DefenderId), i) }).ToArray() },
+            DeclareBlockersCommand c => c with { Blockers = c.Blockers.Select((b, i) => b with
+                { BlockerInstanceId = map(b.BlockerInstanceId, nameof(b.BlockerInstanceId), i),
+                  AttackerInstanceId = map(b.AttackerInstanceId, nameof(b.AttackerInstanceId), i) }).ToArray() },
+            ChooseDamageDivisionCommand c => c with { Allocations = c.Allocations.Select((a, i) => a with
+                { TargetId = map(a.TargetId, nameof(c.Allocations), i) }).ToArray() },
+            _ => command,
+        };
+    }
+}

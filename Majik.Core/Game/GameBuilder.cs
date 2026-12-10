@@ -152,7 +152,11 @@ public static class GameBuilder
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
         var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
         // What an object did this turn is read against the turn (CR 602.5b).
-        if (source is not null) game.TurnNumber = source.TurnNumber;
+        if (source is not null)
+        {
+            game.TurnNumber = source.TurnNumber;
+            game.ReplayInstances.CopyFrom(source.ReplayInstances);
+        }
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
             game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap, state.Rebinder);
@@ -315,6 +319,7 @@ public static class GameBuilder
         foreach (var shell in seat.Deck)
         {
             var card = DeckCardBuilder.BuildForGame(shell, owner, game);
+            game.ReplayInstances.Setup(game, owner, card, "Deck");
             if (seat.Commanders.Count > 0 && seat.Commanders.Any(c => ReferenceEquals(c, shell)))
             {
                 card.SetZone(ZoneType.Command);
@@ -337,6 +342,7 @@ public static class GameBuilder
         foreach (var shell in shells)
         {
             var card = DeckCardBuilder.BuildForGame(shell, owner, game);
+            game.ReplayInstances.Setup(game, owner, card, "Sideboard");
             card.SetZone(ZoneType.Sideboard);
             owner.Zones.Sideboard.AddCard(card);
         }

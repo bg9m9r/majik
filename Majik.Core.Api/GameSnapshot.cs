@@ -13,15 +13,9 @@ namespace Majik.Core.Api;
 /// every <see cref="LoggedCommand"/> through the submit path with event
 /// fan-out suppressed.
 ///
-/// <para>Replay is STRUCTURAL, not id-identical: the rebuilt facade mints new
-/// nondeterministic Guids (card instance ids, player ids, ability/stack ids),
-/// so the logged commands' verbatim ids are rebound at replay time —
-/// <see cref="SeatIds"/> maps each command's
-/// <see cref="GameCommand.PlayerId"/> back to a seat, and
-/// <see cref="InstanceNames"/> maps each logged card instance id to its card
-/// name so the rebuilt facade can resolve the equivalent live card. Full
-/// id-identical replay (for client-facing rehydration) still needs the
-/// deferred id-reseeding step; structural equivalence is sufficient here.</para>
+/// <para>Host-only. <see cref="SeatIds"/> identifies the original seats. Accepted card operands
+/// carry the physical key and zone incarnation needed to select the same object from a fresh
+/// prompt. Saves predating <see cref="InstanceKeys"/> use <see cref="InstanceNames"/>.</para>
 /// </summary>
 public sealed record GameSnapshot(
     GameStateDto State,
@@ -40,7 +34,9 @@ public sealed record GameSnapshot(
     // to translate id-bearing commands (PlayLand / Cast / DeclareAttackers /
     // target / mana picks …) onto the rebuilt facade's live cards by name +
     // position. Null/empty for legacy snapshots and id-free command logs.
-    IReadOnlyDictionary<Guid, string>? InstanceNames = null)
+    IReadOnlyDictionary<Guid, string>? InstanceNames = null,
+    IReadOnlyDictionary<Guid, Majik.Core.Game.ReplayInstanceKey>? InstanceKeys = null,
+    int? StartingSeat = null)
 {
     /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
     /// never written.</summary>
@@ -57,4 +53,8 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command);
+public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+
+/// <summary>Trusted binding captured for a card operand of an accepted command.</summary>
+public sealed record ReplayOperand(string Field, int Position, Majik.Core.Game.ReplayInstanceKey Key, int ZoneChangeCount,
+    int? AbilityIndex = null);
