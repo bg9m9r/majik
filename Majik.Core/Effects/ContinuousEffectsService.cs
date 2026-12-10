@@ -304,6 +304,10 @@ public sealed class ContinuousEffectsService
     /// </summary>
     internal IReadOnlyList<ContinuousEffect> RegisteredEffects => _effects;
 
+    // Most games never register a copy effect. They can answer layer-one type
+    // queries without searching every continuous effect for each permanent.
+    internal bool HasRegisteredCopyEffect { get; private set; }
+
     // A battlefield callback may create its static effect on entry, change of control or restoration.
     // Rule 613.7a: each registration inherits the original granting effect's timestamp.
     private CopyGifts? _registeringCopy;
@@ -338,6 +342,7 @@ public sealed class ContinuousEffectsService
         // CR 608.2h — and it may ask about its source as it is now.
         effect.NoteSourceObject();
         _effects.Add(effect);
+        if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you

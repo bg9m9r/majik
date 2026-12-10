@@ -106,9 +106,9 @@ internal sealed class SimRebinder
     // A factory closure typed on another kind of permanent can fail halfway
     // through its graph (#5432). Never expose its unfinished objects to a
     // sibling ability or registration in this same binding.
-    internal T? TryCopy<T>(T printed, bool otherKind) where T : class
+    internal T? TryCopy<T>(T printed, bool allowRebuild) where T : class
     {
-        if (!otherKind) return (T)Rebind(printed)!;
+        if (!allowRebuild) return (T)Rebind(printed)!;
         var before = _memo.Keys.ToHashSet(ReferenceEqualityComparer.Instance);
         try { return (T)Rebind(printed)!; }
         catch (InvalidCastException)

@@ -676,7 +676,7 @@ public class Permanent : Card
     /// <summary>CR 603.10a — read now what it is as it leaves (its body and the
     /// triggers granted to it), for a move made later in the same event: a
     /// lord leaving with it must not change it first (#5293).</summary>
-    internal void HoldAsItLeaves() => _heldAsItLeaves = (BodyAsItLeaves(), GrantedTriggersAsItLeaves());
+    internal void HoldAsItLeaves() => _heldAsItLeaves = (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
 
     /// <summary>Forget a <see cref="HoldAsItLeaves"/> whose move was not made.</summary>
     internal void ReleaseAsItLeaves() => _heldAsItLeaves = null;
@@ -689,10 +689,10 @@ public class Permanent : Card
             _heldAsItLeaves = null;
             return held;
         }
-        return (BodyAsItLeaves(), GrantedTriggersAsItLeaves());
+        return (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
     }
 
-    internal (int? Power, int? Toughness) BodyAsItLeaves() =>
+    internal (int? Power, int? Toughness) CurrentCreatureBody() =>
         IsEffectivelyCreature()
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);

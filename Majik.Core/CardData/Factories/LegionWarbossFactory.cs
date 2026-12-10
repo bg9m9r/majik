@@ -185,8 +185,7 @@ public static class LegionWarbossFactory
                 bool stillAttacking = attackers.Any(a => ReferenceEquals(a, target));
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!target.HasType(CardType.Creature)) return;
-                if (target.GetEffectivePower() >= rc.SourceView(abilitySource).Power) return; // strict "lesser power"
+                if (!(target.GetEffectivePower() < ObjectViews.CreatureBodyOf(abilitySource, rc.SourceObject).Power)) return; // strict "lesser power"
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });

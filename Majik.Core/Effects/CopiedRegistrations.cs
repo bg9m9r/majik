@@ -28,7 +28,13 @@ internal sealed class CopiedRegistrations(GameServices services)
 
     internal sealed record BoundBuild(Permanent Printed, SimRebinder Binding, CopiedRegistrations Registrations, Game.Game Game)
     {
-        internal Outcome Give(CopyGifts gifts) => Registrations.Collect(Printed, Game, gifts, Binding);
+        internal Outcome Give(CopyGifts gifts)
+        {
+            var result = Registrations.Collect(Printed, Game, gifts, Binding);
+            if (result.NotCarried.Count > 0)
+                throw new InvalidOperationException($"Cannot bind {Printed.Name}'s copied registrations: {string.Join("; ", result.NotCarried)}");
+            return result;
+        }
     }
 
     // CR 607.5, 707.2 — every ability and registration shares one fresh binding.

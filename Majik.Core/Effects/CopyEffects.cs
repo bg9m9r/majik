@@ -9,6 +9,10 @@ using Majik.Core.Targeting;
 
 namespace Majik.Core.Effects;
 
+// Rule 205.1a. When a copy exception sets card types, retain only subtypes
+// of those types unless the exception also sets the subtype.
+internal sealed record CopyTypeLine(ImmutableHashSet<CardType> Types, ImmutableHashSet<CardSubtype> RetainSubtypes);
+
 /// <summary>
 /// CR 707.9 — "…, except …": what a copy effect changes in the values it
 /// copies. The result is copiable in turn (CR 707.9b).
@@ -28,6 +32,8 @@ public sealed record CopyExceptions(
     CardSupertype[]? RemoveSupertypes = null,
     string[]? AddKeywords = null)
 {
+    internal CopyTypeLine? SetTypeLine { get; init; }
+
     internal CopySpec ApplyTo(CopySpec copied)
     {
         var values = copied.Values;
@@ -38,8 +44,9 @@ public sealed record CopyExceptions(
                 Name = Name ?? values.Name,
                 Power = PowerToughness?.Power ?? values.Power,
                 Toughness = PowerToughness?.Toughness ?? values.Toughness,
-                Types = values.Types.Union(AddTypes ?? []),
-                Subtypes = values.Subtypes.Union(AddSubtypes ?? []),
+                Types = (SetTypeLine?.Types ?? values.Types).Union(AddTypes ?? []),
+                Subtypes = (SetTypeLine is { } line ? values.Subtypes.Intersect(line.RetainSubtypes) : values.Subtypes)
+                    .Union(AddSubtypes ?? []),
                 Supertypes = values.Supertypes.Except(RemoveSupertypes ?? []),
                 Abilities = values.Abilities.AddRange((AddKeywords ?? [])
                     .Where(k => !values.Abilities.Any(a => a.Def is AbilityDef.Keyword has && has.Name == k))
@@ -101,8 +108,9 @@ public static class CopyEffects
         var loyalty = backFace?.Loyalty ?? (tracking == ObjectTracking.NextBattlefieldObject ? source.PrintedLoyalty : null);
         if (loyalty is { } startingLoyalty && target is not Planeswalker)
         {
-            gifts.Add(() => target.SetTransientLoyalty(startingLoyalty),
-                () => target.SetTransientLoyalty(target.UpBackFace?.Loyalty));
+            if (copied.Spec.Values.Types.Contains(CardType.Planeswalker))
+                gifts.Add(() => target.SetTransientLoyalty(startingLoyalty),
+                    () => target.SetTransientLoyalty(target.UpBackFace?.Loyalty));
 
             // CR 707.2, 606 — bound to the copy, so "[+1]" raises its loyalty.
             var controller = target.Controller ?? target.Owner;
@@ -304,7 +312,6 @@ public static class CopyEffects
     /// <summary>
     /// CR 707.2, 607.5 — give a copy the abilities of the same printed build.
     /// Links among its abilities and registrations belong to the new permanent.
-    /// A concrete factory capture that cannot represent the copier is inventoried (#5432).
     /// </summary>
     public static IEnumerable<IAbility> DefaultAbilityRebind(Permanent source, Permanent target)
     {
@@ -340,7 +347,10 @@ public static class CopyEffects
         var otherKind = !source.GetType().IsInstanceOfType(target);
         foreach (var ability in printed ?? RebindablePrintedAbilities(source))
         {
-            var copy = binding.TryCopy(ability, otherKind);
+            // Legacy rebuilders can construct an equivalent ability when their graph
+            // cannot be rebound. Every other binding must succeed (Rule 707.2).
+            var canRebuild = ability is ManaAbility { RebuildFor: not null } or ActivatedAbility { RebindSafe: true };
+            var copy = binding.TryCopy(ability, otherKind && canRebuild);
             switch (copy)
             {
                 case TriggeredAbility trigger: trigger.StartAsCopiedAbility(); break;

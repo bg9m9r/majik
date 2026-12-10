@@ -143,45 +143,41 @@ public static class ExperimentOneFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Evolve — CR 702.100.
-        //   "Whenever a creature you control enters, if that creature has
-        //    greater power or toughness than this creature, put a +1/+1
-        //    counter on this creature."
-        //
-        // CR 702.100b folds the "if that creature has greater power or
-        // toughness" intervening-if into the trigger condition: evolve only
-        // triggers when the entering creature's current power OR current
-        // toughness strictly exceeds Experiment One's at the time it enters.
-        // We evaluate that comparison in the trigger predicate (which sees
-        // the entering card via CardMovedEvent.Card) and place the counter
-        // in the effect on resolution (CR 702.100c).
-        // ----------------------------------------------------------------
+        // Rules 702.100a-c, 603.4. Compare the same two objects both when this
+        // triggers and when it resolves. A noncreature has no P/T to compare.
+        static bool IsLarger(Card entering, ObjectRef entrant, Permanent source, ObjectRef? sourceObject)
+        {
+            var other = ObjectViews.CreatureBodyOf(entering, entrant);
+            var self = ObjectViews.CreatureBodyOf(source, sourceObject);
+            return other.Power > self.Power || other.Toughness > self.Toughness;
+        }
+
         var evolveEffect = Effect.WithContext(
-            $"{CardName}: evolve — put a +1/+1 counter on self (CR 702.100c)",
-            rc => CountersService.Add(
-                abilitySource, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+            $"{CardName}: evolve — put a +1/+1 counter on self",
+            rc =>
+            {
+                if (rc.SourceIsStillThatPermanent(abilitySource))
+                    CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, EvolveCounters,
+                        ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
+            });
 
         var evolveTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: new EventTriggerCondition<CardMovedEvent>(static (e, ability) =>
             {
-                if (e.ToZone != ZoneType.Battlefield) return false;
-                if (e.Card is not Creature entering) return false;
-                if (ReferenceEquals(entering, abilitySource)) return false; // own entry never larger
+                if (ability is not TriggeredAbility { Source: Permanent source } trigger
+                    || e.ToZone != ZoneType.Battlefield || e.ArrivedCard is not Permanent entering
+                    || ReferenceEquals(entering, source)
+                    || !ReferenceEquals(entering.Controller, source.Controller ?? trigger.Controller)
+                    || !IsLarger(entering, entering.Ref, source, source.Ref)) return false;
 
-                // "a creature you control" — compare against Experiment One's
-                // live controller (control-change effects route correctly).
-                var controller = abilitySource.Controller ?? owner;
-                if (!ReferenceEquals(entering.Controller, controller)) return false;
-
-                // CR 702.100b — strict greater in power OR toughness, current
-                // values (so existing counters / continuous effects count).
-                return entering.Power > abilitySource.GetEffectivePower()
-                    || entering.Toughness > abilitySource.GetEffectiveToughness();
+                trigger.SetTriggeringObject(entering);
+                return true;
             }),
             effects: new IEffect[] { evolveEffect },
+            interveningIfFor: static firing => firing.Source is Permanent source && firing.TriggeringObject is { } seen
+                && IsLarger(seen.Card, seen.Object, source, firing.SourceObject),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(evolveTrigger);
