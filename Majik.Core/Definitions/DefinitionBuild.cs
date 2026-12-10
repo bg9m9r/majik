@@ -47,8 +47,7 @@ public static class DefinitionBuild
         card.SetController(owner);
         MaterializeFace(definition, face, new FrameBuildContext(card, context), owner, markers: true);
 
-        card.PrintedDefinition = definition;
-        card.BuiltFromDefinition = true;
+        card.PrintedBuild = definition;
         return card;
     }
 
