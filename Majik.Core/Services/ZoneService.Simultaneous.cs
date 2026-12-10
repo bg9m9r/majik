@@ -200,6 +200,8 @@ public partial class ZoneService
             if (announcement.Moved is { ToZone: ZoneType.Battlefield, Card: Permanent { ActiveEffects: { } effects } })
             {
                 effects.SyncAbilityGrants();
+                if (announcement.Moved.Card.Controller?.Game is { } game)
+                    Keywords.DayboundNightbound.Reconcile(game);
                 break; // all moves in this batch belong to the same game
             }
         }

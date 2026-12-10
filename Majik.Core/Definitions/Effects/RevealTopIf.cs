@@ -39,4 +39,15 @@ public abstract partial record EffectDef
             return ValueTask.CompletedTask;
         }
     }
+
+    /// <summary>Rule 701.28. Convert this permanent if it is still the source object.</summary>
+    public sealed record ConvertSelf : EffectDef
+    {
+        internal override ValueTask Resolve(EffectContext context)
+        {
+            if (context.Source is { } source && !context.SourceHasLeft)
+                Primitives.Transforming.Convert(context.Resolution, source);
+            return ValueTask.CompletedTask;
+        }
+    }
 }

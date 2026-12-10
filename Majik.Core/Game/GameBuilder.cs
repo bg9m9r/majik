@@ -150,7 +150,7 @@ public static class GameBuilder
         // the same cards are its commanders; the record and its counts are
         // the copy's own, made by the rebinder like everything else (#4757).
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
-        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
+        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source);
         // What an object did this turn is read against the turn (CR 602.5b).
         if (source is not null)
         {

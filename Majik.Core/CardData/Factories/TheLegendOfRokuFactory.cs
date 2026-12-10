@@ -38,11 +38,8 @@ namespace Majik.Core.CardData.Factories;
 ///     * <b>II</b> — add one mana of any color to the controller's pool
 ///       (CR 106.1). The color is supplied by the chapter-II color chooser
 ///       (default {R} — matches the deck's red theme).
-///     * <b>III</b> — exile this Saga, return it transformed into Avatar Roku
-///       (CR 714.4 / 712.4) via <see cref="AvatarRokuFactory"/>; the
-///       <see cref="Majik.Core.CardData.Sagas.SagaState"/> is cleared so the
-///       generic Saga-sacrifice SBA (CR 704.5r) does not fire on the
-///       transformed creature.
+///     * <b>III</b> — exile the Saga and return the same card with its
+///       creature face up under the chapter controller's control (CR 712.14a).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Stack-driven chapter triggers</b>: chapters resolve synchronously on
@@ -63,7 +60,7 @@ public static class TheLegendOfRokuFactory
     /// <summary>Construct The Legend of Roku with no live runtime services.
     /// Chapter bodies still fire on <c>SagaState.AdvanceAndChapter</c>; the
     /// chapter-I exile-cast grant is stamped but not auto-cleared (no bus),
-    /// and the chapter-III transform uses raw zone moves. Suitable for
+    /// and chapter III uses the shared return-transformed operation. Suitable for
     /// identity / shape / dispatcher tests.</summary>
     public static Enchantment Create(Player owner)
         => Create(owner, zoneService: null, eventBus: null, triggers: null);
@@ -97,10 +94,6 @@ public static class TheLegendOfRokuFactory
         saga.SetOwner(owner);
         saga.SetController(owner);
 
-        // CR 712 — attach the DFC face tracker so the transform target is
-        // observable. Starts on the front face (The Legend of Roku).
-        saga.MdfcState = new MdfcState(CardName, BackName);
-
         // Chapter wiring lives in SagaBinder (the Roku branch) — the same
         // branch the Scryfall load path takes. Pass the matching oracle text
         // so the binder parses the final chapter (III), plus the runtime
@@ -119,6 +112,7 @@ public static class TheLegendOfRokuFactory
         SagaBinder.Bind(saga, entity, effects: null, zones: zoneService,
             triggers: triggers, eventBus: eventBus, rokuColorChoice: colorChoice);
 
+        LegacyPermanentFaces.BindTransformingFront(saga, BackName, zoneService, triggers);
         return saga;
     }
 

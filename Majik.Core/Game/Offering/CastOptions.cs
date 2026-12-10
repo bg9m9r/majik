@@ -343,6 +343,13 @@ internal static class CastOptions
                 $"Cast {card.Name} for its spectacle cost {Braces(spectacle.AlternativeManaCost)}", spectacle, Additional: null);
         }
 
+        if (CastConvertedCost.Of(card) is { } converted)
+        {
+            yield return new CastOption("cast-converted", card, ZoneType.Hand, AlternativeKind, converted.AlternativeManaCost,
+                $"Cast {converted.FaceName} for {Braces(converted.AlternativeManaCost)} (More Than Meets the Eye)",
+                converted, Additional: null);
+        }
+
         // CR 715.3 — an adventurer card may be cast as its adventure. When the
         // adventure resolves the card is exiled, and the adventure's caster (CR 715.3d) may cast the
         // creature from exile (offered there as a cast from exile).

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -34,18 +35,33 @@ public static class DefinitionBuild
         if (ReferenceEquals(NamedCardFactory.DeclaredDefinitionOf(definition.Name), definition))
             definition = context.Entity?.Print ?? NamedCardFactory.DefinitionOf(definition.Name)!;
 
-        if (definition.Layout != Layout.Normal)
-            throw new NotSupportedException(
-                $"{definition.Name}: the {definition.Layout} layout has no handler yet; only Normal is built.");
-        if (definition.Faces.Count != 1)
-            throw new NotSupportedException($"{definition.Name}: a normal card has one face, this has {definition.Faces.Count}.");
+        var expectedFaces = definition.Layout switch
+        {
+            Layout.Normal => 1,
+            Layout.Transform => 2,
+            _ => throw new NotSupportedException($"{definition.Name}: the {definition.Layout} layout has no handler yet."),
+        };
+        if (definition.Faces.Count != expectedFaces)
+            throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
 
-        var face = definition.Faces[0];
-        var card = DeckCardShellBuilder.Shell(face.Printed, face.Printed.Types[0], requireStats: true);
+        var front = definition.Faces[0].Printed;
+        var card = DeckCardShellBuilder.Shell(front, front.Types[0], requireStats: true);
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
-        MaterializeFace(definition, face, new FrameBuildContext(card, context), owner, markers: true);
+
+        if (expectedFaces == 2)
+        {
+            card.PrintedDefinition = definition;
+            var back = definition.Faces[1].Printed;
+            card.MdfcState = new MdfcState(front.Name, back.Name, new BackFaceCharacteristics(
+                back.Name, back.Types.Contains(CardType.Creature), back.Power ?? 0, back.Toughness ?? 0,
+                back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
+                loyalty: back.Loyalty, oracleText: back.OracleText));
+        }
+        for (var i = 0; i < expectedFaces; i++)
+            MaterializeFace(definition, definition.Faces[i],
+                new FrameBuildContext(card, context, i), owner, markers: true);
 
         card.PrintedBuild = definition;
         return card;

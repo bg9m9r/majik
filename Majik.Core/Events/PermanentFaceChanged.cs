@@ -6,7 +6,7 @@ namespace Majik.Core.Events;
 /// <summary>A host's immutable observations at one instant of a move or transition.</summary>
 public interface ICardObservation { }
 
-/// <summary>Rules 701.27, 701.50. The same permanent has turned over in place.</summary>
+/// <summary>Rules 701.27, 701.28. The same permanent has turned over in place.</summary>
 public sealed class PermanentFaceChanged(Permanent permanent, FaceChangeKind kind,
     ICardObservation? before, ICardObservation? after) : GameEvent
 {

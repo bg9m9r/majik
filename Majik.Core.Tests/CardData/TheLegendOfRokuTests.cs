@@ -6,6 +6,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
@@ -180,33 +181,36 @@ public class TheLegendOfRokuTests
     // -----------------------------------------------------------------------
 
     [Fact]
+    public void ChapterIII_AlsoReturnsTheStandaloneFactoryCard()
+    {
+        var roku = TheLegendOfRokuFactory.Create(_alice);
+        _alice.Zones.Library.AddCard(roku);
+        _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
+        roku.Counters.Add(CounterType.Loyalty, 2);
+        roku.SagaState!.AdvanceAndChapter();
+
+        _alice.Zones.Battlefield.GetCards().Should().ContainSingle().Which.Should().BeSameAs(roku);
+        _alice.Zones.Exile.GetCards().Should().BeEmpty();
+        roku.MdfcState!.IsBackFace.Should().BeTrue();
+    }
+
+    [Fact]
     public void ChapterIII_TransformsToAvatarRoku()
     {
-        var roku = TheLegendOfRokuFactory.Create(_alice, _zones, _bus, triggers: null);
-        _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
+        using var game = new TestGame();
+        var avatar = TheLegendOfRokuFactory.Create(game.Alice, game.Services.Zones, game.Services.EventBus, triggers: null);
+        game.Place(game.Alice, avatar);
+        avatar.Counters.Add(CounterType.Loyalty, 2);
+        avatar.SagaState!.AdvanceAndChapter();
 
-        roku.SagaState!.AdvanceAndChapter(); // I
-        roku.SagaState.AdvanceAndChapter();  // II
-        roku.SagaState.AdvanceAndChapter();  // III → transform
-
-        // The Saga (front) is gone from the battlefield (exiled).
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(roku);
-        roku.Zone.Should().Be(ZoneType.Exile);
-
-        // The transformed permanent — Avatar Roku — is on the battlefield as a
-        // 4/4 Legendary Creature — Avatar.
-        var avatar = _alice.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .SingleOrDefault(c => c.Name == "Avatar Roku");
-
-        avatar.Should().NotBeNull("chapter III returns the Saga transformed");
-        avatar!.BasePower.Should().Be(4);
-        avatar.BaseToughness.Should().Be(4);
-        avatar.HasType(CardType.Creature).Should().BeTrue();
-        avatar.HasSubtype(CardSubtype.Avatar).Should().BeTrue();
-        avatar.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
-        avatar.HasSubtype(CardSubtype.Saga).Should().BeFalse("Saga is gone");
-        avatar.SagaState.Should().BeNull("transformed permanent is no longer a Saga");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Battlefield.GetCards().Should().Contain(avatar);
+        avatar.GetEffectivePower().Should().Be(4);
+        avatar.GetEffectiveToughness().Should().Be(4);
+        CurrentTypes.HasType(avatar, CardType.Creature).Should().BeTrue();
+        avatar.GetEffectiveSubtypes().Should().Contain(CardSubtype.Avatar).And.NotContain(CardSubtype.Saga);
+        avatar.GetEffectiveSupertypes().Should().Contain(CardSupertype.Legendary);
+        avatar.SagaState.Should().BeNull();
         avatar.MdfcState.Should().NotBeNull();
         avatar.MdfcState!.IsBackFace.Should().BeTrue("transformed onto the back face");
         avatar.MdfcState.ActiveFaceName.Should().Be("Avatar Roku");
