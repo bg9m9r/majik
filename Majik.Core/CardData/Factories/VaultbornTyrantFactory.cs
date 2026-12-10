@@ -29,6 +29,8 @@ public static class VaultbornTyrantFactory
     /// <summary>Life gained on the power-4+ ETB trigger.</summary>
     public const int LifeGain = 3;
 
+    public static Creature Create(Player owner) => Create(owner, zones: null, triggers: null);
+
     public static Creature Create(Player owner, ZoneService? zones, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -85,7 +87,7 @@ public static class VaultbornTyrantFactory
                 except: new CopyExceptions(AddTypes: [CardType.Artifact]), sourceObject: rc.SourceObject));
         var diesTrigger = new TriggeredAbility(
             source: card, controller: owner, condition: Triggers.OnDies(card),
-            effects: [diesEffect], interveningIf: () => !abilitySource.IsToken,
+            effects: [diesEffect], interveningIfFor: static firing => firing.Source is Permanent { IsToken: false },
             activeZones: [ZoneType.Battlefield, ZoneType.Graveyard]);
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

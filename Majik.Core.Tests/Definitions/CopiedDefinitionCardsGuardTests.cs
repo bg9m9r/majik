@@ -120,6 +120,29 @@ public class CopiedDefinitionCardsGuardTests
         }
     }
 
+    [Theory]
+    [InlineData("Keywords/Embalm.cs", true)]
+    [InlineData("Keywords/OffspringAbility.cs", true)]
+    [InlineData("CardData/Factories/ScuteSwarmFactory.cs", true)]
+    [InlineData("CardData/Factories/VaultbornTyrantFactory.cs", true)]
+    [InlineData("Effects/CopyEffects.cs", false)]
+    [InlineData("Effects/CopiedRegistrations.cs", false)]
+    [InlineData("Definitions/CopiedFace.cs", false)]
+    [InlineData("Tokens/TokenFactory.cs", false)]
+    public void DonorCopiesUseTheActualBuild(string path, bool printedInstruction)
+    {
+        var lines = File.ReadAllLines(Path.Combine(Ratchet.RepoRoot(), "Majik.Core", path));
+        var code = string.Join("\n", lines.Select(line => line.Split("//")[0]));
+        code.Should().NotMatchRegex(@"\b(?:CreateCard|GetByName|DefinitionOf)\s*\(|\bNamedCardFactory\s*\.",
+            $"{path} must use the build carried by the source object");
+        if (printedInstruction)
+        {
+            code.Should().Contain("TokenFactory.CreateCopies(");
+            code.Should().NotMatchRegex(@"\bIsToken\s*=\s*true|\bMarkAsToken\s*\(",
+                $"{path} delegates donor-backed token creation to TokenFactory");
+        }
+    }
+
     private static void Observe(string what, IReadOnlyList<FrameDef> frames, Permanent copy, int replacementsMade)
     {
         var expectedReplacements = 0;

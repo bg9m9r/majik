@@ -2235,8 +2235,6 @@ public partial class Card : ICard
     ///
     /// <para>Part of how the spell was cast: the permanent it becomes keeps it
     /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
-    /// <para>The Offspring enters ability also clears it once it has made the
-    /// token (<see cref="ClearWasOffspringPaid"/>).</para>
     ///
     /// <para>Defaults to <c>false</c> so hand-built test cards without an
     /// explicit stamp are treated as casts where Offspring was declined.</para>
@@ -2255,10 +2253,7 @@ public partial class Card : ICard
         WasOffspringPaid = value;
     }
 
-    /// <summary>Clear the Offspring sentinel (CR 400.7). Called by the
-    /// Offspring ETB trigger itself after it has created (or declined to
-    /// create) the token copy, so a later blink / re-cast of this card does
-    /// not re-read the prior cast's payment.</summary>
+    /// <summary>Clear the Offspring payment on the current object.</summary>
     public void ClearWasOffspringPaid()
     {
         WasOffspringPaid = false;

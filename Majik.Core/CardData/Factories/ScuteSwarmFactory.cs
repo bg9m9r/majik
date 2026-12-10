@@ -50,28 +50,9 @@ public static class ScuteSwarmFactory
     /// <summary>Name of the vanilla token minted under the normal case.</summary>
     public const string InsectTokenName = "Insect";
 
-    /// <summary>
-    /// Construct Scute Swarm with no live <see cref="ZoneService"/> /
-    /// <see cref="TriggerManager"/> wiring. The landfall trigger is attached
-    /// for shape inspection but not registered with a bus, and the self-copy
-    /// branch falls back to a direct battlefield placement without trigger
-    /// registration. Suitable for shape / dispatcher tests. This is the
-    /// overload <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
     public static Creature Create(Player owner) => Create(owner, zones: null, triggers: null);
 
-    /// <summary>
-    /// Construct Scute Swarm. When <paramref name="triggers"/> is supplied the
-    /// landfall trigger is registered so a
-    /// <see cref="Majik.Core.Events.CardMovedEvent"/> for a land entering under
-    /// the controller's control automatically queues the ability; the same
-    /// manager is used to register the OWN landfall trigger of any self-copy
-    /// token minted on the six-or-more-lands branch (CR 706.2) so the swarm
-    /// snowballs on later land drops. When <paramref name="zones"/> is supplied
-    /// minted tokens route through <see cref="TokenFactory.CreateOnBattlefield"/>
-    /// using the service so each token publishes
-    /// <see cref="Majik.Core.Events.CardMovedEvent"/> on battlefield entry.
-    /// </summary>
+    /// <summary>Landfall creates an Insect or a token copy of the triggering permanent.</summary>
     public static Creature Create(Player owner, ZoneService? zones, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
