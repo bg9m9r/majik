@@ -65,20 +65,43 @@ REQUIRED_CHECKS=(
 # ---- the generated files ----------------------------------------------------
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+TABLE_FORMAT=1
 
 # load_tables [folder] — reads the list of the generated tables in that folder
 # (scripts/, beside this script by default). SCRIPTS is the folder read, ROWS its
 # rows with "|" for the tabs:
 # name|path|key|judge|switch|project|write|check|also|stage|end
+# Sets TABLES_PROBLEM on failure.
 load_tables() {
     SCRIPTS=${1:-$SCRIPT_DIR/../scripts}
     LIST=$SCRIPTS/generated-tables.tsv
     ROWS=()
-    local line
+    local line tabs row stage
+    TABLES_PROBLEM="could not read scripts/generated-tables.tsv"
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
-        [[ -z $line || $line == \#* ]] || ROWS+=("${line//$'\t'/|}")
-    done <"$LIST"
+        case $line in
+            "# format: $TABLE_FORMAT" | '') continue ;;
+            '# format: '*)
+                TABLES_PROBLEM="scripts/generated-tables.tsv uses format ${line#\# format: }; this tools/pr-refresh.sh supports $TABLE_FORMAT. Use the script from the tree being refreshed."
+                return 1 ;;
+            \#*) continue ;;
+        esac
+        tabs=${line//[^$'\t']/}
+        # Older, unversioned trees can lack the end column, which refresh does not read.
+        if [[ ${#tabs} != 9 && ${#tabs} != 10 ]]; then
+            TABLES_PROBLEM="unsupported column count in scripts/generated-tables.tsv for ${line%%$'\t'*}. Use the script from the tree being refreshed."
+            return 1
+        fi
+        row=${line//$'\t'/|}
+        IFS='|' read -r _ _ _ _ _ _ _ _ _ stage _ <<<"$row"
+        if [[ $stage != [12] ]]; then
+            TABLES_PROBLEM="invalid stage '$stage' in scripts/generated-tables.tsv for ${row%%|*}. Use the script from the tree being refreshed."
+            return 1
+        fi
+        ROWS+=("$row")
+    done <"$LIST" || return 1
+    TABLES_PROBLEM=''
     # Split once: classify_path runs for thousands of files.
     PATHS=() KINDS=()
     local name path judge switch
@@ -166,21 +189,45 @@ test_run() {
     return $status
 }
 
+# writers_at <stage> <names> — the requested generators routed to a test stage.
+# A named switch can cover several paths, some with no writing test of their own.
+writers_at() {
+    local stage=$1 wanted=$2 row name judge switch at
+    for row in "${ROWS[@]}"; do
+        IFS='|' read -r name _ _ judge switch _ _ _ _ at _ <<<"$row"
+        if [[ $at == "$stage" && $judge != manual && $switch != - && $name != banned && $wanted == *" $name "* ]]; then
+            printf '%s\n' "$name"
+        fi
+    done | sort -u | paste -sd' ' -
+}
+
 # write_tables <worktree> <ratchet base> <stage> <names> — runs the writing tests
-# of those generators, one run for each test project.
+# of those generators, one run for each test project. Every name must match.
 write_tables() {
-    local wt=$1 base=$2 stage=$3 wanted=$4 project row name switch p write at filter switches
-    for project in $(table_rows | cut -d'|' -f6 | sort -u); do
+    local wt=$1 base=$2 stage=$3 wanted=$4 project row name judge switch p write at filter switches
+    local missing=$wanted matching=()
+    for row in "${ROWS[@]}"; do
+        IFS='|' read -r name _ _ judge switch p write _ _ at _ <<<"$row"
+        [[ $at == "$stage" && $judge != manual && $switch != - && $p != - && $write != - && $wanted == *" $name "* ]] || continue
+        missing=${missing/" $name "/ }
+        matching+=("$row")
+    done
+    if [[ $missing != ' ' || ${#matching[@]} == 0 ]]; then
+        REGEN_PROBLEM="regeneration failed: no writing row in scripts/generated-tables.tsv for stage $stage (missing:${missing% })"
+        say "$REGEN_PROBLEM"
+        return 1
+    fi
+    while IFS= read -r project; do
         filter='' switches=()
-        for row in "${ROWS[@]}"; do
-            IFS='|' read -r name _ _ _ switch p write _ _ at _ <<<"$row"
-            [[ $p == "$project" && $at == "$stage" && $write != - && $wanted == *" $name "* ]] || continue
+        for row in "${matching[@]}"; do
+            IFS='|' read -r name _ _ _ switch p write _ <<<"$row"
+            [[ $p == "$project" ]] || continue
             switches+=("$switch=1")
             filter+="${filter:+|}FullyQualifiedName~${write//,/|FullyQualifiedName~}"
             say "regenerating $name"
         done
-        [[ -z $filter ]] || test_run "$wt" "$project" "$filter" "MAJIK_RATCHET_BASE=$base" "${switches[@]}" || return 1
-    done
+        test_run "$wt" "$project" "$filter" "MAJIK_RATCHET_BASE=$base" "${switches[@]}" || return 1
+    done < <(printf '%s\n' "${matching[@]}" | cut -d'|' -f6 | sort -u)
 }
 
 # check_tables <worktree> <ratchet base> <names> — the guard classes of those
@@ -255,8 +302,12 @@ regenerate() {
         fi
     fi
     if [[ $current == 0 ]]; then
-        [[ $status != 0 ]] || write_tables "$wt" "$main" 1 "$wanted" || status=1
-        [[ $status != 0 ]] || write_tables "$wt" "$main" 2 "$wanted" || status=1
+        local stage names
+        for stage in 1 2; do
+            [[ $status == 0 ]] || break
+            names=$(writers_at "$stage" "$wanted")
+            [[ -z $names ]] || write_tables "$wt" "$main" "$stage" " $names " || status=1
+        done
     fi
     [[ -z $rsp ]] || rm -f "$rsp"
 
@@ -304,8 +355,6 @@ some_files() {
     printf '%s' "$(head -5 <<<"$1" | paste -sd' ' -)"
     ((count <= 5)) || printf ' and %s more' $((count - 5))
 }
-
-load_tables
 
 # ---- output -----------------------------------------------------------------
 
@@ -573,10 +622,13 @@ merge_main() {
     fi
 
     # The merged tree's own list, so that a table this branch adds is known.
+    local table_dir=''
     if [[ -f $wt/scripts/generated-tables.tsv && $'\n'$conflicted$'\n' != *$'\nscripts/generated-tables.tsv\n'* ]]; then
-        load_tables "$wt/scripts"
-    else
-        load_tables
+        table_dir=$wt/scripts
+    fi
+    if ! load_tables "$table_dir"; then
+        MERGE=conflict MERGE_WHAT=$TABLES_PROBLEM
+        return
     fi
 
     local generators=() source=0
@@ -804,7 +856,7 @@ refresh_pr() {
 
     # A failure on generated tables alone is the script's to fix (#5085).
     local mode=$REGEN
-    load_tables
+    load_tables || { report NEEDS-AGENT "$TABLES_PROBLEM"; return; }
     if [[ $CHECKS == real && $mode != off ]] && only_drift "$CHECKS_WHAT"; then
         mode=force
     fi

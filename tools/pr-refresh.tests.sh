@@ -29,7 +29,7 @@ repo=$(cd "$here/.." && pwd)
 # list (#5085). Prints each; non-zero when there is one.
 unlisted() ( # unlisted <tree>
     source "$here/pr-refresh.sh"
-    load_tables "$repo/scripts"
+    load_tables "$repo/scripts" || { echo "$TABLES_PROBLEM" >&2; exit 1; }
     cd "$1" || exit 2
     status=0
     while IFS= read -r path; do
@@ -48,6 +48,7 @@ unlisted() ( # unlisted <tree>
 generators_exist() (
     source "$here/pr-refresh.sh"
     cd "$repo" || exit 1
+    load_tables "$repo/scripts" || { echo "$TABLES_PROBLEM" >&2; exit 1; }
     status=0
     while IFS='|' read -r name path key judge switch project write checks also stage end; do
         [[ $stage == [12] ]] || { echo "$name: stage \"$stage\" is not 1 or 2" >&2; status=1; }
@@ -82,7 +83,7 @@ required_checks_exist() (
 # each path, the old single files too, and a generator that a refresh runs.
 snapshots_listed() ( # snapshots_listed <folder of the list>
     source "$here/pr-refresh.sh"
-    load_tables "$1"
+    load_tables "$1" || { echo "$TABLES_PROBLEM" >&2; exit 1; }
     status=0
     while read -r name path; do
         [[ $(kind_of "$path") == "$name" ]] || { echo "$path is not $name"; status=1; }
@@ -232,6 +233,9 @@ branch pr-rows 'growth b'
 branch pr-source 'record theirs-pr; echo "class Source { int a = 2; }" >Majik.Core/Source.cs'
 branch pr-fail 'record theirs-pr'
 branch pr-nomatch 'record theirs-pr'
+branch pr-no-writer 'sed -i "/^records\t/s/CardRecordGuardTests\.EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent/-/" scripts/generated-tables.tsv'
+branch pr-new-format 'sed -i "s/^# format: .*/# format: 99/" scripts/generated-tables.tsv'
+branch pr-extra-column 'sed -i "/^records\t/s/\$/\textra/" scripts/generated-tables.tsv'
 branch pr-dry 'record theirs-pr'
 branch pr-auto 'echo y >auto.txt'
 branch pr-broken 'echo z >broken.txt'
@@ -354,6 +358,26 @@ check "the branch is untouched" untouched pr-fail
 FAKE_DOTNET=nomatch run --branch pr-nomatch
 check "a generator filter that matches nothing is a failure" line "NEEDS-AGENT pr-nomatch *"
 check "the branch is untouched" untouched pr-nomatch
+
+no_drift
+run --regenerate --branch pr-no-writer
+check "a wanted generator with no writing row fails even when other generators match" test "$CODE" == 1
+check "the failure names the registry, stage and missing generator" line "NEEDS-AGENT pr-no-writer *generated-tables.tsv*stage 1 (missing: records)*"
+check "no table tests ran for a stage with a missing writer" test ! -f "$FAKE_GH/dotnet-calls"
+check "the branch is untouched" untouched pr-no-writer
+
+no_drift
+run --regenerate --branch pr-new-format
+check "a newer registry format fails the refresh" test "$CODE" == 1
+check "the failure reports the format in the tree being refreshed" line "NEEDS-AGENT pr-new-format *generated-tables.tsv uses format 99*"
+check "no table tests ran" test ! -f "$FAKE_GH/dotnet-calls"
+check "the banned-API generator did not run" test ! -f "$FAKE_GH/banned-calls"
+check "the branch is untouched" untouched pr-new-format
+
+run --regenerate --branch pr-extra-column
+check "a registry with an extra column fails the refresh" test "$CODE" == 1
+check "the failure names the row with the wrong width" line "NEEDS-AGENT pr-extra-column *unsupported column count*records*"
+check "the branch is untouched" untouched pr-extra-column
 
 run --dry-run --branch pr-dry
 check "a dry run says what it would do" line "REGENERATED pr-dry (dry run*"
