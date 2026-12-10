@@ -16,9 +16,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The ref the run was started on: main for the schedule, a branch for a workflow_dispatch from it (#5381), so that a
+      # change to tools/catalog.sh can be run before it merges.
       - uses: actions/checkout@v7
-        with:
-          ref: main
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -34,7 +34,13 @@ jobs:
           fi
       - name: Run the catalog and append the line
         run: tools/catalog.sh --history "$GITHUB_WORKSPACE/../metrics/catalog-history.tsv"
+      # Only a run on the default branch writes the shared history: the schedule always runs there, and a workflow_dispatch from a
+      # branch (to try a change to tools/catalog.sh before it merges, #5381) shows the line it would have appended and pushes nothing.
+      - name: Show the appended line (a run from a branch pushes nothing)
+        if: github.ref_name != github.event.repository.default_branch
+        run: tail -n 2 ../metrics/catalog-history.tsv
       - name: Push the history
+        if: github.ref_name == github.event.repository.default_branch
         run: |
           cd ../metrics
           git config user.name "github-actions[bot]"

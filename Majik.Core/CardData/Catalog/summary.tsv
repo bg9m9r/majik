@@ -1,27 +1,31 @@
 metric	done	total
-rows	589	32873
-cards	1592	32699
-lines	14912	59772
-rows on 2 or more cards	279	3559
-rows: activated	133	6347
-rows: keyword	55	505
-rows: mana	98	617
-rows: replacement	31	1418
-rows: spell	103	5539
-rows: static	65	5356
-rows: triggered	104	13091
-families proved / cited (not progress)	57	58
-cards wholly covered by rows on 2 or more cards	9377	32699
-cards wholly covered by node readings on 2 or more cards	20010	32699
-cards wholly covered by rows on 3 or more cards	7182	32699
-cards wholly covered by node readings on 3 or more cards	17540	32699
-cards wholly covered by rows on 5 or more cards	5466	32699
-cards wholly covered by node readings on 5 or more cards	14982	32699
-cards wholly covered by rows on 10 or more cards	3767	32699
-cards wholly covered by node readings on 10 or more cards	11820	32699
-node readings on 2 or more cards	7419	26339
-node readings on 3 or more cards	4821	26339
-node readings on 5 or more cards	3094	26339
-node readings on 10 or more cards	1717	26339
-node readings on one card	18920	26339
-cards holding a node reading on one card only	12318	32699
+rows	308	33081
+cards playable	1592	32699
+lines	2729	59772
+rows on 2 or more cards	108	3558
+rows: activated	76	6376
+rows: keyword	18	540
+rows: mana	16	619
+rows: replacement	14	1431
+rows: spell	67	5624
+rows: static	62	5391
+rows: triggered	55	13100
+families proved / cited (not progress)	0	57
+cards wholly covered by rows on 2 or more cards	9261	32699
+cards wholly covered by node readings on 2 or more cards	19602	32699
+cards wholly covered by rows on 3 or more cards	7055	32699
+cards wholly covered by node readings on 3 or more cards	17128	32699
+cards wholly covered by rows on 5 or more cards	5381	32699
+cards wholly covered by node readings on 5 or more cards	14620	32699
+cards wholly covered by rows on 10 or more cards	3694	32699
+cards wholly covered by node readings on 10 or more cards	11530	32699
+node readings on 2 or more cards	7330	26791
+node readings on 3 or more cards	4745	26791
+node readings on 5 or more cards	3036	26791
+node readings on 10 or more cards	1682	26791
+node readings on one card	19461	26791
+cards holding a node reading on one card only	12726	32699
+cards playable if checked	332	32699
+cards wholly read	1479	32699
+rows on per-card games	287	33081
+one-off nodes	82	19428
