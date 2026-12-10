@@ -33,7 +33,8 @@ public static class OfferedPriorityActions
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var self = ctx.Self;
-        var (dto, options) = PriorityLegalActions.BuildWithOptions(ctx, layers);
+        var offers = PriorityLegalActions.BuildWithOptions(ctx, layers);
+        var (dto, options) = offers;
         var result = new List<PriorityAction> { PriorityAction.Pass };
 
         if (dto.PlayableLandIds.Count > 0)
@@ -48,6 +49,9 @@ public static class OfferedPriorityActions
             foreach (var id in dto.PlayableLandIds)
                 if (landsById.TryGetValue(id, out var land)) result.Add(new PriorityAction.PlayLand(land));
         }
+
+        foreach (var door in offers.Doors.Values)
+            result.Add(new PriorityAction.UnlockDoor(door.Room, door.Ordinal));
 
         // CR 601.2b — each offered way to cast, with the costs it casts with.
         foreach (var option in options)

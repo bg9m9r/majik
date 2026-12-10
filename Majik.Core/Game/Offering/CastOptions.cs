@@ -104,7 +104,8 @@ internal static class CastOptions
     {
         foreach (var card in self.Zones.Hand.GetCards())
         {
-            if (CurrentTypes.HasType(card, CardType.Land)) continue;
+            if (CurrentTypes.HasType(card, CardType.Land)
+                && card is not Card { MdfcState.CanCastEitherFace: true }) continue;
             foreach (var option in FromHand(card, self, ctx))
             {
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
@@ -255,8 +256,9 @@ internal static class CastOptions
         // cost. The choice travels with the option, so no face prompt follows.
         if (card is Card { MdfcState: { CanCastEitherFace: true, CastableBackFace: { } back } })
         {
-            yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
-                $"Cast {card.Name}", Alternative: null, Additional: null, BackFace: false);
+            if (!CurrentTypes.HasType(card, CardType.Land))
+                yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
+                    $"Cast {card.Name}", Alternative: null, Additional: null, BackFace: false);
             yield return back.IsLand
                 ? new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Zero,
                     $"Play {back.Name} (land)", Alternative: null, Additional: null, BackFace: true)

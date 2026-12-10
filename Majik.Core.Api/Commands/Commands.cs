@@ -11,6 +11,7 @@ namespace Majik.Core.Api.Commands;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(PassPriorityCommand), "pass")]
 [JsonDerivedType(typeof(PlayLandCommand), "play-land")]
+[JsonDerivedType(typeof(UnlockDoorCommand), "unlockDoor")]
 [JsonDerivedType(typeof(CastSpellCommand), "cast")]
 [JsonDerivedType(typeof(MulliganCommand), "mulligan")]
 [JsonDerivedType(typeof(ChooseTargetsCommand), "targets")]
@@ -42,6 +43,9 @@ public abstract record GameCommand
 public sealed record PassPriorityCommand : GameCommand;
 
 public sealed record PlayLandCommand(Guid LandInstanceId) : GameCommand;
+
+/// <summary>Rule 709.5e. Echo the option offered for this permanent at this priority window.</summary>
+public sealed record UnlockDoorCommand(Guid PermanentInstanceId, string OptionId) : GameCommand;
 
 /// <param name="CastOptionId">CR 601.2b — the way to cast the card, echoed from
 /// a <c>CastOptionDto.Id</c> on the priority prompt's legal actions (flashback,

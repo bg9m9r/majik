@@ -1112,7 +1112,11 @@ public sealed record LegalActionsDto(
     IReadOnlyList<Guid> CastableCardIds,
     IReadOnlyList<AbilityRefDto> ActivatableAbilities,
     IReadOnlyList<CastOptionDto>? CastOptions = null,
-    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
+    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null,
+    IReadOnlyList<UnlockDoorOptionDto>? UnlockDoorOptions = null);
+
+public sealed record UnlockDoorOptionDto(string Id, Guid PermanentInstanceId, int DoorOrdinal,
+    string Label, string ManaCost);
 
 /// <summary>
 /// Majik-Gaming-LLC/majik.client#114 — one ability of a permanent the player controls
@@ -1169,7 +1173,8 @@ public sealed record CastOptionDto(
     string Zone,
     string Kind,
     string ManaCost,
-    string Label);
+    string Label,
+    IReadOnlyList<int>? FaceSelection = null);
 
 /// <summary>
 /// One activatable ability on <see cref="LegalActionsDto.ActivatableAbilities"/>.

@@ -238,6 +238,14 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             case PassPriorityCommand:
                 complete = Done<PriorityAction>(tcs, PriorityAction.Pass);
                 break;
+            case UnlockDoorCommand unlock:
+                if (_pendingPriorityContext is not { } context || _pendingDoors is null
+                    || !_pendingDoors.TryGetValue(unlock.OptionId, out var door)
+                    || door.Room.InstanceId != unlock.PermanentInstanceId
+                    || RoomDoor.Current(door.Room, door.Ordinal, context) != door)
+                    throw new InvalidOperationException("This Room door is not offered on the current prompt.");
+                complete = Done<PriorityAction>(tcs, new PriorityAction.UnlockDoor(door.Room, door.Ordinal));
+                break;
             case PlayLandCommand pl:
                 var land = ResolveCard(pl.LandInstanceId);
                 // #4156 — CR 305.1: a land the engine does not implement is
@@ -782,6 +790,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
+    internal ReplayOffer? ReplayOfferFor(GameCommand command)
+    {
+        if (command is UnlockDoorCommand unlock && _pendingDoors?.GetValueOrDefault(unlock.OptionId) is { } door)
+            return new("UnlockDoor", door.Ordinal, door.Printed.ManaCost);
+        if (command is CastSpellCommand { CastOptionId: not null } cast &&
+            _pendingPayload?.LegalActions?.CastOptions?.SingleOrDefault(o => o.CardInstanceId == cast.CardInstanceId
+                && o.Id == cast.CastOptionId) is { } offered)
+            return new(offered.Kind, offered.FaceSelection is [var ordinal] ? ordinal : null, offered.ManaCost, offered.Zone);
+        return null;
+    }
+
     internal ICard? ReplayCard(Guid id)
     {
         var candidates = _pendingTargetCandidates ?? _pendingChoiceCandidates ?? _pendingDamageDivisionTargets;
@@ -924,6 +943,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private static IEnumerable<Type> KindsListed(LegalActionsDto? legal)
     {
         if (legal is null) yield break;
+        if (legal.UnlockDoorOptions is { Count: > 0 }) yield return typeof(UnlockDoorCommand);
         if (legal.PlayableLandIds.Count > 0) yield return typeof(PlayLandCommand);
         if (legal.CastableCardIds.Count > 0) yield return typeof(CastSpellCommand);
         foreach (var kind in legal.ActivatableAbilities.Select(a => a.Kind).Distinct())
@@ -990,7 +1010,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _pendingCastOptions = null;
         try
         {
-            var (dto, options) = PriorityLegalActions.BuildWithOptions(ctx, Layers);
+            var offers = PriorityLegalActions.BuildWithOptions(ctx, Layers, ++_priorityOfferNumber);
+            var (dto, options) = offers;
+            _pendingDoors = offers.Doors;
             _pendingCastOptions = options;
             return dto;
         }
@@ -2564,11 +2586,14 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _pendingBlock = null;
         _pendingCastOptions = null;
         _pendingPriorityContext = null;
+        _pendingDoors = null;
     }
 
     // The cast options offered on the pending priority prompt, with the
     // engine objects each one casts with (CastSpellCommand.CastOptionId).
     private IReadOnlyList<CastOption>? _pendingCastOptions;
+    private IReadOnlyDictionary<string, RoomDoor>? _pendingDoors;
+    private long _priorityOfferNumber;
 
     // The context of the pending priority prompt: a cast command is checked
     // against the cast dispatcher's own definition resolver on it.

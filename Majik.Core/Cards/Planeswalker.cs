@@ -31,7 +31,7 @@ public class Planeswalker : Permanent
     /// </summary>
     public int Loyalty => GetEffectiveLoyalty() ?? 0;
 
-    internal override int? PrintedLoyalty => StartingLoyalty;
+    internal override int? PrintedLoyalty => SelectedPrint is { } faces ? faces.Printed.FirstOrDefault()?.Loyalty : StartingLoyalty;
 
     private protected override bool HasOwnLoyaltyBody => true;
 

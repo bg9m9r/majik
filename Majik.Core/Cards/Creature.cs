@@ -19,7 +19,7 @@ public class Creature : Permanent
     /// </summary>
     public int BasePower
     {
-        get => UpBackFace is { IsCreature: true } back ? back.Power : _basePower; // CR 712.8e
+        get => SelectedPrint?.Power ?? (UpBackFace is { IsCreature: true } back ? back.Power : _basePower); // CR 712.8e
         set
         {
             _basePower = value;
@@ -34,7 +34,7 @@ public class Creature : Permanent
     /// </summary>
     public int BaseToughness
     {
-        get => UpBackFace is { IsCreature: true } back ? back.Toughness : _baseToughness;
+        get => SelectedPrint?.Toughness ?? (UpBackFace is { IsCreature: true } back ? back.Toughness : _baseToughness);
         set
         {
             _baseToughness = value;
@@ -45,7 +45,7 @@ public class Creature : Permanent
 
     /// <inheritdoc/>
     public override (int Power, int Toughness)? PrintedPowerToughness =>
-        UpBackFace is { IsCreature: false } ? null : (BasePower, BaseToughness);
+        SelectedPrint is { } faces ? faces.Stats : UpBackFace is { IsCreature: false } ? null : (BasePower, BaseToughness);
 
     /// <inheritdoc/>
     public override (int Power, int Toughness)? CardPowerAndToughness() =>

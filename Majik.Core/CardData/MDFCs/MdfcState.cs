@@ -151,11 +151,18 @@ public sealed class MdfcState
     /// transformed since the ability went on the stack).</summary>
     public int TransformCount { get; private set; }
 
-    public void Transform()
+    public void Transform() => Turn(Primitives.FaceChangeKind.Transform);
+
+    internal Func<Events.ICardObservation?>? ObserveBeforeTurn { get; set; }
+    internal Action<Primitives.FaceChangeKind, Events.ICardObservation?>? Turned { get; set; }
+
+    internal void Turn(Primitives.FaceChangeKind kind)
     {
+        var before = ObserveBeforeTurn?.Invoke();
         IsBackFace = !IsBackFace;
         TransformCount++;
         OnFaceChanged?.Invoke();
+        Turned?.Invoke(kind, before);
         OnTransformed?.Invoke();
     }
 

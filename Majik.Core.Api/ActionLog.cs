@@ -18,16 +18,16 @@ public sealed class ActionLog
     internal IReadOnlyList<LoggedCommand> Through(int count)
     {
         lock (_actions)
-            return _actions.Take(count).Select(a => new LoggedCommand(a.At, a.Command, a.Operands)).ToArray();
+            return _actions.Take(count).Select(a => new LoggedCommand(a.At, a.Command, a.Operands, a.OfferedChoice)).ToArray();
     }
 
     public void Append(GameCommand command) => Append(command, null);
 
-    internal void Append(GameCommand command, IReadOnlyList<ReplayOperand>? operands)
+    internal void Append(GameCommand command, IReadOnlyList<ReplayOperand>? operands, ReplayOffer? offeredChoice = null)
     {
         ArgumentNullException.ThrowIfNull(command);
-        lock (_actions) _actions.Add(new LoggedAction(DateTime.UtcNow, command, operands));
+        lock (_actions) _actions.Add(new LoggedAction(DateTime.UtcNow, command, operands, offeredChoice));
     }
 
-    public sealed record LoggedAction(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+    public sealed record LoggedAction(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null, ReplayOffer? OfferedChoice = null);
 }

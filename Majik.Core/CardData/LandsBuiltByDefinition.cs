@@ -85,6 +85,7 @@ public static class LandsBuiltByDefinition
         "Pendelhaven",
         "Plaza of Heroes",
         "Quicksand",
+        "Riverglide Pathway // Lavaglide Pathway",
         "Riveteers Overlook",
         "Rogue's Passage",
         "Sandstorm Verge",

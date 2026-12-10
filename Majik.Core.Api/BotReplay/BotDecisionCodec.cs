@@ -68,7 +68,10 @@ public static class BotDecisionCodec
             EncodeRefs(cs.Targets),
             cs.HoldPriority,
             EncodeAltCost(cs.AlternativeCost),
-            EncodeAdditionalCosts(cs.AdditionalCosts)),
+            EncodeAdditionalCosts(cs.AdditionalCosts),
+            cs.MdfcBackFace is { } back ? (back ? 1 : 0) : null),
+
+        PriorityAction.UnlockDoor door => new UnlockDoorPayload(door.Room.InstanceId, door.DoorOrdinal),
 
         PriorityAction.PlayLand pl => new PlayLandPayload(pl.Land.InstanceId, pl.HoldPriority),
 
@@ -153,6 +156,11 @@ public static class BotDecisionCodec
         {
             PassPayload => PriorityAction.Pass,
 
+            UnlockDoorPayload door => OfferedPriorityActions.For(ctx).OfType<PriorityAction.UnlockDoor>()
+                .Single(a => a.Room.InstanceId == door.PermanentId && a.DoorOrdinal == door.DoorOrdinal),
+            CastSpellPayload { FaceSelection: { } face } cs => OfferedPriorityActions.For(ctx)
+                .OfType<PriorityAction.CastSpell>().Single(c => c.Card.InstanceId == cs.CardId
+                    && c.MdfcBackFace == (face == 1)) with { HoldPriority = cs.HoldPriority, Targets = DecodeRefs(cs.Targets, ctx) },
             CastSpellPayload cs => new PriorityAction.CastSpell(
                 ResolveCard(cs.CardId, ctx),
                 DecodeRefs(cs.Targets, ctx),

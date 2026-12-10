@@ -252,6 +252,7 @@ public partial class ZoneService
     {
         face.BackFaceOf = card;
         face.PrintedDefinition = card.PrintedDefinition;
+        face.ContinueIncarnation(card);
         card.Owner?.Game?.ReplayInstances.Share(card, face);
         var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;
         var index = zone.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count();
@@ -308,6 +309,7 @@ public partial class ZoneService
 
         (standIn as ManifestedCreature)?.TurnFaceUp();   // revealed
         var departing = standIn.Ref;
+        if (standIn.BackFaceOf is not null) card.ContinueIncarnation(standIn);
         standIn.SetZone(to);                             // leave reset; in no zone list
         standIn.HeldBy?.RemoveCard(standIn);
         standIn.Owner?.Zones.GetZone(fromZone).RemoveCard(standIn);
@@ -323,6 +325,8 @@ public partial class ZoneService
         commit.End();
         return new Announcement(new CardMovedEvent(standIn, fromZone, to, lki.Controller)
         {
+            Departure = lki.Departure,
+            Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, to),
             RevealedCard = card,
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
@@ -483,6 +487,7 @@ public partial class ZoneService
             if (from != ZoneType.Battlefield) continue;
             announcements.Add(new Announcement(new CardMovedEvent(card, from, ZoneType.None, lki.Controller)
             {
+                Departure = lki.Departure,
                 LkiCardTypes = lki.Types,
                 LkiSubtypes = lki.Subtypes,
                 Departed = card.Memory?.Of(departing),
@@ -887,6 +892,8 @@ public partial class ZoneService
         {
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
+            Departure = lki.Departure,
+            Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,
         }, entryCounters, SacrificeOf(intent, fromZone, card, lki));

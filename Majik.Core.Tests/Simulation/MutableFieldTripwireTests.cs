@@ -75,7 +75,7 @@ public sealed class MutableFieldTripwireTests
             // ── auto-property backing fields (normalized to PropName) ────────
             "AdventureSpec",                        // COPIED (definition ref — AdventureSpec = src.AdventureSpec)
             "ColorIndicator",                       // COPIED (immutable list ref)
-            "InstanceId",                           // COPIED (InstanceId = src.InstanceId — stable identity)
+            "_instanceId",                           // COPIED (InstanceId = src.InstanceId — stable identity)
             "Intensity",                            // COPIED (Intensity = src.Intensity)
             "IsDevoid",                             // COPIED (IsDevoid = src.IsDevoid)
             "IsVanillaShell",                       // COPIED (IsVanillaShell = src.IsVanillaShell)

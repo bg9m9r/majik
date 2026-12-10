@@ -88,6 +88,8 @@ public sealed partial class Game
     /// <summary>CR 607.2a — which cards each object of this game has exiled.</summary>
     internal ExileLinks ExileLinks { get; } = new();
 
+    internal Func<ICard, ZoneType, ICardObservation?>? ObserveCard { get; set; }
+
     internal ReplayInstances ReplayInstances { get; } = new();
 
     private IDeterministicIdSource? _idSource;
