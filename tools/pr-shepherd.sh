@@ -35,6 +35,11 @@
 #               head commit
 #   CONFLICT    conflicts with main, so GitHub starts no CI run: pr-refresh.sh
 #   DROPPED     the merge queue removed it (failed, conflict, timeout): pr-refresh.sh
+#   STUCK       green with auto-merge on, no queue entry 20 minutes after the push:
+#               pr-refresh.sh (brings it up to date, sets auto-merge again); still
+#               not queued after 3 tries: label and comment
+#   IDLE        green, label "shepherd", auto-merge off 30 minutes after the push:
+#               label and one comment (it never sets auto-merge itself)
 #   NO-CI       10 minutes after the head commit (or the last update of the pull
 #               request, if later) no CI job
 #               or no dco check exists for it, or CI finished and build-test never
@@ -74,6 +79,8 @@ MIN_INTERVAL=90      # seconds between two passes, and so between two queries
 GRACE=90             # after a push: auto-merge may not be registered, CI not started
 NOCI_AFTER=600       # no CI run this long after the head commit: it never started
 BT_AFTER=300         # CI jobs done and build-test absent this long: it never started
+STUCK_AFTER=1200     # green with auto-merge on, and still no queue entry this long after the push
+IDLE_AFTER=1800      # green, labelled "shepherd", auto-merge off this long after the push
 DROP_GRACE=60        # the queue entry clears a little before the state flips to MERGED
 DROP_MAX_AGE=21600   # a drop older than this was dealt with or left alone on purpose
 RETRY_AFTER=300      # between two tries of pr-refresh.sh on the same pull request and commit
@@ -113,17 +120,17 @@ state_prune() {
 classify() {
     local json=$1
     shift
-    "$PYTHON" -I - "$json" "$STATE" "$(now)" "$CI_JOBS" "$GRACE|$NOCI_AFTER|$BT_AFTER|$DROP_GRACE|$DROP_MAX_AGE|$RETRY_AFTER|$MAX_TRIES|$NEEDS_LABEL|$WATCH_LABEL" "$@" <<'PY'
+    "$PYTHON" -I - "$json" "$STATE" "$(now)" "$CI_JOBS" "$GRACE|$NOCI_AFTER|$BT_AFTER|$STUCK_AFTER|$IDLE_AFTER|$DROP_GRACE|$DROP_MAX_AGE|$RETRY_AFTER|$MAX_TRIES|$NEEDS_LABEL|$WATCH_LABEL" "$@" <<'PY'
 import json, re, sys
 from datetime import datetime, timezone
 
 path, state_path, now, ci_jobs, knobs = sys.argv[1:6]
 explicit = {int(a.lstrip('#')) for a in sys.argv[6:]}
 now = int(now)
-(grace, noci_after, bt_after, drop_grace, drop_max, retry_after, max_tries,
+(grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries,
  needs_label, watch_label) = knobs.split('|')
-grace, noci_after, bt_after, drop_grace, drop_max, retry_after, max_tries = map(
-    int, (grace, noci_after, bt_after, drop_grace, drop_max, retry_after, max_tries))
+grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries = map(
+    int, (grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries))
 US = '\x1f'
 sys.stdout.reconfigure(newline='\n')
 
@@ -319,8 +326,29 @@ for pr in prs['nodes']:
 
     if running:
         result('WAITING', '(running: %s)' % ', '.join(running[:4]))
+    elif auto and age >= stuck_after and required.get('build-test', ('', '', ''))[2] == 'SUCCESS':
+        # Green, auto-merge on and still no queue entry: GitHub queues at once, so
+        # something holds it (a branch out of date, a lost event). pr-refresh.sh
+        # brings it up to date and sets auto-merge again; if that does not help,
+        # an agent looks.
+        n, last = tries('stuck')
+        if done('refresh'):
+            result('STUCK', '(reported for %s)' % short(sha))
+        elif n >= max_tries:
+            result('STUCK', 'green for %d min, auto-merge on, never queued' % (age // 60), 'label:refresh', 'it is green with auto-merge on but was never queued (%d min), and pr-refresh.sh did not get it queued' % (age // 60))
+        elif n and now - last < retry_after:
+            result('STUCK', '(pr-refresh ran %d s ago)' % (now - last))
+        else:
+            result('STUCK', 'green for %d min, auto-merge on, never queued' % (age // 60), 'refresh:stuck', 'it is green and never queued')
     elif auto:
         result('WAITING', '(green; auto-merge on, not queued yet)')
+    elif watch_label in labels and age >= idle_after and required.get('build-test', ('', '', ''))[2] == 'SUCCESS':
+        # Opted in with the label, green, and nobody has set auto-merge: say so
+        # once. It never sets auto-merge itself (that is a person's decision).
+        if done('idle'):
+            result('IDLE', '(reported for %s)' % short(sha))
+        else:
+            result('IDLE', 'green for %d min, auto-merge off' % (age // 60), 'label:idle', 'it is green and has the label %s, but auto-merge is off (%d min)' % (watch_label, age // 60))
     else:
         result('OK', '(green; auto-merge off)')
 

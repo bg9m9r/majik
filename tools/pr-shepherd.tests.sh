@@ -228,6 +228,30 @@ shep --once
 check "green with auto-merge on, not queued yet: WAITING" has "9 WAITING (green; auto-merge on, not queued yet)"
 check "green, auto-merge off, watched by label: OK" has "10 OK (green; auto-merge off)"
 
+# Green and auto-merge on, but no queue entry long after the push: STUCK.
+fresh
+world '[{"n":40,"auto":true,"committed":1500,"updated":1500,"contexts":'"$CI_GREEN"'}]'
+echo "SKIPPED 40 (up to date with main; re-enqueued)" >"$FAKE_GH/refresh-40"
+shep --once
+check "green, auto-merge on, never queued for 25 minutes: STUCK, handed to pr-refresh" has "40 REFRESHED"
+check "pr-refresh is asked" called "refresh --rerun-flaky 40"
+check "no label when pr-refresh fixed it" uncalled "labels"
+fresh
+world '[{"n":41,"auto":true,"committed":1500,"updated":1500,"contexts":'"$CI_GREEN"'}]'
+echo "NEEDS-AGENT 41 failed: x" >"$FAKE_GH/refresh-41"
+shep --once
+check "pr-refresh cannot fix a stuck pull request: labelled" called "issues/41/labels -f labels[]=needs-agent"
+check "WAKE 41" test "${OUT##*$'\n'}" == "WAKE 41"
+# Green, label shepherd, auto-merge off for a long time: IDLE, one comment, no refresh.
+fresh
+world '[{"n":42,"labels":["shepherd"],"committed":2400,"updated":2400,"contexts":'"$CI_GREEN"'}]'
+shep --once
+check "green with the label and auto-merge off for 40 minutes: IDLE" has "42 IDLE green for 40 min, auto-merge off"
+check "labelled with one comment" test "$(count_calls issues/42/comments)" == 1
+check "pr-refresh is not run (auto-merge is a person's decision)" uncalled "refresh "
+shep --once
+check "once for each head commit" test "$(count_calls issues/42/comments)" == 1
+
 # ---- RED ----------------------------------------------------------------------------
 
 fresh
