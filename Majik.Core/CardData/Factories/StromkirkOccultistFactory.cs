@@ -111,7 +111,7 @@ public static class StromkirkOccultistFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // Exile the top card of the controller's own library.
                 // Empty-library is a no-op (CR 120.3 — SBAs handle the

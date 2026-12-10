@@ -185,15 +185,15 @@ public static class WerewolfPackLeaderFactory
             return total >= PackTacticsThreshold;
         }
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName} — Pack tactics: draw a card (CR 603.4 intervening-if)",
-            () =>
+            ctx =>
             {
                 // CR 603.4 — re-check the intervening-if on resolution. If the
                 // condition is no longer met (attackers removed in response),
                 // the ability does nothing.
                 if (!PackTacticsConditionMet()) return;
-                Fx.DrawCards(card.Controller ?? owner, 1);
+                Fx.DrawCards(ctx.You(card), 1);
             });
 
         var packTacticsTrigger = new TriggeredAbility(

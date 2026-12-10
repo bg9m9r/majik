@@ -114,11 +114,11 @@ public static class GenerousEntFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a Food token",
-            () =>
+            rc =>
             {
-                var controller = etbTrigger?.Controller ?? card.Controller ?? owner;
+                var controller = etbTrigger?.Controller ?? rc.You(card);
                 Majik.Core.Primitives.Fx.CreateFood(controller, ZoneServiceRegistry.Get(controller));
             });
 

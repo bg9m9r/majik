@@ -157,11 +157,11 @@ public static class SwordOfLightAndShadowFactory
         //    card from your graveyard to your hand."
         // --------------------------------------------------------------
         TriggeredAbility? combatTrigger = null;
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: gain 3 life and may return target creature from graveyard",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Gain 3 life (CR 119.3). Mandatory half.
                 Fx.GainLife(controller, LifeGain);

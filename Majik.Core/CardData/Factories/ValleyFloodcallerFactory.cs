@@ -183,11 +183,11 @@ public static class ValleyFloodcallerFactory
             return !e.Spell.Card.HasType(CardType.Creature);
         });
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: Birds/Frogs/Otters/Rats you control get +1/+1 EOT and untap",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 608.2 — snapshot the battlefield before applying so any
                 // same-step zone moves don't disturb enumeration.

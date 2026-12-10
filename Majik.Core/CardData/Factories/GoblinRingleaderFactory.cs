@@ -135,7 +135,7 @@ public static class GoblinRingleaderFactory
             $"{CardName}: reveal top {RevealCount}, Goblins to hand, rest to bottom",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var library = controller.Zones.Library;
 
                 // Snapshot the top four (or fewer) — these are the revealed

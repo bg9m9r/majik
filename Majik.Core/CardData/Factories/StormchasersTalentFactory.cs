@@ -174,7 +174,7 @@ public static class StormchasersTalentFactory
             $"{CardName}: create a 1/1 Mercenary creature token with prowess",
             rc =>
             {
-                var token = CreateMercenaryToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
+                var token = CreateMercenaryToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
                 mercenaryHolder[0] = token;
             });
 
@@ -217,7 +217,7 @@ public static class StormchasersTalentFactory
                 if (token == null) return;
                 if (token.Zone != ZoneType.Battlefield) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var opponent = await ContextOpponents.ChooseAsync(
                     ctx, controller, $"{CardName}: choose an opponent to damage").ConfigureAwait(false);
                 if (opponent != null) Majik.Core.Primitives.Fx.DealDamageFrom(token, opponent, 1); // CR 120
@@ -239,11 +239,11 @@ public static class StormchasersTalentFactory
         // draw a card, then discard a card." Same filter, gated on
         // CurrentLevel >= 3. Loot body mirrors FaithlessLootingFactory.
         // ----------------------------------------------------------------
-        var level3Effect = new Effect(
+        var level3Effect = Effect.WithContext(
             $"{CardName}: Level 3 — draw a card, then discard a card",
-            () =>
+            resolution =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = resolution.You(card);
 
                 // CR 121.1 — draw one card.
                 Fx.DrawCards(controller, 1);

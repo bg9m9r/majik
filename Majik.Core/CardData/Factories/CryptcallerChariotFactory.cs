@@ -165,7 +165,7 @@ public static class CryptcallerChariotFactory
             {
                 Effect.WithContext(
                     $"{CardName}: create a tapped 2/2 black Zombie (you discarded a card)",
-                    rc => CreateTappedZombie(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService))),
+                    rc => CreateTappedZombie(rc.You(card), ResolvingGame.Zones(rc, zoneService))),
             },
             // CR 113.6 — abilities on permanent cards function from the
             // battlefield only. A chariot in hand / graveyard does not fire.

@@ -147,7 +147,7 @@ public static class EsperSentinelFactory
                 // CR 608.2 — recompute X at resolve time. X = number of
                 // creatures the Sentinel's controller controls (Sentinel
                 // itself counts when on the battlefield).
-                var x = (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                var x = (ctx.You(card)).Zones.Battlefield.GetCards()
                     .Count(c => c.HasType(CardType.Creature)
                                 && ReferenceEquals(c.Controller, owner));
 

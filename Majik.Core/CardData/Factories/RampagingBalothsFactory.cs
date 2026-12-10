@@ -109,7 +109,7 @@ public static class RampagingBalothsFactory
             $"{CardName}: landfall — create a {TokenPower}/{TokenToughness} green Beast creature token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 TokenFactory.CreateOnBattlefield(BeastTokenSpec, controller, ResolvingGame.Zones(rc, zones));
             });
 

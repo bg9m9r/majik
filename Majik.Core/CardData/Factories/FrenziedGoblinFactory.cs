@@ -113,7 +113,7 @@ public static class FrenziedGoblinFactory
             {
                 if (attackTrigger == null) return;
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {R}" — consult the controller's agent. Agent-less
                 // fallback: auto-pay if able (Mentor of the Meek posture).

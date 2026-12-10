@@ -175,7 +175,7 @@ public static class HeroOfBladeholdFactory
             Keywords: null,
             Colors: new[] { ManaColor.White });
 
-        await EntersAttacking.CreateTokensAsync(ctx, source.Controller ?? owner, spec, TokenCount)
+        await EntersAttacking.CreateTokensAsync(ctx, ctx.You(source), spec, TokenCount)
             .ConfigureAwait(false);
     }
 }

@@ -152,7 +152,7 @@ public static class SeaGateStormcallerFactory
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (triggersInPlay == null || stackInPlay == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 702.33b / CR 707.10 — kicked Stormcaller copies the
                 // spell twice; otherwise once. Snapshot now (ETB resolution).

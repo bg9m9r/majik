@@ -106,7 +106,7 @@ public static class ThaliaLieutenantFactory
             "Thalia's Lieutenant: put a +1/+1 counter on each other Human you control (ETB)",
             rc =>
             {
-                var humans = (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                var humans = (rc.You(card)).Zones.Battlefield.GetCards()
                     .Creatures()
                     .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, card))
                     .ToList();

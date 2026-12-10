@@ -238,7 +238,7 @@ public static class LightningSkelementalFactory
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, card.Controller ?? owner);
+                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
                 }
                 else
                 {

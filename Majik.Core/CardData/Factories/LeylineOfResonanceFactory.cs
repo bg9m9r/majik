@@ -152,7 +152,7 @@ public static class LeylineOfResonanceFactory
                 // original target verbatim. Copy controller = Resonance's
                 // controller (CR 707.10).
                 await SpellCopier.PushCopyAsync(
-                    rc, stack, toCopy, copyController: card.Controller ?? owner).ConfigureAwait(false);
+                    rc, stack, toCopy, copyController: rc.You(card)).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

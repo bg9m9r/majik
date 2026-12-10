@@ -101,7 +101,7 @@ public static class EmrakulsHatcherFactory
             $"{CardName}: create three 0/1 colourless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (var i = 0; i < SpawnCount; i++)
                 {
                     // CR 111.10 — Eldrazi Spawn: 0/1 colourless creature token

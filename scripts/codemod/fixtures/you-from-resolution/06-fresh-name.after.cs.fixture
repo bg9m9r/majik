@@ -1,0 +1,15 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    // `rc` is taken in this method: the context is called ctx.
+    public static TriggeredAbility Build(Creature card, Player owner, ResolutionContext rc) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("fresh name", ctx => (ctx.You(card)).LoseLife(rc.Controller is null ? 1 : 2)),
+        });
+}

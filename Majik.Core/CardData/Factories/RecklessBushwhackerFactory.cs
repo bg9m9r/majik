@@ -143,7 +143,7 @@ public static class RecklessBushwhackerFactory
                 // Reuses Violent Outburst's helper since the printed
                 // body is structurally identical (creatures you control
                 // get +1/+0 and gain haste until end of turn).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 ViolentOutburstFactory.ApplyPumpAndHaste(controller);
             });
 

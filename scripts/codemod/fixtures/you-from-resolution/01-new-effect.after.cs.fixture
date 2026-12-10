@@ -1,0 +1,21 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    public static TriggeredAbility Build(Creature card, Player owner) =>
+        new TriggeredAbility(
+            source: card,
+            controller: owner,
+            effects: new IEffect[]
+            {
+                Effect.WithContext("lose 1", rc =>
+                {
+                    var controller = rc.You(card);
+                    controller.LoseLife(1);
+                }),
+            });
+}

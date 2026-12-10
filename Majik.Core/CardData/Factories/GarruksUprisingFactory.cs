@@ -160,11 +160,11 @@ public static class GarruksUprisingFactory
         //   "When this enchantment enters, if you control a creature with
         //    power 4 or greater, draw a card."
         // ----------------------------------------------------------------
-        var etbDrawEffect = new Effect(
+        var etbDrawEffect = Effect.WithContext(
             $"{CardName}: draw a card (ETB, if you control a creature with power {PowerThreshold}+)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 
@@ -198,11 +198,11 @@ public static class GarruksUprisingFactory
             return entering.Power >= PowerThreshold;
         });
 
-        var entersDrawEffect = new Effect(
+        var entersDrawEffect = Effect.WithContext(
             $"{CardName}: draw a card (a creature you control with power {PowerThreshold}+ entered)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

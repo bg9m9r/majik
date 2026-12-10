@@ -157,7 +157,7 @@ public static class SwordOfHearthAndHomeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // 1) Exile target creature you control, then return it.
                 //    "Another" — must not be the equipped creature

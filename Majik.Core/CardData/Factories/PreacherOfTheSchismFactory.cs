@@ -119,7 +119,7 @@ public static class PreacherOfTheSchismFactory
             $"{CardName}: create a 1/1 white Vampire token with lifelink if the defending player has the most life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var defender = ctx.DefendingPlayer;
 
                 // CR 508.1f wording is checked here against the live snapshot —
@@ -169,7 +169,7 @@ public static class PreacherOfTheSchismFactory
             $"{CardName}: draw a card and lose 1 life if you have the most life",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 508.1f wording — "while you have the most life or are tied
                 // for most life" — checked against the live snapshot.

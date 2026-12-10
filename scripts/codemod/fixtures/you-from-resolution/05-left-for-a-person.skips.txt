@@ -1,0 +1,8 @@
+read when the ability is built
+the effect body is not the second argument of `new Effect(label, () => ..)`
+in a local function with no resolution context
+an inner lambda hides 'rc'
+a static function cannot read the resolution context
+`new(...)` with a target type
+the effect body is not a plain `() =>` lambda
+rc, ctx and resolution are all taken in this member

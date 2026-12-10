@@ -124,9 +124,9 @@ public static class HauntwoodsShriekerFactory
         // player.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(card.Controller ?? owner, capturedZones));
+            rc => ManifestDreadEffect.Resolve(rc.You(card), capturedZones));
 
         var attackTrigger = new TriggeredAbility(
             source: card,

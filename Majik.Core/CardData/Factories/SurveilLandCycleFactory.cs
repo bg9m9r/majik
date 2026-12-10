@@ -133,7 +133,7 @@ public static class SurveilLandCycleFactory
             $"{cardName}: surveil 1",
             async ctx =>
             {
-                var ctrl = land.Controller ?? land.Owner;
+                var ctrl = ctx.You(land);
                 if (ctrl == null) return;
                 var peeked = SurveilAction.Peek(ctrl, 1);
                 if (SurveilAction.NothingToSee(ctrl, 1, peeked)) return;

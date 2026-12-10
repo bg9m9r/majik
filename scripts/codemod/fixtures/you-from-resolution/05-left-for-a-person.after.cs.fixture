@@ -1,0 +1,71 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    public static TriggeredAbility NotInABody(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            // Read while the ability is built, not as it resolves.
+            Make(card.Controller ?? owner),
+        });
+
+    public static TriggeredAbility OtherHelper(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            // Not a `new Effect(label, () => ..)`: a person decides.
+            Fx.Inline("inline", () => (card.Controller ?? owner).LoseLife(1)),
+        });
+
+    public static TriggeredAbility LocalFunction(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            new Effect("local", () =>
+            {
+                static Player Who(Creature c, Player o) => c.Controller ?? o;
+                Who(card, owner).LoseLife(1);
+            }),
+            new Effect("local that reads the source", () =>
+            {
+                Player Who() => card.Controller ?? owner;
+                Who().LoseLife(1);
+            }),
+        });
+
+    public static TriggeredAbility HiddenName(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("hidden", rc => Each(rc => (card.Controller ?? owner).LoseLife(1))),
+        });
+
+    public static TriggeredAbility StaticBody(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("static", rc => { Each(static x => (card.Controller ?? owner).LoseLife(1)); }),
+        });
+
+    public static TriggeredAbility TargetTyped(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new Effect[]
+        {
+            new("target-typed", () => (card.Controller ?? owner).LoseLife(1)),
+        });
+
+    public static TriggeredAbility Async(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            new Effect("async", async () => { await Task.Yield(); (card.Controller ?? owner).LoseLife(1); }),
+        });
+
+    public static TriggeredAbility AllNamesTaken(Creature card, Player owner, ResolutionContext rc, ResolutionContext ctx, ResolutionContext resolution) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            new Effect("taken", () => (card.Controller ?? owner).LoseLife(1)),
+        });
+
+    private static IEffect Make(Player who) => new Effect("make", () => who.LoseLife(1));
+
+    private static void Each(Action<string> body) { }
+}

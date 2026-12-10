@@ -133,13 +133,13 @@ public static class SwordOfWarAndPeaceFactory
         // --------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: deal damage = damaged player's hand size + gain life = your hand size",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Damage to the damaged player = THEIR hand size at
                 //    resolution (CR 119.3). Use LoseLife so it tracks as

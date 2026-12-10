@@ -145,7 +145,7 @@ public static class BristlebudFarmerFactory
             $"{CardName}: create {EtbFoodCount} Food tokens",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (var i = 0; i < EtbFoodCount; i++)
                 {
                     // CR 111.10 — Food token. ZoneService (when wired) fires
@@ -181,7 +181,7 @@ public static class BristlebudFarmerFactory
             "and may put a permanent card into hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "you may sacrifice a Food" — v1 takes the line whenever a
                 // Food is available (CR 116.1b decline = shared Food-prompt
