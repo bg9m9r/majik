@@ -98,21 +98,29 @@ internal static class LegacyBoard
 
         var permanents = objects.Where(o => o.Permanent is not null).ToList();
         var created = new List<ActiveEffect>();
+        List<DefinedEffect>? copies = null;
         var opaque = 0;
         foreach (var effect in layers.RegisteredEffects)
         {
             if (!effect.IsLive()) continue;
-            // CR 613.7b: when the game's timestamp authority stamped its creation.
-            var stamp = effect.CreatedAt;
+            var stamp = effect.Timestamp;
 
             if (!effect.ChangesCharacteristics) continue;
+
+            // A copied static can register after its copy effect, including during entry. Capture
+            // the layer 1 values once all the statics supplied by that copy have been seen.
+            if (effect is DefinedEffect { Copy: not null, Anchor: not null } copy)
+            {
+                (copies ??= []).Add(copy);
+                continue;
+            }
 
             // #4588: an effect that is data goes to the engine as it is.
             if (effect is IDefinedEffect data)
             {
                 if (effect.StaticAbilityOf is { } holder && byRef.TryGetValue(holder.Ref, out var holding))
                 {
-                    holding.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(data.Def)));
+                    holding.AddStatic((StaticAbilityEffect)effect, data.Def);
                     continue;
                 }
                 // CR 611.2c: bound to one object, its set is locked to it.
@@ -131,12 +139,7 @@ internal static class LegacyBoard
 
             if (effect.StaticAbilityOf is { } source && byRef.TryGetValue(source.Ref, out var bearer))
             {
-                // CR 611.3: the effect of a static ability of an object, one of
-                // its own, so it has the object's stamp (CR 613.7a). When the
-                // legacy effect object was made says nothing: a card registers
-                // it as the deck is built, as it enters, and again on a change
-                // of control.
-                bearer.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(def)));
+                bearer.AddStatic((StaticAbilityEffect)effect, def);
             }
             else
             {
@@ -145,6 +148,15 @@ internal static class LegacyBoard
                     def, from?.Ref ?? default, (from?.Controller ?? from?.Owner)?.Ref ?? default, stamp, null, ExpiresAt.Never));
             }
         }
+
+        if (copies is not null)
+            foreach (var copy in copies)
+            {
+                var source = copy.Anchor!.Ref;
+                if (byRef.TryGetValue(source, out var holder))
+                    created.Add(new ActiveEffect(holder.DefinitionFor(copy), source, ((IDefinedEffect)copy).You?.Ref ?? default,
+                        copy.Timestamp, [source], ExpiresAt.Never));
+            }
 
         var board = new BoardState(
             objects.Select(o => o.ToBoardObject()),
@@ -268,6 +280,25 @@ internal static class LegacyBoard
 
         /// <summary>Its keywords, then the static abilities the capture finds for it.</summary>
         public List<AbilityInstance> Abilities { get; }
+
+        private List<AbilityInstance>? _copiedStatics;
+
+        public void AddStatic(StaticAbilityEffect effect, ContinuousEffectDef def)
+        {
+            var ability = new AbilityDef.Static(def);
+            if (effect.GainedAt == default) Abilities.Add(AbilityInstance.Printed(ability));
+            else (_copiedStatics ??= []).Add(AbilityInstance.Copied(ability, effect.GainedAt));
+        }
+
+        public ContinuousEffectDef DefinitionFor(DefinedEffect copy)
+        {
+            if (_copiedStatics is null) return copy.Def;
+            var part = (LayerPart.Copy)copy.Def.Parts[0];
+            var values = part.Spec.Values;
+            var abilities = values.Abilities.AddRange(_copiedStatics.Where(a => a.Since == copy.Timestamp));
+            var spec = part.Spec with { Values = values with { Abilities = abilities } };
+            return new ContinuousEffectDef(copy.Def.Affects, [new LayerPart.Copy(spec)], copy.Def.Duration);
+        }
 
         public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers, PlayerRef? caster)
         {

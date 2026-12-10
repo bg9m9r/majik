@@ -32,7 +32,7 @@ public sealed class PowerToughnessSublayerGuardTests
     [Fact]
     public void EveryTokenCopyThatPassesTheDefiningAbility_PassesTheModifyingOneToo()
     {
-        var copies = new Regex(@"DefinedPowerToughness:\s*(\w+)\.CharacteristicPowerToughness");
+        var copies = new Regex(@"DefinedPowerToughness:\s*(\w+)\.(?:CharacteristicPowerToughness|DefinedPowerToughness)");
         var missing = new List<string>();
         var sites = new List<string>();
         var seen = 0;

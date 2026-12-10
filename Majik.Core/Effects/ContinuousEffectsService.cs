@@ -304,9 +304,22 @@ public sealed class ContinuousEffectsService
     /// </summary>
     internal IReadOnlyList<ContinuousEffect> RegisteredEffects => _effects;
 
+    // A battlefield callback may create its static effect on entry, change of control or restoration.
+    // Rule 613.7a: each registration inherits the original granting effect's timestamp.
+    private CopyGifts? _registeringCopy;
+
+    internal Action RegisterFromCopy(CopyGifts copy, Func<Action> register)
+    {
+        var previous = _registeringCopy;
+        _registeringCopy = copy;
+        try { return register(); }
+        finally { _registeringCopy = previous; }
+    }
+
     public void Register(ContinuousEffect effect)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
+        _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and
         // expire only at its controller's NEXT untap step (see

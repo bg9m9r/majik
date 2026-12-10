@@ -76,8 +76,17 @@ public sealed class CopiedRegistrationsGuardTests
         return (card.GetType().Name, card, game);
     }
 
-    private static CopiedRegistrations.Outcome Give(TestGame game, Permanent host, string origin) =>
-        CopiedRegistrations.Give(host, origin, game.Services.Effects, expiresAtEndOfTurn: false, ObjectTracking.ThisObject);
+    private static CopiedRegistrations.Outcome Give(TestGame game, Permanent host, string origin, bool untilEndOfTurn = false)
+    {
+        var gifts = new CopyGifts(host, ObjectTracking.ThisObject);
+        var result = CopiedRegistrations.Give(host, origin, gifts);
+        if (result.Made > 0)
+        {
+            CopyEffects.RegisterValues(game.Services.Effects, host, CopyEffects.CopiableValuesOf(host),
+                untilEndOfTurn, ObjectTracking.ThisObject, gifts);
+        }
+        return result;
+    }
 
     [Fact]
     public void EveryRegistrationOfEveryPoolCard_IsMadeForAPermanentOfItsKindThatBecomesItsCopy()
@@ -153,8 +162,7 @@ public sealed class CopiedRegistrationsGuardTests
             {
                 if (!Hosts.TryGetValue(kind, out var hostName)) continue;
                 var host = (Permanent)game.Place(game.Alice, hostName);
-                var outcome = CopiedRegistrations.Give(
-                    host, name, game.Services.Effects, expiresAtEndOfTurn: true, ObjectTracking.ThisObject);
+                var outcome = Give(game, host, name, untilEndOfTurn: true);
                 if (outcome.Made == 0) continue;
                 checkedCards++;
                 // The turn ends: "until end of turn" copies end (CR 514.2) and the permanent stays.
