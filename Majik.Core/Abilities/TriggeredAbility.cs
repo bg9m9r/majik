@@ -375,7 +375,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
     private Queue<(ObjectRef? Object, Player? Controller)> _firingStamps = new();
-    private Dictionary<Guid, (ObjectRef? Object, Player? Controller)> _entryStamps = new();
+    private Dictionary<Guid, (ObjectRef? Object, Player? Controller, int? Transforms)> _entryStamps = new();
+    private int? _sourceTransformCount;
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -390,7 +391,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             held.AddRange(AlsoHeld);
             lock (_firingStamps)
             {
-                foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
+                foreach (var stamp in _firingStamps)
+                {
+                    if (stamp.Object is { } waiting) held.Add(waiting);
+                }
+                foreach (var stamp in _entryStamps.Values)
                 {
                     if (stamp.Object is { } waiting) held.Add(waiting);
                 }
@@ -403,6 +408,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>For an ability a resolving spell or ability made (CR 603.7): the
     /// object its source was then. Null for an ability of the card itself.</summary>
     private protected virtual ObjectRef? SourceObjectWhenCreated => null;
+
+    /// <summary>CR 701.27f. The source's transform count when the delayed ability was created.</summary>
+    private protected virtual int? SourceTransformsWhenCreated => null;
 
     /// <summary>What a subclass refers to besides its source and the object
     /// that triggered it.</summary>
@@ -443,7 +451,13 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_firingStamps.Count > 0) _entryStamps[entryId] = _firingStamps.Dequeue();
+            var (source, controller) = _firingStamps.Count > 0
+                ? _firingStamps.Dequeue()
+                : (SourceObject, ControllerWhenTriggered);
+            var transforms = this is DelayedTriggeredAbility
+                ? SourceTransformsWhenCreated
+                : (Source as Card)?.MdfcState?.TransformCount;
+            _entryStamps[entryId] = (source, controller, transforms);
         }
     }
 
@@ -460,7 +474,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) (SourceObject, ControllerWhenTriggered) = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp))
+                (SourceObject, ControllerWhenTriggered, _sourceTransformCount) = stamp;
         }
     }
 
@@ -553,6 +568,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         Firing = default;
         SourceObject = null;
         ControllerWhenTriggered = null;
+        _sourceTransformCount = null;
         if (_targetRequestsFor is { } requests) TargetRequests = requests(this);
     }
 
@@ -741,6 +757,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringAmount = TriggeringAmount,
                 TriggeringAttack = TriggeringAttack,
                 SourceObject = SourceObject,
+                SourceTransformsWhenTriggered = _sourceTransformCount,
                 CopyEffect = CopyEffect,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
