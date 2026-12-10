@@ -125,9 +125,9 @@ public static class WitchbaneOrbFactory
             condition: Triggers.OnEnterBattlefieldSelf(orb),
             effects: new IEffect[]
             {
-                Effect.WithContext(
+                new Effect(
                     $"{CardName}: destroy all Curses attached to you",
-                    rc => DestroyCursesAttachedTo(rc.You(orb))),
+                    () => DestroyCursesAttachedTo(orb.Controller ?? owner)),
             },
             interveningIf: null,
             activeZones: new[] { ZoneType.Battlefield });

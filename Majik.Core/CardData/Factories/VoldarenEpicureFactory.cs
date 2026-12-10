@@ -131,7 +131,7 @@ public static class VoldarenEpicureFactory
                 // target-side helper doesn't yet thread the source through,
                 // matching Creeping Chill's shape (deferred at the primitive
                 // level).
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, EtbDamageAmount);

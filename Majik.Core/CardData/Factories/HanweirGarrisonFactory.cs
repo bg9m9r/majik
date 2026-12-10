@@ -113,7 +113,7 @@ public static class HanweirGarrisonFactory
             Keywords: null,
             Colors: new[] { ManaColor.Red });
 
-        await EntersAttacking.CreateTokensAsync(ctx, ctx.You(source), spec, TokenCount)
+        await EntersAttacking.CreateTokensAsync(ctx, source.Controller ?? owner, spec, TokenCount)
             .ConfigureAwait(false);
     }
 }

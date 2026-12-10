@@ -202,7 +202,7 @@ public static class EachPlayer
         {
             if (pick is not Permanent permanent || permanent.Zone != ZoneType.Battlefield) continue;
             if (bus is null) Fx.Sacrifice(permanent);
-            else Fx.Sacrifice(permanent, player, bus);
+            else Fx.Sacrifice(permanent);
             sacrificed.Add(new Answered<Permanent>(player, permanent));
         }
         return sacrificed;

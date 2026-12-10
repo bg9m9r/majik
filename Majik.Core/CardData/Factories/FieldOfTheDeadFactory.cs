@@ -147,7 +147,7 @@ public static class FieldOfTheDeadFactory
             {
                 if (trigger == null) return;
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // Defensive re-check — CR 603.4 second-pass: at
                 // resolution, if the intervening-if is false the

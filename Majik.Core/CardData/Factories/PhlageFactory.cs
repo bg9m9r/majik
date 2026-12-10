@@ -99,15 +99,15 @@ public static class PhlageFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: 3 damage to any target + 3 life",
-            rc =>
+            () =>
             {
                 // CR 119.3 — controller gains 3 life unconditionally as
                 // part of this resolution. Snapshot the controller at
                 // resolution time (the source's current controller, which
                 // is the trigger's controller).
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 608.2b — illegal target at resolution: damage clause
                 // does nothing; the lifegain clause IS part of the same

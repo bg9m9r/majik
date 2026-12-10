@@ -196,7 +196,7 @@ public static class RestlessCottageFactory
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
             ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? owner;
 
                 // Always create a Food token (CR 701 token creation). This
                 // half of the trigger is not targeted, so it resolves

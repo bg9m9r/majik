@@ -40,7 +40,7 @@ namespace Majik.Core.Events;
 /// Published by the central discard chokepoint
 /// <see cref="Majik.Core.Primitives.Fx.DiscardCard"/> (which every real
 /// discard route funnels through: discard effects via
-/// <see cref="Majik.Core.Primitives.Fx.Discard"/>, the discard-cost surface
+/// <see cref="Majik.Core.Primitives.DiscardChoice"/>, the discard-cost surface
 /// in <c>Majik.Core/Costs/</c>, and the cleanup-step trim in
 /// <c>CleanupStep.DiscardToHandSize</c>). The bus is looked up best-effort
 /// via <see cref="EventBusRegistry.Get(Player?)"/> — no publish if none is

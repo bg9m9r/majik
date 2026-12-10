@@ -97,9 +97,9 @@ public static class PestermiteFactory
         TriggeredAbility? etbTrigger = null;
         var condition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — tap or untap target permanent",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -117,7 +117,7 @@ public static class PestermiteFactory
                 // un-taps the original Pestermite so the next Twin
                 // activation can re-tap it.
                 if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
-                else Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
+                else Majik.Core.Primitives.Fx.Tap(target, card.Controller ?? owner);
             });
 
         etbTrigger = new TriggeredAbility(

@@ -136,7 +136,7 @@ public static class HalimarDepthsFactory
     private static async ValueTask LookAtTopThreeAndReorderAsync(
         Land land, Player owner, ResolutionContext ctx)
     {
-        var controller = ctx.You(land);
+        var controller = land.Controller ?? owner;
 
         // CR 401.4 — put them back in any order; not a scry (CR 701.22).
         await ctx.Decisions.ReorderTopAsync(

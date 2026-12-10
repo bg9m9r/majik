@@ -159,7 +159,7 @@ public static class WeaponsManufacturingFactory
             rc =>
             {
                 // CR 113.7a — the ability resolves even if this enchantment has left (#3998).
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 

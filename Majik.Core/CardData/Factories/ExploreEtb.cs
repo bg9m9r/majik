@@ -41,7 +41,7 @@ internal static class ExploreEtb
             label,
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 for (var i = 0; i < exploreCount; i++)
                 {
                     await ExploreAction.ExploreAsync(

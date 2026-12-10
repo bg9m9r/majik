@@ -126,7 +126,7 @@ public static class ScuteSwarmFactory
             $"{CardName}: landfall — create a 1/1 green Insect token (a copy of this creature if you control {LandThreshold}+ lands)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 if (CountLands(controller) >= LandThreshold)
                 {
                     // CR 706.2 — create a token that's a copy of this creature.

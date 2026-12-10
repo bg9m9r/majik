@@ -147,7 +147,7 @@ public static class CartoucheOfSolidarityFactory
             $"{CardName}: create a 1/1 white Warrior creature token with vigilance",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 // CR 111.4 / 702.20 — 1/1 white Warrior token with Vigilance.
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Warrior",

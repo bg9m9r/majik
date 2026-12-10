@@ -149,7 +149,7 @@ public static class SwordOfBodyAndMindFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // 1) Create a 2/2 green Wolf creature token (CR 111 /
                 //    TokenFactory). Routes through ZoneService when

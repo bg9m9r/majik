@@ -160,9 +160,9 @@ public static class FaerieMastermindFactory
             return count == 2;
         });
 
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             $"{CardName}: you draw a card (opponent drew their second card this turn)",
-            rc => DrawCard(rc.You(card)));
+            () => DrawCard(card.Controller ?? owner));
 
         var trigger = new TriggeredAbility(
             source: card,

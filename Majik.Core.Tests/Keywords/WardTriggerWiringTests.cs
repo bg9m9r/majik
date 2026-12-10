@@ -16,7 +16,7 @@ namespace Majik.Core.Tests.Keywords;
 
 /// <summary>
 /// CR 702.21 — exercises the shared <see cref="Majik.Core.Keywords.WardTriggerWiring"/>
-/// helper through the cards it newly wires: Tolarian Terror (Ward {3} — a
+/// helper through the cards it newly wires: Tolarian Terror (Ward {2} — a
 /// mana ward) and Sedgemoor Witch (Ward—Pay 3 life — a non-mana ward).
 ///
 /// Asserts the four ward outcomes (CR 702.21e/f / 701.5b):
@@ -69,7 +69,7 @@ public class WardTriggerWiringTests
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
 
         triggers.PendingCount.Should().Be(1,
-            "an opponent's spell targeting Tolarian Terror triggers Ward {3} (CR 702.21e)");
+            "an opponent's spell targeting Tolarian Terror triggers Ward {2} (CR 702.21e)");
     }
 
     [Fact]
@@ -128,11 +128,11 @@ public class WardTriggerWiringTests
         _game.Place(_bob, bolt, ZoneType.Stack);
         stack.Push(spell);
 
-        // Bob has no mana floating → can't pay Ward {3} → spell countered.
+        // Bob has no mana floating → can't pay Ward {2} → spell countered.
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         ResolveWard(WardTrigger(terror), stack);
 
-        stack.GetAll().Should().NotContain(spell, "Bob can't pay {3}, so his spell is countered");
+        stack.GetAll().Should().NotContain(spell, "Bob can't pay {2}, so his spell is countered");
         bolt.Zone.Should().Be(ZoneType.Graveyard,
             "a countered spell goes to its owner's graveyard (CR 701.5b)");
     }
@@ -153,16 +153,16 @@ public class WardTriggerWiringTests
         _game.Place(_bob, bolt, ZoneType.Stack);
         stack.Push(spell);
 
-        // Bob floats {3} → auto-pays the ward → spell survives (no agent to ask).
+        // Bob floats {2} → auto-pays the ward → spell survives (no agent to ask).
         AgentRegistry.Remove(_bob);
-        _bob.AddManaToPool(ManaCost.Zero.AddGenericCost(3));
+        _bob.AddManaToPool(ManaCost.Zero.AddGenericCost(2));
 
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         ResolveWard(WardTrigger(terror), stack);
 
-        stack.GetAll().Should().Contain(spell, "Bob paid Ward {3}, so the spell stays on the stack");
+        stack.GetAll().Should().Contain(spell, "Bob paid Ward {2}, so the spell stays on the stack");
         bolt.Zone.Should().Be(ZoneType.Stack);
-        _bob.ManaPool.Total.Should().Be(0, "the {3} ward cost was charged");
+        _bob.ManaPool.Total.Should().Be(0, "the {2} ward cost was charged");
     }
 
     [Fact]

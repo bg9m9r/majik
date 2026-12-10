@@ -131,7 +131,7 @@ public static class FelidarGuardianFactory
             async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                var you = rc.You(card);
+                var you = card.Controller ?? owner;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "may" → declined

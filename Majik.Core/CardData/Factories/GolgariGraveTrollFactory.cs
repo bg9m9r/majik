@@ -97,11 +97,11 @@ public static class GolgariGraveTrollFactory
         // number of +1/+1 counters. Mirrors Murktide Regent's resolve-time
         // counter calculation.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: enters with a +1/+1 counter for each Creature card in your graveyard",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var creatureCount = controller.Zones.Graveyard.GetCards()
                     .Count(c => c.HasType(CardType.Creature));
                 if (creatureCount <= 0) return;

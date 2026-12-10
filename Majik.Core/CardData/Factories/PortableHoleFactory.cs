@@ -101,9 +101,9 @@ public static class PortableHoleFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{card.Name}: exile target nonland permanent an opponent controls with mv ≤ 2 (CR 701.21)",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -115,7 +115,7 @@ public static class PortableHoleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (target.HasType(CardType.Land)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, rc.You(card))) return;
+                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
                 // CR 202.3 — printed "mana value 2 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 

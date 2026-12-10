@@ -125,7 +125,7 @@ public static class SteamcoreScholarFactory
         var etbEffect = new Effect(
             $"{CardName}: draw two, then discard two unless you discard an " +
             "instant/sorcery or a creature with flying (CR 603.6a / CR 701.8)",
-            () => ResolveEtb(card.Controller ?? owner));
+            rc => ResolveEtbAsync(rc, rc.You(card)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -147,32 +147,27 @@ public static class SteamcoreScholarFactory
     /// (CR 121.1), then discards two cards UNLESS a single qualifying card is
     /// discarded (CR 701.8). Exposed for direct invocation by tests.
     ///
-    /// <para>v1 deterministic choice: prefer the "unless" out — discard one
-    /// qualifying card (an instant/sorcery card, or a creature card with
-    /// flying) when the hand offers one; otherwise discard the first two cards
-    /// in hand. The discarder's full agent choice is deferred (same posture as
-    /// Faithless Looting / Hostile Investigator's ETB discard).</para>
+    /// <para>The controller chooses (CR 701.9a): one qualifying card (an
+    /// instant/sorcery card, or a creature card with flying) or two cards.</para>
     /// </summary>
-    public static void ResolveEtb(Player controller)
+    public static async ValueTask ResolveEtbAsync(ResolutionContext rc, Player controller)
     {
+        ArgumentNullException.ThrowIfNull(rc);
         ArgumentNullException.ThrowIfNull(controller);
 
         // CR 121.1 — draw two, routed through the replacement bus + SBA flag.
         Fx.DrawCards(controller, DrawAmount);
 
-        // CR 701.8 — "unless you discard [a qualifying card]". A single
-        // qualifying discard satisfies the rider, so discard ONLY that card.
-        var qualifying = controller.Zones.Hand.GetCards()
-            .FirstOrDefault(IsQualifyingDiscard);
-
-        if (qualifying is not null)
-        {
-            Fx.DiscardCard(controller, qualifying, wasCost: false);
-            return;
-        }
-
-        // No qualifying card available → discard the full two cards.
-        Fx.Discard(controller, DiscardAmount);
+        // CR 701.9a — "discard two cards unless you discard [a qualifying
+        // card]": the controller chooses, either one qualifying card or two.
+        await DiscardChoice.DiscardAsync(
+            rc,
+            controller,
+            new DiscardRule(DiscardAmount)
+            {
+                InsteadKind = IsQualifyingDiscard,
+                InsteadPrompt = "Discard an instant, a sorcery or a creature card with flying instead of two cards? (choose none to discard two)",
+            }).ConfigureAwait(false);
     }
 
     /// <summary>

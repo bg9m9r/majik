@@ -183,7 +183,7 @@ public static class UginsLabyrinthFactory
             $"{CardName}: you may exile a colorless MV7+ card from your hand",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? owner;
 
                 // Eligible: colorless (CR 105 — empty colour set) hand cards
                 // with mana value ≥ 7 (CR 202.3 — printed-cost total value).

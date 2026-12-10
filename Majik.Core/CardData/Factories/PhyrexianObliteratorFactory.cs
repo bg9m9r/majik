@@ -190,7 +190,7 @@ public static class PhyrexianObliteratorFactory
             // overload (legacy posture).
             if (eventBus != null)
             {
-                Fx.Sacrifice(pick, chooser, eventBus);
+                Fx.Sacrifice(pick);
             }
             else
             {

@@ -139,7 +139,7 @@ public static class SlingGangLieutenantFactory
             $"{CardName}: create two 1/1 red Goblin creature tokens",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateGoblinTokens(controller, ResolvingGame.Zones(rc, zones));
             });
 

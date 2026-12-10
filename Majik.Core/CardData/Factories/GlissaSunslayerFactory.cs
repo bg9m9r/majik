@@ -159,7 +159,7 @@ public static class GlissaSunslayerFactory
             {
                 if (trigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)

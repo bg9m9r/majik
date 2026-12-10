@@ -147,7 +147,7 @@ public static class SpelunkingFactory
             $"{CardName}: draw a card, then you may put a land from hand onto the battlefield (Cave => gain {CaveLifeGain} life).",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 121.1 — "draw a card." Empty library stamps the CR 704.5b
                 // pending-loss flag via Fx.DrawCards (no throw). Runs FIRST so

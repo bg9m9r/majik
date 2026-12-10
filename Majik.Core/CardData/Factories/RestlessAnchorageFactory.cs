@@ -171,11 +171,11 @@ public static class RestlessAnchorageFactory
         // one Map artifact token (CR 111.10) for the controller via
         // TokenFactory.CreateMap.
         // ----------------------------------------------------------------
-        var mapEffect = Effect.WithContext(
+        var mapEffect = new Effect(
             $"{CardName}: create a Map token (CR 111.10)",
-            ctx =>
+            () =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? owner;
                 TokenFactory.CreateMap(controller);
             });
 

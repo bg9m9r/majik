@@ -109,9 +109,9 @@ public static class SolitarySanctuaryFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             "Solitary Sanctuary — tap target opponent creature and put a stun counter on it",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -126,7 +126,7 @@ public static class SolitarySanctuaryFactory
                 // tap-payoff trigger below sees a "you tap". CR 122.1c — one
                 // stun counter. Fx.Tap no-ops if already tapped (CR 701.21a),
                 // which also suppresses the redundant tap event.
-                Fx.Tap(target, causedBy: rc.You(card));
+                Fx.Tap(target, causedBy: card.Controller ?? owner);
                 CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 

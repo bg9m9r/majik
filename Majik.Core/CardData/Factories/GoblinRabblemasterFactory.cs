@@ -168,7 +168,7 @@ public static class GoblinRabblemasterFactory
                 // 1. CR 111 / 111.6 — create the 1/1 Goblin token. Always
                 // happens, regardless of whether the attackers source is
                 // wired (the token half is unconditional).
-                CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
+                CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
 
                 // 2. CR 508.1f pump rider — +1/+0 EOT for each attacking
                 // Goblin you control. INCLUDES Rabblemaster itself (the
@@ -183,7 +183,7 @@ public static class GoblinRabblemasterFactory
 
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
                 int attackingGoblins = 0;
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;

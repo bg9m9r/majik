@@ -78,11 +78,11 @@ public static class KitchenFinksFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: you gain {LifeGainAmount} life",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

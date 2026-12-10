@@ -153,11 +153,11 @@ public static class GuideOfSoulsFactory
                 return entering.BasePower <= EnergyEtbPowerThreshold;
             });
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             "Guide of Souls — controller gains {E} (an energy counter)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 controller.GainEnergy(1);
             });
 

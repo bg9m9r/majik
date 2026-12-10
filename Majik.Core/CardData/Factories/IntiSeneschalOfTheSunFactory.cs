@@ -230,7 +230,7 @@ public static class IntiSeneschalOfTheSunFactory
         Func<bool>? mayDiscard)
     {
         if (combat == null) return;
-        var controller = rc.You(card);
+        var controller = card.Controller ?? owner;
         if (!controller.Zones.Hand.GetCards().Any()) return; // nothing to discard.
 
         // "You may discard a card." CR 701.9a. A supplied chooser is the

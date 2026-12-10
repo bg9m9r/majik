@@ -101,7 +101,7 @@ public static class WoodElvesFactory
             $"{CardName}: search library for a Forest card, put onto battlefield, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 return TutorForestToBattlefieldAsync(controller, ctx);
             });
 

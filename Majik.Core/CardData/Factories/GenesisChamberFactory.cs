@@ -137,7 +137,7 @@ public static class GenesisChamberFactory
                 // artifact's controller only if the entering controller was
                 // not captured (defensive; should always be set when fired
                 // through the bus).
-                var beneficiary = enteringController ?? rc.You(card);
+                var beneficiary = enteringController ?? card.Controller ?? owner;
                 CreateMyrToken(beneficiary, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -153,7 +153,7 @@ public static class GlintHornBuccaneerFactory
                 // NOT a captured resolver, which would be null on the routed
                 // prod build and make the ping INERT in real games (resolver-null
                 // bug class; mirrors Marauding Blight-Priest / Hired Claw).
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 119.3 — Fx.DealDamage routes Player → Player.LoseLife

@@ -208,7 +208,7 @@ public static class ContainmentConstructFactory
     {
         if (discarded == null) return;
 
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
         if (!await ShouldExileDiscardAsync(discarded, controller, ctx).ConfigureAwait(false)) return;
 
         if (!MoveDiscardToExile(discarded)) return;

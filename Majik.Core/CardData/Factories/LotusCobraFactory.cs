@@ -106,7 +106,7 @@ public static class LotusCobraFactory
             $"{CardName}: landfall — add one mana of any color",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var chosen = colorPicker?.Invoke() ?? DefaultColor;
                 controller.AddManaToPool(BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });

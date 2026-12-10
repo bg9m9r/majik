@@ -79,9 +79,9 @@ public static class LlanowarVisionaryFactory
         // Routed through Fx.DrawCards so the replacement bus + empty-library
         // SBA loss flag fire per CR 121.1 + CR 704.5b. No targets.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: controller draws a card on ETB",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            () => Fx.DrawCards(card.Controller ?? owner, 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

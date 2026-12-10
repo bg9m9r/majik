@@ -112,7 +112,7 @@ public static class BurglarRatFactory
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
 
         // CR 101.4 — each opponent chooses a card of their hand in APNAP
         // order (the discarding player chooses, CR 701.8a), then the cards are

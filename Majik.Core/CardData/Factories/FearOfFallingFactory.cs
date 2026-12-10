@@ -122,7 +122,7 @@ public static class FearOfFallingFactory
 
                 // CR 611.2a — "until your next turn" is the duration of both
                 // halves; the cleanup step (CR 514.2) does not end them.
-                var you = rc.You(card);
+                var you = card.Controller ?? owner;
                 var pump = PtEffects.PumpUntilNextTurnOf(target, -2, 0, you);
                 var loseFlying = AbilityEffects.RemoveUntilNextTurnOf(target, "Flying", you);
                 target.ActiveEffects.Register(pump);

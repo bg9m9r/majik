@@ -171,7 +171,7 @@ public static class BloodthirstyAdversaryFactory
             $"{CardName}: pay {{2}}{{R}} ×N ⇒ N +1/+1 counters + recur up to N instant/sorcery (mv≤{MaxTargetManaValue}) from your graveyard for free",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // Primitive 1 — resolution-time repeatable optional payment.
                 // No live decision surface (shape-only resolve) ⇒ N == 0.

@@ -132,7 +132,7 @@ public static class VexingDevilFactory
     /// LTB / zone-change events fire. May be null — raw-zone sacrifice path.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path.</param>
     public static Creature Create(
         Player owner,
@@ -163,7 +163,7 @@ public static class VexingDevilFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the ETB body INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 // "any opponent may have it deal 4 damage to them" — each
                 // opponent says in APNAP order (CR 101.4), knowing what the
                 // opponents before said; once one does, the others have
@@ -207,7 +207,7 @@ public static class VexingDevilFactory
 
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, controller, eventBusInPlay);
+                        Fx.Sacrifice(card);
                     }
                     else if (zoneServiceInPlay != null)
                     {

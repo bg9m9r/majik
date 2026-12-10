@@ -135,7 +135,7 @@ public static class StormsplitterFactory
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var token = CreateSelfCopyToken(card, controller, ResolvingGame.Zones(rc, zoneService));
                 RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });

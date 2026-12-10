@@ -92,11 +92,11 @@ public static class SkyscannerFactory
         // controller closure re-resolves at execute time so blink /
         // control-change scenarios draw for the correct player.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: draw {DrawAmount} card (when this creature enters)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, DrawAmount);
             });
 

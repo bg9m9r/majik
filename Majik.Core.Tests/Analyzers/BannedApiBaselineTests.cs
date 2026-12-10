@@ -216,8 +216,8 @@ public sealed class BannedApiBaselineTests
 
     /// <summary>#4608 — a spell or ability gets onto the stack as the last
     /// stage of its proposal (CR 601.2i, 602.2b), a triggered ability from the
-    /// trigger drain (CR 603.3) and a copy from the copier (CR 707.10). Nothing
-    /// else pushes, and no use is baselined.</summary>
+    /// trigger drain (CR 603.3) and a copy from the copier (CR 707.10), each
+    /// through OntoTheStack.Put. Nothing else pushes, and no use is baselined.</summary>
     [Fact]
     public void TheStackPushBan_IsOpenOnlyToTheCommitStages()
     {
@@ -234,10 +234,10 @@ public sealed class BannedApiBaselineTests
             .Where(r => r[0].StartsWith(push, StringComparison.Ordinal))
             .Select(r => r[1])
             .Should().BeEquivalentTo(
-                "Game/Casting/BecomeCast.cs",
-                "Game/Activating/BecomeActivated.cs",
-                "Abilities/TriggerManager.cs",
-                "Services/SpellCopier.cs");
+                // #5300 — the one way onto the stack, which announces the
+                // object's targets; BecomeCast, BecomeActivated, the trigger
+                // drain and SpellCopier call it.
+                "Stack/OntoTheStack.cs");
     }
 
     /// <summary>The names a baseline row starts with for each member of

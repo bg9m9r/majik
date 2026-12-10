@@ -111,7 +111,7 @@ public static class BladeSplicerFactory
             $"{CardName}: create a 3/3 colourless Phyrexian Golem artifact creature token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreatePhyrexianGolemToken(controller, ResolvingGame.Zones(rc, null));
             });
 

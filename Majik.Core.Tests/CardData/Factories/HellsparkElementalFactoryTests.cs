@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -119,17 +120,11 @@ public class HellsparkElementalFactoryTests
         // into the end-step self-sac resolve closure so the CR 701.16
         // sacrifice publishes a PermanentSacrificedEvent (CR 701.16a). Drives
         // the card EXACTLY as the prod GameFacade build does.
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<PermanentSacrificedEvent>();
 
-        var captured = new System.Collections.Generic.List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Hellspark Elemental", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var card = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)game.Place(alice, "Hellspark Elemental");
 
         var trigger = card.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<StepStartedEvent>);
@@ -138,8 +133,8 @@ public class HellsparkElementalFactoryTests
         captured.Should().ContainSingle(
             "the prod effects-aware dispatch threads the bus so the end-step "
             + "self-sacrifice publishes PermanentSacrificedEvent (CR 701.16a)")
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
         card.Zone.Should().Be(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(card);
+        alice.Zones.Graveyard.GetCards().Should().Contain(card);
     }
 }

@@ -103,7 +103,7 @@ public static class SunbeamSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{W}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { lifegainEffect });
 
@@ -127,7 +127,7 @@ public static class SunbeamSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

@@ -215,7 +215,7 @@ public static class RangerCaptainOfEosFactory
             controller: owner,
             // CR 701.16a — pass the in-scope bus so paying the sac cost
             // publishes PermanentSacrificedEvent for aristocrat payoffs.
-            costs: new ICost[] { AdditionalCost.Sacrifice(card, eventBus) },
+            costs: new ICost[] { AdditionalCost.Sacrifice(card) },
             effects: new IEffect[] { sacEffect });
 
         card.AddAbility(sacAbility);

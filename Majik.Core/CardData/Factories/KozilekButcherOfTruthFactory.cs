@@ -147,11 +147,11 @@ public static class KozilekButcherOfTruthFactory
                 return true;
             });
 
-        var castEffect = Effect.WithContext(
+        var castEffect = new Effect(
             $"{CardName}: draw four cards (cast trigger)",
-            rc =>
+            () =>
             {
-                var controller = capturedController ?? rc.You(card);
+                var controller = capturedController ?? card.Controller ?? owner;
 
                 // CR 120 — draw one card at a time. Empty-library halts the
                 // loop and stamps the CR 704.5b / 120.3 loss condition

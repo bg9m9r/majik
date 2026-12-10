@@ -145,7 +145,7 @@ public static class SaheeliSublimeArtificerFactory
             $"{CardName}: create 1/1 colourless Servo artifact creature token (whenever you cast a noncreature spell)",
             ctx =>
             {
-                var controller = ctx.You(saheeli);
+                var controller = saheeli.Controller ?? owner;
                 CreateServoToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 

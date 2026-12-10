@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -79,28 +80,23 @@ public class CarrotCakeFactoryTests
     }
 
     [Fact]
-    public void SacrificeForLife_GainsLifeAndFiresSacTrigger()
+    public async Task SacrificeForLife_GainsLifeAndFiresSacTrigger()
     {
-        var (zones, stack, triggers, bus) = BuildEngine();
-        SeedLibrary(_alice, "Plains");
+        var game = new TestGame(alice: new(Deck: ["Plains"]));
+        var alice = game.Alice;
+        var triggers = game.Services.Triggers;
 
-        var cake = CarrotCakeFactory.Create(_alice, zones, triggers);
-        cake.SetOwner(_alice);
-        cake.SetController(_alice);
-        // Place directly on the battlefield WITHOUT routing through ZoneService
-        // so the enter trigger does not pre-fire (isolates the sac trigger).
-        cake.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(cake);
-        triggers.BindCard(cake); // register its triggers without an ETB move
+        // Placed on the battlefield (no ETB move), so the enter trigger does not
+        // pre-fire: this isolates the sac trigger.
+        var cake = (Artifact)game.Place(alice, "Carrot Cake");
 
         var ability = cake.Abilities.OfType<ActivatedAbility>().Single();
         var sacCost = ability.Costs.OfType<SacrificeSelfCost>().Single();
-        var lifeBefore = _alice.LifeTotal;
+        var lifeBefore = alice.LifeTotal;
 
-        // Pay the Sacrifice cost via the bus-aware path so the
-        // PermanentSacrificedEvent publishes and the "when you sacrifice it"
-        // trigger fires (CR 701.16 / CR 603.1).
-        sacCost.Pay(_alice, bus);
+        // Pay the Sacrifice cost: the game announces the sacrifice and the
+        // "when you sacrifice it" trigger fires (CR 701.16 / CR 603.1).
+        sacCost.Pay(alice);
 
         // Resolve the gain-3-life effect body of the ability (self-contained).
         foreach (var fx in ability.Effects)
@@ -108,14 +104,14 @@ public class CarrotCakeFactoryTests
             fx.Execute();
         }
 
-        _alice.LifeTotal.Should().Be(lifeBefore + 3, "{2},{T},Sac: You gain 3 life.");
+        alice.LifeTotal.Should().Be(lifeBefore + 3, "{2},{T},Sac: You gain 3 life.");
 
         triggers.PendingCount.Should().Be(1, "the sacrifice trigger should be queued");
-        triggers.PutPendingTriggersOnStack(_alice);
-        ResolveAll(stack);
+        triggers.PutPendingTriggersOnStack(alice);
+        await game.ResolveAsync();
 
-        AssertExactlyOneRabbitToken(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(cake);
+        AssertExactlyOneRabbitToken(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(cake);
     }
 
     private static void AssertExactlyOneRabbitToken(Player player)

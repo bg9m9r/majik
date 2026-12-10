@@ -139,7 +139,7 @@ public static class KroxaTitanFactory
     /// back to a deterministic first-card pick.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path.</param>
     public static Creature Create(
         Player owner,
@@ -176,7 +176,7 @@ public static class KroxaTitanFactory
                 // controller as the sacrificing player.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, rc.You(card), eventBusInPlay);
+                    Fx.Sacrifice(card);
                 }
                 else
                 {
@@ -245,7 +245,7 @@ public static class KroxaTitanFactory
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
 
         // "Each opponent" is read from the LIVE resolution context — NOT a
         // captured resolver, which was null on the routed prod build and made

@@ -129,7 +129,7 @@ public static class DesolationTwinFactory
             $"{CardName}: create a {TokenPower}/{TokenToughness} colorless Eldrazi creature token",
             rc =>
             {
-                var controller = capturedCaster ?? rc.You(card);
+                var controller = capturedCaster ?? card.Controller ?? owner;
 
                 // CR 111.4 / CR 111.10 — a vanilla 10/10 colorless Eldrazi
                 // creature token (no subtypes beyond Eldrazi, no abilities).

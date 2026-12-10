@@ -127,7 +127,7 @@ public static class WrithingChrysalisFactory
             $"{CardName}: create two 0/1 colourless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 for (var i = 0; i < SpawnCount; i++)
                 {
                     TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));

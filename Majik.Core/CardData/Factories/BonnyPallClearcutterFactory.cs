@@ -127,7 +127,7 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: ETB — create Beau (legendary blue Ox, P/T = lands you control)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
@@ -151,7 +151,7 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: on attack, draw a card, then may put a land from hand or graveyard onto the battlefield",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 return ResolveAttackTriggerAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 

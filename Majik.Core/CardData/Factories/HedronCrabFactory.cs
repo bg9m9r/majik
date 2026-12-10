@@ -95,9 +95,9 @@ public static class HedronCrabFactory
         // ----------------------------------------------------------------
         TriggeredAbility? trigger = null;
 
-        var millEffect = Effect.WithContext(
+        var millEffect = new Effect(
             $"{CardName}: target player mills {MillCount} cards (landfall)",
-            rc =>
+            () =>
             {
                 if (trigger == null) return;
 
@@ -113,7 +113,7 @@ public static class HedronCrabFactory
                 }
                 else
                 {
-                    targetPlayer = rc.You(card);
+                    targetPlayer = card.Controller ?? owner;
                 }
 
                 MillAction.Apply(targetPlayer, MillCount);

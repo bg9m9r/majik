@@ -125,11 +125,11 @@ public static class VoltaicBrawlerFactory
         // three-pip-style oracle wording collapses to a single ledger call
         // (energy is a single integer resource on Player).
         // ----------------------------------------------------------------
-        var etbEnergyEffect = Effect.WithContext(
+        var etbEnergyEffect = new Effect(
             $"{CardName}: you get {{E}}{{E}} (two energy counters)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 controller.GainEnergy(EtbEnergyGain);
             });
 
@@ -158,7 +158,7 @@ public static class VoltaicBrawlerFactory
             $"{CardName}: may pay {{E}} — if you do, +{PumpAmount}/+{PumpAmount} and gains trample until end of turn",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.

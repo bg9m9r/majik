@@ -119,7 +119,7 @@ public static class PromptoArgentumFactory
             $"{CardName}: create a Treasure token (≥{ManaSpentThreshold} mana spent on a noncreature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

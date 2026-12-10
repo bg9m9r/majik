@@ -137,7 +137,7 @@ public static class CuratorOfMysteriesFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 

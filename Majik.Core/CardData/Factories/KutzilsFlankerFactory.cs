@@ -145,7 +145,7 @@ public static class KutzilsFlankerFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var chosenMode = PickMode(mode, ctx);
 
                 switch (chosenMode)

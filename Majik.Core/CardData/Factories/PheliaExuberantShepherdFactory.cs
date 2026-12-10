@@ -209,7 +209,7 @@ public static class PheliaExuberantShepherdFactory
 
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
-                    controller: rc.You(card),
+                    controller: card.Controller ?? owner,
                     about: About.Objects(target),
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End

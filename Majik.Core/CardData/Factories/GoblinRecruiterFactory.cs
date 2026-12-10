@@ -119,7 +119,7 @@ public static class GoblinRecruiterFactory
             "Goblin Recruiter: stack a Goblin creature card on top of library",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(c => c.HasType(CardType.Creature) && c.HasSubtype(CardSubtype.Goblin))

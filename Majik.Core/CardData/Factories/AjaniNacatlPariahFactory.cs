@@ -208,7 +208,7 @@ public static class AjaniNacatlPariahFactory
                 foreach (var (permanent, by) in sacrificed)
                 {
                     if (bus is null) Fx.Sacrifice(permanent);
-                    else Fx.Sacrifice(permanent, by, bus);
+                    else Fx.Sacrifice(permanent);
                 }
             }),
         });

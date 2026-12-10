@@ -180,7 +180,7 @@ public static class CoriSteelCutterFactory
                 // 1) Create the 1/1 white Monk token (CR 105 / CR 111.4 —
                 //    white stamped via TokenSpec.Colors). Prowess pump on
                 //    the token is deferred — see class xmldoc.
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Monk",
                     Power: 1,

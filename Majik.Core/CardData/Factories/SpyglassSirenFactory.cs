@@ -61,11 +61,11 @@ public static class SpyglassSirenFactory
         card.AddAbility(new KeywordAbility("Flying", card, owner));
 
         // CR 603.6a + CR 111.10 — "When this creature enters, create a Map token."
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: create a Map token (when this creature enters)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 TokenFactory.CreateMap(controller);
             });
 

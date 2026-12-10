@@ -91,7 +91,7 @@ public static class ObscuraStorefrontFactory
             "Obscura Storefront: sac self; when you do, tutor basic Plains/Island/Swamp to battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,

@@ -97,11 +97,11 @@ public static class HeliodsPilgrimFactory
         // LibraryShuffle (publishes LibraryShuffledEvent when the library
         // has an EventBus registered). Reveal-event emission deferred.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: tutor an Aura to hand (CR 701.19a)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 var pick = controller.Zones.Library.GetCards()
                     .FirstOrDefault(c => c.HasSubtype(CardSubtype.Aura));

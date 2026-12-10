@@ -100,11 +100,11 @@ public static class WallOfBlossomsFactory
         // Unconditionally draws 1 card for the controller on entering the
         // battlefield. No targets, no additional cost.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: controller draws a card on ETB",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

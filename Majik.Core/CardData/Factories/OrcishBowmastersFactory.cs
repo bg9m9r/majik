@@ -178,7 +178,7 @@ public static class OrcishBowmastersFactory
                 // CR 701.47 — Amass Orcs 1. Controller is Bowmasters'
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.Decisions, rc.Ct).ConfigureAwait(false);
             });
 

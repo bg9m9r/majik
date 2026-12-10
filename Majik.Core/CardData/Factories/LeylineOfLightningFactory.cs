@@ -101,7 +101,7 @@ public static class LeylineOfLightningFactory
             {
                 // "You may pay {1}": asked through the one resolution payment
                 // (#3952, CR 605.3a), from the pool and untapped sources.
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
                         Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(1), card,
                             "deal 1 damage to target player or planeswalker", Majik.Core.Cards.BotIntent.Burn), ctx)

@@ -137,7 +137,7 @@ public static class BringerOfTheLastGiftFactory
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all
-                    : new[] { rc.You(card) };
+                    : new[] { card.Controller ?? owner };
 
                 ApplyEtb(card, players, zones: null);
                 return ValueTask.CompletedTask;

@@ -193,7 +193,7 @@ public static class VojaJawsOfTheConclaveFactory
         // ResolutionContext.Source (the bearer after a RebindTo; otherwise this
         // Voja), never the captured card.
         var controller = (ctx.Source as Permanent)?.Controller
-            ?? ctx.You(card);
+            ?? card.Controller ?? owner;
 
         // X = number of Elves you control (CR 608.2 — current game state).
         var x = CountSubtypeControlled(controller, CardSubtype.Elf);

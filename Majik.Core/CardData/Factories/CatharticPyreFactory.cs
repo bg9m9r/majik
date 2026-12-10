@@ -40,19 +40,17 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution-time re-check: target must still be a creature or planeswalker
 ///   on the battlefield.
 /// - <b>Mode 1 — "discard up to two cards, then draw that many cards"</b>:
-///   <see cref="Fx.Discard(Player, int)"/> discards up to two (CR 701.16),
+///   <see cref="DiscardChoice"/> discards up to two (CR 701.16),
 ///   returning the count actually discarded, then
 ///   <see cref="Fx.DrawCards(Player, int)"/> draws exactly that many
 ///   (CR 120). An empty hand discards zero → draws zero (the "that many" is
 ///   the actual discard count, not the printed maximum). Empty library
 ///   mid-draw stamps the SBA-loss flag (CR 704.5b) without throwing.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>"Discard up to two" agent prompt</b>. v1 uses the deterministic
-///   <see cref="Fx.Discard"/> first-in-hand pick and always discards the
-///   maximum available (capped at two) rather than letting the controller
-///   choose how many / which cards. Same queue as Faithless Looting /
-///   Izzet Charm / Liliana of the Veil.
+/// ## Choices (CR 701.9a)
+/// - <b>"Discard up to two"</b>: the caster chooses how many (none to two)
+///   and which cards, through <see cref="DiscardChoice"/>; the draw counts
+///   what was discarded.
 /// </summary>
 [CardName("Cathartic Pyre")]
 public static class CatharticPyreFactory
@@ -190,17 +188,18 @@ public static class CatharticPyreFactory
         });
 
     private static IEffect BuildRummageEffect(Player caster) =>
-        new Effect($"{CardName} — discard up to two cards, then draw that many", () =>
+        new Effect($"{CardName} — discard up to two cards, then draw that many", async rc =>
         {
-            // CR 701.16 — "Discard up to two cards." v1 deterministic
-            // first-in-hand pick (agent-driven choice deferred — same queue
-            // as Faithless Looting / Izzet Charm). Returns the count actually
-            // discarded (empty hand → zero).
-            var discarded = Fx.Discard(caster, MaxRummage).Count;
+            // CR 701.9a — "Discard up to two cards": the caster chooses how
+            // many (none to two) and which. Returns the cards actually
+            // discarded (empty hand → none).
+            var you = rc.YouOf(caster);
+            var discarded = (await DiscardChoice.DiscardAsync(
+                rc, you, new DiscardRule(MaxRummage) { UpTo = true }).ConfigureAwait(false)).Count;
 
             // CR 120 — "then draw that many cards." Draw exactly the number
             // actually discarded — NOT the printed maximum. Empty library
             // stamps the SBA-loss flag (CR 704.5b) without throwing.
-            Fx.DrawCards(caster, discarded);
+            Fx.DrawCards(you, discarded);
         });
 }

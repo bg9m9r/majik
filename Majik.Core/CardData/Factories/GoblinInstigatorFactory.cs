@@ -102,7 +102,7 @@ public static class GoblinInstigatorFactory
                 // CR 111 / CR 111.4 — token under the entering card's
                 // controller (defaults to owner for v1 — same posture as
                 // Mogg War Marshal).
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

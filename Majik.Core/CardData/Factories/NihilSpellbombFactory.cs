@@ -156,7 +156,7 @@ public static class NihilSpellbombFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]

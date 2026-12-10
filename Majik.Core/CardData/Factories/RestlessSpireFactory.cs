@@ -192,7 +192,7 @@ public static class RestlessSpireFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? owner;
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 

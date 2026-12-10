@@ -145,7 +145,7 @@ public static class OriginSpellbombFactory
             {
                 new ManaCostCost("{1}"),
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { tokenEffect });
 

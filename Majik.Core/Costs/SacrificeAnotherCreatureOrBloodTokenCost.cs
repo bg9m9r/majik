@@ -106,7 +106,7 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
             throw new InvalidOperationException(
                 $"Cannot pay {Description}: no eligible permanent to sacrifice.");
 
-        SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+        SacrificeCostHelper.Sacrifice(player, pick);
     }
 
     private bool IsEligible(Permanent p)

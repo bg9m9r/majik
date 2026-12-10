@@ -101,7 +101,7 @@ public static class SheoldredTheApocalypseFactory
             "Sheoldred, the Apocalypse: you gain 2 life and each opponent loses 2 life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, 2);
 
                 foreach (var opp in ContextOpponents.Of(ctx, controller))

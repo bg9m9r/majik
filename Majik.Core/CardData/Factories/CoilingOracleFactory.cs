@@ -135,7 +135,7 @@ public static class CoilingOracleFactory
             $"{CardName}: reveal top of library; land → battlefield, else → hand",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var library = controller.Zones.Library;
                 var top = library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — no-op (CR 701.16)

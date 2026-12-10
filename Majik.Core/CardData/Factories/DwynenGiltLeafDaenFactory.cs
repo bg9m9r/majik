@@ -154,13 +154,13 @@ public static class DwynenGiltLeafDaenFactory
         // controller controls (Dwynen is an Elf — it counts itself, no "other"
         // qualifier), and the controller gains that much life.
         // ----------------------------------------------------------------
-        var lifegainEffect = Effect.WithContext(
+        var lifegainEffect = new Effect(
             $"{CardName}: gain 1 life for each attacking Elf you control (CR 508.1f / 119.3)",
-            rc =>
+            () =>
             {
                 if (attackingCreaturesSource == null) return;
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
                 int attackingElves = attackers.Count(a =>

@@ -86,11 +86,11 @@ public static class GenerousStrayFactory
         // Adept ETB draw. No Flying or other keywords — Generous Stray
         // has no evasion.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: controller draws a card on ETB",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

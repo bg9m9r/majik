@@ -83,11 +83,11 @@ public static class HealerOfTheGladeFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: you gain {LifeGainAmount} life (when this creature enters)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

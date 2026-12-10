@@ -134,7 +134,7 @@ public static class FlickerwispFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 ExecuteExileAndDelayedReturn(etbTrigger, card, controller, ResolvingGame.Triggers(rc, triggers));
             });

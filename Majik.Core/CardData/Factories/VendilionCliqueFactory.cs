@@ -137,7 +137,7 @@ public static class VendilionCliqueFactory
                 // "Look at target player's hand": the Clique's controller
                 // sees the hand while the ability resolves; no other player
                 // does (a look is not a reveal, CR 701.20).
-                var looker = ctx.You(card);
+                var looker = card.Controller ?? owner;
                 var bus = EventBusRegistry.Get(target);
                 using var looked = RevealHelper.LookAtHand(bus, looker, target, CardName);
 

@@ -148,7 +148,7 @@ public static class GlintNestCraneFactory
             $"{CardName} — look at top {LookCount}, may reveal an artifact to hand, rest on bottom",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });

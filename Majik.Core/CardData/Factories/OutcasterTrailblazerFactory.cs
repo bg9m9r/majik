@@ -123,7 +123,7 @@ public static class OutcasterTrailblazerFactory
             $"{CardName}: add one mana of any color (enters)",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 105.2 — the five colours; colourless is not a colour, so
                 // it is excluded from "any color".
@@ -169,11 +169,11 @@ public static class OutcasterTrailblazerFactory
             && e.Card is Creature entering
             && entering.Power >= PowerThreshold);
 
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             $"{CardName}: draw a card (another creature you control with power {PowerThreshold}+ entered)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

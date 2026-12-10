@@ -199,7 +199,7 @@ public static class BounceLandCycleFactory
             $"{cardName}: return a land you control to its owner's hand",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? owner;
 
                 var candidates = controller.Zones.Battlefield.GetCards()
                     .Where(c => c.HasType(CardType.Land) && !ReferenceEquals(c, land))

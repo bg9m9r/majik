@@ -110,9 +110,9 @@ public static class KessigMalcontentsFactory
         // Planeswalker target converts to loyalty removal (CR 306.8).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: deal damage to target player or planeswalker equal to the number of Humans you control",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -129,7 +129,7 @@ public static class KessigMalcontentsFactory
                     // CR 608.2g — count Humans you control as the ability
                     // resolves. Kessig Malcontents is itself a Human and is
                     // on the battlefield by now, so it is included.
-                    var amount = CountHumansControlled(rc.You(card));
+                    var amount = CountHumansControlled(card.Controller ?? owner);
                     if (amount > 0)
                     {
                         Fx.DealDamageAny(target, amount);

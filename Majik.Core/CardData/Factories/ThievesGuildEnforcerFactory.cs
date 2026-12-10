@@ -211,7 +211,7 @@ public static class ThievesGuildEnforcerFactory
             $"{CardName}: each opponent mills 2",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 foreach (var p in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 701.13b — mill 2 per opponent. Empty-library

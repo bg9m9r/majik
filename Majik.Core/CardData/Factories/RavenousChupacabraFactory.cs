@@ -105,9 +105,9 @@ public static class RavenousChupacabraFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: destroy target creature an opponent controls",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 if (etbTrigger.ChosenTargets.Count == 0
@@ -124,7 +124,7 @@ public static class RavenousChupacabraFactory
                 // CR 109.1 — "opponent" = any player other than Chupacabra's
                 // controller. Re-check at resolution time in case control of
                 // either side changed between trigger and resolve.
-                var myController = rc.You(card);
+                var myController = card.Controller ?? owner;
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;

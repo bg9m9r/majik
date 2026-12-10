@@ -135,11 +135,11 @@ public static class WhirlerRogueFactory
         //   "When this creature enters, create two 1/1 colorless Thopter
         //    artifact creature tokens with flying."
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: create two 1/1 colourless Thopter tokens (flying)",
-            ctx =>
+            () =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 for (var i = 0; i < ThopterCount; i++)

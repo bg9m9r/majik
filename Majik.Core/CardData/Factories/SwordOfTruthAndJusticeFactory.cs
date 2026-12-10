@@ -155,7 +155,7 @@ public static class SwordOfTruthAndJusticeFactory
 
                 // 2) "You may proliferate." (CR 701.34): choosing nothing is
                 //    the "may".
-                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, ctx.You(card));
+                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, card.Controller ?? owner);
             });
 
         var combatTrigger = new TriggeredAbility(

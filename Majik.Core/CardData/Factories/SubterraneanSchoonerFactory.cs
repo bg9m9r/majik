@@ -112,7 +112,7 @@ public static class SubterraneanSchoonerFactory
             $"{CardName}: target creature that crewed it this turn explores",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var explorer = explorerPicker?.Invoke(controller)
                     ?? DefaultPickCrewmate(controller, vehicle: card);
                 if (explorer is null) return;

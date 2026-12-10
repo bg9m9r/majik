@@ -116,7 +116,7 @@ public static class BellowingCrierFactory
     /// </summary>
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
         var decisions = ctx.DecisionsOf(controller, agent);
 
         // "Draw a card." CR 121.1 — routed through Fx so replacements

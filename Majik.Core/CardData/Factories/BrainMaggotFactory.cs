@@ -152,7 +152,7 @@ public static class BrainMaggotFactory
 
                 // CR 109.5 — "target opponent" must be a player other
                 // than the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, ctx.You(card))) return;
+                if (ReferenceEquals(targetOpponent, card.Controller ?? owner)) return;
 
                 // CR 701.16 — "reveals their hand" is a public state
                 // transition. The engine's hand state is already
@@ -164,7 +164,7 @@ public static class BrainMaggotFactory
                 // shared hand choice (the controller's seat sees the hand).
                 using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
                     .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
-                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(card), targetOpponent,
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
                     c => !c.HasType(CardType.Land), optional: false, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // empty / land-only hand → no exile.

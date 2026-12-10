@@ -178,11 +178,11 @@ public static class SurrakElusiveHunterFactory
             return false;
         });
 
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             $"{CardName}: draw a card (becomes-the-target trigger, CR 603.6c / 120.2)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

@@ -145,7 +145,7 @@ public static class ImplementOfCombustionFactory
                 new ManaCostCost("{R}"),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(impl, eventBus),
+                AdditionalCost.Sacrifice(impl),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
@@ -189,7 +189,7 @@ public static class ImplementOfCombustionFactory
     /// <para>
     /// CR 701.16a — when an <paramref name="eventBus"/> is supplied (the prod
     /// effects-aware build), route the resolve-time self-sacrifice through the
-    /// bus-aware <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> so a
+    /// bus-aware <see cref="Fx.Sacrifice(ICard)"/> so a
     /// <see cref="PermanentSacrificedEvent"/> is published for aristocrat
     /// payoffs (Mayhem Devil, Blood Artist, It That Betrays). In the live
     /// activation path the SAC COST already moved the artifact off the
@@ -204,7 +204,7 @@ public static class ImplementOfCombustionFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(impl, impl.Controller ?? owner, eventBus);
+            Fx.Sacrifice(impl);
             return;
         }
 

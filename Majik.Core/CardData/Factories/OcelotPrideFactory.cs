@@ -124,7 +124,7 @@ public static class OcelotPrideFactory
             $"{CardName}: create a 1/1 white Cat creature token on attack (two with the city's blessing)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateCatTokens(controller, count: controller.HasCitysBlessing ? 2 : 1, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -1,3 +1,4 @@
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Game.Proposals;
 
 namespace Majik.Core.Game.Activating;
@@ -22,9 +23,11 @@ internal sealed class BecomeActivated : IActivationStage
     public Task<ActivationProposal> RunAsync(ActivationProposal proposal, ActivationStageContext context, CancellationToken ct)
     {
         var onStack = proposal.What.ToStackObject(proposal);
-        context.Stack.Push(onStack);
-        context.Activated = true;
         proposal.What.CountUse(context.Game);
+        // CR 602.2b, 601.2c, 601.2i — on the stack, activated, and its targets
+        // become targeted.
+        Majik.Core.Stack.OntoTheStack.Put(context.Stack, onStack, context.Events, new AbilityActivatedEvent(onStack));
+        context.Activated = true;
         proposal.What.Activated(proposal, onStack, context.Events);
         return Task.FromResult(proposal);
     }

@@ -97,7 +97,7 @@ public static class RecruiterOfTheGuardFactory
             $"{CardName}: tutor a creature (toughness ≤ 2) to hand",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Creature>()

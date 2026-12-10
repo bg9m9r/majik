@@ -107,9 +107,9 @@ public static class GlassCasketFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{card.Name}: exile target creature an opponent controls with mv ≤ 3 (CR 701.21)",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -122,7 +122,7 @@ public static class GlassCasketFactory
                 // CR 202.3 — printed "target creature" filter.
                 if (!target.HasType(CardType.Creature)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, rc.You(card))) return;
+                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
                 // CR 202.3 — printed "mana value 3 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 

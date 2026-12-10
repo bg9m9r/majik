@@ -141,11 +141,11 @@ public static class DiamondMareFactory
             return spellColors.Contains(choice.Chosen);
         });
 
-        var gainLifeEffect = Effect.WithContext(
+        var gainLifeEffect = new Effect(
             $"{CardName}: gain {LifeGain} life (whenever you cast a spell of the chosen color)",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, LifeGain);
             });
 

@@ -153,7 +153,7 @@ public static class KnightOfAutumnFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -163,7 +163,7 @@ public static class KnightOfAutumnFactory
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(card, ctx.You(card), etbTrigger);
+                        ExecuteDestroy(card, card.Controller ?? owner, etbTrigger);
                         break;
 
                     case ModeGainLife:

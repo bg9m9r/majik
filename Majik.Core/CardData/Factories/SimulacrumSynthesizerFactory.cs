@@ -146,7 +146,7 @@ public static class SimulacrumSynthesizerFactory
             $"{CardName}: scry {ScryAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 return ExecuteScryAsync(controller, ctx);
             });
 
@@ -192,7 +192,7 @@ public static class SimulacrumSynthesizerFactory
             rc =>
             {
                 // CR 113.7a — the ability resolves even if the Synthesizer has left (#3998).
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 

@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,7 +33,7 @@ namespace Majik.Core.Tests.CardData;
 /// <para>
 /// Traveler's Amulet / Wayfarer's Bauble / Renegade Map already route their
 /// resolve-closure <c>SacrificeSelf</c> through
-/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
 /// when an effects-aware bus was wired at construction. This test nails the
 /// residual subset — <b>Hedron Archive + Sojourner's Companion</b> — to the same
 /// guarantee: build via the effects-aware <c>Create(Player, IEventBus)</c>
@@ -50,28 +51,20 @@ public class ResolveTimeSelfSacBusTests
     /// </summary>
     public static IEnumerable<object[]> ResolveTimeSelfSacCards() => new[]
     {
-        new object[] { "Hedron Archive", (BuildWithBus)((p, bus) => HedronArchiveFactory.Create(p, bus)) },
-        new object[] { "Sojourner's Companion", (BuildWithBus)((p, bus) => SojournersCompanionFactory.Create(p, bus)) },
+        new object[] { "Hedron Archive" },
+        new object[] { "Sojourner's Companion" },
     };
-
-    public delegate Permanent BuildWithBus(Player owner, IEventBus eventBus);
 
     [Theory]
     [MemberData(nameof(ResolveTimeSelfSacCards))]
-    public void ResolveClosure_WithBus_SelfSacrifice_PublishesPermanentSacrificedEvent(
-        string cardName, BuildWithBus build)
+    public void ResolveClosure_SelfSacrifice_IsAnnouncedByTheGame(string cardName)
     {
-        // Arrange — build via the effects-aware bus-bearing overload, exactly
-        // as the prod GameFacade routed build does (effects.EventBus threaded).
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(sacrificed.Add);
+        // Arrange — the real card, in a game.
+        var game = new TestGame();
+        var alice = game.Alice;
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
-        var perm = build(alice, bus);
-        perm.SetController(alice);
-        alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        var perm = (Permanent)game.Place(alice, cardName);
 
         var ability = perm.Abilities
             .OfType<ActivatedAbility>()
@@ -89,8 +82,7 @@ public class ResolveTimeSelfSacBusTests
         perm.Zone.Should().Be(ZoneType.Graveyard,
             $"'{cardName}' resolve-closure self-sacrifice must move it to the graveyard");
         sacrificed.Should().ContainSingle(
-            $"'{cardName}' resolve-closure self-sacrifice must publish a single " +
-            "PermanentSacrificedEvent when built with an effects-aware bus")
+            $"'{cardName}' resolve-closure self-sacrifice is announced once by the game")
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == perm
                 && ev.SacrificingPlayer == alice);

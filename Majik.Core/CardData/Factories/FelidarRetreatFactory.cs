@@ -145,7 +145,7 @@ public static class FelidarRetreatFactory
             $"{CardName}: landfall — choose one — create a 2/2 white Cat Beast token; or +1/+1 counter on each creature you control + vigilance UEOT",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeCountersVigilance)
                 {

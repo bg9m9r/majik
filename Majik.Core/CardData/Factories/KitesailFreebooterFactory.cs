@@ -134,7 +134,7 @@ public static class KitesailFreebooterFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, ctx.You(card))) return;
+                if (ReferenceEquals(targetOpponent, card.Controller ?? owner)) return;
 
                 // CR 701.16 — "reveals their hand" is a public state
                 // transition. The engine's hand state is already
@@ -146,7 +146,7 @@ public static class KitesailFreebooterFactory
                 // (CR 608.2d), through the shared hand choice.
                 using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
                     .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
-                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(card), targetOpponent,
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
                     c => !c.HasType(CardType.Creature) && !c.HasType(CardType.Land), optional: false,
                     $"{CardName}: choose a noncreature, nonland card to exile").ConfigureAwait(false);
 

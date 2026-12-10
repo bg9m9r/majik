@@ -143,7 +143,7 @@ public static class WistfulnessFactory
             $"{CardName}: draw {DrawCount} then discard {DiscardCount} (if UU spent)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 DrawThenDiscard(controller);
                 if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });

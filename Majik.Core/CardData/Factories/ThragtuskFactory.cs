@@ -111,9 +111,9 @@ public static class ThragtuskFactory
         //   "When this creature enters, you gain 5 life."
         // No targets — pure life-gain on the controller.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — you gain {LifeGain} life (CR 119.3)",
-            ctx => Fx.GainLife(ctx.You(card), LifeGain));
+            () => Fx.GainLife(card.Controller ?? owner, LifeGain));
 
         var etb = new TriggeredAbility(
             source: card,

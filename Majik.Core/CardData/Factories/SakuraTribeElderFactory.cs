@@ -150,7 +150,7 @@ public static class SakuraTribeElderFactory
                 // publishes PermanentSacrificedEvent. The closure's
                 // SacrificeSelf is a bus-aware fallback for the resolve-only
                 // dispatcher/test path where the cost was never pre-paid.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect },
             rebindSafe: true);
@@ -181,7 +181,7 @@ public static class SakuraTribeElderFactory
             // controller; Fx.Sacrifice snapshots token-ness, routes the move
             // (Sacrifice reason — bypasses Indestructible / regeneration), and
             // publishes PermanentSacrificedEvent after the move.
-            Primitives.Fx.Sacrifice(card, controller, eventBus);
+            Primitives.Fx.Sacrifice(card);
             return;
         }
 

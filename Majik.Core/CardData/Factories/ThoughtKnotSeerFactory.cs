@@ -158,7 +158,7 @@ public static class ThoughtKnotSeerFactory
                 // exile that card." #3795 — the controller's seat is shown
                 // the hand and chooses (the shared hand choice; a test can
                 // still supply an agent through agentSelector).
-                var chooser = ctx.You(card);
+                var chooser = card.Controller ?? owner;
                 var resolving = agentSelector?.Invoke(chooser) is { } supplied && ctx.DecisionsOf(chooser) is null
                     ? ctx with { Agent = supplied } : ctx;
                 var pick = await RevealAndChoose.ChooseFromHandAsync(resolving, chooser, victim,

@@ -169,11 +169,11 @@ public static class HelgaSkittishSeerFactory
             return ManaCost.Parse(e.Spell.Card.ManaCost).TotalValue >= ManaValueThreshold;
         });
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName} — draw a card, gain 1 life, and put a +1/+1 counter on Helga",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 120 — you draw a card.
                 Fx.DrawCards(controller, 1);

@@ -91,7 +91,7 @@ public static class DeathcapMarionetteFactory
             async ctx =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" declines.
 

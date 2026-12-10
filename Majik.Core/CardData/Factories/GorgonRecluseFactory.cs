@@ -141,7 +141,7 @@ public static class GorgonRecluseFactory
                 // bus there's nothing to drive the step — clean no-op.
                 if (eventBusInPlay == null) return;
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 Action<StepStartedEvent>? handler = null;
                 handler = ev =>

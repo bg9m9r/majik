@@ -181,7 +181,7 @@ public static class ReflectorMageFactory
                     // not the affected player's).
                     if (eventBusInPlay != null)
                     {
-                        var benController = rc.You(card);
+                        var benController = card.Controller ?? owner;
                         Action<TurnStartedEvent>? handler = null;
                         handler = ev =>
                         {

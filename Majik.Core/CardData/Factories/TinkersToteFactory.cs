@@ -130,7 +130,7 @@ public static class TinkersToteFactory
             $"{CardName}: create two 1/1 colorless Gnome artifact creature tokens",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
                 CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
             });

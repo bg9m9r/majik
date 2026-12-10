@@ -124,7 +124,7 @@ public static class GoldspanDragonFactory
             $"{CardName}: create a Treasure token (attack / becomes-target trigger)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

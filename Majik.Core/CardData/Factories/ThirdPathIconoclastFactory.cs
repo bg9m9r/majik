@@ -109,7 +109,7 @@ public static class ThirdPathIconoclastFactory
             $"{CardName}: create 1/1 colourless Soldier artifact creature token (whenever you cast a noncreature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

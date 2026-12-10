@@ -136,7 +136,7 @@ public static class SpellstutterSpriteFactory
                 // Faeries the Sprite's controller controls at resolution.
                 // The Sprite itself is a Faerie on the battlefield while
                 // its ETB resolves, so the minimum count is 1.
-                var faerieCount = CountFaeriesControlled(ctx.You(card));
+                var faerieCount = CountFaeriesControlled(card.Controller ?? owner);
                 if (manaValue > faerieCount) return;
 
                 // CR 701.5 — counter the spell. Remove from stack and

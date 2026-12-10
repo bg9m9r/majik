@@ -231,7 +231,7 @@ public static class BlastZoneFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(land, land.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(land);
                     }
                     else
                     {
@@ -283,7 +283,7 @@ public static class BlastZoneFactory
             {
                 new ManaCostCost("{3}"),
                 AdditionalCost.Tap(land),
-                AdditionalCost.Sacrifice(land, eventBus),
+                AdditionalCost.Sacrifice(land),
             },
             effects: new IEffect[] { sweepEffect },
             sorcerySpeed: true));

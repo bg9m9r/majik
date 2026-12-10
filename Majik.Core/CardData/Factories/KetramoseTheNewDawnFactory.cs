@@ -238,11 +238,11 @@ public static class KetramoseTheNewDawnFactory
                 ? ReferenceEquals(active, card.Controller ?? owner)
                 : continuousEffects is null);
 
-        var drawAndLose = Effect.WithContext(
+        var drawAndLose = new Effect(
             $"{CardName}: draw a card and lose {LifeLossAmount} life",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, DrawAmount);
                 Fx.LoseLife(controller, LifeLossAmount);
             });

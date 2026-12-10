@@ -159,7 +159,7 @@ public static class TersaLightshatterFactory
 
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ResolutionContext ctx)
     {
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
         // CR 608.2d — "discard up to two cards": the player chooses how many
         // and which, and may stop after one or none.
         var discarded = 0;

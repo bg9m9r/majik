@@ -122,7 +122,7 @@ public static class KariZevSkyshipRaiderFactory
     private static async ValueTask ResolveRagavanRiderAsync(
         ResolutionContext ctx, Creature source, Player owner, TriggerManager? triggers)
     {
-        var controller = ctx.You(source);
+        var controller = source.Controller ?? owner;
 
         // CR 111.4 — one 2/1 red Monkey creature token named "Ragavan".
         var spec = new TokenFactory.TokenSpec(

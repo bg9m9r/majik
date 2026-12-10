@@ -191,7 +191,7 @@ public static class LathlissDragonQueenFactory
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dragon creature token with flying (CR 111)",
             rc =>
             {
-                var bfController = rc.You(card);
+                var bfController = card.Controller ?? controller;
 
                 // CR 111 / CR 111.4 — 5/5 red flying Dragon token.
                 var spec = new TokenFactory.TokenSpec(

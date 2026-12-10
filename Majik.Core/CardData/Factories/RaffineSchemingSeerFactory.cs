@@ -129,7 +129,7 @@ public static class RaffineSchemingSeerFactory
                 var combat = capturedCombat;
                 capturedCombat = null;
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 var target = ResolveConniveTarget(trigger, combat, controller);
                 if (target == null) return;
 

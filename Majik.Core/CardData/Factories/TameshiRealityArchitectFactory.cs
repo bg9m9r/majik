@@ -266,9 +266,9 @@ public static class TameshiRealityArchitectFactory
             return true;
         });
 
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             $"{CardName}: draw a card (a noncreature permanent was returned to hand this turn)",
-            rc => DrawCard(rc.You(card)));
+            () => DrawCard(card.Controller ?? owner));
 
         var trigger = new TriggeredAbility(
             source: card,

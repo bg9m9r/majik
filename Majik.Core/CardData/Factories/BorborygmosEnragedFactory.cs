@@ -136,11 +136,11 @@ public static class BorborygmosEnragedFactory
         // to a player), NOT the parent DamageDealtEvent. Matches when this
         // card is the source and the damage target is a player.
         // ----------------------------------------------------------------
-        var revealEffect = Effect.WithContext(
+        var revealEffect = new Effect(
             $"{CardName}: reveal top {RevealCount}, lands to hand, rest to graveyard",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 RevealTopAndPartition(controller);
             });
 

@@ -112,11 +112,11 @@ public static class WhirlerVirtuosoFactory
         // Three energy pips → single GainEnergy(3) call (CR 106.13b —
         // energy is an integer resource; printed pip-phrasing collapses).
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: controller gains {{E}}{{E}}{{E}}",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 controller.GainEnergy(EtbEnergyGain);
             });
 

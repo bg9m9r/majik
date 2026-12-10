@@ -108,12 +108,12 @@ public static class BloodchiefAscensionFactory
         // opponent). The intervening "if" is checked as the ability triggers
         // and again as it resolves (CR 603.4).
         // ----------------------------------------------------------------
-        var questEffect = Effect.WithContext(
+        var questEffect = new Effect(
             $"{CardName}: put a quest counter on it (CR 121)",
-            ctx =>
+            () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                if (!AnOpponentLostLife(ctx.You(card))) return; // CR 603.4 recheck
+                if (!AnOpponentLostLife(card.Controller ?? owner)) return; // CR 603.4 recheck
                 CountersService.Add(card, CounterType.Quest, 1);
             });
 
@@ -156,7 +156,7 @@ public static class BloodchiefAscensionFactory
                 if (opponent == null) return;
 
                 Fx.LoseLife(opponent, DrainAmount);
-                var ctrl = rc.You(card);
+                var ctrl = card.Controller ?? owner;
                 Fx.GainLife(ctrl, DrainAmount);
             });
 

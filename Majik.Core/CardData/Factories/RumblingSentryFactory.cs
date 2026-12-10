@@ -103,7 +103,7 @@ public static class RumblingSentryFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))

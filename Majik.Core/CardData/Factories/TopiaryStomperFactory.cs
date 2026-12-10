@@ -140,7 +140,7 @@ public static class TopiaryStomperFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

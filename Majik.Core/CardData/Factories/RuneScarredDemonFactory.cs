@@ -97,7 +97,7 @@ public static class RuneScarredDemonFactory
             $"{CardName}: search your library for a card -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 return TutorAnyCardToHandAsync(controller, ctx);
             });
 

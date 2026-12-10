@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.CardData;
 /// But several factories also keep a defensive resolve-closure self-sac
 /// fallback (the historic "sacrifice payment is a stub, the closure does the
 /// move" posture). Seal of Cleansing / Cindervines / Omen of the Sea routed
-/// that fallback through the bus-aware <see cref="Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+/// that fallback through the bus-aware <see cref="Primitives.Fx.Sacrifice(ICard)"/>;
 /// Seal of Fire and Aura of Silence were the two stragglers that still did a
 /// raw bus-less battlefield→graveyard move, so a sacrifice performed by the
 /// resolve closure fired no event.

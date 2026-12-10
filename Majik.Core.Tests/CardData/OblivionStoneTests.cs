@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -44,17 +45,11 @@ public class OblivionStoneTests
         // routes on the prod GameFacade build threads effects.EventBus so the
         // {5},{T},Sac sweep ability publishes PermanentSacrificedEvent
         // (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Oblivion Stone", _alice, effects);
-        built.Should().BeOfType<Artifact>();
-        var stone = (Artifact)built;
-        _alice.Zones.Battlefield.AddCard(stone);
-        stone.SetZone(ZoneType.Battlefield);
+        var stone = (Artifact)game.Place(alice, "Oblivion Stone");
 
         var sac = stone.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -62,8 +57,8 @@ public class OblivionStoneTests
         sac.Resolve();
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(stone);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(stone);
     }
 
     // -----------------------------------------------------------------------

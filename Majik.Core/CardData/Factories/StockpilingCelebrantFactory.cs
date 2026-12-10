@@ -112,7 +112,7 @@ public static class StockpilingCelebrantFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.

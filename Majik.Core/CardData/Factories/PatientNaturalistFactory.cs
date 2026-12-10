@@ -135,7 +135,7 @@ public static class PatientNaturalistFactory
             "else create a Treasure token",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // 1. CR 701.13 — mill three. Fx.Mill returns the milled cards
                 //    (now in the graveyard); clamped to library size, empty

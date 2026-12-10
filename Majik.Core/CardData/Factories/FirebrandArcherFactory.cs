@@ -121,7 +121,7 @@ public static class FirebrandArcherFactory
                 // resolver, which was null on the routed prod build and made the
                 // burn INERT in real games (resolver-null bug class; mirrors
                 // Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, DamageAmount);

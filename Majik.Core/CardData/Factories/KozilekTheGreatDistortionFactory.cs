@@ -152,11 +152,11 @@ public static class KozilekTheGreatDistortionFactory
                 return true;
             });
 
-        var refillEffect = Effect.WithContext(
+        var refillEffect = new Effect(
             $"{CardName}: draw up to seven cards in hand (cast trigger)",
-            ctx =>
+            () =>
             {
-                var controller = capturedController ?? ctx.You(card);
+                var controller = capturedController ?? card.Controller ?? owner;
 
                 // CR 603.4 — intervening-if re-checked at resolution: only
                 // draw while below seven cards in hand.

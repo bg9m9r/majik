@@ -184,7 +184,7 @@ public static class DalkovanEncampmentFactory
             $"{CardName}: create {TokenCount} tapped and attacking 1/1 red Warrior tokens",
             async rc =>
             {
-                var ctrl = rc.You(land);
+                var ctrl = land.Controller ?? owner;
                 var minted = await EntersAttacking.CreateTokensAsync(
                     rc, ctrl, MobilizeHelper.WarriorTokenSpec, TokenCount).ConfigureAwait(false);
 

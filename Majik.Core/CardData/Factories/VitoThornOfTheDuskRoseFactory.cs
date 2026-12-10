@@ -86,9 +86,9 @@ public static class VitoThornOfTheDuskRoseFactory
         // ----------------------------------------------------------------
         TriggeredAbility? lifegainTrigger = null;
 
-        var drainEffect = Effect.WithContext(
+        var drainEffect = new Effect(
             $"{CardName}: target opponent loses that much life",
-            rc =>
+            () =>
             {
                 if (lifegainTrigger == null) return;
                 var amount = lifegainTrigger.TriggeringAmount ?? 0;
@@ -98,7 +98,7 @@ public static class VitoThornOfTheDuskRoseFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 if (chosen[0][0] is not Player target) return;
-                if (ReferenceEquals(target, rc.You(card))) return; // opponent only
+                if (ReferenceEquals(target, card.Controller ?? owner)) return; // opponent only
                 if (target.HasLost) return; // CR 608.2b
 
                 Fx.LoseLife(target, amount);

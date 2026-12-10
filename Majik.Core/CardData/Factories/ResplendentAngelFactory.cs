@@ -218,7 +218,7 @@ public static class ResplendentAngelFactory
 
                 // CR 110.2 — read controller at resolve so the token enters
                 // under the current controller.
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateAngelToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

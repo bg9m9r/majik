@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetRequest"/>; on resolution it reads the chosen player
 ///   off <see cref="ActivatedAbility.ChosenTargets"/> and runs the printed
 ///   loot: <see cref="Fx.DrawCards"/>(target, 3) then
-///   <see cref="Fx.Discard"/>(target, 3). CR 608.2b — if no legal target is
+///   <see cref="DiscardChoice"/>(target, 3). CR 608.2b — if no legal target is
 ///   present at resolution the effect is a silent no-op.
 ///
 /// ## Deferred (v1 gaps)
@@ -53,11 +53,8 @@ namespace Majik.Core.CardData.Factories;
 ///   player via <see cref="ActivatedAbility.SetChosenTargets"/> and fire the
 ///   effect directly — same posture as
 ///   <see cref="GuideOfSoulsFactory"/>'s pump ability.
-/// - <b>Discard selection</b>: <see cref="Fx.Discard"/> uses the v1
-///   deterministic "first card in hand" discard policy (no agent-driven
-///   choice of which three cards to pitch). Note Cephalid Coliseum's printed
-///   wording lets the targeted PLAYER choose which three they discard;
-///   modelling that choice awaits agent-driven discard prompting.
+/// - <b>Discard selection</b>: the targeted PLAYER chooses which
+///   three cards they discard (CR 701.9a), through <see cref="DiscardChoice"/>.
 /// </summary>
 [CardName("Cephalid Coliseum")]
 public static class CephalidColiseumFactory
@@ -103,7 +100,7 @@ public static class CephalidColiseumFactory
         ActivatedAbility? threshold = null;
         var lootEffect = new Effect(
             "Cephalid Coliseum — target player draws three cards, then discards three cards",
-            () =>
+            async rc =>
             {
                 if (threshold == null) return;
                 var chosen = threshold.ChosenTargets;
@@ -111,9 +108,10 @@ public static class CephalidColiseumFactory
 
                 if (chosen[0][0] is not Player target) return;
 
-                // Printed order: draw three, THEN discard three.
+                // Printed order: draw three, THEN discard three; the target
+                // player chooses the cards (CR 701.9a).
                 Fx.DrawCards(target, LootCount);
-                Fx.Discard(target, LootCount);
+                await DiscardChoice.DiscardAsync(rc, target, LootCount).ConfigureAwait(false);
             });
 
         threshold = new ActivatedAbility(

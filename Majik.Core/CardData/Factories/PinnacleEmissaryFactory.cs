@@ -156,7 +156,7 @@ public static class PinnacleEmissaryFactory
             $"{CardName}: create 1/1 colourless Drone artifact creature token with flying (whenever you cast an artifact spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 CreateDroneToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

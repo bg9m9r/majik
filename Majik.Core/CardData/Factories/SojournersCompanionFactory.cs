@@ -197,7 +197,7 @@ public static class SojournersCompanionFactory
                 AdditionalCost.Tap(card),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -210,7 +210,7 @@ public static class SojournersCompanionFactory
     /// CR 701.16 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting the
     /// cost-payer so aristocrat payoffs read the resolve-time sacrifice. Null
     /// bus = bare owner-routed move (legacy publish-nothing posture). In the
@@ -224,7 +224,7 @@ public static class SojournersCompanionFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

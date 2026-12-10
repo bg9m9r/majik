@@ -145,7 +145,7 @@ public static class TheOneRingFactory
                 // exists yet. The cast gate is now real; the protection
                 // grant is still a no-op until the player-protection
                 // layer ships.
-                _ = rc.You(ring);
+                _ = ring.Controller ?? owner;
             });
 
         var etbTrigger = new TriggeredAbility(

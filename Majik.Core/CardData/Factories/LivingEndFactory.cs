@@ -175,7 +175,9 @@ public static class LivingEndFactory
                             var owner = creature.Owner ?? player;
                             if (zones != null)
                             {
-                                zones.MoveCard(creature, ZoneType.Battlefield, ZoneType.Graveyard);
+                                // CR 701.21a — a sacrifice, announced as one
+                                // (#5344): sacrifice triggers see each creature.
+                                zones.Sacrifice(creature);
                             }
                             else
                             {

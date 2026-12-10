@@ -147,7 +147,7 @@ public static class FblthpTheLostFactory
             $"{CardName}: draw a card (2 if entered/cast from library)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 // CR 603.7c — if Fblthp is no longer on the battlefield
                 // (was destroyed/bounced before the trigger resolved) the
                 // draw still fires — ETB triggers use the stack-object's

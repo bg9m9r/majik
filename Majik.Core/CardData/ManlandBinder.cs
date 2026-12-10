@@ -705,14 +705,16 @@ public static class ManlandBinder
         if (Rummage.IsMatch(effectText))
         {
             // Restless Vents — "you may discard a card. If you do, draw a card."
-            // Same rummage shape as RestlessVentsFactory (v1: discard taken
-            // unconditionally, "if you do" honoured via discard-count gate).
-            effect = Effect.WithContext(
+            // Same rummage shape as RestlessVentsFactory (the controller may
+            // decline the discard; "if you do" is honoured via discard-count gate).
+            effect = new Effect(
                 $"{land.Name}: discard a card, if you do draw a card (attack trigger, CR 508.1f)",
-                rc =>
+                async rc =>
                 {
                     var ctrl = rc.You(land); // CR 109.5, 603.3a
-                    var discarded = Majik.Core.Primitives.Fx.Discard(ctrl, 1);
+                    // "You may discard a card": a card or none (CR 701.9a).
+                    var discarded = await Majik.Core.Primitives.DiscardChoice.DiscardAsync(
+                        rc, ctrl, new Majik.Core.Primitives.DiscardRule(1) { UpTo = true }).ConfigureAwait(false);
                     if (discarded.Count == 0) return;
                     Majik.Core.Primitives.Fx.DrawCards(ctrl, 1);
                 });

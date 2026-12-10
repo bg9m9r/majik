@@ -63,9 +63,9 @@ public static class HelpfulHunterFactory
         // ----------------------------------------------------------------
         // ETB — "When this creature enters, draw a card." CR 603.6a.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: ETB — draw a card",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            () => Fx.DrawCards(card.Controller ?? owner, 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

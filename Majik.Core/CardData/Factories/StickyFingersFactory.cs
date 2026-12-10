@@ -169,12 +169,12 @@ public static class StickyFingersFactory
         // Treasure is created under the enchanted creature's controller
         // (CR 603.3c — the granted ability's controller).
         // ----------------------------------------------------------------
-        var treasureEffect = Effect.WithContext(
+        var treasureEffect = new Effect(
             $"{CardName}: enchanted creature dealt combat damage to a player — create a Treasure token",
-            ctx =>
+            () =>
             {
                 var enchanted = lastBearer ?? card.AttachedTo as Creature;
-                var controller = enchanted?.Controller ?? ctx.You(card);
+                var controller = enchanted?.Controller ?? card.Controller ?? owner;
                 TokenFactory.CreateTreasure(controller);
             });
 

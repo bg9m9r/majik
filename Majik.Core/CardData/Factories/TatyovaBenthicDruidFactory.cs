@@ -97,11 +97,11 @@ public static class TatyovaBenthicDruidFactory
         // CR 109.5) gains 1 life (CR 119.3) then draws one card (CR 120).
         // Same shared landfall predicate as Lotus Cobra / Ruin Crab.
         // ----------------------------------------------------------------
-        var landfallEffect = Effect.WithContext(
+        var landfallEffect = new Effect(
             $"{CardName}: landfall — gain {LifeGain} life and draw {DrawCount} card",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, LifeGain);
                 Fx.DrawCards(controller, DrawCount);
             });

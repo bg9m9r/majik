@@ -199,7 +199,7 @@ public static class SeasonedPyromancerFactory
     // --- ETB body (discard two, draw two, token per nonland discarded) ----
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
-        var controller = ctx.You(card);
+        var controller = card.Controller ?? owner;
         var discarded = await DiscardNAsync(controller, ctx.Decisions, EtbDiscardCount).ConfigureAwait(false);
         DrawN(controller, EtbDrawCount);
 

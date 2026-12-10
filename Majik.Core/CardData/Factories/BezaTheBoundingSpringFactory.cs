@@ -125,7 +125,7 @@ public static class BezaTheBoundingSpringFactory
             $"{CardName}: four opponent-comparison ETB clauses",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
 
                 // Routes spawned tokens through the live ZoneService so
                 // CardMovedEvent fires for downstream ETB listeners. Null on

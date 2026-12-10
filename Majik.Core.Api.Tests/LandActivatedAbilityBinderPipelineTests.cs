@@ -365,22 +365,13 @@ public class LandActivatedAbilityBinderPipelineTests
     [Fact]
     public void Prod_RamunapRuins_BindsNonSelfSacrificeADesertFilteredCost()
     {
-        var repo = new FakeCardRepo();
-        repo.Add("Ramunap Ruins", "Land — Desert", oracleText: RamunapRuinsOracle, colors: "");
-        var land = new Land("Ramunap Ruins", null, null);
-
-        var (facade, live) = BuildThroughProd(land, repo);
-        ((Permanent)live).SetOwner(facade.Alice);
-        ((Permanent)live).SetController(facade.Alice);
-        OnBattlefield(facade, land);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var live = game.Place(alice, "Ramunap Ruins");
 
         // A SECOND Desert under Alice's control — the cost should be payable by
         // sacrificing it (it is a Desert) rather than only the source land.
-        var otherDesert = new Land("Desert Outpost",
-            null, new[] { CardSubtype.Desert });
-        otherDesert.SetOwner(facade.Alice);
-        otherDesert.SetController(facade.Alice);
-        facade.Place(facade.Alice, otherDesert, ZoneType.Battlefield);
+        var otherDesert = (Land)game.Place(alice, "Sunscorched Desert");
 
         var damageAbility = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -394,19 +385,18 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // The cost is payable, and paying it (agent pre-picking the OTHER Desert)
         // sacrifices that Desert and publishes the aristocrat event.
-        var seen = new List<PermanentSacrificedEvent>();
-        facade.EventBus.Subscribe<PermanentSacrificedEvent>(seen.Add);
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        sacCost.CanPay(facade.Alice).Should().BeTrue();
+        sacCost.CanPay(alice).Should().BeTrue();
         sacCost.Target = otherDesert;
-        sacCost.Pay(facade.Alice);
+        sacCost.Pay(alice);
 
         otherDesert.Zone.Should().Be(ZoneType.Graveyard,
             "the chosen Desert is sacrificed — a non-self typed sacrifice");
         live.Zone.Should().Be(ZoneType.Battlefield,
             "the source land is NOT sacrificed when another Desert pays the cost");
         seen.Should().ContainSingle().Which.Should().Match<PermanentSacrificedEvent>(
-            ev => ev.SacrificedCard == otherDesert && ev.SacrificingPlayer == facade.Alice);
+            ev => ev.SacrificedCard == otherDesert && ev.SacrificingPlayer == alice);
     }
 
     // ======================================================================
@@ -1229,32 +1219,24 @@ public class LandActivatedAbilityBinderPipelineTests
     [Fact]
     public void Prod_TreasureVault_SacCost_PublishesPermanentSacrificedEvent()
     {
-        var repo = new FakeCardRepo();
-        repo.Add("Treasure Vault", "Artifact Land", oracleText: TreasureVaultOracle, colors: "");
-        var land = new Land("Treasure Vault", null, null);
-
-        var (facade, live) = BuildThroughProd(land, repo);
-        // The sacrifice cost gates on Controller == payer (CR 701.16a); ensure the
-        // live land is owned/controlled by Alice on her battlefield.
-        ((Permanent)live).SetOwner(facade.Alice);
-        ((Permanent)live).SetController(facade.Alice);
-        OnBattlefield(facade, land);
-
-        var seen = new List<PermanentSacrificedEvent>();
-        facade.EventBus.Subscribe<PermanentSacrificedEvent>(seen.Add);
+        // The land is built the way a deck card is, in a game; the game announces the sacrifice.
+        var game = new TestGame();
+        var alice = game.Alice;
+        var live = game.Place(alice, "Treasure Vault");
+        var seen = game.Record<PermanentSacrificedEvent>();
 
         var sacCost = live.Abilities.OfType<ActivatedAbility>()
             .SelectMany(a => a.Costs)
             .OfType<AdditionalCost>()
             .Single(c => c.CostType == AdditionalCostType.Sacrifice);
 
-        // Pay the self-sacrifice leg in isolation — the bus-bearing cost.
-        sacCost.Pay(facade.Alice);
+        // Pay the self-sacrifice leg in isolation.
+        sacCost.Pay(alice);
 
         live.Zone.Should().Be(ZoneType.Graveyard);
         seen.Should().ContainSingle().Which.Should().Match<PermanentSacrificedEvent>(
             ev => ev.SacrificedCard == live
-                && ev.SacrificingPlayer == facade.Alice
+                && ev.SacrificingPlayer == alice
                 && !ev.WasToken);
     }
 }

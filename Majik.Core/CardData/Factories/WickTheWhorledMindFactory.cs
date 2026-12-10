@@ -167,7 +167,7 @@ public static class WickTheWhorledMindFactory
             $"{CardName}: create a Snail token, or +1/+1 a Snail you control",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 var snail = FirstControlledSnail(controller);
                 if (snail is null)

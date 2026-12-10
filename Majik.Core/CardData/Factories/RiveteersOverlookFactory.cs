@@ -92,7 +92,7 @@ public static class RiveteersOverlookFactory
             $"{CardName}: ETB sacrifice self; when you do, tutor basic Swamp/Mountain/Forest -> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,

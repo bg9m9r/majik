@@ -72,11 +72,11 @@ public static class FiligreeFamiliarFactory
         // ETB triggered ability — CR 603.6a.
         //   "When this creature enters, you gain 2 life."  (CR 119.3)
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: you gain 2 life",
-            ctx =>
+            () =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.GainLife(controller, 2); // CR 119.3
             });
 

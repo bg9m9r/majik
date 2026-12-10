@@ -104,9 +104,9 @@ public static class EnduringTenacityFactory
         // ----------------------------------------------------------------
         TriggeredAbility? lifegainTrigger = null;
 
-        var drainEffect = Effect.WithContext(
+        var drainEffect = new Effect(
             $"{CardName}: target opponent loses that much life",
-            ctx =>
+            () =>
             {
                 if (lifegainTrigger == null) return;
                 var amount = lifegainTrigger.TriggeringAmount ?? 0;
@@ -116,7 +116,7 @@ public static class EnduringTenacityFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 if (chosen[0][0] is not Player target) return;
-                if (ReferenceEquals(target, ctx.You(card))) return; // opponent only
+                if (ReferenceEquals(target, card.Controller ?? owner)) return; // opponent only
                 if (target.HasLost) return; // CR 608.2b
 
                 Fx.LoseLife(target, amount);

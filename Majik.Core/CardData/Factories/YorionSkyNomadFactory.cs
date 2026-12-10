@@ -159,7 +159,7 @@ public static class YorionSkyNomadFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            rc => ResolveEtb(card, rc.You(card), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
+            rc => ResolveEtb(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
 
         var etb = new TriggeredAbility(
             source: card,

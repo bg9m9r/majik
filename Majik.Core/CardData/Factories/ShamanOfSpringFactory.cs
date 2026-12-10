@@ -79,11 +79,11 @@ public static class ShamanOfSpringFactory
         // ----------------------------------------------------------------
         // ETB — "When this creature enters, draw a card." CR 603.6a.
         // ----------------------------------------------------------------
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: ETB — draw a card",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

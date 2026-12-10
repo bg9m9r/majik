@@ -174,13 +174,13 @@ public static class SwordOfForgeAndFrontierFactory
         //    draw a card, then you may discard a card. If you don't,
         //    you may play an additional land this turn."
         // --------------------------------------------------------------
-        var combatEffect = Effect.WithContext(
+        var combatEffect = new Effect(
             $"{CardName}: draw 1; v1 decline discard → bump land cap",
-            rc =>
+            () =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // 1) Draw a card. Empty-library stamps the loss flag
                 //    (CR 704.5b / 120.3).

@@ -143,11 +143,11 @@ public static class BriaRiptideRogueFactory
     /// </summary>
     private static TriggeredAbility BuildUnblockableCastTrigger(Creature card, Player owner)
     {
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: target creature you control can't be blocked this turn",
-            rc =>
+            () =>
             {
-                var controller = rc.You(card);
+                var controller = card.Controller ?? owner;
 
                 // v1 deterministic "target creature you control": first creature
                 // on the controller's battlefield (read live — not a captured

@@ -190,7 +190,7 @@ public static class OblivionStoneFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(stone);
                     }
                     else
                     {
@@ -249,7 +249,7 @@ public static class OblivionStoneFactory
             {
                 new ManaCostCost("{5}"),
                 AdditionalCost.Tap(stone),
-                AdditionalCost.Sacrifice(stone, eventBus),
+                AdditionalCost.Sacrifice(stone),
             },
             effects: new IEffect[] { sweepEffect }));
 

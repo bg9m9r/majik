@@ -149,9 +149,9 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: ETB — tap target permanent",
-            rc =>
+            () =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -166,7 +166,7 @@ public static class SkateboardFactory
                 // CR 701.26a — tapping an already-tapped permanent does nothing
                 // (it may legally be the target): the tolerant effect funnel, not
                 // Permanent.Tap(), which throws for the cost path's benefit.
-                Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
+                Majik.Core.Primitives.Fx.Tap(target, card.Controller ?? owner);
             });
 
         etbTrigger = new TriggeredAbility(

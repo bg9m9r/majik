@@ -88,9 +88,8 @@ internal sealed class BecomeCast : ICastStage
         // Hand over from the in-progress entry to the stack object (same id)
         // with nothing published in between.
         context.Stack.EndCast(card);
-        context.Stack.Push(spell);
-        context.Events.Publish(new SpellCastEvent(spell));
-        PublishTargetsChosen(context.Events, spell, targets);
+        // CR 601.2c, 601.2i — on the stack, cast, and its targets become targeted.
+        Majik.Core.Stack.OntoTheStack.Put(context.Stack, spell, context.Events, new SpellCastEvent(spell));
 
         if (card is Card concrete) concrete.ClearPendingCastTargets();
 
@@ -104,47 +103,6 @@ internal sealed class BecomeCast : ICastStage
 
         return Task.FromResult(proposal with { Spell = spell });
     }
-
-    /// <summary>
-    /// CR 115.6 / 603.6c — broadcast a <see cref="TargetsChosenEvent"/> for the
-    /// freshly-pushed <paramref name="spell"/> so "becomes the target of a
-    /// spell" triggered abilities (Ward — CR 702.21e, Bonecrusher Giant, …)
-    /// fire on the live cast path. The raw chosen objects (per-slot, CR 601.2c)
-    /// are wrapped into <see cref="ITarget"/>s by runtime kind. No-op when the
-    /// spell chose no targets (CR 115.6 — an untargeted spell never "becomes
-    /// targeted").
-    /// </summary>
-    private static void PublishTargetsChosen(
-        IEventBus events,
-        Spells.Spell spell,
-        IReadOnlyList<IReadOnlyList<object>> collectedTargets)
-    {
-        if (collectedTargets is null || collectedTargets.Count == 0) return;
-
-        var targets = new List<Majik.Core.Targeting.ITarget>();
-        foreach (var slot in collectedTargets)
-        {
-            if (slot is null) continue;
-            foreach (var obj in slot)
-            {
-                var wrapped = WrapTarget(obj);
-                if (wrapped != null) targets.Add(wrapped);
-            }
-        }
-
-        if (targets.Count == 0) return;
-
-        events.Publish(new TargetsChosenEvent(spell, targets));
-    }
-
-    /// <summary>
-    /// Wrap a raw chosen-target object (CR 601.2c) into the engine's
-    /// <see cref="Majik.Core.Targeting.Target"/> abstraction by runtime kind so
-    /// the <see cref="TargetsChosenEvent"/> consumers (the becomes-targeted
-    /// trigger predicates) can read <c>TargetType</c> + <c>TargetObject</c>.
-    /// Returns null for an unrecognised shape (defensive — never block the cast).
-    /// </summary>
-    private static Majik.Core.Targeting.Target? WrapTarget(object obj) => Majik.Core.Targeting.Target.Wrap(obj);
 
     /// <summary>CR 702.46 — Splice onto Arcane: spliced riders' effects
     /// concatenate after the printed body in announcement order

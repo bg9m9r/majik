@@ -107,9 +107,9 @@ public static class CraterhoofBehemothFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: creatures you control gain trample and get +X/+X until end of turn (X = creatures you control)",
-            rc => ApplyTrampleAndPump(rc.You(card)));
+            () => ApplyTrampleAndPump(card.Controller ?? owner));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

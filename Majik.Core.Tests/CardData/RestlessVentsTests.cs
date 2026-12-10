@@ -35,9 +35,11 @@ namespace Majik.Core.Tests.CardData;
 /// - Unconditional ETB-tapped.
 /// - Attack trigger is a rummage loot (discard a card, if you do draw one).
 /// </summary>
-public class RestlessVentsTests
+public class RestlessVentsTests : IDisposable
 {
     private readonly Player _alice = new("Alice", 20);
+
+    public void Dispose() => Majik.Core.Players.Agents.AgentRegistry.Clear();
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -142,6 +144,7 @@ public class RestlessVentsTests
     [Fact]
     public void RestlessVents_AttackTrigger_DiscardsThenDraws()
     {
+        Majik.Core.Players.Agents.AgentRegistry.Set(_alice, new Majik.Core.Players.Agents.ScriptedAgent());
         var land = RestlessVentsFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);

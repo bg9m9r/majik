@@ -143,11 +143,11 @@ public static class VaultbornTyrantFactory
             return entering.Power >= PowerThreshold;
         });
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: gain {LifeGain} life and draw a card",
-            ctx =>
+            () =>
             {
-                var controller = ctx.You(card);
+                var controller = card.Controller ?? owner;
                 // CR 119.3 — gain 3 life.
                 Fx.GainLife(controller, LifeGain);
                 // CR 121.1 — draw a card (routes through the replacement bus +

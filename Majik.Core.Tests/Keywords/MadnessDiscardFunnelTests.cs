@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Abilities;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
@@ -87,16 +88,16 @@ public sealed class MadnessDiscardFunnelTests
     }
 
     [Fact]
-    public void FxDiscardEffect_OfMadnessCard_RoutesToExile_ViaTheEffectFunnel()
+    public async Task DiscardChoice_OfMadnessCard_RoutesToExile_ViaTheEffectFunnel()
     {
-        // Fx.Discard(player, n) is the EFFECT-discard funnel (Mind Rot, Liliana
+        // DiscardChoice is the EFFECT-discard funnel (Mind Rot, Liliana
         // +1, connive's discard leg, …) — NOT a direct MadnessHelper call. It
         // must route the same madness behaviour through DiscardCard.
         WireGame();
         var temper = FieryTemperFactory.Create(_alice);
         _game.Place(_alice, temper, ZoneType.Hand);
 
-        var discarded = Fx.Discard(_alice, 1);
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
 
         discarded.Should().ContainSingle().Which.Should().BeSameAs(temper);
         temper.Zone.Should().Be(ZoneType.Exile, "an effect discard of a madness card exiles it");
