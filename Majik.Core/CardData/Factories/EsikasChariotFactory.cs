@@ -248,7 +248,7 @@ public static class EsikasChariotFactory
     /// factories reuse the identical mechanic verbatim — e.g.
     /// <see cref="CaretakersTalentFactory"/>'s becomes-level-2 trigger.</para>
     /// </summary>
-    internal static Creature? CreateCopyOfTargetToken(
+    internal static Permanent? CreateCopyOfTargetToken(
         Player controller,
         TriggeredAbility? trigger,
         Func<Player, Creature?>? picker,
@@ -260,7 +260,7 @@ public static class EsikasChariotFactory
         if (target == null) return null;
 
         // CR 707.2 — a token with every copiable value of the target token.
-        return (Creature)TokenFactory.CreateCopies(target, controller, 1, zones)[0];
+        return TokenFactory.CreateCopies(target, controller, 1, zones)[0];
     }
 
     /// <summary>

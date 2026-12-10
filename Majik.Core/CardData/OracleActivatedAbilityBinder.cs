@@ -2873,7 +2873,7 @@ public static class OracleActivatedAbilityBinder
                 // fire) when wired; else TokenFactory falls back to a raw zone add.
                 var zones = ZoneServiceRegistry.Get(liveController);
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = (Creature)TokenFactory.CreateCopies(
+                var token = TokenFactory.CreateCopies(
                     original, liveController, 1, zones, new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
                 // CR 702.10b — haste lets the token act immediately.

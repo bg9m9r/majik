@@ -180,7 +180,7 @@ public static class KikiJikiMirrorBreakerFactory
                 if (!ReferenceEquals(original.Controller, controller)) return ValueTask.CompletedTask; // "you control"
 
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = (Creature)TokenFactory.CreateCopies(
+                var token = TokenFactory.CreateCopies(
                     original, controller, 1, ResolvingGame.Zones(ctx, zoneService),
                     new CopyExceptions(AddKeywords: ["Haste"]))[0];
 

@@ -224,13 +224,13 @@ public static class ReflectionOfKikiJikiFactory
         return original;
     }
 
-    private static Creature SpawnHasteCopyToken(
+    private static Permanent SpawnHasteCopyToken(
         Creature original,
         Player controller,
         ZoneService? zoneService)
     {
         // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-        var token = (Creature)TokenFactory.CreateCopies(
+        var token = TokenFactory.CreateCopies(
             original, controller, 1, zoneService, new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
         // CR 702.10b — Haste lets the token attack immediately.
@@ -241,7 +241,7 @@ public static class ReflectionOfKikiJikiFactory
     private static void RegisterEndStepSacrifice(
         Permanent self,
         Player controller,
-        Creature token,
+        Permanent token,
         ZoneService? zoneService,
         TriggerManager triggers)
     {
@@ -263,7 +263,7 @@ public static class ReflectionOfKikiJikiFactory
         triggers.RegisterDelayed(delayed);
     }
 
-    private static void SacrificeToken(Creature token, Player controller, ZoneService? zoneService)
+    private static void SacrificeToken(Permanent token, Player controller, ZoneService? zoneService)
     {
         if (token.Zone != ZoneType.Battlefield) return;
         if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;

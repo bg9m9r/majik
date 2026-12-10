@@ -160,7 +160,7 @@ public static class StormsplitterFactory
     /// Haste), and colour identity. The token clears summoning sickness because
     /// the copied Haste keyword (CR 702.10b) lets it attack immediately.
     /// </summary>
-    public static Creature CreateSelfCopyToken(
+    public static Permanent CreateSelfCopyToken(
         Creature self,
         Player controller,
         ZoneService? zoneService = null)
@@ -169,7 +169,7 @@ public static class StormsplitterFactory
         ArgumentNullException.ThrowIfNull(controller);
 
         // CR 707.2 — a token with every copiable value of the creature.
-        var token = (Creature)TokenFactory.CreateCopies(self, controller, 1, zoneService)[0];
+        var token = TokenFactory.CreateCopies(self, controller, 1, zoneService)[0];
 
         // CR 702.10b — the copied Haste means the token can attack the turn it
         // enters; clear summoning sickness.
@@ -187,7 +187,7 @@ public static class StormsplitterFactory
     /// when <paramref name="triggers"/> is null (shape / dispatcher path).
     /// </summary>
     private static void RegisterEndStepExile(
-        Creature token,
+        Permanent token,
         Player controller,
         TriggerManager? triggers,
         ZoneService? zoneService)

@@ -182,7 +182,7 @@ public static class SplinterTwinFactory
                 // creature may have changed controller (#5204).
                 var you = rc.You(bearer);
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = (Creature)TokenFactory.CreateCopies(
+                var token = TokenFactory.CreateCopies(
                     original, you, 1, ResolvingGame.Zones(rc, zones), new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
                 // Haste applies — clear summoning sickness so the bot /

@@ -230,7 +230,7 @@ public static class CoilingRebirthFactory
     /// by 1/1 per the "except it's 1/1" clause. CR 707.2 — the token's
     /// controller is <paramref name="caster"/>.
     /// </summary>
-    public static Creature CreateOnePowerOneToughnessCopy(
+    public static Permanent CreateOnePowerOneToughnessCopy(
         Creature source,
         Player caster,
         ZoneService? zoneService = null)
@@ -239,7 +239,7 @@ public static class CoilingRebirthFactory
         ArgumentNullException.ThrowIfNull(caster);
 
         // CR 707.2, 707.9 — a token with every copiable value of the source, except it's 1/1.
-        return (Creature)TokenFactory.CreateCopies(
+        return TokenFactory.CreateCopies(
             source, caster, 1, zoneService, new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)))[0];
     }
 

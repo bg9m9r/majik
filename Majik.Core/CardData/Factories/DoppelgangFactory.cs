@@ -158,7 +158,7 @@ public static class DoppelgangFactory
     /// X is this list's cardinality.</param>
     /// <param name="zones">Optional <see cref="ZoneService"/> so each minted
     /// token publishes <c>CardMovedEvent</c> on battlefield entry.</param>
-    public static IReadOnlyList<Creature> Resolve(
+    public static IReadOnlyList<Permanent> Resolve(
         Player caster,
         IReadOnlyList<object> chosenTargets,
         ZoneService? zones)
@@ -170,7 +170,7 @@ public static class DoppelgangFactory
         // number of copies each target makes.
         var x = chosenTargets.Count;
 
-        var created = new List<Creature>();
+        var created = new List<Permanent>();
         foreach (var raw in chosenTargets)
         {
             // CR 608.2b — resolution-time legality re-check: the target must
@@ -188,7 +188,7 @@ public static class DoppelgangFactory
             
             // CR 107.3, 707.2 — X copies of this target, under the effect's controller
             // (the caster), not the source's owner.
-            created.AddRange(TokenFactory.CreateCopies(src, caster, x, zones).Cast<Creature>());
+            created.AddRange(TokenFactory.CreateCopies(src, caster, x, zones));
         }
 
         return created;
