@@ -20,6 +20,8 @@ public static class LineSplitter
     /// <summary>Whether a paragraph is a Saga chapter ability, "I — ..." or "II, III — ..." (CR 714.2).</summary>
     public static bool IsChapter(string paragraph) => ChapterMark.IsMatch(paragraph);
 
+    internal static string WithoutReminderText(string paragraph) => Reminder.Replace(paragraph, "").Trim();
+
     /// <summary>The paragraphs of rules text, reminder text removed, empty ones dropped.</summary>
     public static IReadOnlyList<string> Paragraphs(string? oracle)
     {
@@ -27,7 +29,7 @@ public static class LineSplitter
         if (string.IsNullOrWhiteSpace(oracle)) return paragraphs;
         foreach (var raw in oracle.Split('\n'))
         {
-            var text = Reminder.Replace(raw, "").Trim();
+            var text = WithoutReminderText(raw);
             if (text.Length > 0) paragraphs.Add(text);
         }
         return paragraphs;

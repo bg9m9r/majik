@@ -1499,24 +1499,41 @@ public static class OracleActivatedAbilityBinder
 
     /// <summary>
     /// CR 602.1 / 113.3b — the activated abilities a card with no definition
-    /// prints about itself that this binder reads: the self-pump (#5140).
+    /// prints: bind each ordinary printed activation independently of its siblings.
     /// Both text build paths call it; a card with a factory builds its own.
     /// </summary>
     internal static void BindPrinted(ICard card, CardEntity entity, Player controller)
     {
-        if (card is not Permanent permanent || string.IsNullOrWhiteSpace(entity.OracleText)) return;
-        foreach (var rawLine in entity.OracleText.Split('\n'))
+        if (card is not Permanent permanent || entity.OracleText is not { } text || !text.Contains(':')) return;
+        var useFrames = text.Contains(" until end of turn.", StringComparison.Ordinal) && !ImplementedCardNames.HasRealFactory(entity.Name)
+            && HasMultiplePrintedActivations(text);
+        // CR 113.6, 602.1, 711.2: a line under a level or class symbol is conditional.
+        foreach (var printed in CardText.LineSplitter.Lines(text, CurrentTypes.HasSubtype(permanent, CardSubtype.Class)))
         {
-            var line = TrailingReminderRegex.Replace(rawLine.Trim(), string.Empty).Trim();
-            // CR 711.2 — what is printed under a level symbol is had only at
-            // those levels, so nothing from the first one on is read here.
-            if (line.StartsWith("LEVEL ", StringComparison.Ordinal)) return;
-            if (TryBuildSelfPump(line, entity.Name, permanent, controller) is { } ability)
-            {
-                permanent.AddAbility(ability);
-            }
+            var line = printed.Text;
+            // CR 721.2: a station symbol starts a conditional block, including subsequent paragraphs.
+            if (Regex.IsMatch(line, @"^(STATION \d|\d+\+ \|)")) break;
+            if (printed.Section.Kind != CardText.SectionKind.None || printed.IsModal || !line.Contains(':')) continue;
+            var frame = useFrames && line.EndsWith(" until end of turn.", StringComparison.Ordinal)
+                ? CardText.Grammar.Engine.ReadLine<Majik.Core.Definitions.ActivatedAbilityDef>(line, entity, out _)
+                : null;
+            // Restricted timing, additional costs and calculated X may use the older self-pump reading.
+            var ability = frame?.Bind(permanent, controller, line) ?? TryBuildSelfPump(line, entity.Name, permanent, controller);
+            if (ability is not null) permanent.AddAbility(ability);
         }
     }
+
+    // Route the multi-activation cohort with no authoritative factory to the definition reader.
+    // CR 602.1, 702.1: a keyword activation counts even when its reminder text is omitted.
+    internal static bool HasMultiplePrintedActivations(string text) =>
+        CardText.OracleLines.Classify(text, false)
+            .Count(l => l.Kind is CardText.LineKind.Activated or CardText.LineKind.Mana or CardText.LineKind.Loyalty
+                || l.Keyword == "Channel")
+            + Parsing.PrintedKeywordLines.Parse(text).Count(k => k.Name is
+                "Equip" or "Crew" or "Saddle" or "Unearth" or "Level up" or "Outlast" or "Scavenge" or "Reconfigure"
+                or "Ninjutsu" or "Commander ninjutsu" or "Transmute" or "Transfigure" or "Reinforce" or "Embalm"
+                or "Eternalize" or "Encore" or "Aura swap" or "Fortify" or "Craft" or "Station" or "Specialize"
+                || k.Name.EndsWith("cycling", StringComparison.OrdinalIgnoreCase)) >= 2;
 
     /// <summary>
     /// The self-pump ability of <paramref name="line"/>, or null when the line
