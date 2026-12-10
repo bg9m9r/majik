@@ -259,7 +259,7 @@ public static class WeddingAnnouncementFactory
                 //    back-face anthem's IsActive gate flips live on the flip.
                 if (abilitySource.Counters.Count(InvitationCounter) >= TransformThreshold)
                 {
-                    abilitySource.MdfcState!.Transform();
+                    Primitives.Transforming.Transform(rc, abilitySource);
                 }
             });
 

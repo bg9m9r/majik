@@ -85,7 +85,7 @@ public static class IceFactory
         // half is constructed pre-flipped to the back (Ice). Informational
         // only, matching the SoporificSpringsFactory posture.
         var mdfc = new MdfcState(SisterName, CardName);
-        mdfc.Transform(); // flip to the back half (Ice)
+        mdfc.TurnBackFaceUpToEnter(); // flip to the back half (Ice)
         card.MdfcState = mdfc;
         return card;
     }

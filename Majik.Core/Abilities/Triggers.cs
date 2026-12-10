@@ -26,6 +26,11 @@ public static class Triggers
     public static ITriggerCondition Never()
         => new EventTriggerCondition<GameEvent>((_, _) => false);
 
+    /// <summary>CR 701.27e / 701.28a. A transform or convert into the specified characteristics.</summary>
+    public static ITriggerCondition OnThisTransformsInto(Func<Permanent, bool> matches) =>
+        new EventTriggerCondition<PermanentFaceChanged>((e, ability) =>
+            ReferenceEquals(e.Permanent, ability.Source) && matches(e.Permanent));
+
     /// <summary>
     /// "When ~ enters the battlefield" — fires when the given source card moves
     /// to the battlefield.

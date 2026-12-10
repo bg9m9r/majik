@@ -54,6 +54,7 @@ public static class CastFaces
         {
             return true;
         }
+        if (CastConvertedCost.Of(card) is { } converted && Judged(concrete, converted.Face(card), meets)) return true;
         return concrete.MdfcState is { CanCastEitherFace: true, CastableBackFace: { IsLand: false } back }
             && Judged(concrete, back.SpellFace(caster), meets);
     }

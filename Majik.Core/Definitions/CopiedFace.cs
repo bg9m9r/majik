@@ -27,16 +27,23 @@ internal static class CopiedFace
             ?? throw new InvalidOperationException("Copy target has no controller/owner to give abilities to.");
         var services = controller.Game?.Services ?? GameBuilder.BuildDetached().Services;
         var host = new CopyHost(gifts, services.Replacements);
-        var context = new FrameBuildContext(target, new CardBuildContext(controller, null, services), host);
-        foreach (var face in selection.Faces)
-            DefinitionBuild.MaterializeFace(selection.Definition, face, context, controller, markers: false);
+        var build = new CardBuildContext(controller, null, services);
+        foreach (var ordinal in selection.Ordinals)
+        {
+            var context = new FrameBuildContext(target, build, ordinal, host);
+            DefinitionBuild.MaterializeFace(selection.Definition, selection.Definition.Faces[ordinal],
+                context, controller, markers: false);
+        }
     }
 
     private sealed class CopyHost(CopyGifts gifts, ReplacementBus bus) : IFrameHost
     {
         public void Add(IAbility ability) => gifts.Add(ability);
 
-        public void Replace(IReplacementEffect<ZoneMoveIntent> replacement) =>
+        public void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class =>
             gifts.Add(() => bus.Register(replacement), () => bus.Unregister(replacement));
+
+        public void WhileOnBattlefield(Func<Action> register) =>
+            gifts.OwnBattlefieldEntry(new Cards.BattlefieldRegistrations.Entry(register, restrictsCasting: false));
     }
 }

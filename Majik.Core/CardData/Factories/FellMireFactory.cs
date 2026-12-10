@@ -96,7 +96,7 @@ public static class FellMireFactory
         // back face (Fell Mire is the back face that actually exists on the
         // battlefield). Mirrors SoporificSpringsFactory's back-face posture.
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ----------------------------------------------------------------

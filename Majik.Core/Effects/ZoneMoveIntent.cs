@@ -46,6 +46,19 @@ public sealed record ZoneMoveIntent(
     internal bool Sacrificed { get; init; }
     public Services.AuraEntry? AuraEntry { get; init; }
 
+    // CR 614.12, 712.14a and 702.145b. Read the face the permanent will enter with.
+    internal int EnteringFaceOrdinal
+    {
+        get
+        {
+            if (Card is not Permanent { IsFaceDown: false, MdfcState: not null } card) return 0;
+            if (card.UpFaceOrdinal == 1 || card.CastFace?.Selection == Definitions.FaceSelection.Back)
+                return 1;
+            var designation = (Controller ?? card.Owner)?.Game?.DayNight.Designation;
+            return designation is { } current && Keywords.DayboundNightbound.EntersBackFace(card, current) ? 1 : 0;
+        }
+    }
+
     /// <summary>CR 607.2a — set by a replacement that exiles the card with its
     /// own object <c>As</c>. The link is made once the move is.</summary>
     internal (Card Source, ObjectRef As, Layers.Timestamp CopyEffect)? ExiledWith { get; init; }

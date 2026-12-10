@@ -655,7 +655,7 @@ public partial class Card : ICard
 
     internal void NotifyZoneChange(ZoneType from, ZoneType to)
     {
-        _battlefieldRegistrations?.OnZoneChanged(from, to);
+        _battlefieldRegistrations?.OnZoneChanged(from, to, BattlefieldFaceOrdinal);
         ZoneChanged?.Invoke(from, to);
     }
 
@@ -809,14 +809,14 @@ public partial class Card : ICard
     /// <see cref="BattlefieldRegistrations"/>; a factory reaches this through
     /// <c>CardBuildContext.WhileOnBattlefield</c>.
     /// </summary>
-    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false)
+    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false, int? faceOrdinal = null)
     {
         ArgumentNullException.ThrowIfNull(register);
-        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting));
+        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting, faceOrdinal));
     }
 
     internal void InstallBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
-        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield);
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield, BattlefieldFaceOrdinal);
 
     /// <summary>
     /// #4441 — simulation pass 2c: this copy keeps <paramref name="source"/>'s
@@ -2404,24 +2404,16 @@ public partial class Card : ICard
         get => _mdfcState;
         set
         {
+            if (_mdfcState is { } old)
+            {
+                old.AttachedPermanent = null;
+                old.OnFaceChanged = null;
+            }
             _mdfcState = value;
-            // CR 711 — a transform DFC's back-face Layer-0 seed changes the
-            // computed characteristics when the active face flips. Wire the
-            // state's OnTransformed callback so a Transform() bumps this
-            // permanent's ContinuousEffectsService generation, invalidating
-            // the layered + scalar-P/T memoization caches. Permanent only —
-            // Card.ActiveEffects lives on Permanent. Idempotent / null-safe.
+            // A different printed face invalidates the layered characteristics.
             if (value != null && this is Permanent perm)
             {
-                value.ObserveBeforeTurn = () => perm.Zone == Zones.ZoneType.Battlefield
-                    ? perm.Owner?.Game?.ObserveCard?.Invoke(perm, perm.Zone) : null;
-                value.Turned = (kind, before) =>
-                {
-                    if (perm.Zone != Zones.ZoneType.Battlefield || perm.Controller?.Game is not { } game) return;
-                    perm.StampAgain(game.Timestamps.ForATransformedPermanent());
-                    game.Services.EventBus.Publish(new Events.PermanentFaceChanged(perm, kind, before,
-                        game.ObserveCard?.Invoke(perm, perm.Zone)));
-                };
+                value.AttachedPermanent = perm;
                 value.OnFaceChanged = () =>
                 {
                     // CR 613.7g — a double-faced permanent receives a new
@@ -2724,7 +2716,7 @@ public partial class Card : ICard
         // working Transform() that flips it. We reconstruct a FRESH MdfcState
         // (shared immutable face definition data; same IsBackFace) and assign it
         // THROUGH the property setter below — not the backing field — so the
-        // setter re-wires OnTransformed to THIS clone's ContinuousEffectsService
+        // setter re-wires the face-change notification to THIS clone's ContinuousEffectsService
         // + transient-loyalty surface (the source state's callback closes over
         // the ORIGINAL permanent and must not leak into the clone).
         //

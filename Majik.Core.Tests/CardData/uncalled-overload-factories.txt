@@ -205,7 +205,6 @@ DeathcapGladeFactory
 DeathcapMarionetteFactory
 DecreeOfPainFactory
 DefenseGridFactory
-DelverOfSecretsFactory
 DemonicDreadFactory
 DenOfTheBugbearFactory
 DesertCerodonFactory
@@ -970,7 +969,6 @@ TheUnderworldCookbookFactory
 TheWanderingEmperorFactory
 ThermoAlchemistFactory
 ThievesGuildEnforcerFactory
-ThingInTheIceFactory
 ThirdPathIconoclastFactory
 ThopterFoundryFactory
 ThornglintBridgeFactory

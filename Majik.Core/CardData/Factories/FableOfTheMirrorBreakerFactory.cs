@@ -38,15 +38,11 @@ namespace Majik.Core.CardData.Factories;
 ///     * <b>II</b> — "you may discard up to two, then draw that many"
 ///       (CR 701.7); the choice is supplied by
 ///       <paramref name="rummageChoice"/> (default: rummage maximally).
-///     * <b>III</b> — exile this Saga, return it transformed into
-///       Reflection of Kiki-Jiki (CR 714.4 / 712.4) via
-///       <see cref="ReflectionOfKikiJikiFactory"/>; the
-///       <see cref="Majik.Core.CardData.Sagas.SagaState"/> is cleared so
-///       the generic Saga-sacrifice SBA (CR 704.5r) does not fire on the
-///       transformed creature.
+///     * <b>III</b> — exile the Saga and return the same card with its
+///       creature face up under the chapter controller's control (CR 712.14a).
 ///
 /// ## Chapter abilities on the stack (CR 714.2b — closed deferral #5)
-/// When a <see cref="TriggerManager"/> is supplied (the production path), the
+/// When a <see cref="TriggerManager"/> is supplied, the
 /// chapter ability is enqueued as a triggered ability and resolves OFF THE
 /// STACK, so an opponent gets a priority window to respond before it resolves
 /// — chapter III's transform is responded-to-able. See
@@ -73,7 +69,7 @@ public static class FableOfTheMirrorBreakerFactory
     /// services. Chapter bodies still fire on
     /// <c>SagaState.AdvanceAndChapter</c>; the chapter-I Goblin's attack
     /// trigger is attached but not registered (no trigger manager), and
-    /// the chapter-III transform uses raw zone moves. Suitable for
+    /// chapter III uses the shared return-transformed operation. Suitable for
     /// identity / shape / dispatcher tests.</summary>
     public static Enchantment Create(Player owner)
         => Create(owner, zoneService: null, eventBus: null, triggers: null);
@@ -110,10 +106,6 @@ public static class FableOfTheMirrorBreakerFactory
         saga.SetOwner(owner);
         saga.SetController(owner);
 
-        // CR 712 — attach the DFC face tracker so the transform target is
-        // observable. Starts on the front face (Fable).
-        saga.MdfcState = new MdfcState(CardName, BackName);
-
         // Chapter wiring lives in SagaBinder — the same branch the Scryfall
         // load path takes. Pass the matching oracle text so the binder can
         // parse the final chapter (III), plus the runtime services for the
@@ -133,6 +125,7 @@ public static class FableOfTheMirrorBreakerFactory
         SagaBinder.Bind(saga, entity, effects: null, zones: zoneService,
             triggers: triggers, eventBus: eventBus, fableRummageChoice: rummageChoice);
 
+        LegacyPermanentFaces.BindTransformingFront(saga, BackName, zoneService, triggers);
         return saga;
     }
 

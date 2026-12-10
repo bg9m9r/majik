@@ -23,8 +23,9 @@ public static class BottomlessPoolFactory
         room.SetOwner(context.Owner);
         room.SetController(context.Owner);
         room.PrintedDefinition = print;
-        foreach (var door in print.Faces)
-            DefinitionBuild.MaterializeFace(print, door, new FrameBuildContext(room, context), context.Owner, markers: true);
+        for (var ordinal = 0; ordinal < print.Faces.Count; ordinal++)
+            DefinitionBuild.MaterializeFace(print, print.Faces[ordinal],
+                new FrameBuildContext(room, context, ordinal), context.Owner, markers: true);
         return room;
     }
 }

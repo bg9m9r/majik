@@ -22,8 +22,6 @@ public static class InvariantAllowList
     /// expect them.</summary>
     public static readonly IReadOnlyDictionary<string, int> SoakOnly = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["400.1|card-appeared|Avatar Roku"] = 4500,
-        ["400.1|card-appeared|Reflection of Kiki-Jiki"] = 4500,
         // A creature that turns into a planeswalker in place stays in combat.
         ["506.4|not-a-creature"] = 4489,
         ["601.2|cast|Kozilek's Command"] = 4502,

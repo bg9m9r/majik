@@ -122,7 +122,7 @@ public static class PullFactory
         // CR 712 — split-card face tracker. Pull is the back half, so flip the
         // tracker to the back face (front = Push, back = Pull). Informational.
         var state = new MdfcState(SisterName, CardName);
-        state.Transform(); // flip to the back half (Pull)
+        state.TurnBackFaceUpToEnter(); // flip to the back half (Pull)
         card.MdfcState = state;
         return card;
     }

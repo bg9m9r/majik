@@ -193,6 +193,8 @@ public static class ActivatedAbilityRestrictions
     public static bool IsManaAbilityRestricted(IManaAbility ability)
     {
         if (ability == null) return false;
+        // CR 712.8d-f. A retained reference to a hidden ability cannot activate it.
+        if (ability.Source is Card source && !source.IsOnUpFace(ability)) return true;
         var store = Current;
         lock (store.Gate)
         {
@@ -248,6 +250,8 @@ public static class ActivatedAbilityRestrictions
     public static bool IsLoyaltyAbilityRestricted(LoyaltyAbility ability)
     {
         if (ability == null) return false;
+        // CR 712.8d-f. A retained reference to a hidden ability cannot activate it.
+        if (ability.Source is Card source && !source.IsOnUpFace(ability)) return true;
         if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted)) return true;
         var store = Current;
         lock (store.Gate)
@@ -322,6 +326,8 @@ public static class ActivatedAbilityRestrictions
     public static bool IsActivatedAbilityRestricted(IActivatedAbility ability)
     {
         if (ability == null) return false;
+        // CR 712.8d-f. A retained reference to a hidden ability cannot activate it.
+        if (ability.Source is Card source && !source.IsOnUpFace(ability)) return true;
         // CR 605 — mana abilities are exempt from Pithing-Needle-style
         // suppression. Mana abilities take ManaAbilityActivator path and
         // don't reach ActionValidator.ValidateActivateAbility, but defend

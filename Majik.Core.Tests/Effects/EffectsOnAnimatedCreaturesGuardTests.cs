@@ -231,7 +231,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["SteelOverseerFactory.cs"] = 1,
         ["SubterraneanSchoonerFactory.cs"] = 1,
         ["SuppressionRayFactory.cs"] = 1,
-        ["ThingInTheIceFactory.cs"] = 1,
         ["ThroughTheBreachFactory.cs"] = 1,
         ["TorchTheTowerFactory.cs"] = 1,
         ["TorchTheWitnessFactory.cs"] = 1,

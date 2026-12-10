@@ -4,6 +4,7 @@ using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Definitions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -238,6 +239,32 @@ public partial class FactorySpellsInAGameTests
         EverywhereOf(t.Alice).Should().NotContain(c => c.Name == "Soporific Springs");
     }
 
+    [Fact]
+    public async Task CancellingAConvertedCastRestoresTheFrontFaceAndHandPosition()
+    {
+        const string frontName = "Fixture Robot";
+        var alice = new Seat { Hand = ["Mind Stone", "Grizzly Bears"], Lands = Lands(CardSubtype.Island, 2), CancelFirstMana = true };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var front = CardDefinition.Creature(frontName, "{8}", 2, 2).Build().Faces[0].Printed
+            with { OracleText = "More Than Meets the Eye {2}" };
+        var back = CardDefinition.Artifact("Fixture Vehicle", "").Build().Faces[0];
+        var print = new CardDefinition($"{frontName} // Fixture Vehicle", Layout.Transform,
+            Seq.Of(new FaceDef(front, Seq<Majik.Core.Layers.AbilityDef>.Empty), back));
+        var card = (Permanent)DefinitionBuild.Build(print, t.Alice);
+        t.Facade.Game.Place(t.Alice, card, ZoneType.Hand);
+        var hand = WatchHand(t, nameof(Majik.Core.Api.Commands.ChooseManaCommand));
+
+        await Play(t, alice, bob, 1, 0, new Step(true, frontName, () => true)
+            { OptionKind = "Alternative", OptionId = "cast-converted", Expected = false });
+
+        Asked(t, nameof(Majik.Core.Api.Commands.ChooseManaCommand)).Should().BeTrue();
+        hand.ShouldBeRestored(card, frontName);
+        card.MdfcState!.IsBackFace.Should().BeFalse();
+        NothingWasPaid(t);
+        t.Cast.Should().BeEmpty();
+    }
+
     // ── Guard over every face-choosing cast path ──
 
     /// <summary>Every way the engine casts a card as something other than its
@@ -251,6 +278,7 @@ public partial class FactorySpellsInAGameTests
             [typeof(AdventureAlternativeCost)] = nameof(ACancelledAdventureCast_LeavesTheSameCardInItsPlaceInHand),
             [typeof(SplitCardCastCost)] = nameof(ACancelledSplitHalfCast_LeavesTheSameCardInItsPlaceInHand),
             [typeof(RoomDoorCastCost)] = nameof(FaceActionGameTests.CancellingARoomCastRestoresItsTwoDoorOffer),
+            [typeof(CastConvertedCost)] = nameof(CancellingAConvertedCastRestoresTheFrontFaceAndHandPosition),
         };
         typeof(IFaceCastCost).Assembly.GetTypes()
             .Where(type => typeof(IFaceCastCost).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })

@@ -338,6 +338,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             location,
             hasDefinition,
             cls.GetMembers("FaceFrames").OfType<IPropertySymbol>().Any(p => p.IsStatic),
+            cls.GetMembers("BindPrintedAbilities").OfType<IMethodSymbol>().Any(m => m.IsStatic),
             definitionReturn,
             handWritten.ToImmutable(),
             isPartial,
@@ -683,6 +684,13 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         sb.AppendLine("        _ => default,");
         sb.AppendLine("    };");
 
+        sb.AppendLine("    internal static global::System.Action<global::Majik.Core.Cards.Permanent, global::Majik.Core.Players.Player, global::Majik.Core.Services.ZoneService?, global::Majik.Core.Abilities.TriggerManager?>? BehaviourOfFace(string name) => name switch");
+        sb.AppendLine("    {");
+        foreach (var row in map.Where(kv => kv.Value.Entry.BindsPrintedAbilities))
+            sb.AppendLine($"        {SymbolDisplay.FormatLiteral(row.Key, true)} => {row.Value.Entry.FullyQualifiedName}.BindPrintedAbilities,");
+        sb.AppendLine("        _ => null,");
+        sb.AppendLine("    };");
+
         var definitionNames = map.Where(kvp => kvp.Value.Entry.HasDefinition).Select(kvp => kvp.Key).ToList();
         sb.AppendLine($"    /// <summary>Names whose card is a <c>CardDefinition</c>.</summary>");
         sb.AppendLine($"    public static readonly string[] GeneratedDefinitionNames =");
@@ -761,6 +769,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         Location? Location,
         bool HasDefinition,
         bool HasFaceFrames,
+        bool BindsPrintedAbilities,
         string? DefinitionReturn,
         ImmutableArray<string> HandWrittenBuilders,
         bool IsPartial,

@@ -838,6 +838,9 @@ public partial class ZoneService
             && Definitions.SelectedFaces.Physical(room) is { IsRoom: true }
             ? castDoor.Selection == Definitions.FaceSelection.Back ? 1 : 0 : null;
         if (finalToZone == ZoneType.Battlefield) TakeController(card, finalToZone, finalController ?? card.Owner);
+        if (fromZone != ZoneType.Battlefield && finalToZone == ZoneType.Battlefield
+            && intent.EnteringFaceOrdinal == 1 && card is Card { MdfcState: { } faces })
+            faces.TurnBackFaceUpToEnter();
         if (card is Card moving) moving.ChangeZone(finalToZone, enchant, deferEntryNotification);
         else card.SetZone(finalToZone);
         if (enteringDoor is { } door) ((Permanent)card).SetDoor(door, true);

@@ -437,8 +437,9 @@ public static class CostReduction
         }
         // A face cast (a half, an adventure, a back face) starts from the
         // face's own mana cost, which the card now reads as; one cast without
-        // paying it starts from nothing (CR 118.9).
-        var paysFace = alternative is null or IFaceCastCost { WithoutPayingManaCost: false };
+        // paying it starts from nothing (CR 118.9). More Than Meets the Eye
+        // selects the back face and names an alternative price (CR 702.162).
+        var paysFace = alternative is null or (IFaceCastCost { WithoutPayingManaCost: false } and not CastConvertedCost);
         var start = paysFace
             ? ManaCost.Parse(card.ManaCost ?? "")
             : alternative!.AlternativeManaCost;

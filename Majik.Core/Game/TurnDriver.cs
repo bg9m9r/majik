@@ -82,7 +82,11 @@ public sealed class TurnDriver
     /// permanents (CR 702.145) and "becomes day/night" effects drive it day
     /// or night.
     /// </summary>
-    public DayNightState DayNight { get; } = new();
+    public DayNightState DayNight => _game?.DayNight ?? _detachedDayNight;
+    private readonly DayNightState _detachedDayNight = new();
+    private Game? _game;
+
+    internal void UseGame(Game game) => _game = game;
 
     // CR 502.2 / 730.2 — the untap-step day/night check inspects the
     // PREVIOUS turn's active player and how many spells they cast THAT turn.
@@ -762,31 +766,10 @@ public sealed class TurnDriver
         // happen (it can't flip day→night off a phantom zero-spell turn).
         if (_previousTurnActivePlayer == null) return;
 
-        var changed = DayNight.CheckUntapTransition(_previousTurnActivePlayerSpellsCast);
-        if (changed)
-        {
-            // CR 702.145c / 702.145f — transform daybound/nightbound
-            // permanents to reflect the new designation BEFORE announcing
-            // the change, so DayNightChangedEvent subscribers observe the
-            // already-transformed faces.
-            ApplyDayboundNightboundTransforms();
-            _eventBus?.Publish(new Majik.Core.Events.DayNightChangedEvent(DayNight.Designation));
-        }
-    }
-
-    /// <summary>
-    /// CR 702.145c / 702.145f — flip every daybound/nightbound permanent on
-    /// every player's battlefield to match the current day/night designation
-    /// (front-face daybound → back when night; back-face nightbound → front
-    /// when day). Driven by the live <see cref="DayNightState"/>.
-    /// </summary>
-    private void ApplyDayboundNightboundTransforms()
-    {
-        foreach (var p in _players)
-        {
-            var permanents = p.Zones.Battlefield.GetCards().OfType<Card>().ToList();
-            Majik.Core.Keywords.DayboundNightbound.OnDayNightChanged(permanents, DayNight.Designation);
-        }
+        if (!DayNight.CheckUntapTransition(_previousTurnActivePlayerSpellsCast) || _game is not null) return;
+        Keywords.DayboundNightbound.OnDayNightChanged(
+            _players.SelectMany(player => player.Zones.Battlefield.GetCards()).OfType<Card>(), DayNight.Designation);
+        _eventBus?.Publish(new DayNightChangedEvent(DayNight.Designation));
     }
 
     private Player? _activePlayerForStepEvents;

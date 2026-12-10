@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Counters;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -153,24 +155,17 @@ public class RestorationOfEiganjoSagaTests
     [Fact]
     public void ChapterIII_TransformsIntoArchitectOfRestoration()
     {
-        var (owner, saga) = MakeSaga();
-        SagaBinder.Bind(saga, MakeEntity()).Should().BeTrue();
+        using var game = new TestGame();
+        var saga = (Permanent)game.Place(game.Alice, CombinedName);
+        saga.Counters.Add(CounterType.Loyalty, 2);
+        saga.SagaState!.AdvanceAndChapter();
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II
-        saga.SagaState.AdvanceAndChapter();  // III — transform
-
-        owner.Zones.Exile.GetCards().Should().Contain(saga,
-            "chapter III exiles the Saga front face");
-
-        var architect = owner.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.Name == "Architect of Restoration");
-        architect.Should().NotBeNull("chapter III returns the Saga transformed");
-        architect!.Power.Should().Be(3);
-        architect.Toughness.Should().Be(4);
-        architect.HasSubtype(CardSubtype.Fox).Should().BeTrue();
-        architect.HasSubtype(CardSubtype.Monk).Should().BeTrue();
-        saga.SagaState.Should().BeNull("SagaState is cleared so the sacrifice SBA does not fire");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Battlefield.GetCards().Should().Contain(saga);
+        saga.GetEffectiveName().Should().Be("Architect of Restoration");
+        saga.GetEffectivePower().Should().Be(3);
+        saga.GetEffectiveToughness().Should().Be(4);
+        saga.GetEffectiveSubtypes().Should().Contain([CardSubtype.Fox, CardSubtype.Monk]);
+        saga.SagaState.Should().BeNull();
     }
 }

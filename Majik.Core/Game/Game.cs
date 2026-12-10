@@ -20,6 +20,7 @@ public sealed partial class Game
     internal Game(IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock? clock = null)
     {
         Players = players;
+        DayNight.Changed = () => Keywords.DayboundNightbound.Reconcile(this, designationChanged: true);
         Services = services;
         Options = options;
         PlayersAsSetUp = players;
@@ -33,6 +34,8 @@ public sealed partial class Game
 
     /// <summary>The seated players, in seat order (not turn order).</summary>
     public IReadOnlyList<Player> Players { get; }
+
+    public DayNightState DayNight { get; } = new();
 
     /// <summary>The players in the order the setup listed their seats: the
     /// same as <see cref="Players"/> unless the seating was drawn at random
@@ -298,12 +301,13 @@ public sealed partial class Game
     /// <paramref name="ids"/> from the start.</summary>
     internal static Game ForACopy(
         IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock clock,
-        IDeterministicIdSource ids, CommanderState commanders, Majik.Core.Combat.CombatState? combat = null)
+        IDeterministicIdSource ids, CommanderState commanders, Game? source)
     {
         var game = new Game(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        if (source is not null) game.DayNight.RestoreDesignation(source.DayNight.Designation);
         // CR 506 — a copy made during a combat is in that combat: the record
         // names cards and players by id, which are the same in the copy.
-        if (combat is not null) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
+        if (source?.Combat is { } combat) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
         return game;
     }
 

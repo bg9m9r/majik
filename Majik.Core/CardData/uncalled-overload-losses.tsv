@@ -111,7 +111,6 @@ Sword of the Meek	effect:DefinedStaticEffect
 Tameshi, Reality Architect	handler:TurnStartedEvent
 Tarrian's Soulcleaver	effect:DefinedStaticEffect
 Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
-Thing in the Ice // Awoken Horror	ability:TriggeredAbility | ability:keyword defender
 Topiary Stomper	effect:DefinedStaticEffectx2
 Torpor Orb	handler:CardMovedEvent
 Underworld Breach	handler:CardMovedEventx2

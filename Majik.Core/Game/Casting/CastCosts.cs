@@ -165,6 +165,7 @@ internal static class CastCosts
                 && (!split.Fused || (split.Spec.Fuse && !proposal.WhileResolving)),
             // CR 715.3 — its own adventure.
             AdventureAlternativeCost adventure => !adventure.WithoutPayingManaCost && IsAdventureOf(adventure, card),
+            CastConvertedCost converted => converted.CanCastFor(card, caster),
             // CR 702.74a
             EvokeAlternativeCost evoke => PrintedCastCosts.Evokes(card, caster).Any(own =>
                 own.AlternativeManaCost.Equals(evoke.AlternativeManaCost)

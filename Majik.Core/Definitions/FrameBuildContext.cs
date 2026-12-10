@@ -15,7 +15,9 @@ internal interface IFrameHost
     void Add(IAbility ability);
 
     /// <summary>A replacement effect of the card or of the copy (CR 614.12: as it enters).</summary>
-    void Replace(IReplacementEffect<ZoneMoveIntent> replacement);
+    void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class;
+
+    void WhileOnBattlefield(Func<Action> register);
 }
 
 /// <summary>What a frame is materialized onto: the card being built, or the permanent that is a
@@ -23,18 +25,19 @@ internal interface IFrameHost
 public sealed class FrameBuildContext
 {
     private readonly IFrameHost? _host;
-    private readonly int? _face;
+    private readonly Card _card;
+    internal int FaceOrdinal { get; }
 
-    internal FrameBuildContext(ICard card, CardBuildContext build, IFrameHost? host = null, int? face = null)
+    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null)
     {
-        Card = card;
+        _card = card;
         Build = build;
         _host = host;
-        _face = face;
+        FaceOrdinal = faceOrdinal;
     }
 
     /// <summary>The card being built, or the permanent that is the copy.</summary>
-    public ICard Card { get; }
+    public ICard Card => _card;
 
     public CardBuildContext Build { get; }
 
@@ -44,15 +47,21 @@ public sealed class FrameBuildContext
     internal void Add(IAbility ability)
     {
         if (_host is not null) _host.Add(ability);
-        else if (_face is 0 && Card is Card front) front.AddFrontFaceAbility(ability);
-        else if (_face is 1 && Card is Card back) back.AddBackFaceAbility(ability);
-        else Card.AddAbility(ability);
+        else _card.AddFaceAbility(FaceOrdinal, ability);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>
-    internal void Replace(IReplacementEffect<ZoneMoveIntent> replacement)
+    internal void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
     {
-        if (_host is null) Build.Services.Replacements.Register(replacement);
+        if (_host is null)
+            Build.Services.Replacements.Register(new FaceReplacement<TIntent>(_card, FaceOrdinal, replacement));
         else _host.Replace(replacement);
+    }
+
+    // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
+    internal void WhileOnBattlefield(Func<Action> register)
+    {
+        if (_host is null) _card.AddBattlefieldRegistration(register, faceOrdinal: FaceOrdinal);
+        else _host.WhileOnBattlefield(register);
     }
 }

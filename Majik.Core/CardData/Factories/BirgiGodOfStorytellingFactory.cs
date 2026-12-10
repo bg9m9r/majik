@@ -140,7 +140,7 @@ public static class BirgiGodOfStorytellingFactory
             ?? EmbeddedCardRepository.Shared.GetByName(FrontName)!;
         permanent.PrintedDefinition = row.Print;
         DefinitionBuild.MaterializeFace(row.Print, row.Print.Faces[1],
-            new FrameBuildContext(permanent, new CardBuildContext(owner, row, game.Services), face: 1), owner, markers: true);
+            new FrameBuildContext(permanent, new CardBuildContext(owner, row, game.Services), faceOrdinal: 1), owner, markers: true);
     }
 
     private static void BindFront(Permanent abilitySource, Player owner, TriggerManager? triggers)

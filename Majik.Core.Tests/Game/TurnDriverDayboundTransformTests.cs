@@ -24,7 +24,7 @@ public class TurnDriverDayboundTransformTests
             subtypes: new[] { CardSubtype.Werewolf });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.MdfcState = new MdfcState("Day Wolf", "Night Wolf");
+        c.MdfcState = new MdfcState("Day Wolf", "Night Wolf", BackFaceCharacteristics.Creature("Night Wolf", 3, 3));
         c.AddAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, c, owner));
         c.AddAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, c, owner));
         return c;
@@ -61,6 +61,7 @@ public class TurnDriverDayboundTransformTests
                 continuousEffects: Game.Services.Effects,
                 landDropTracker: Game.Services.LandDrops,
                 eventBus: Game.Services.EventBus);
+            Driver.UseGame(Game.Game);
         }
     }
 

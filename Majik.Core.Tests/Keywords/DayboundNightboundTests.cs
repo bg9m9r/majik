@@ -33,7 +33,7 @@ public class DayboundNightboundTests
             subtypes: new[] { CardSubtype.Werewolf });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.MdfcState = new MdfcState("Day Wolf", "Night Wolf");
+        c.MdfcState = new MdfcState("Day Wolf", "Night Wolf", BackFaceCharacteristics.Creature("Night Wolf", 3, 3));
         c.AddAbility(new KeywordAbility("Daybound", c, owner));
         c.AddAbility(new KeywordAbility("Nightbound", c, owner));
         return c;
@@ -69,7 +69,7 @@ public class DayboundNightboundTests
     [Fact]
     public void BecomesNight_FrontFaceDaybound_TransformsToBack()
     {
-        var c = NewWerewolf(NewPlayer());
+        var c = _game.Place(NewPlayer(), NewWerewolf(NewPlayer()));
         c.MdfcState!.IsBackFace.Should().BeFalse();
 
         DayboundNightbound.OnDayNightChanged(new[] { c }, DayNightDesignation.Night);
@@ -80,7 +80,7 @@ public class DayboundNightboundTests
     [Fact]
     public void BecomesNight_AlreadyBackFace_StaysBack()
     {
-        var c = NewWerewolf(NewPlayer());
+        var c = _game.Place(NewPlayer(), NewWerewolf(NewPlayer()));
         c.MdfcState!.Transform(); // already on back
 
         DayboundNightbound.OnDayNightChanged(new[] { c }, DayNightDesignation.Night);
@@ -96,7 +96,7 @@ public class DayboundNightboundTests
     [Fact]
     public void BecomesDay_BackFaceNightbound_TransformsToFront()
     {
-        var c = NewWerewolf(NewPlayer());
+        var c = _game.Place(NewPlayer(), NewWerewolf(NewPlayer()));
         c.MdfcState!.Transform(); // on back face (Nightbound side)
         c.MdfcState!.IsBackFace.Should().BeTrue();
 
@@ -108,7 +108,7 @@ public class DayboundNightboundTests
     [Fact]
     public void BecomesDay_AlreadyFrontFace_StaysFront()
     {
-        var c = NewWerewolf(NewPlayer());
+        var c = _game.Place(NewPlayer(), NewWerewolf(NewPlayer()));
 
         DayboundNightbound.OnDayNightChanged(new[] { c }, DayNightDesignation.Day);
 
@@ -118,7 +118,7 @@ public class DayboundNightboundTests
     [Fact]
     public void BecomesNeither_NoTransform()
     {
-        var c = NewWerewolf(NewPlayer());
+        var c = _game.Place(NewPlayer(), NewWerewolf(NewPlayer()));
 
         DayboundNightbound.OnDayNightChanged(new[] { c }, DayNightDesignation.Neither);
 

@@ -16,7 +16,7 @@ using Xunit;
 namespace Majik.Core.Tests.Definitions;
 
 /// <summary>
-/// L5 (#4623) â€” <see cref="DefinitionBuild.Build(CardDefinition, Player)"/>: the one path from a
+/// L5 (#4623) — <see cref="DefinitionBuild.Build(CardDefinition, Player)"/>: the one path from a
 /// definition to a card, what it makes, what it refuses and what it shares.
 /// </summary>
 public class DefinitionBuildTests
@@ -55,7 +55,6 @@ public class DefinitionBuildTests
     [Theory]
     [InlineData(Layout.Split)]
     [InlineData(Layout.Adventure)]
-    [InlineData(Layout.Transform)]
     [InlineData(Layout.ModalDfc)]
     [InlineData(Layout.Class)]
     public void ALayoutOtherThanNormal_IsRefusedWithTheReason(Layout layout)

@@ -71,7 +71,7 @@ public static class SongMadRuinsFactory
         // face (Song-Mad Ruins is the back face that actually exists on the
         // battlefield).
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ETB: "This land enters tapped." (CR 614.1c) — unconditional.
