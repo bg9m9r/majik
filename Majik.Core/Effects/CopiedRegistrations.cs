@@ -16,72 +16,59 @@ namespace Majik.Core.Effects;
 /// continuous effects, event handlers, what the card holds for while it is on the battlefield) is that
 /// card's and nothing else's. Each of those is then made again for the copy
 /// (<see cref="SimRebinder"/>: the same object over the copy, the game's services the copy's game's) and
-/// registered. It lasts as long as the copy effect does
-/// (<see cref="RuleEffects.WhileCopying"/>). A definition card has no such registrations: its frames are
-/// materialized onto the copy (<see cref="Majik.Core.Definitions.CopiedFace"/>), the same call that
+/// registered while its layer 1 copy effect determines the copiable values (<see cref="CopyGifts"/>).
+/// A definition card materializes its frames onto the copy (<see cref="Majik.Core.Definitions.CopiedFace"/>), the same call that
 /// builds the card; a token that is a copy is built as the card (<see cref="Majik.Core.Tokens.TokenFactory.CreateCopies"/>).
 /// </summary>
-internal sealed class CopiedRegistrations
+internal sealed class CopiedRegistrations(GameServices services)
 {
-    private readonly GameServices _scratch;
-    private readonly Game.Game _game;
-    private readonly Permanent _target;
-    private readonly IReadOnlyList<object> _replacementsBefore;
-    private readonly List<ContinuousEffect> _effectsBefore;
-    private readonly IReadOnlyList<(Type Event, Delegate Handler)> _handlersBefore;
+    private readonly IReadOnlyList<object> _replacementsBefore = services.Replacements.All;
+    private readonly List<ContinuousEffect> _effectsBefore = [.. services.Effects.RegisteredEffects];
+    private readonly IReadOnlyList<(Type Event, Delegate Handler)> _handlersBefore = Handlers(services);
 
-    internal Permanent Printed { get; }
-    internal SimRebinder Binding { get; }
+    internal sealed record BoundBuild(Permanent Printed, SimRebinder Binding, CopiedRegistrations Registrations, Game.Game Game)
+    {
+        internal Outcome Give(CopyGifts gifts) => Registrations.Collect(Printed, Game, gifts, Binding);
+    }
 
-    // CR 607.5, 707.2 — build once, before any choices or firings. Bind all the
-    // abilities and registrations from that build through one identity map.
-    internal static CopiedRegistrations? Build(Permanent target, string? origin)
+    // CR 607.5, 707.2 — every ability and registration shares one fresh binding.
+    internal static BoundBuild? Build(Permanent target, string? origin)
     {
         var controller = target.Controller ?? target.Owner;
         if (origin is null || controller?.Game is not { } game || game.Services.Cards is not { } cards
             || cards.GetByName(origin) is null) return null;
-        var (template, seat) = GameBuilder.BuildTemplate(cards, "template");
-        return new CopiedRegistrations(target, controller, game, template, seat, origin);
-    }
-
-    private CopiedRegistrations(Permanent target, Player controller, Game.Game game,
-        Game.Game template, Player seat, string origin)
-    {
-        _target = target;
-        _game = game;
-        _scratch = template.Services;
-        _replacementsBefore = _scratch.Replacements.All;
-        _effectsBefore = _scratch.Effects.RegisteredEffects.ToList();
-        _handlersBefore = Handlers(_scratch);
-
+        var (template, seat) = GameBuilder.BuildTemplate(cards, "template", game.Options);
+        var registrations = new CopiedRegistrations(template.Services);
+        Permanent printed;
         using (DeterministicIdScope.Push(DeterministicIdSource.ForACopyOfNoSource()))
         {
-            Printed = (Permanent)template.CreateCard(seat, origin);
+            printed = (Permanent)template.CreateCard(seat, origin);
         }
-        Binding = SimRebinder.ForCopiedAbility(Printed, target, seat, controller, services: new SimServices(game.Services));
+        var binding = SimRebinder.ForCopiedAbility(printed, target, seat, controller, new SimServices(game.Services));
+        return new BoundBuild(printed, binding, registrations, game);
     }
 
-    internal static Outcome Give(Permanent target, string origin, ContinuousEffectsService effects,
-        bool expiresAtEndOfTurn, ObjectTracking tracking) =>
-        Build(target, origin)?.Give(effects, expiresAtEndOfTurn, tracking) ?? new Outcome(0, 0, []);
+    internal static Outcome Give(Permanent target, string origin, CopyGifts gifts) =>
+        Build(target, origin)?.Give(gifts) ?? new Outcome(0, 0, []);
 
-    internal Outcome Give(ContinuousEffectsService effects, bool expiresAtEndOfTurn, ObjectTracking tracking)
+    /// <summary>The registrations made by one card build. A token owns the originals. A permanent
+    /// copying another card gets the same inventory rebound from the template game.</summary>
+    internal Outcome Collect(Card made, Game.Game destination, CopyGifts gifts, SimRebinder? rebinder = null)
     {
         // Everything is rebound first and registered only when all of it could be: the rebinder shares one
         // copy of what several registrations hold (a factory's captured locals), and a rebind that fails part
         // way leaves that copy with the template's card in it, which a later registration would then reach.
-        var game = _game;
-        var target = _target;
         var notCarried = new List<string>();
-        var registrations = new List<(Action Register, Action Undo)>();
-        var reboundEffects = new List<ContinuousEffect>();
+        var registrations = new List<(Action Give, Action Take)>();
+        var effects = new List<ContinuousEffect>();
+        var entries = new List<Cards.BattlefieldRegistrations.Entry>();
         var found = 0;
         bool Rebound<T>(string what, object? made, out T again)
         {
             found++;
             try
             {
-                again = (T)Binding.Rebind(made)!;
+                again = rebinder is null ? (T)made! : (T)rebinder.Rebind(made)!;
                 return true;
             }
             catch (InvalidCastException cast)
@@ -93,51 +80,42 @@ internal sealed class CopiedRegistrations
             }
         }
 
-        foreach (var replacement in _scratch.Replacements.All.Except(_replacementsBefore, ReferenceEqualityComparer.Instance))
+        var replacements = destination.Services.Replacements;
+        foreach (var replacement in services.Replacements.All.Except(_replacementsBefore, ReferenceEqualityComparer.Instance))
         {
             if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out object again)) continue;
-            registrations.Add((() => game.Services.Replacements.RegisterAny(again), () => game.Services.Replacements.UnregisterAny(again)));
+            registrations.Add((() => replacements.RegisterAny(again), () => replacements.UnregisterAny(again)));
         }
 
-        foreach (var effect in _scratch.Effects.RegisteredEffects.Except(_effectsBefore))
+        foreach (var effect in services.Effects.RegisteredEffects.Except(_effectsBefore))
         {
             if (!Rebound($"continuous effect {effect?.GetType().Name}", effect, out ContinuousEffect again)) continue;
-            reboundEffects.Add(again);
-            registrations.Add((static () => { }, () => effects.Unregister(again)));
+            effects.Add(again);
         }
 
-        if (game.Services.EventBus is EventBus bus)
+        if (destination.Services.EventBus is EventBus bus)
         {
-            foreach (var (eventType, handler) in Handlers(_scratch).Where(h => !_handlersBefore.Any(b => ReferenceEquals(b.Handler, h.Handler))))
+            foreach (var (eventType, handler) in Handlers(services).Where(h => !_handlersBefore.Any(b => ReferenceEquals(b.Handler, h.Handler))))
             {
                 if (!Rebound($"handler for {eventType.Name}", handler, out Delegate again)) continue;
                 registrations.Add((() => bus.SubscribeTyped(eventType, again), () => bus.UnsubscribeTyped(eventType, again)));
             }
         }
 
-        foreach (var (register, restrictsCasting) in Printed.BattlefieldRegistrationsMade)
+        foreach (var entry in made.BattlefieldRegistrationsMade)
         {
-            if (!Rebound("registration while on the battlefield", register, out Func<Action> again)) continue;
-            registrations.Add((
-                () => ((Card)target).AddBattlefieldRegistration(again, restrictsCasting),
-                () => ((Card)target).RemoveBattlefieldRegistration(again)));
+            if (!Rebound("registration while on the battlefield", entry, out Cards.BattlefieldRegistrations.Entry again)) continue;
+            entries.Add(again);
         }
 
         if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
 
-        foreach (var (register, _) in registrations) register();
-        foreach (var effect in reboundEffects)
+        foreach (var (give, take) in registrations) gifts.Add(give, take);
+        foreach (var entry in entries) gifts.OwnBattlefieldEntry(entry);
+        foreach (var effect in effects)
         {
-            // CR 613.7b — made now, in the copy's game.
-            effect.RenewCreationTime(game.Timestamps);
-            effects.Register(effect);
-        }
-        if (registrations.Count > 0)
-        {
-            effects.Register(RuleEffects.WhileCopying(target, expiresAtEndOfTurn, tracking, () =>
-            {
-                foreach (var (_, take) in registrations) take();
-            }));
+            if (rebinder is not null) effect.RenewCreationTime(destination.Timestamps);
+            gifts.Add(effect);
         }
 
         return new Outcome(found, found, []);

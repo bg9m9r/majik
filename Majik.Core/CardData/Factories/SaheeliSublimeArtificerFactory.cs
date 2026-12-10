@@ -175,9 +175,9 @@ public static class SaheeliSublimeArtificerFactory
             new[]
             {
                 LoyaltyTarget.Permanent("Target artifact you control", BotIntent.None,
-                    (p, you) => p.HasType(CardType.Artifact) && ReferenceEquals(p.Controller, you)),
+                    (p, you) => CurrentTypes.HasType(p, CardType.Artifact) && ReferenceEquals(p.Controller, you)),
                 LoyaltyTarget.Permanent("becomes a copy of another target artifact or creature you control", BotIntent.None,
-                    (p, you) => (p.HasType(CardType.Artifact) || p.HasType(CardType.Creature)) && ReferenceEquals(p.Controller, you)),
+                    (p, you) => (CurrentTypes.HasType(p, CardType.Artifact) || CurrentTypes.HasType(p, CardType.Creature)) && ReferenceEquals(p.Controller, you)),
             },
             (rc, slots) =>
         {

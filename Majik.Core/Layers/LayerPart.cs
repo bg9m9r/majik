@@ -280,6 +280,9 @@ public sealed record CopySpec(ObjectCharacteristics Values)
     /// abilities the copy has; it outlives the exceptions that rename or restat the copy (CR 707.9b).</summary>
     internal string? Origin { get; init; }
 
+    /// <summary>Rule 712.4: the planeswalker back face whose loyalty abilities the copy rebinds.</summary>
+    internal (int Loyalty, string? OracleText)? LoyaltyBackFace { get; init; }
+
     /// <summary>The numbers of copied keywords ("toxic 2"), which only the legacy working set holds.</summary>
     internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
         ImmutableArray<(string, int)>.Empty;

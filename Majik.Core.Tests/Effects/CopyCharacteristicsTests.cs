@@ -493,6 +493,27 @@ public class CopyCharacteristicsTests
     }
 
     [Fact]
+    public void ABackFaceLoyaltyAbilityFollowsTheVisibleCopy_AndIsCopiableInTurn()
+    {
+        var effects = _game.Services.Effects;
+        var walker = FlippedEffectivePlaneswalkerSource(effects);
+        var first = (Permanent)_game.Place(_alice, "Grizzly Bears");
+        var second = (Permanent)_game.Place(_alice, "Runeclaw Bear");
+        var vanilla = (Permanent)_game.Place(_alice, "Hill Giant");
+        CopyEffects.RegisterCopy(effects, first, walker);
+        var ability = first.Abilities.OfType<LoyaltyAbility>().Single();
+        CopyEffects.RegisterCopy(effects, second, first);
+        CopyEffects.RegisterCopy(effects, first, vanilla, expiresAtEndOfTurn: true);
+        first.IsEffectivePlaneswalker().Should().BeFalse();
+        first.Abilities.OfType<LoyaltyAbility>().Should().BeEmpty();
+        second.IsEffectivePlaneswalker().Should().BeTrue();
+        second.Abilities.OfType<LoyaltyAbility>().Should().ContainSingle().Which.Source.Should().BeSameAs(second);
+        effects.ExpireEndOfTurn();
+        first.IsEffectivePlaneswalker().Should().BeTrue();
+        first.Abilities.OfType<LoyaltyAbility>().Should().ContainSingle().Which.Should().BeSameAs(ability);
+    }
+
+    [Fact]
     public void Copy_OfRealPlaneswalkerSource_DoesNotStampTransientBody()
     {
         // A REAL Planeswalker instance already holds authoritative loyalty;
