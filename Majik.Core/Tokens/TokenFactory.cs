@@ -152,7 +152,7 @@ public static class TokenFactory
         var copied = snapshot.Spec;
         var values = copied.Values;
         var numbered = copied.KeywordValues.Distinct().ToArray();
-        var makeAbilities = snapshot.TokenAbilities;
+        var makeAbilities = snapshot.CreateAbilities;
         return new TokenSpec(
             Name: values.Name,
             Power: values.Power ?? 0,
@@ -175,7 +175,7 @@ public static class TokenFactory
     /// The token has every copiable value of the source, abilities of every kind included: it is
     /// built as the card it copies is built (a definition card through
     /// <see cref="Majik.Core.Definitions.DefinitionBuild.Build(Majik.Core.Definitions.CardDefinition, Player)"/>,
-    /// any other pool card through <see cref="Game.Game.CreateCard"/>), so what the build registers
+    /// any other pool card through its original deck build), so what the build registers
     /// is its own and what it asks as it enters (CR 614.12) it asks. The effect's own "except ..."
     /// (CR 707.9) and the copy effects on the source (CR 707.3, 707.9b) are copiable values over
     /// that. A source that is no card of the pool (a token made from a spec, an object a test
@@ -189,65 +189,91 @@ public static class TokenFactory
         int count = 1,
         ZoneService? zones = null,
         CopyExceptions? except = null,
-        bool entersTapped = false)
+        bool entersTapped = false, ObjectRef? sourceObject = null, AuraEntry? auraEntry = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        if (count <= 0) return Array.Empty<Permanent>();
-        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        CreateCopies(source, controller, count, zones ?? controller.Game?.Services.Zones, except, entersTapped, sourceObject, auraEntry, created);
+        return created;
+    }
 
-        var copied = CopyEffects.CopiableValuesOf(source, except);
+    /// <summary>One instruction creates copies of several permanents simultaneously.
+    /// A later source's Aura copies choose against the same battlefield as the first one's.</summary>
+    internal static IReadOnlyList<Permanent> CreateCopiesOfEach(
+        IEnumerable<Permanent> sources, Player controller, int count, ZoneService? zones = null)
+    {
+        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        using var together = zones?.Simultaneously();
+        foreach (var source in sources)
+            CreateCopies(source, controller, count, zones, null, false, null, null, created);
+        return created;
+    }
+
+    private static void CreateCopies(Permanent source, Player controller, int count, ZoneService? zones,
+        CopyExceptions? except, bool entersTapped, ObjectRef? sourceObject, AuraEntry? auraEntry, List<Permanent> created)
+    {
+        if (count <= 0) return;
+        var copied = CopyEffects.CopiableValuesOf(source, except, sourceObject);
 
         // What a doubler sees; the tokens themselves are made below.
         var asSpec = AsTokenSpec(copied);
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
-            if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
+            if (bus.Apply(intent) is not { } replaced) return;
             intent = replaced;
         }
 
-        var minted = new List<Permanent>(intent.Count);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            minted.Add(MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped));
+            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, created.Add);
         }
-        return minted;
     }
 
-    /// <summary>The card named <paramref name="origin"/>, built for <paramref name="controller"/>; null when the
-    /// pool has no such card or the game has no card data to build it from.</summary>
-    private static Permanent? BuildDonor(string? origin, Player controller)
-    {
-        if (string.IsNullOrEmpty(origin) || controller.Game is not { } game) return null;
-        if (game.Services.Cards?.GetByName(origin) is not null) return (Permanent)game.CreateCard(controller, origin);
-        return Majik.Core.CardData.NamedCardFactory.DefinitionOf(origin) is { } definition
-            ? (Permanent)Majik.Core.Definitions.DefinitionBuild.Build(definition, controller)
-            : null;
-    }
-
-    private static Permanent MintCopy(
-        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
+    private static void MintCopy(
+        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped,
+        AuraEntry? auraEntry, Action<Permanent> onEntered)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
-        var donor = BuildDonor(copied?.Spec.Origin, controller);
+        Permanent? donor = null;
+        if (copied?.PrintedBuild is { } printed)
+        {
+            using var scope = game.EnterScope();
+            donor = (Permanent)printed.Build(controller, game.Services);
+        }
         // Card construction needs a display name. The layer 1 snapshot supplies the empty
         // rules name for a face-up copy of a face-down object (Rules 707.2, 708.2a).
         var token = donor ?? BuildToken(spec.Name.Length == 0 ? spec with { Name = "Token" } : spec, controller);
+        var otherFace = PrepareCopyFaces(token, copied);
         token.IsToken = true;
         token.HasSummoningSickness = true;
+        // Rule 111.3: the creation instruction supplies the token's own printed characteristics.
+        // These are also read directly for mana value, colours and printed P/T.
+        if (otherFace is null && copied is { Spec.Values: var values })
+        {
+            token.SetPrintedManaCost(values.ManaCost);
+            token.SetTokenColors(values.Colors.ToArray());
+            foreach (var type in values.Types) token.AddCardType(type);
+            foreach (var subtype in values.Subtypes) token.AddSubtype(subtype);
+            if (values.Power is { } power && values.Toughness is { } toughness)
+                token.SetPrintedPowerToughness(power, toughness);
+        }
         copied ??= CopyEffects.CopiableValuesOf(token);
-        if (donor is not null) token.CopiedCardName = copied.Spec.Origin;
 
         var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);
         build.Collect(token, game, gifts);
         gifts.OwnTokenBuild();
+        // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
         var effects = game.Services.Effects;
-        var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
+        var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts, otherFace);
         try
         {
-            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
+            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
+                auraEntry: auraEntry, onEntered: onEntered);
         }
         finally
         {
@@ -257,7 +283,38 @@ public static class TokenFactory
                     if (token.Zone != ZoneType.Battlefield) effects.Unregister(copy);
                 });
         }
-        return token;
+    }
+
+    private static CopyEffects.Snapshot? PrepareCopyFaces(Permanent token, CopyEffects.Snapshot? copied)
+    {
+        if (copied?.BackFaceUp is not { } backUp)
+        {
+            // A single-faced permanent can itself be copying either face (CR 707.8).
+            if (token.MdfcState?.BackFaceCharacteristics is not null) token.KeepOnlyUpFace();
+            return null;
+        }
+
+        if (copied.SameOnBothFaces)
+        {
+            // An ordinary copy effect applies whichever face of its double-faced source is up.
+            token.KeepOnlyUpFace();
+            var values = copied.Spec.Values;
+            var back = new CardData.MDFCs.BackFaceCharacteristics(values.Name, values.Types.Contains(CardType.Creature),
+                values.Power ?? 0, values.Toughness ?? 0, [.. values.Types], [.. values.Subtypes],
+                [.. values.Supertypes], colors: [.. values.Colors]);
+            token.MdfcState = new CardData.MDFCs.MdfcState(values.Name, values.Name, back);
+            if (backUp) token.MdfcState.TurnBackFaceUpToEnter();
+            return copied with { BackFaceUp = !backUp };
+        }
+
+        // Read the other printed face before entry, while no battlefield effect applies. Choosing
+        // the initial face does not transform a permanent (CR 707.8a, 712.14a).
+        var faces = token.MdfcState!;
+        if (backUp) faces.ReturnToFrontFace(); else faces.TurnBackFaceUpToEnter();
+        var other = CopyEffects.CopiableValuesOf(token);
+        foreach (var exception in copied.FaceExceptions) other = other.Apply(exception);
+        if (backUp) faces.TurnBackFaceUpToEnter(); else faces.ReturnToFrontFace();
+        return other;
     }
 
     /// <summary>
@@ -330,12 +387,12 @@ public static class TokenFactory
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(controller);
         if (count <= 0) return Array.Empty<Permanent>();
-        if (token.IsAura && (attachedTo is null || !CanBeEnchanted(attachedTo))) return Array.Empty<Permanent>();
 
         var intent = new TokenCreationIntent(
             controller,
             new TokenSpec(token.TokenName, token.Size?.Power ?? 0, token.Size?.Toughness ?? 0, token.Subtypes, Colors: token.Colors),
             count);
+        var proposed = intent.Spec;
         if (controller.Replacements is { } bus)
         {
             if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
@@ -343,12 +400,15 @@ public static class TokenFactory
         }
 
         var made = new List<Permanent>();
+        zones ??= ZoneServiceRegistry.Get(controller);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            if (token.IsAura)
-            {
-                if (MintRole(token, intent.Controller, attachedTo!, zones) is { } role) made.Add(role);
-            }
+            if (intent.Spec != proposed)
+                ZoneService.PutNewObjectOntoBattlefield(BuildToken(intent.Spec, intent.Controller), intent.Controller,
+                    zones, entersTapped: entersTapped, onEntered: made.Add);
+            else if (token.IsAura)
+                MintRole(token, intent.Controller, attachedTo, zones, made.Add);
             else made.Add(MintPredefined(token, intent.Controller, zones, entersTapped, plusOneCounters));
         }
         return made;
@@ -356,11 +416,15 @@ public static class TokenFactory
 
     // ── Role tokens (CR 111.10j-r, 303.7) ───────────────────────────────
 
-    /// <summary>Enchant creature: a creature on the battlefield.</summary>
-    private static bool CanBeEnchanted(Permanent host) =>
-        host.Zone == ZoneType.Battlefield && host.IsEffectivelyCreature();
+    private static void MintRole(PredefinedToken role, Player controller, Permanent? host, ZoneService? zones,
+        Action<Permanent> onEntered)
+    {
+        var aura = BuildRole(role, controller);
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones,
+            auraEntry: AuraEntry.AttachedTo(host), onEntered: onEntered);
+    }
 
-    private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
+    private static Permanent BuildRole(PredefinedToken role, Player controller)
     {
         var aura = new Enchantment(role.TokenName, manaCost: "", subtypes: role.Subtypes)
         {
@@ -369,8 +433,6 @@ public static class TokenFactory
             IsToken = true,
         };
         aura.SetTokenColors(role.Colors);
-        // CR 303.4i, 702.16c — attached to a creature with protection from it, the token is not created.
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
 
         if (role == PredefinedToken.WickedRole) aura.AddAbility(WickedDrain(aura, controller));
         // CR 611.3a — its static abilities work while it is on the battlefield.
@@ -387,9 +449,7 @@ public static class TokenFactory
             }
         }
 
-        // CR 303.4f, 701.3 — it enters attached to that creature.
-        aura.AttachTo(host);
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        aura.PrintedBuild = role;
         return aura;
     }
 
@@ -487,13 +547,17 @@ public static class TokenFactory
     private static Permanent MintPredefined(
         PredefinedToken token, Player controller, ZoneService? zones, bool entersTapped, int plusOneCounters)
     {
-        // CR 111.10d — the one predefined creature token has no ability.
+        var permanent = BuildPredefined(token, controller);
+        ZoneService.PutNewObjectOntoBattlefield(permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
+        return permanent;
+    }
+
+    internal static Permanent BuildPredefined(PredefinedToken token, Player controller)
+    {
+        if (token.IsAura) return BuildRole(token, controller);
+        // CR 111.10d — the Walker is a creature with no abilities.
         if (token.Size is { } size)
-        {
-            return Mint(
-                new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors),
-                controller, zones, entersTapped);
-        }
+            return BuildToken(new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors), controller);
 
         Permanent permanent = token.Type == CardType.Enchantment
             ? new Enchantment(token.TokenName, manaCost: "", subtypes: token.Subtypes)
@@ -517,9 +581,7 @@ public static class TokenFactory
             foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddAbility(ability);
         }
 
-        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(
-            permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
+        permanent.PrintedBuild = token;
         return permanent;
     }
 
@@ -748,14 +810,7 @@ public static class TokenFactory
             static async ctx =>
             {
                 var you = ctx.Controller;
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, 1);
-                if (!Majik.Core.Keywords.ScryAction.NothingToSee(you, 1, peeked))
-                {
-                    var decision = ctx.DecisionsOf(you) is { } decisions
-                        ? await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false)
-                        : new Majik.Core.Keywords.ScryAction.ScryDecision(Array.Empty<ICard>(), peeked.ToList());
-                    Majik.Core.Keywords.ScryAction.Apply(you, 1, decision);
-                }
+                await Majik.Core.Keywords.ScryAction.RunAsync(you, 1, ctx, keepUnasked: true).ConfigureAwait(false);
                 await DrawOne(ctx).ConfigureAwait(false);
             });
 

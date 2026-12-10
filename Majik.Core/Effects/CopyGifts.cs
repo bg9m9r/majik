@@ -19,7 +19,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
     internal Timestamp Since { get; private set; }
-    internal Func<Permanent, Players.Player, IEnumerable<IAbility>>? TokenAbilities { get; set; }
+    internal CopyEffects.Snapshot? Values { get; set; }
+    internal (CopyEffects.Snapshot Values, ContinuousEffectDef Definition)? OtherFace { get; set; }
+    private bool ShowingOtherFace => OtherFace.HasValue && Values!.BackFaceUp != target.MdfcState!.IsBackFace;
+    internal CopyEffects.Snapshot? ActiveValues => ShowingOtherFace ? OtherFace!.Value.Values : Values;
+    internal ContinuousEffectDef? OtherFaceDefinition => ShowingOtherFace ? OtherFace!.Value.Definition : null;
 
     internal void Add(Action give, Action take) => _registrations.Add((give, take));
     internal void Add(ContinuousEffect effect) => _effects.Add(effect);
@@ -35,7 +39,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void OwnTokenBuild()
     {
         _active = true;
-        _abilities.AddRange(target.Abilities);
+        _abilities.AddRange(target.AbilitiesOfEveryFace);
         if (_abilities.Count == 0) return;
         var triggers = (target.Controller ?? target.Owner)?.Game?.Services.Triggers;
         Add(() => AbilityGrant.Attach(target, _abilities, triggers),
@@ -79,6 +83,15 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private static IEnumerable<DefinedEffect> On(ContinuousEffectsService service, Permanent permanent) =>
         service.RegisteredEffects.OfType<DefinedEffect>()
             .Where(e => e.Layer == Layer.Copy && ReferenceEquals(e.Anchor, permanent));
+
+    internal static void AbandonEntry(Permanent permanent)
+    {
+        if (permanent.ActiveEffects is not { } service) return;
+        foreach (var effect in On(service, permanent).Where(e => e.Copy?.AwaitsEntry == true).ToArray())
+            service.Unregister(effect);
+    }
+
+    private bool AwaitsEntry => tracking == ObjectTracking.NextBattlefieldObject && target.Zone != Zones.ZoneType.Battlefield;
 
     internal void Begin(ContinuousEffectsService service)
     {

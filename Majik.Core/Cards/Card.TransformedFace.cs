@@ -57,6 +57,15 @@ public partial class Card
     private HashSet<IAbility>? HiddenFaceAbilities =>
         _mdfcState is { IsBackFace: true } ? _frontFaceAbilities : _backFaceAbilities;
 
+    // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
+    internal void KeepOnlyUpFace()
+    {
+        if (HiddenFaceAbilities is { } hidden)
+            foreach (var ability in hidden) RemoveAbility(ability);
+        _frontFaceAbilities = _backFaceAbilities = null;
+        MdfcState = null;
+    }
+
     /// <summary>The abilities of both faces, for wiring that must outlive a
     /// transform (trigger registration). Game rules read
     /// <see cref="Abilities"/>.</summary>

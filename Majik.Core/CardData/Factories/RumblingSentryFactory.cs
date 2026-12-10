@@ -96,7 +96,6 @@ public static class RumblingSentryFactory
         // apply here). Uses the standard ScryAction pipeline so registered
         // agents receive the peek/bottom choice. The controller closure
         // re-resolves at execute time to handle blink / control-change.
-        // An empty library short-circuits cleanly per CR 701.20.
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
@@ -106,24 +105,7 @@ public static class RumblingSentryFactory
             {
                 var controller = ctx.You(abilitySource);
 
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
-                {
-                    ScryAction.ScryDecision decision;
-                    if (ctx.Decisions.IsSeated(controller))
-                    {
-                        // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        // Pre-agent default: send peeked card to bottom.
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    ScryAction.Apply(controller, ScryAmount, decision);
-                }
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(

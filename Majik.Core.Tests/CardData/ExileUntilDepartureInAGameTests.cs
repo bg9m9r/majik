@@ -62,10 +62,11 @@ public class ExileUntilDepartureInAGameTests
 
     private static Permanent EnterSource(TestGame game, string name)
     {
+        // Sheltered by Ghosts must enchant a creature its incoming controller controls.
+        var host = game.Place(game.Alice, "Hill Giant");
         var source = (Permanent)game.Enter(game.Alice, name);
         if (source.HasSubtype(CardSubtype.Aura))
-            source.AttachTo((Permanent)game.Place(game.Alice, "Hill Giant"));
-
+            source.Enchanted.Should().BeSameAs(host);
         return source;
     }
 }

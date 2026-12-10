@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
@@ -125,20 +126,80 @@ public static class DeckCardBuilder
         GameServices? services,
         IReadOnlySet<string> landsBuiltFromText)
     {
-        // A definition card has one route (Definitions.DefinitionBuild): nothing else runs.
-        // No binder, no keyword pass, no printed-text overlay, no template.
-        if (Majik.Core.CardData.NamedCardFactory.DefinitionOf(shell.Name) is { } definition)
+        var entity = cardRepo?.GetByName(shell.Name);
+        // A definition card has one route. No binder or printed-text overlay runs.
+        if (NamedCardFactory.DefinitionOf(shell.Name) is { } definition)
+            return Majik.Core.Definitions.DefinitionBuild.Build(definition, new CardBuildContext(owner, entity,
+                services ?? GameBuilder.BuildDetached().Services));
+
+        var build = SelectBuild(shell, entity, cardRepo, routeThroughNamedFactories, services is not null, landsBuiltFromText);
+        return build.Materialize(shell, owner, replacements, effects, triggers, zones, eventBus, services);
+    }
+
+    private enum Route { Binder, ContextFactory, Factory, FrontFactory }
+
+    private static readonly FrozenSet<string> ContextFactories = NamedCardFactory.ContextEntryPointNames.ToFrozenSet(StringComparer.Ordinal);
+
+    private static PoolBuild SelectBuild(ICard shell, CardEntity? entity, ICardRepository? cards,
+        bool routeFactories, bool withServices, IReadOnlySet<string> landsFromText)
+    {
+        var name = shell.Name;
+        if (routeFactories)
         {
-            return Majik.Core.Definitions.DefinitionBuild.Build(
-                definition,
-                new CardBuildContext(owner, cardRepo?.GetByName(shell.Name),
-                    services ?? Majik.Core.Game.GameBuilder.BuildDetached().Services));
+            var land = CurrentTypes.HasType(shell, Cards.Types.CardType.Land);
+            if (withServices && !(land && landsFromText.Contains(name)) && ContextFactories.Contains(name))
+                return new PoolBuild(Route.ContextFactory, name, entity);
+
+            // CR 712.3–4: a composite row can route through its nonland front face's factory.
+            if (TrySplitMdfcFrontFace(name, out var front) && ImplementedCardNames.HasRealFactory(front))
+            {
+                var frontEntity = cards?.GetByName(front);
+                var frontType = frontEntity?.TypeLine?.Split(" // ", 2)[0];
+                if (frontType is null || !TypeLineParser.Parse(frontType).Types.Contains(Cards.Types.CardType.Land))
+                    return new PoolBuild(withServices && ContextFactories.Contains(front) ? Route.ContextFactory : Route.FrontFactory,
+                        front, frontEntity);
+            }
+            if ((!land || LandsBuiltByDefinition.Contains(name, landsFromText)) && ImplementedCardNames.HasRealFactory(name))
+                return new PoolBuild(Route.Factory, name, entity);
+        }
+        return new PoolBuild(Route.Binder, name, entity);
+    }
+
+    // Rule 707.2: the original and every fresh copy execute the same selected build.
+    // Only the services and the player change. The name is the selected factory's dispatch key.
+    private sealed record PoolBuild(Route Route, string Name, CardEntity? Entity) : IPrintedCardBuild
+    {
+        public ICard Build(Player owner, GameServices services)
+        {
+            var built = Materialize(null, owner, services.Replacements, services.Effects,
+                services.Triggers, services.Zones, services.EventBus, services);
+            PrintedCastOptions.Record(built, Entity);
+            return built;
         }
 
-        var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
-            routeThroughNamedFactories, triggers, zones, eventBus, services, landsBuiltFromText);
-        if (built is Card card) card.BuiltFromCardData = cardRepo is not null;
-        AddNoMaximumHandSize(built, cardRepo);
+        internal ICard Materialize(ICard? shell, Player owner, ReplacementBus replacements, ContinuousEffectsService effects,
+            TriggerManager? triggers, ZoneService? zones, IEventBus? eventBus, GameServices? services)
+        {
+            var built = Route switch
+            {
+                Route.ContextFactory => BuildFromContext(Name, Entity, owner, services!),
+                Route.Factory => FinishRoutedBuild(NamedCardFactory.Create(Name, owner, effects), Entity, owner,
+                    replacements, effects, triggers, zones, eventBus),
+                Route.FrontFactory => BuildFront(Name, Entity, owner, replacements, effects),
+                Route.Binder => BindShell(shell ?? DeckCardShellBuilder.Build(Entity!), Entity, owner,
+                    replacements, effects, triggers, zones, eventBus),
+                _ => throw new InvalidOperationException($"Unknown deck build route {Route}."),
+            };
+            if (built is Permanent permanent && (Route != Route.Binder || Entity is not null))
+                permanent.PrintedBuild = this;
+            LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
+            AddNoMaximumHandSize(built, Entity);
+            return FinishSplitCard(built);
+        }
+    }
+
+    private static ICard FinishSplitCard(ICard built)
+    {
         // CR 709.4b — a split card's mana cost off the stack is both halves'
         // combined (so its mana value and colours are too).
         if (built is Majik.Core.Cards.Card { SplitSpec: null } concrete
@@ -154,131 +215,40 @@ public static class DeckCardBuilder
     /// <see cref="Majik.Core.Rules.NoMaximumHandSizeAbility"/>, whichever
     /// path built it (lands do not go through the named factories). The
     /// "for the rest of the game" form is a one-shot effect, not this.</summary>
-    private static void AddNoMaximumHandSize(ICard built, ICardRepository? cardRepo)
+    private static void AddNoMaximumHandSize(ICard built, CardEntity? entity)
     {
         if (built is not Permanent permanent) return;
         if (permanent.Abilities.OfType<Majik.Core.Rules.NoMaximumHandSizeAbility>().Any()) return;
-        var oracle = cardRepo?.GetByName(built.Name)?.OracleText;
+        var oracle = entity?.OracleText;
         if (oracle is null) return;
         var printed = oracle.Split('\n').Any(line =>
             string.Equals(line.Trim(), "You have no maximum hand size.", StringComparison.Ordinal));
         if (printed) permanent.AddAbility(new Majik.Core.Rules.NoMaximumHandSizeAbility(permanent));
     }
 
-    private static ICard BuildFromShellCore(
-        ICard shell,
-        Player owner,
-        ICardRepository? cardRepo,
-        ReplacementBus replacements,
-        ContinuousEffectsService effects,
-        bool routeThroughNamedFactories,
-        TriggerManager? triggers,
-        ZoneService? zones,
-        IEventBus? eventBus,
-        GameServices? services,
-        IReadOnlySet<string> landsBuiltFromText)
+    private static ICard BuildFront(string name, CardEntity? entity, Player owner,
+        ReplacementBus replacements, ContinuousEffectsService effects)
     {
-        // #3654 stage 1 — one build path for every card type, lands included:
-        // a factory that declares Create(CardBuildContext) builds its card
-        // against the game's live services and is authoritative for it. The
-        // oracle binders run only as the dedupe-guarded additive overlay.
-        if (routeThroughNamedFactories && services != null
-            // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
-            && !(CurrentTypes.HasType(shell, Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
+        var built = NamedCardFactory.Create(name, owner, effects);
+        if (BuiltCard.AsCreature(built) is { } creature) creature.ActiveEffects = effects;
+        if (entity is not null)
         {
-            if (TryBuildFromContext(shell.Name, cardRepo?.GetByName(shell.Name), owner, services) is { } contextBuilt)
+            PrintedCharacteristics.Apply(built, entity);
+            if (built is Card card)
             {
-                return contextBuilt;
+                var colors = CardColors.ParseScryfallColors(entity.Colors);
+                if (colors.Count > 0) card.SetColorIndicator(colors);
             }
+            OverlayAdditiveBinders(built, entity, owner, replacements, effects);
         }
+        return built;
+    }
 
-        // CR 712.3 / 712.4 — Modal Double-Faced Card: real cast-either-face
-        // (deferral #3). The seed stores MDFCs under the composite name
-        // "Front // Back"; the per-face factories register only their face
-        // names. When the FRONT face has a real factory and is NOT a land
-        // (the spell-front + land-back Modern cycle: Sink into Stupor,
-        // Valakut Awakening, Shatterskull Smashing, …), build the card through
-        // the FRONT factory so it carries the cast-either-face MdfcState (the
-        // back-face descriptor whose builder materializes a fully-wired back
-        // land instance when the controller chooses it). The front factory
-        // sets the card's Name to the front face — GetByName resolves that
-        // back to the composite entity via its "Front // ..." prefix scan, so
-        // the oracle binder + IsImplemented derivation are unaffected.
-        if (routeThroughNamedFactories
-            && TrySplitMdfcFrontFace(shell.Name, out var mdfcFrontName)
-            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(mdfcFrontName))
-        {
-            var frontEntity = cardRepo?.GetByName(mdfcFrontName);
-            // The composite entity's TypeLine is "Front // Back" (e.g.
-            // "Instant // Land"); parse only the FRONT half so a land BACK
-            // doesn't mark the front as a land.
-            var frontTypeLine = frontEntity?.TypeLine is { } tl
-                ? (tl.IndexOf(" // ", StringComparison.Ordinal) is var ti && ti >= 0 ? tl[..ti] : tl)
-                : null;
-            var frontIsLand = frontTypeLine != null
-                && Majik.Core.CardData.TypeLineParser.Parse(frontTypeLine)
-                    .Types.Contains(Majik.Core.Cards.Types.CardType.Land);
-            if (!frontIsLand)
-            {
-                // #4729 — the front face's factory may declare the context entry
-                // point, which is registered under the face name: without this the
-                // composite name never reaches it and the card is built without
-                // the text that needs the game's services.
-                if (services != null
-                    && TryBuildFromContext(mdfcFrontName, frontEntity, owner, services) is { } contextFront)
-                {
-                    return contextFront;
-                }
-
-                // CR 613.7c — route through the effects-aware overload so a
-                // front-face factory that registers a continuous
-                // LordStaticEffect / AttachedBoostEffect (lord / anthem /
-                // equipment / aura) wires it against the live per-game service.
-                // Returns the single-arg result for fronts with no such
-                // overload — behaviourally identical for them.
-                var mdfcBuilt = Majik.Core.CardData.NamedCardFactory.Create(mdfcFrontName, owner, effects);
-                if (BuiltCard.AsCreature(mdfcBuilt) is { } mdfcCreature)
-                {
-                    mdfcCreature.ActiveEffects = effects;
-                }
-                if (frontEntity != null)
-                {
-                    PrintedCharacteristics.Apply(mdfcBuilt, frontEntity);
-                    if (mdfcBuilt is Majik.Core.Cards.Card mdfcConcrete)
-                    {
-                        var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(frontEntity.Colors);
-                        if (colors.Count > 0) mdfcConcrete.SetColorIndicator(colors);
-                    }
-                    OverlayAdditiveBinders(mdfcBuilt, frontEntity, owner, replacements, effects);
-                }
-                return mdfcBuilt;
-            }
-        }
-
-        if (routeThroughNamedFactories
-            // #3981 — a land is built from its text by the binder chain below,
-            // unless its text alone would leave a printed line unbound: then its
-            // definition builds it (LandsBuiltByDefinition).
-            && (!CurrentTypes.HasType(shell, Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
-            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(shell.Name))
-        {
-            // APPROACH B — instance swap. Build the card through its factory
-            // (owner == controller, matching what GameFacade already assigns).
-            // CR 613.7c — route through the effects-aware overload so a factory
-            // that registers a continuous LordStaticEffect / AttachedBoostEffect
-            // (lord / anthem / equipment / aura) wires it against the live
-            // per-game ContinuousEffectsService. Without this the static effect
-            // was silently dropped in production: the factory's single-arg
-            // Create never touches the service, so the lord built nothing live
-            // (Empyrean Eagle / Leyline of the Guildpact / Dryad of the Ilysian
-            // Grove / every LordStaticEffect anthem). Names with no effects-aware
-            // overload fall back to the single-arg build — identical result.
-            var built = Majik.Core.CardData.NamedCardFactory.Create(shell.Name, owner, effects);
-            return FinishRoutedBuild(built, cardRepo?.GetByName(shell.Name), owner, replacements, effects, triggers, zones, eventBus);
-        }
-
+    private static ICard BindShell(ICard shell, CardEntity? entity, Player owner,
+        ReplacementBus replacements, ContinuousEffectsService effects, TriggerManager? triggers, ZoneService? zones, IEventBus? eventBus)
+    {
         shell.SetOwner(owner);
-        BindCardAbilities(shell, owner, cardRepo, replacements, effects,
+        BindCardAbilities(shell, owner, entity, replacements, effects,
             triggers, zones, eventBus);
 
         // Stamp IsVanillaShell ONLY on the non-routed binder-chain path. A card
@@ -290,15 +260,8 @@ public static class DeckCardBuilder
         // Needle. Only lands + factory-less cards reach here, where the card is
         // fully bound and the classification is authoritative. Uses the same
         // shared classifier as ScryfallCardFactory.Create.
-        if (cardRepo != null)
-        {
-            var entity = cardRepo.GetByName(shell.Name);
-            if (entity != null
-                && Majik.Core.CardData.VanillaShellClassifier.IsLikelyVanillaShell(shell, entity))
-            {
-                (shell as Majik.Core.Cards.Card)?.MarkAsVanillaShell();
-            }
-        }
+        if (entity != null && VanillaShellClassifier.IsLikelyVanillaShell(shell, entity))
+            (shell as Card)?.MarkAsVanillaShell();
 
         return shell;
     }
@@ -306,13 +269,13 @@ public static class DeckCardBuilder
     /// <summary>
     /// The card <paramref name="name"/>'s <c>Create(CardBuildContext)</c> entry
     /// point builds against the game's services, finished and with its triggers
-    /// bound; null when no factory declares one under that name.
+    /// bound. The selection uses the generated context entry points.
     /// </summary>
-    private static ICard? TryBuildFromContext(string name, CardEntity? entity, Player owner, GameServices services)
+    private static ICard BuildFromContext(string name, CardEntity? entity, Player owner, GameServices services)
     {
         var replacementsBefore = services.Replacements.Count;
-        var built = Majik.Core.CardData.NamedCardFactory.TryCreate(name, new CardBuildContext(owner, entity, services));
-        if (built == null) return null;
+        var built = Majik.Core.CardData.NamedCardFactory.TryCreate(name, new CardBuildContext(owner, entity, services))
+            ?? throw new InvalidOperationException($"Missing context factory for {name}.");
         var finished = FinishRoutedBuild(built, entity, owner, services.Replacements, services.Effects,
             services.Triggers, services.Zones, services.EventBus,
             factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
@@ -487,7 +450,7 @@ public static class DeckCardBuilder
 
     /// <summary>
     /// Attaches abilities to a card after its owner is set. When
-    /// <paramref name="cardRepo"/> is provided the full binder pipeline
+    /// <paramref name="entity"/> is provided the full binder pipeline
     /// runs (KeywordBinder, OracleManaBinder, AffinityBinder, SagaBinder,
     /// OracleTriggeredAbilityBinder, ShockLandBinder). Without a repo only
     /// the basic-land mana path fires — preserving pre-existing behaviour.
@@ -513,7 +476,7 @@ public static class DeckCardBuilder
     private static void BindCardAbilities(
         ICard card,
         Player controller,
-        ICardRepository? cardRepo,
+        CardEntity? entity,
         ReplacementBus replacements,
         ContinuousEffectsService effects,
         TriggerManager? triggers = null,
@@ -529,75 +492,71 @@ public static class DeckCardBuilder
             creature.ActiveEffects = effects;
         }
 
-        if (cardRepo != null)
+        if (entity != null)
         {
-            var entity = cardRepo.GetByName(card.Name);
-            if (entity != null)
+            KeywordBinder.Bind(card, entity, controller, effects);
+            OracleManaBinder.Bind(card, entity, controller);
+            AffinityBinder.Bind(card, entity);
+            // CR 714.2b — pass live runtime services so Saga chapter
+            // abilities route through the stack (responder priority window)
+            // and the Fable rummage prompts the controller's agent.
+            SagaBinder.Bind(card, entity, effects, zones, triggers, eventBus);
+            foreach (var trig in OracleTriggeredAbilityBinder.Bind(
+                card, entity, controller, allPlayers: null, eventBus: eventBus))
             {
-                KeywordBinder.Bind(card, entity, controller, effects);
-                OracleManaBinder.Bind(card, entity, controller);
-                AffinityBinder.Bind(card, entity);
-                // CR 714.2b — pass live runtime services so Saga chapter
-                // abilities route through the stack (responder priority window)
-                // and the Fable rummage prompts the controller's agent.
-                SagaBinder.Bind(card, entity, effects, zones, triggers, eventBus);
-                foreach (var trig in OracleTriggeredAbilityBinder.Bind(
-                    card, entity, controller, allPlayers: null, eventBus: eventBus))
-                {
-                    card.AddAbility(trig);
-                }
-                // #4927 — adapt, populate and exert printed as the permanent's own ability.
-                KeywordActionBinder.Bind(card, entity, controller);
-                // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
-                OracleActivatedAbilityBinder.BindPrinted(card, entity, controller);
-                // ETB replacement chain (CR 614). Reconciles a long-standing
-                // asymmetry with ScryfallCardFactory: BindCardAbilities used to
-                // register ONLY the shock-land replacement, so subtype /
-                // conditional / unconditional enters-tapped lands (surveil
-                // lands, "this land enters tapped", check lands) entered
-                // UNTAPPED in real matches. Run the full short-circuit chain
-                // (Shock → Subtype → Conditional → Unconditional) plus the
-                // independent counter / copy binders so the prod card-build
-                // path matches the factory path exactly.
-                if (!ShockLandBinder.Bind(card, entity, replacements) &&
-                    !SubtypeEntersTappedBinder.Bind(card, entity, replacements) &&
-                    !ConditionalEntersTappedBinder.Bind(card, entity, replacements))
-                {
-                    EntersTappedBinder.Bind(card, entity, replacements);
-                }
-                EntersWithCountersBinder.Bind(card, entity, replacements);
-                EntersAsCopyBinder.Bind(card, entity, replacements, effects);
-                GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
-                OracleLandActivatedAbilityBinder.Bind(card, entity, controller, eventBus);
-                // Generic utility-land activated abilities (scry / draw / +1/+1
-                // counter / token / damage / gain-life / return-from-graveyard /
-                // destroy-target-land). Lands are NEVER routed through their
-                // [CardName] factory, so these abilities were DEAD in prod —
-                // this binder is the ONLY path that makes them fire in a real
-                // match (v1-deferrals #12). Runs AFTER the fetch/Horizon binder
-                // (those patterns are claimed first) and BEFORE ManlandBinder.
-                LandActivatedAbilityBinder.Bind(card, entity, controller, effects, triggers, eventBus);
-                // Manland (creature-land) animate + Restless attack triggers.
-                // Lands are NEVER routed through their [CardName] factory (the
-                // factory instance-swap is gated on !shell.HasType(Land)), so
-                // the per-card manland factories are dead in production — this
-                // binder is the ONLY path that gives a real-match manland its
-                // animate ability + attack trigger. Reuses the shared
-                // TypeEffects.Animation / keyword primitives the factories use.
-                ManlandBinder.Bind(card, entity, controller, effects, triggers);
-                OracleLoyaltyAbilityBinder.Bind(card, entity, controller);
-                // CR 305.7 — additive land-retype static ("Each land is a
-                // [basic] in addition to its other land types"): Urborg, Tomb
-                // of Yawgmoth / Yavimaya, Cradle of Growth. Lands are never
-                // routed through their [CardName] factory (FactoryRouting), so
-                // the factory's effects-aware overload that wires this static
-                // is never reached in prod — this binder wires it against the
-                // live per-game CES + event bus instead.
-                AdditiveLandSubtypeBinder.Bind(card, entity, effects, eventBus);
-                // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
-                OptionalTriggerBinder.Bind(card, entity.OracleText);
-                return;
+                card.AddAbility(trig);
             }
+            // #4927 — adapt, populate and exert printed as the permanent's own ability.
+            KeywordActionBinder.Bind(card, entity, controller);
+            // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
+            OracleActivatedAbilityBinder.BindPrinted(card, entity, controller);
+            // ETB replacement chain (CR 614). Reconciles a long-standing
+            // asymmetry with ScryfallCardFactory: BindCardAbilities used to
+            // register ONLY the shock-land replacement, so subtype /
+            // conditional / unconditional enters-tapped lands (surveil
+            // lands, "this land enters tapped", check lands) entered
+            // UNTAPPED in real matches. Run the full short-circuit chain
+            // (Shock → Subtype → Conditional → Unconditional) plus the
+            // independent counter / copy binders so the prod card-build
+            // path matches the factory path exactly.
+            if (!ShockLandBinder.Bind(card, entity, replacements) &&
+                !SubtypeEntersTappedBinder.Bind(card, entity, replacements) &&
+                !ConditionalEntersTappedBinder.Bind(card, entity, replacements))
+            {
+                EntersTappedBinder.Bind(card, entity, replacements);
+            }
+            EntersWithCountersBinder.Bind(card, entity, replacements);
+            EntersAsCopyBinder.Bind(card, entity, replacements, effects);
+            GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
+            OracleLandActivatedAbilityBinder.Bind(card, entity, controller, eventBus);
+            // Generic utility-land activated abilities (scry / draw / +1/+1
+            // counter / token / damage / gain-life / return-from-graveyard /
+            // destroy-target-land). Lands are NEVER routed through their
+            // [CardName] factory, so these abilities were DEAD in prod —
+            // this binder is the ONLY path that makes them fire in a real
+            // match (v1-deferrals #12). Runs AFTER the fetch/Horizon binder
+            // (those patterns are claimed first) and BEFORE ManlandBinder.
+            LandActivatedAbilityBinder.Bind(card, entity, controller, effects, triggers, eventBus);
+            // Manland (creature-land) animate + Restless attack triggers.
+            // Lands are NEVER routed through their [CardName] factory (the
+            // factory instance-swap is gated on !shell.HasType(Land)), so
+            // the per-card manland factories are dead in production — this
+            // binder is the ONLY path that gives a real-match manland its
+            // animate ability + attack trigger. Reuses the shared
+            // TypeEffects.Animation / keyword primitives the factories use.
+            ManlandBinder.Bind(card, entity, controller, effects, triggers);
+            OracleLoyaltyAbilityBinder.Bind(card, entity, controller);
+            // CR 305.7 — additive land-retype static ("Each land is a
+            // [basic] in addition to its other land types"): Urborg, Tomb
+            // of Yawgmoth / Yavimaya, Cradle of Growth. Lands are never
+            // routed through their [CardName] factory (FactoryRouting), so
+            // the factory's effects-aware overload that wires this static
+            // is never reached in prod — this binder wires it against the
+            // live per-game CES + event bus instead.
+            AdditiveLandSubtypeBinder.Bind(card, entity, effects, eventBus);
+            // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
+            OptionalTriggerBinder.Bind(card, entity.OracleText);
+            return;
         }
 
         // Fallback: no repo or unknown card — attach basic-land mana only.

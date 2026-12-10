@@ -103,17 +103,6 @@ internal static class EffectQuestions
             }),
             ct);
 
-    /// <summary>CR 701.22 — scry.</summary>
-    public static async Task<ScryAction.ScryDecision> ScryAsync(
-        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
-        CancellationToken ct = default)
-    {
-        var separated = await decisions.Ask(
-            new Separate(player, new DecisionContext(DecisionReason.Scry) { View = view }, peeked),
-            ct).ConfigureAwait(false);
-        return new ScryAction.ScryDecision(ToBottom: separated.Rest, TopOrder: separated.Kept);
-    }
-
     /// <summary>
     /// CR 401.4 — "look at the top <paramref name="n"/> cards of a library, then
     /// put them back in any order". The one question of every reorder-only
@@ -159,17 +148,6 @@ internal static class EffectQuestions
         ScryAction.PutBack(libraryOwner, peeked.Count, new ScryAction.ScryDecision(
             ToBottom: Array.Empty<ICard>(), TopOrder: order));
         return order;
-    }
-
-    /// <summary>CR 701.25 — surveil.</summary>
-    public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
-        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
-        CancellationToken ct = default)
-    {
-        var separated = await decisions.Ask(
-            new Separate(player, new DecisionContext(DecisionReason.Surveil) { View = view }, peeked),
-            ct).ConfigureAwait(false);
-        return new SurveilAction.SurveilDecision(ToGraveyard: separated.Rest, TopOrder: separated.Kept);
     }
 
     // A card taken from a library. The record says what the asked player looks

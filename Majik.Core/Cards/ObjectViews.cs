@@ -43,10 +43,11 @@ public sealed class ObjectSnapshot : IObjectView
     private readonly CastStamps _cast;
     private readonly ChoiceSlots _choices;
 
-    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Players.Player? controller = null)
+    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Players.Player? controller = null, Effects.CopyEffects.Snapshot? copiable = null)
     {
         Ref = reference;
         Controller = controller;
+        Copiable = copiable;
         _card = card;
         Zone = zone;
         MovedTo = to;
@@ -69,6 +70,8 @@ public sealed class ObjectSnapshot : IObjectView
     /// (or the stack), before the move gave it back to its owner.</summary>
     internal Players.Player? Controller { get; }
 
+    internal Effects.CopyEffects.Snapshot? Copiable { get; }
+
     public int Power => Status.Power ?? CurrentObjectView.PowerOf(_card);
 
     public int Toughness => Status.Toughness ?? CurrentObjectView.ToughnessOf(_card);
@@ -82,15 +85,16 @@ public sealed class ObjectSnapshot : IObjectView
     /// face-down permanent that left the battlefield, the face-down object
     /// (CR 708.9: a 2/2 with no name), not the card it represented.</summary>
     internal ObjectSnapshot CopyFor(
-        Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players)
+        Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players, Simulation.SimRebinder rebinder)
     {
         var card = copyOf(_card);
         var status = Status.CopyFor(card as Permanent);
-        status.RelinkFrom(Status, copyOf);
+        status.RelinkFrom(Status, copyOf, players);
         var choices = _choices.Copy();
         if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
         return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices,
-            Controller is { } was && players.TryGetValue(was, out var copied) ? copied : null);
+            Controller is { } was && players.TryGetValue(was, out var copied) ? copied : null,
+            (Effects.CopyEffects.Snapshot?)rebinder.Rebind(Copiable));
     }
 }
 

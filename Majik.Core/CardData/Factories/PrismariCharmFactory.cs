@@ -31,13 +31,13 @@ namespace Majik.Core.CardData.Factories;
 /// (MinTargets=0 so unchosen modes don't gate the cast per CR 601.2c).
 ///
 /// Mode 0 — "Surveil 2, then draw a card":
-///   CR 701.42 — surveil 2 (look at the top 2 cards of your library; put any
+///   CR 701.25 — surveil 2 (look at the top 2 cards of your library; put any
 ///   number into your graveyard and the rest back on top in any order).
 ///   Then CR 121 — draw 1 card. Routes the surveil decision through the
 ///   caster's <see cref="AgentRegistry"/> entry (same pattern as
 ///   <see cref="SpellTemplates.Templates.Library.LibrarySpellFactory"/>'s
 ///   <c>SurveilSelfSpell</c>); falls back to all-to-graveyard when no agent
-///   is registered. Uses <see cref="Fx.Surveil"/> so the surveil publishes
+///   is registered. Uses <see cref="SurveilAction.RunAsync"/> so the surveil publishes
 ///   a <see cref="SurveilEvent"/> (for "whenever you surveil" triggers) and
 ///   <see cref="Fx.DrawCards"/> for the draw.
 ///
@@ -186,33 +186,14 @@ public static class PrismariCharmFactory
     private static IEffect BuildSurveilDrawEffect(Player caster) =>
         new Effect($"Prismari Charm — surveil {SurveilCount}, then draw a card", async ctx =>
         {
-            // CR 701.42 — surveil 2 (agent-driven via AgentRegistry; falls
+            // CR 701.25 — surveil 2 (agent-driven via AgentRegistry; falls
             // back to all-to-graveyard when no agent is registered, same as
             // LibrarySpellFactory.SurveilSelfSpell).
-            var peeked = SurveilAction.Peek(caster, SurveilCount);
-            if (!SurveilAction.NothingToSee(caster, SurveilCount, peeked))
-            {
-                SurveilAction.SurveilDecision decision;
-                if (ctx.Decisions.IsSeated(caster))
-                {
-                    // TODO: remove sync-over-async once IEffect.Execute becomes
-                    // async (same posture as LibrarySpellFactory.SurveilSelfSpell).
-                    decision = await ctx.Decisions.SurveilAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new SurveilAction.SurveilDecision(
-                        ToGraveyard: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                // Fx.Surveil publishes the SurveilEvent so "whenever you
-                // surveil" triggers (Ledger Shredder etc.) fire.
-                Fx.Surveil(caster, SurveilCount, decision);
-            }
+            await SurveilAction.RunAsync(caster, SurveilCount, ctx).ConfigureAwait(false);
 
             // CR 121 — then draw a card. Empty-library mid-draw flags loss
             // via Fx.DrawCards (CR 704.5b).
-            Fx.DrawCards(caster, 1);
+            await Fx.DrawCardsAsync(caster, 1, ctx).ConfigureAwait(false);
         });
 
     // -----------------------------------------------------------------------

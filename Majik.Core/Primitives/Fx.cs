@@ -587,54 +587,12 @@ public static class Fx
     public static IReadOnlyList<ICard> Mill(Player player, int count)
         => MillAction.Apply(player, count);
 
-    /// <summary>CR 701.20 / 702.130 — read-only peek of the top
-    /// <paramref name="n"/> cards of <paramref name="player"/>'s library
-    /// (Scry / Surveil / Brainstorm-style "look at" prompts). Identical
-    /// to <see cref="ScryAction.Peek"/> / <see cref="SurveilAction.Peek"/>
-    /// — provided here so factories don't have to pick between the two
-    /// keyword namespaces for a plain look.</summary>
+    /// <summary>Read up to the top N cards of a library in order (CR 401.7).</summary>
     public static IReadOnlyList<ICard> LookAtTopN(Player player, int n)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (n <= 0) return Array.Empty<ICard>();
         return player.Zones.Library.GetCards().Take(n).ToList();
-    }
-
-    /// <summary>CR 701.20a — see <see cref="ScryAction.Apply"/>. The
-    /// agent's <see cref="ScryAction.ScryDecision"/> partitions the
-    /// peeked top N into bottom-bound + top-ordered cards; engine
-    /// reorders the library accordingly.</summary>
-    public static void Scry(Player player, int n, ScryAction.ScryDecision decision)
-        => ScryAction.Apply(player, n, decision);
-
-    /// <summary>
-    /// CR 701.42 — surveil <paramref name="n"/> for <paramref name="player"/>
-    /// using the pre-resolved <paramref name="decision"/>. Captures the
-    /// peeked cards before the surveil applies, runs
-    /// <see cref="SurveilAction.Apply"/>, then publishes a
-    /// <see cref="SurveilEvent"/> against the player's registered bus
-    /// (looked up via <see cref="EventBusRegistry.Get(Player?)"/>) so
-    /// "Whenever you surveil" / "Whenever ~ surveils" triggers fire.
-    /// Bus is best-effort — no publish if none is registered.
-    /// </summary>
-    public static void Surveil(Player player, int n, SurveilAction.SurveilDecision decision)
-        => Surveil(player, n, decision, eventBus: null);
-
-    /// <summary>
-    /// CR 701.42 — surveil <paramref name="n"/> with an explicit
-    /// <paramref name="eventBus"/>. When supplied, the bus receives the
-    /// <see cref="SurveilEvent"/> directly; otherwise the player's
-    /// registered bus (via <see cref="EventBusRegistry"/>) is used.
-    /// Pass-through overload for factories that already own a bus
-    /// reference and don't want to depend on the registry being primed.
-    /// </summary>
-    public static void Surveil(Player player, int n, SurveilAction.SurveilDecision decision, IEventBus? eventBus)
-    {
-        if (player is null) throw new ArgumentNullException(nameof(player));
-
-        // SurveilAction.Apply is the one entry point: it publishes the
-        // SurveilEvent with the cards the player saw.
-        SurveilAction.Apply(player, n, decision, eventBus);
     }
 
     // ------------------------------------------------------------------

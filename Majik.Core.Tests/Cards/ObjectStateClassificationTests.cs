@@ -31,7 +31,7 @@ public class ObjectStateClassificationTests
     /// and controller, abilities, zone bookkeeping.</summary>
     private static readonly string[] TheCard =
     [
-        "Card.InstanceId", "Card.Definition", "Card.BuiltFromCardData", "Card.Owner", "Card._controller", "Card.PrintedName",
+        "Card.InstanceId", "Card.PrintedBuild", "Card.Owner", "Card._controller", "Card.PrintedName",
         "Card._abilities", "Card._abilitiesView", "Card._frontFaceAbilities", "Card._backFaceAbilities",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
@@ -44,14 +44,14 @@ public class ObjectStateClassificationTests
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedSplice", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost", "Card.PrintedGraveyardCastCost",
         // what the object is in every zone, until it ceases to exist (CR 707.12, 704.5e)
         "Card.IsCardCopy",
-        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
+        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy", "Card.RemovedFrom",
         "Card._commitDepth", "Card._keepsIdentity", "Card.HasLeftTheGame",
         // zone bookkeeping: what it was as it leaves, held during a simultaneous move (#5293)
         "Permanent._heldAsItLeaves",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
         "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
-        "Permanent.IsToken", "Permanent.CopiedCardName", "Permanent.TokenDefinition", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
+        "Permanent.IsToken", "Permanent.TokenDefinition", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",
     ];
 
@@ -135,7 +135,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "GrantedTriggers"];
 
     /// <summary>Links and collections, checked by name below.</summary>
-    private static readonly string[] Links = ["Host", "Counters", "AttachmentList"];
+    private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;

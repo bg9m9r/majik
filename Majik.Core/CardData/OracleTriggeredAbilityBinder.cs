@@ -50,21 +50,12 @@ public static class OracleTriggeredAbilityBinder
     private static readonly Regex DrawCards = new(
         @"draw\s+(?<n>\d+|a|one|two|three|four|five|six|seven)\s+cards?",
         RegexOptions.IgnoreCase);
-    // "surveil N" — CR 701.42. Common ETB rider on DSK surveil lands
-    // (Underground Mortuary, Lush Portico, Meticulous Archive, Shadowy
-    // Backstreet, Thundering Falls) and various spells. We bind the inner
-    // surveil effect; the binder above wires the ETB trigger when paired
-    // with "When this land enters, surveil N".
-    private static readonly Regex SurveilN = new(
-        @"surveil\s+(?<n>\d+|a|one|two|three|four|five|six|seven|eight|nine|ten)\b",
+    private static readonly Regex LibraryInstruction = new(
+        @"\b(?:(?<each>each player may) (?=scry))?(?<kind>scry|surveil)\s+(?<n>\d+|a|one|two|three|four|five|six|seven|eight|nine|ten)\b",
         RegexOptions.IgnoreCase);
-    // "scry N" — CR 701.20. ETB rider on the Theros-block "Temple" scry-land
-    // cycle ("When this land enters, scry 1.") and various spells. We bind the
-    // inner scry effect; the EtbLine binder above wires the ETB trigger. The
-    // `\b` after the number keeps it from greedily swallowing the reminder
-    // text that follows in parentheses (a separate sentence after the period).
-    private static readonly Regex ScryN = new(
-        @"scry\s+(?<n>\d+|a|one|two|three|four|five|six|seven|eight|nine|ten)\b",
+    private const string SecondResolutionDraw = " If this is the second time this ability has resolved this turn, draw a card instead.";
+    private static readonly Regex TappedLibraryAction = new(
+        @"Whenever (?:~|this creature) becomes tapped, (?<action>(?:scry|surveil) \d+)\. If (?:its|his|her|their) power is (?<power>\d+) or greater, instead draw a card\.",
         RegexOptions.IgnoreCase);
     // "return a land you control to its owner's hand" — CR 701.20. ETB rider on
     // the Ravnica Karoo / "bounce land" cycle ("When this land enters, return a
@@ -832,12 +823,21 @@ public static class OracleTriggeredAbilityBinder
         // Guide of Souls, Soul Attendant pattern.
         foreach (Match m in AnotherCreatureEnters.Matches(text))
         {
-            if (!BuildEffects(m.Groups["effect"].Value, ctrl, source).Any()) continue;
+            var instruction = m.Groups["effect"].Value;
+            if (!BuildEffects(instruction, ctrl, source).Any()) continue;
+            IEffect effect = ForTheController(instruction, source);
+            if (text.AsSpan(m.Index + m.Length).StartsWith(SecondResolutionDraw, StringComparison.OrdinalIgnoreCase))
+                effect = new ConditionalDraw(effect, (Card)source, secondResolution: true);
             yield return new TriggeredAbility(
-                source, ctrl,
-                Triggers.OnAnotherCreatureYouControlEnters(ctrl, source),
-                effects: new IEffect[] { ForTheController(m.Groups["effect"].Value, source) },
-                targetRequests: LineTargets(m.Groups["effect"].Value, source, ctrl));
+                source, ctrl, Triggers.OnAnotherCreatureYouControlEnters(ctrl, source),
+                effects: [effect], targetRequests: LineTargets(instruction, source, ctrl));
+        }
+
+        foreach (Match m in TappedLibraryAction.Matches(text))
+        {
+            var instruction = ForTheController(m.Groups["action"].Value, source);
+            yield return new TriggeredAbility(source, ctrl, Triggers.OnThisBecomesTapped(source),
+                effects: [new ConditionalDraw(instruction, (Card)source, powerThreshold: WordToInt(m.Groups["power"].Value))]);
         }
 
         // City of Brass: "Whenever this land becomes tapped, it deals N damage
@@ -945,6 +945,44 @@ public static class OracleTriggeredAbilityBinder
             var you = source is null ? ctx.Controller : ctx.You(source);
             foreach (var effect in BuildEffects(effectText, you, source, allPlayers))
                 await effect.ExecuteAsync(ctx).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class LibraryInstructionEffect(bool scry, int count, Player builtFor, bool eachMay) : IEffect
+    {
+        public string Description => (eachMay ? "each player may " : "") + (scry ? "scry " : "surveil ") + count;
+        public ValueTask ExecuteAsync(ResolutionContext ctx) =>
+            eachMay ? Keywords.ScryAction.EachMayAsync(count, ctx) :
+            scry ? Keywords.ScryAction.RunAsync(ctx.YouOf(builtFor), count, ctx) :
+            Keywords.SurveilAction.RunAsync(ctx.YouOf(builtFor), count, ctx);
+    }
+
+    // CR 614.15, 616.1a. Choose the instruction of the resolving ability first.
+    // A new battlefield object has a new ability (CR 400.7), even while an old trigger is on the stack.
+    private sealed class ConditionalDraw(IEffect otherwise, Card source, bool secondResolution = false, int powerThreshold = 0) : IEffect
+    {
+        private readonly Dictionary<ObjectRef, int> resolutions = [];
+        private int? turn;
+        public string Description => otherwise.Description + " or draw a card instead";
+
+        public async ValueTask ExecuteAsync(ResolutionContext ctx)
+        {
+            bool draw;
+            if (secondResolution)
+            {
+                if (turn != ctx.Game?.TurnNumber)
+                {
+                    resolutions.Clear();
+                    turn = ctx.Game?.TurnNumber;
+                }
+                var incarnation = ctx.SourceObject ?? source.Ref;
+                resolutions[incarnation] = resolutions.GetValueOrDefault(incarnation) + 1;
+                draw = resolutions[incarnation] == 2;
+            }
+            else
+                draw = ctx.SourceView(source).Power >= powerThreshold;
+            if (draw) await Fx.DrawCardsAsync(ctx.You(source), 1, ctx).ConfigureAwait(false);
+            else await otherwise.ExecuteAsync(ctx).ConfigureAwait(false);
         }
     }
 
@@ -1086,75 +1124,11 @@ public static class OracleTriggeredAbilityBinder
         // is already handled by CreateTreasure regex; the equivalent
         // keyword shorthand "create a Treasure" trades to the same path.
 
-        // "Surveil N" — peek top N of own library, consult the registered
-        // agent on which to send to the graveyard and which to keep on top
-        // (CR 701.42). Mirrors the named-card surveil path in
-        // CardDefinitionFactory.BuildSurveilSelfEffect so the binder-driven
-        // production load gets the same prompt + apply behaviour without
-        // needing a per-card factory.
-        m = SurveilN.Match(effectText);
-        if (m.Success)
+        foreach (Match action in LibraryInstruction.Matches(effectText))
         {
-            var n = WordToInt(m.Groups["n"].Value);
-            if (n > 0)
-            {
-                yield return new Effect($"surveil {n}", async ctx =>
-                {
-                    var you = ctx.YouOf(controller);
-                    var peeked = Majik.Core.Keywords.SurveilAction.Peek(you, n);
-                    if (Majik.Core.Keywords.SurveilAction.NothingToSee(you, n, peeked)) return;
-
-                    var decisions = ctx.DecisionsOf(you);
-                    Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
-                    if (decisions != null)
-                    {
-                        decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new Majik.Core.Keywords.SurveilAction.SurveilDecision(
-                            ToGraveyard: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    Majik.Core.Keywords.SurveilAction.Apply(you, n, decision);
-                });
-            }
-        }
-
-        // "Scry N" — CR 701.20. Look at the top N of the controller's library
-        // and partition them top/bottom. ETB rider on the Theros-block "Temple"
-        // scry-land cycle (Temple of Enlightenment, Temple of Mystery, …) and
-        // various spells. Mirrors the named-card scry-self path (RestlessSpire /
-        // PreordainFactory) so the binder-driven production load of these LANDS
-        // gets the same agent-driven prompt + apply behaviour without a per-card
-        // factory. Pre-agent default sends every peeked card to the bottom.
-        m = ScryN.Match(effectText);
-        if (m.Success)
-        {
-            var n = WordToInt(m.Groups["n"].Value);
-            if (n > 0)
-            {
-                yield return new Effect($"scry {n}", async ctx =>
-                {
-                    var you = ctx.YouOf(controller);
-                    var peeked = Majik.Core.Keywords.ScryAction.Peek(you, n);
-                    if (Majik.Core.Keywords.ScryAction.NothingToSee(you, n, peeked)) return;
-
-                    var decisions = ctx.DecisionsOf(you);
-                    Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                    if (decisions != null)
-                    {
-                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    Majik.Core.Keywords.ScryAction.Apply(you, n, decision);
-                });
-            }
+            var count = WordToInt(action.Groups["n"].Value);
+            yield return new LibraryInstructionEffect(action.Groups["kind"].Value.Equals("scry", StringComparison.OrdinalIgnoreCase),
+                count, controller, action.Groups["each"].Success);
         }
 
         // "Return a land you control to its owner's hand" — CR 701.20. ETB rider

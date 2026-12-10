@@ -75,8 +75,6 @@ public abstract class KeywordActionLineFamily : WholeLineFamily
     /// <summary>The scenarios that cannot arise for an action, each with the rule that makes it impossible.</summary>
     private static IReadOnlyList<ScenarioExclusion> ExclusionsOf(string action) => action switch
     {
-        KeywordActionFamilies.Scry =>
-            [new(Scenario.Replacement, "CR 701.22a: scrying only looks at the top cards and puts them on the top or bottom of the library; no zone change, draw, damage or counter happens for a replacement effect (CR 614.1) to replace")],
         KeywordActionFamilies.Exert =>
             [new(Scenario.Replacement, "CR 701.43a: exerting is a choice that the creature will not untap during its controller's next untap step; no event happens for a replacement effect (CR 614.1) to replace")],
         _ => [],

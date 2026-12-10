@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Decisions;
+using Majik.Core.Primitives;
 using Majik.Core.Cards;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -17,34 +20,36 @@ public class SurveilActionTests
         var cards = new[] { Card("A"), Card("B"), Card("C"), Card("D") };
         foreach (var c in cards) { _game.Place(_alice, c, ZoneType.Library); }
 
-        var top2 = SurveilAction.Peek(_alice, 2);
+        var top2 = Fx.LookAtTopN(_alice, 2);
 
         top2.Select(c => c.Name).Should().Equal("A", "B");
     }
 
     [Fact]
-    public void Apply_AllToGraveyard_LibraryShortenedGraveyardFilled()
+    public async Task Apply_AllToGraveyard_LibraryShortenedGraveyardFilled()
     {
         var (a, b, c, d) = (Card("A"), Card("B"), Card("C"), Card("D"));
         foreach (var x in new[] { a, b, c, d }) { _game.Place(_alice, x, ZoneType.Library); }
 
-        SurveilAction.Apply(_alice, 2, new SurveilAction.SurveilDecision(
+        _game.Script(_alice).QueueSurveilDecision(new SurveilAction.SurveilDecision(
             ToGraveyard: new[] { a, b },
             TopOrder: System.Array.Empty<ICard>()));
+        await SurveilAction.RunAsync(_alice, 2, ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(), null));
 
         _alice.Zones.Library.GetCards().Select(x => x.Name).Should().Equal("C", "D");
         _alice.Zones.Graveyard.GetCards().Select(x => x.Name).Should().Equal("A", "B");
     }
 
     [Fact]
-    public void Apply_PartialToGraveyard_RestStackedOnTop()
+    public async Task Apply_PartialToGraveyard_RestStackedOnTop()
     {
         var (a, b, c, d) = (Card("A"), Card("B"), Card("C"), Card("D"));
         foreach (var x in new[] { a, b, c, d }) { _game.Place(_alice, x, ZoneType.Library); }
 
-        SurveilAction.Apply(_alice, 2, new SurveilAction.SurveilDecision(
+        _game.Script(_alice).QueueSurveilDecision(new SurveilAction.SurveilDecision(
             ToGraveyard: new[] { a },
             TopOrder: new[] { b }));
+        await SurveilAction.RunAsync(_alice, 2, ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(), null));
 
         // B stays on top, A goes to graveyard, then C, D follow
         _alice.Zones.Library.GetCards().Select(x => x.Name).Should().Equal("B", "C", "D");
@@ -52,31 +57,28 @@ public class SurveilActionTests
     }
 
     [Fact]
-    public void Apply_ZeroToGraveyard_ReordersTopOnly()
+    public async Task Apply_ZeroToGraveyard_ReordersTopOnly()
     {
         var (a, b, c, d) = (Card("A"), Card("B"), Card("C"), Card("D"));
         foreach (var x in new[] { a, b, c, d }) { _game.Place(_alice, x, ZoneType.Library); }
 
-        SurveilAction.Apply(_alice, 2, new SurveilAction.SurveilDecision(
+        _game.Script(_alice).QueueSurveilDecision(new SurveilAction.SurveilDecision(
             ToGraveyard: System.Array.Empty<ICard>(),
-            TopOrder: new[] { b, a })); // swap so B on top
+            TopOrder: new[] { b, a }));
+        await SurveilAction.RunAsync(_alice, 2, ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(), null)); // swap so B on top
 
         _alice.Zones.Library.GetCards().Select(x => x.Name).Should().Equal("B", "A", "C", "D");
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();
     }
 
     [Fact]
-    public void Apply_PartitionMismatch_Throws()
+    public void Partition_MissingALookedAtCard_IsIllegal()
     {
         var a = Card("A");
         _game.Place(_alice, a, ZoneType.Library); 
 
-        var act = () => SurveilAction.Apply(_alice, 1,
-            new SurveilAction.SurveilDecision(
-                ToGraveyard: System.Array.Empty<ICard>(),
-                TopOrder: System.Array.Empty<ICard>()));
-
-        act.Should().Throw<System.InvalidOperationException>();
+        var partition = new Separate(_alice, new DecisionContext(DecisionReason.Surveil), [a]);
+        partition.Check(new Separation([], [])).IsLegal.Should().BeFalse();
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public class SurveilActionTests
         var a = Card("A");
         _game.Place(_alice, a, ZoneType.Library); 
 
-        var top = SurveilAction.Peek(_alice, 5);
+        var top = Fx.LookAtTopN(_alice, 5);
         top.Select(c => c.Name).Should().Equal("A");
     }
 

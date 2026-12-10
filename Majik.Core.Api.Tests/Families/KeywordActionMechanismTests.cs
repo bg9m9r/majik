@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using FluentAssertions;
 using Majik.Core.CardText;
 using Majik.Core.Cards;
@@ -84,15 +85,17 @@ public sealed class KeywordActionMechanismTests
         // looks at what is there; an empty library is still a scry.
         using var scope = game.Game.EnterScope();
         seen.Clear();
-        ScryAction.Apply(game.Alice, 0, new ScryAction.ScryDecision([], []));
+        var ctx = ResolutionContext.For(game.Alice, game.Script(game.Alice), game.Context(), null);
+        await ScryAction.RunAsync(game.Alice, 0, ctx);
         seen.Should().BeEmpty();
         var all = game.Alice.Zones.Library.GetCards().ToList();
         var looked = ScryAction.Peek(game.Alice, 100);
         looked.Should().HaveCount(all.Count);
-        ScryAction.Apply(game.Alice, 100, new ScryAction.ScryDecision([], looked.Reverse().ToList()));
+        game.Script(game.Alice).QueueScryDecision(new ScryAction.ScryDecision([], looked.Reverse().ToList()));
+        await ScryAction.RunAsync(game.Alice, 100, ctx);
         game.Alice.Zones.Library.GetCards().Should().Equal(all.AsEnumerable().Reverse(), "the cards kept on top are in the chosen order");
         foreach (var card in all) game.Alice.Zones.Library.RemoveCard(card);
-        ScryAction.NothingToSee(game.Alice, 2, ScryAction.Peek(game.Alice, 2)).Should().BeTrue();
+        await ScryAction.RunAsync(game.Alice, 2, ctx);
         seen.Select(e => (e.Amount, e.Objects.Count)).Should().Equal((100, all.Count), (2, 0));
     }
 
@@ -146,12 +149,17 @@ public sealed class KeywordActionMechanismTests
         // CR 701.25c, 701.25d.
         using var scope = game.Game.EnterScope();
         seen.Clear();
-        SurveilAction.Apply(game.Alice, 0, new SurveilAction.SurveilDecision([], []));
+        surveils.Clear();
+        var ctx = ResolutionContext.For(game.Alice, game.Script(game.Alice), game.Context(), null);
+        await SurveilAction.RunAsync(game.Alice, 0, ctx);
         seen.Should().BeEmpty();
+        surveils.Should().BeEmpty();
         var all = game.Alice.Zones.Library.GetCards().ToList();
-        SurveilAction.Apply(game.Alice, 100, new SurveilAction.SurveilDecision(all, []));
+        game.Script(game.Alice).QueueSurveilDecision(new SurveilAction.SurveilDecision(all, []));
+        await SurveilAction.RunAsync(game.Alice, 100, ctx);
         game.Alice.Zones.Library.GetCards().Should().BeEmpty();
-        SurveilAction.NothingToSee(game.Alice, 2, SurveilAction.Peek(game.Alice, 2)).Should().BeTrue();
+        await SurveilAction.RunAsync(game.Alice, 2, ctx);
+        surveils.Select(e => (e.N, e.Cards.Count)).Should().Equal((100, all.Count), (2, 0));
         seen.Select(e => (e.Amount, e.Objects.Count)).Should().Equal((100, all.Count), (2, 0));
     }
 

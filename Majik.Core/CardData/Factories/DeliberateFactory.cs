@@ -57,33 +57,17 @@ public static class DeliberateFactory
         {
             new Effect("Deliberate: scry 2, then draw a card.", async ctx =>
             {
-                // CR 701.20 — Scry 2. Look at the top two cards; the
+                // CR 701.22 — Scry 2. Look at the top two cards; the
                 // controller chooses which (if any) to put on the bottom of
                 // the library. Sourced from the registered agent when
                 // available; the pre-agent default sends everything to the
                 // bottom (same fallback as LibrarySpellFactory.ScryNSpell).
-                var peeked = ScryAction.Peek(caster, ScryAmount);
-                if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                {
-                    ScryAction.ScryDecision decision;
-                    if (ctx.Decisions.IsSeated(caster))
-                    {
-                        // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    ScryAction.Apply(caster, ScryAmount, decision);
-                }
+                await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
 
                 // "Then draw a card." Simple top-of-library draw; empty
                 // library flags the player for the SBA-driven loss
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary.
-                Fx.DrawCards(caster, 1);
+                await Fx.DrawCardsAsync(caster, 1, ctx).ConfigureAwait(false);
             }),
         };
     }

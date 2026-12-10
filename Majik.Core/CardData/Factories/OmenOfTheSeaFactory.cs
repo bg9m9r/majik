@@ -24,12 +24,12 @@ namespace Majik.Core.CardData.Factories;
 /// Omen of the Sea composes shapes the engine already ships:
 /// - <b>Flash (CR 702.8)</b> — <see cref="KeywordAbility"/> marker, same as
 ///   <see cref="SubtletyFactory"/> / <see cref="SpellstutterSpriteFactory"/>.
-/// - <b>ETB scry-then-draw (CR 603.6a + CR 701.20 + CR 121.1)</b> — the same
+/// - <b>ETB scry-then-draw (CR 603.6a + CR 701.22 + CR 121.1)</b> — the same
 ///   <see cref="ScryAction"/> + top-of-library draw body as
 ///   <see cref="PreordainFactory"/>, hung on an
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> trigger like
 ///   <see cref="WallOfOmensFactory"/>.
-/// - <b>{2}{U}, Sacrifice this: Scry 2 (CR 605 + CR 701.20)</b> — a
+/// - <b>{2}{U}, Sacrifice this: Scry 2 (CR 605 + CR 701.22)</b> — a
 ///   non-mana <see cref="ActivatedAbility"/> whose cost is a
 ///   <see cref="ManaCostCost"/> plus a self-<see cref="AdditionalCost.Sacrifice"/>;
 ///   the sacrifice zone move is performed by the effect closure (same posture
@@ -125,17 +125,17 @@ public static class OmenOfTheSeaFactory
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
         //   "When this enchantment enters, scry 2, then draw a card."
-        // CR 701.20 (scry) sequenced before CR 121.1 (draw).
+        // CR 701.22 (scry) sequenced before CR 121.1 (draw).
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName} — scry 2, then draw a card on ETB",
             async ctx =>
             {
-                await Scry2Async(owner, ctx).ConfigureAwait(false);
+                await ScryAction.RunAsync(ctx.You(abilitySource), ScryAmount, ctx).ConfigureAwait(false);
 
                 // "Then draw a card." Top-of-library draw; an empty library
                 // flags the SBA-driven loss (CR 104.3c / CR 704.5b).
-                await Fx.DrawCardsAsync(owner, 1, ctx).ConfigureAwait(false);
+                await Fx.DrawCardsAsync(ctx.You(abilitySource), 1, ctx).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -162,8 +162,8 @@ public static class OmenOfTheSeaFactory
                 // Sacrifice payment stub: move Battlefield → Graveyard.
                 SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
 
-                // CR 701.20 — Scry 2.
-                await Scry2Async(owner, ctx).ConfigureAwait(false);
+                // CR 701.22 — Scry 2.
+                await ScryAction.RunAsync(ctx.You(abilitySource), ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var scryAbility = new ActivatedAbility(
@@ -181,33 +181,6 @@ public static class OmenOfTheSeaFactory
         card.AddAbility(scryAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// CR 701.20 — Scry 2 for <paramref name="player"/>. The decision comes
-    /// from the registered <see cref="IPlayerAgent"/> when present; the
-    /// pre-agent default sends both peeked cards to the bottom (same fallback
-    /// as <see cref="PreordainFactory"/>). No-op on an empty library.
-    /// </summary>
-    private static async ValueTask Scry2Async(Player player, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(player, ScryAmount);
-        if (ScryAction.NothingToSee(player, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(player))
-        {
-            // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            decision = await ctx.Decisions.ScryAsync(player, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-        ScryAction.Apply(player, ScryAmount, decision);
     }
 
     /// <summary>

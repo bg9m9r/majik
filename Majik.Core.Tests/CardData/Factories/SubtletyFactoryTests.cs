@@ -210,9 +210,7 @@ public class SubtletyFactoryTests
         // test method), so its Guid does not collide with other tests' registry
         // entries — no Clear() needed.
         var bobAgent = new ScriptedAgent();
-        bobAgent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { topCard }));
+        bobAgent.QueueYesNo(false);
         AgentRegistry.Set(_bob, bobAgent);
 
         var aliceAgent = new ScriptedAgent();
@@ -269,9 +267,7 @@ public class SubtletyFactoryTests
         // Bob accepts the "may" — put the peeked card on the bottom.
         // No Clear() needed: per-test fresh _bob Guid.
         var bobAgent = new ScriptedAgent();
-        bobAgent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: new ICard[] { topCard },
-            TopOrder: Array.Empty<ICard>()));
+        bobAgent.QueueYesNo(true);
         AgentRegistry.Set(_bob, bobAgent);
 
         var aliceAgent = new ScriptedAgent();

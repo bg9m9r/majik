@@ -259,6 +259,26 @@ public class TriggerManager
     // made once that object has finished resolving.
     private readonly Queue<Action> _atOnceAfterResolution = new();
 
+    // Rule 610.3d. All returns caused by the same departure event are simultaneous,
+    // even when different sources held the cards or a copy ability was overwritten.
+    private void QueueReturns(IReadOnlyList<CardMovedEvent> moves)
+    {
+        Action? returns = null;
+        foreach (var move in moves)
+        {
+            if (move.LastKnown is not { ReturnsOnDeparture: { } release } departed) continue;
+            departed.ReturnsOnDeparture = null;
+            returns += release;
+        }
+        if (returns is null) return;
+        var owner = moves[0].Card.Owner;
+        _atOnceAfterResolution.Enqueue(() =>
+        {
+            using var together = ZoneService.SimultaneouslyIn(owner);
+            returns();
+        });
+    }
+
     private void MakeReturnsAfterResolution()
     {
         while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
@@ -875,11 +895,10 @@ public class TriggerManager
 
         // CR 610.3: a resolved exile ends when its source object leaves, independently
         // of the abilities it had when the move was announced.
-        if (e is CardMovedEvent { LastKnown: { ReturnsOnDeparture: { } returns } departed })
-        {
-            departed.ReturnsOnDeparture = null;
-            _atOnceAfterResolution.Enqueue(returns);
-        }
+        if (e is CardMovedEvent { Simultaneous: null, LastKnown.ReturnsOnDeparture: not null } single)
+            QueueReturns([single]);
+        else if (e is CardsMovedTogetherEvent batch)
+            QueueReturns(batch.Moves.Moves);
 
         // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
         // is announced after it): make the "until" returns it caused.

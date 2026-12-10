@@ -164,7 +164,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     {
         ["AetherSpellbombFactory.cs"] = 1,
         ["AgadeemsAwakeningFactory.cs"] = 1,
-        ["AnimateDeadFactory.cs"] = 1,
         ["AugurOfAutumnFactory.cs"] = 1,
         ["BeastbondOutcasterFactory.cs"] = 1,
         ["BigGameHunterFactory.cs"] = 1,
@@ -180,7 +179,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["EarthshakerKhenraFactory.cs"] = 1,
         ["ElectrolyzeFactory.cs"] = 1,
         ["EngulfTheShoreFactory.cs"] = 1,
-        ["EsikasChariotFactory.cs"] = 3,
         ["FakeYourOwnDeathFactory.cs"] = 1,
         ["FesteringMummyFactory.cs"] = 2,
         ["ForceOfDespairFactory.cs"] = 1,
@@ -203,7 +201,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["MimeoplasmReveredOneFactory.cs"] = 1,
         ["MostValuableSlayerFactory.cs"] = 1,
         ["MotherOfRunesFactory.cs"] = 1,
-        ["MultiTargetCopyTokenTemplate.cs"] = 3,
         ["NecropedeFactory.cs"] = 2,
         ["NightshadeAssassinFactory.cs"] = 3,
         ["NikoLightOfHopeFactory.cs"] = 1,

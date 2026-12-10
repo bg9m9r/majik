@@ -38,7 +38,7 @@ namespace Majik.Core.Costs;
 /// resolution cleanup (unlike Kicker / Bargain). The flag is read AFTER the
 /// creature has entered the battlefield, by its ETB trigger off the stack
 /// (CR 603.6b) — clearing it during the creature spell's own resolution would
-/// zero it before the ETB ever reads it. The ETB trigger clears it itself.</para>
+/// zero it before the ETB ever reads it. Each trigger of that permanent reads the same cast payment.</para>
 /// </summary>
 public sealed class OffspringAdditionalCost : IAddsManaToTotalCost
 {

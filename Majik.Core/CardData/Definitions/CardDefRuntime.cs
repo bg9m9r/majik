@@ -3162,25 +3162,7 @@ public static class CardDefRuntime
                 // ability, not whoever the effect was built for: an ability a
                 // creature was granted follows it to a new controller (#4942).
                 var you = YouOf(ctx, card, controller);
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, amount);
-                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, amount, peeked)) return;
-
-                // PLAN 01 (Slice D) — prompt the live agent off the resolution
-                // context; fall back to the registry, then all-to-bottom.
-                var decisions = ctx.DecisionsOf(you);
-                Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                Fx.Scry(you, amount, decision);
+                await Majik.Core.Keywords.ScryAction.RunAsync(you, amount, ctx).ConfigureAwait(false);
             });
     }
 
@@ -3192,25 +3174,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var you = YouOf(ctx, card, controller);
-                var peeked = Majik.Core.Keywords.SurveilAction.Peek(you, amount);
-                if (Majik.Core.Keywords.SurveilAction.NothingToSee(you, amount, peeked)) return;
-
-                // PLAN 01 (Slice D) — prompt the live agent off the resolution
-                // context; fall back to the registry, then all-to-graveyard.
-                var decisions = ctx.DecisionsOf(you);
-                Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new Majik.Core.Keywords.SurveilAction.SurveilDecision(
-                        ToGraveyard: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                Majik.Core.Keywords.SurveilAction.Apply(you, amount, decision);
+                await Majik.Core.Keywords.SurveilAction.RunAsync(you, amount, ctx).ConfigureAwait(false);
             });
     }
 

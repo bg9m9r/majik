@@ -183,7 +183,8 @@ public static class KikiJikiMirrorBreakerFactory
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
                 var token = TokenFactory.CreateCopies(
                     original, controller, 1, ResolvingGame.Zones(ctx, zoneService),
-                    new CopyExceptions(AddKeywords: ["Haste"]))[0];
+                    new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
+                if (token is null) return ValueTask.CompletedTask;
 
                 // CR 702.10b — Haste lets the token attack immediately.
                 token.HasSummoningSickness = false;

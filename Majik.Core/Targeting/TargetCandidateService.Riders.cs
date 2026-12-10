@@ -136,6 +136,11 @@ public static partial class TargetCandidateService
         else if (d.Contains("opponent's graveyard") || d.Contains("opponents' graveyards"))
             owners = owners.Where(p => !ReferenceEquals(p, caster));
 
+        return owners.SelectMany(p => p.Zones.Graveyard.GetCards()).Where(c => MatchesGraveyardCard(c, d));
+    }
+
+    internal static bool MatchesGraveyardCard(ICard card, string d)
+    {
         var cut = d.IndexOf(" card", StringComparison.Ordinal);
         var head = cut >= 0 ? d[..cut] : string.Empty;
         var words = Regex.Split(head, @"[^a-z-]+");
@@ -143,16 +148,10 @@ public static partial class TargetCandidateService
         var excluded = CardTypeWords.Where(w => words.Contains("non" + w) || words.Contains("non-" + w)).ToList();
         var permanentCard = words.Contains("permanent");
 
-        bool Matches(ICard c)
-        {
-            bool Has(string w) => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) && CurrentTypes.HasType(c, t);
-            if (excluded.Any(Has)) return false;
-            if (wanted.Count > 0 && !wanted.Any(Has)) return false;
-            if (permanentCard && (Has("instant") || Has("sorcery"))) return false;
-            return true;
-        }
-
-        return owners.SelectMany(p => p.Zones.Graveyard.GetCards()).Where(Matches).Cast<object>();
+        bool Has(string w) => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) && CurrentTypes.HasType(card, t);
+        return card.Zone == Zones.ZoneType.Graveyard && !excluded.Any(Has)
+            && (wanted.Count == 0 || wanted.Any(Has))
+            && (!permanentCard || !(Has("instant") || Has("sorcery")));
     }
 
     private static readonly Regex OpponentNoun = new(

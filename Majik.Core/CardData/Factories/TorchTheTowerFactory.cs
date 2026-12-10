@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Bargain-conditional damage + scry</b> — un-bargained deals
 ///   <see cref="BaseDamage"/> (2); bargained deals <see cref="BargainedDamage"/>
 ///   (3) and the caster scrys <see cref="ScryAmount"/> (1) afterward
-///   (CR 608.2e left-to-right; CR 701.20 scry). Damage routes through
+///   (CR 608.2e left-to-right; CR 701.22 scry). Damage routes through
 ///   <see cref="Fx.DealDamageAny(object, int)"/> (CR 119 / CR 306.7 — a
 ///   planeswalker target loses that much loyalty).
 /// - <b>Exile rider</b> — when a <see cref="ReplacementBus"/> is supplied AND
@@ -203,31 +203,12 @@ public static class TorchTheTowerFactory
                                         new HashSet<Creature> { creature }));
                             }
 
-                            // CR 608.2e / CR 701.20 — "and you scry 1" only when
+                            // CR 608.2e / CR 701.22 — "and you scry 1" only when
                             // the spell was bargained. Resolves after the damage
                             // clause (left-to-right).
                             if (!wasBargained || caster == null) return;
 
-                            var peeked = ScryAction.Peek(caster, ScryAmount);
-                            if (ScryAction.NothingToSee(caster, ScryAmount, peeked)) return; // empty library — clean no-op.
-
-                            ScryAction.ScryDecision decision;
-                            if (ctx.Decisions.IsSeated(caster))
-                            {
-                                decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                                    .ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                // Pre-agent default: send all peeked cards to the
-                                // bottom (matching the Magma Jet / Serum Visions
-                                // fallback posture).
-                                decision = new ScryAction.ScryDecision(
-                                    ToBottom: peeked.ToList(),
-                                    TopOrder: Array.Empty<ICard>());
-                            }
-
-                            ScryAction.Apply(caster, ScryAmount, decision);
+                            await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
                         }),
                 };
             });

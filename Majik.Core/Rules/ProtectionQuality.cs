@@ -80,7 +80,7 @@ public abstract record ProtectionQuality
     /// <summary>From a supertype ("snow").</summary>
     public sealed record OfSupertype(CardSupertype Supertype) : ProtectionQuality
     {
-        public override bool Matches(object source) => Characteristics.Card(source) is { } c && c.HasSupertype(Supertype);
+        public override bool Matches(object source) => source is Entering { Copy: { } copy } ? copy.Values.Supertypes.Contains(Supertype) : Characteristics.Card(source) is { } c && c.HasSupertype(Supertype);
     }
 
     /// <summary>From "mana value N or greater".</summary>
@@ -108,7 +108,7 @@ public abstract record ProtectionQuality
     public sealed record Named(string Name) : ProtectionQuality
     {
         public override bool Matches(object source) =>
-            Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
+            source is Entering { Copy: { } copy } ? copy.Values.Name.Length > 0 && copy.Values.Name == Name : Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
     }
 
     /// <summary>From spells only (the object must be a spell on the stack), with
@@ -244,6 +244,9 @@ public abstract record ProtectionQuality
         return false;
     }
 
+    /// <summary>Rule 614.12. The incoming face and controller before the permanent exists.</summary>
+    internal sealed record Entering(Permanent Aura, Player You, Layers.CopySpec? Copy);
+
     /// <summary>
     /// The characteristics of a source (CR 702.16: protection looks at the
     /// source's characteristics). A permanent is read through its effective
@@ -256,6 +259,7 @@ public abstract record ProtectionQuality
     {
         public static ICard? Card(object source) => source switch
         {
+            Entering entry => entry.Aura,
             ICard c => c,
             Majik.Core.Spells.ISpell s => s.Card,
             IActivatedAbility a => Card(a.Source),
@@ -263,36 +267,47 @@ public abstract record ProtectionQuality
             _ => null,
         };
 
-        public static IReadOnlySet<ManaColor> Colors(object source) => Card(source) switch
-        {
-            Permanent p => p.GetEffectiveColors(),
-            { } c => CardColors.GetColors(c),
-            null => new HashSet<ManaColor>(),
-        };
+        public static IReadOnlySet<ManaColor> Colors(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Colors
+            : Card(source) switch
+            {
+                Permanent p => p.GetEffectiveColors(),
+                { } c => CardColors.GetColors(c),
+                null => new HashSet<ManaColor>(),
+            };
 
-        public static IReadOnlyCollection<CardType> Types(object source) => Card(source) switch
-        {
-            Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
-            { } c => CurrentTypes.Types(c),
-            null => Array.Empty<CardType>(),
-        };
+        public static IReadOnlyCollection<CardType> Types(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Types
+            : Card(source) switch
+            {
+                Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
+                { } c => CurrentTypes.Types(c),
+                null => Array.Empty<CardType>(),
+            };
 
-        public static IReadOnlySet<CardSubtype> Subtypes(object source) => Card(source) switch
-        {
-            Permanent p => p.GetEffectiveSubtypes(),
-            { } c => CurrentTypes.Subtypes(c).ToHashSet(),
-            null => new HashSet<CardSubtype>(),
-        };
+        public static IReadOnlySet<CardSubtype> Subtypes(object source) => source is Entering { Copy: { } copy }
+            ? copy.Values.Subtypes
+            : Card(source) switch
+            {
+                Permanent p => p.GetEffectiveSubtypes(),
+                { } c => CurrentTypes.Subtypes(c).ToHashSet(),
+                null => new HashSet<CardSubtype>(),
+            };
 
-        public static int? ManaValue(object source) => Card(source) switch
+        public static int? ManaValue(object source)
         {
-            Permanent p => p.GetEffectiveManaValue(),
-            Cards.Card c => c.ManaCostValue.TotalValue,
-            _ => null,
-        };
+            var card = Card(source);
+            if (card is Permanent permanent && source is not Entering { Copy: not null })
+                return permanent.GetEffectiveManaValue();
+            var cost = source is Entering { Copy: { } copy }
+                ? ValueObjects.ManaCost.Parse(copy.Values.ManaCost)
+                : (card as Cards.Card)?.ManaCostValue;
+            return cost?.TotalValue;
+        }
 
         public static Player? Controller(object source) => source switch
         {
+            Entering entry => entry.You,
             Majik.Core.Spells.ISpell s => s.Card.Controller,
             _ => Card(source)?.Controller,
         };

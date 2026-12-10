@@ -87,7 +87,7 @@ public class OffspringTests
         mouse.SetWasOffspringPaid(true);
         mouse.WasOffspringPaid.Should().BeTrue();
         mouse.ClearWasOffspringPaid();
-        mouse.WasOffspringPaid.Should().BeFalse("CR 400.7 — cleared after the ETB reads it");
+        mouse.WasOffspringPaid.Should().BeFalse("CR 400.7 — the next object starts with its own cast information");
     }
 
     // -----------------------------------------------------------------------
@@ -118,8 +118,7 @@ public class OffspringTests
         token.GetEffectiveSubtypes().Should().Contain(CardSubtype.Mouse, "copies subtypes");
         token.Controller.Should().BeSameAs(_alice);
 
-        // Sentinel consumed (CR 400.7).
-        mouse.WasOffspringPaid.Should().BeFalse();
+        mouse.WasOffspringPaid.Should().BeTrue("each trigger of this object reads the same cast payment");
     }
 
     [Fact]
@@ -191,7 +190,7 @@ public class OffspringTests
         _alice.Zones.Battlefield.GetCards().OfType<Creature>()
             .Count(c => c.IsToken)
             .Should().Be(1, "the 1/1 token copy is minted on the post-resolution ETB");
-        mouse.WasOffspringPaid.Should().BeFalse("ETB consumed the flag (CR 400.7)");
+        mouse.WasOffspringPaid.Should().BeTrue("every trigger of this entry sees the same paid cost");
     }
 
     [Fact]

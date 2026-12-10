@@ -92,24 +92,7 @@ internal static class LibrarySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect($"surveil {n}", async ctx =>
         {
             var you = ctx.YouOf(caster);
-            var peeked = SurveilAction.Peek(you, n);
-            if (SurveilAction.NothingToSee(you, n, peeked)) return;
-
-            // Consult the registered agent when available; fall back to the
-            // pre-agent default (all-to-graveyard) when none is registered.
-            // TODO: remove sync-over-async once IEffect.Execute becomes async.
-            SurveilAction.SurveilDecision decision;
-            if (ctx.Decisions.IsSeated(you))
-            {
-                decision = await ctx.Decisions.SurveilAsync(you, ctx.Game, peeked).ConfigureAwait(false);
-            }
-            else
-            {
-                decision = new SurveilAction.SurveilDecision(
-                    ToGraveyard: peeked.ToList(),
-                    TopOrder: Array.Empty<ICard>());
-            }
-            SurveilAction.Apply(you, n, decision);
+            await Majik.Core.Keywords.SurveilAction.RunAsync(you, n, ctx).ConfigureAwait(false);
         }) });
 
     internal static SpellDefinition ScryNSpell(Player caster, int n, int drawAfter) => new(
@@ -118,27 +101,9 @@ internal static class LibrarySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect("scry+draw", async ctx =>
         {
             var you = ctx.YouOf(caster);
-            var peeked = ScryAction.Peek(you, n);
-            if (!ScryAction.NothingToSee(you, n, peeked))
-            {
-                // Consult the registered agent when available; fall back to the
-                // pre-agent default (all-to-bottom) when none is registered.
-                // TODO: remove sync-over-async once IEffect.Execute becomes async.
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(you))
-                {
-                    decision = await ctx.Decisions.ScryAsync(you, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                ScryAction.Apply(you, n, decision);
-            }
+            await Majik.Core.Keywords.ScryAction.RunAsync(you, n, ctx).ConfigureAwait(false);
 
-            if (drawAfter > 0) DrawCards_(you, drawAfter);
+            if (drawAfter > 0) await Majik.Core.Primitives.Fx.DrawCardsAsync(you, drawAfter, ctx).ConfigureAwait(false);
         }) });
 
     /// <summary>CR 115.1 — the printed target phrase ("target creature card

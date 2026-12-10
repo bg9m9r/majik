@@ -74,7 +74,7 @@ Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
 Resplendent Angel	handler:LifeChangedEvent | handler:TurnStartedEvent
 Ruination Guide	effect:ColorlessCreatureAnthemEffect
-Sea's Claim	effect:DefinedStaticEffect | handler:CardMovedEvent
+Sea's Claim	handler:CardMovedEvent
 Sengir Vampire	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
 Serra Ascendant	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
 Sheltered by Ghosts	effect:DefinedStaticEffectx2
@@ -89,7 +89,7 @@ Spirit Mantle	ability:ProtectionAbility
 Spirit of the Labyrinth	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
 Spiteful Prankster	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
 Splinter Twin	effect:DefinedStaticEffect
-Spreading Seas	effect:DefinedStaticEffect | handler:CardMovedEvent
+Spreading Seas	handler:CardMovedEvent
 Stasis	handler:CardMovedEvent
 Static Orb	handler:CardMovedEvent
 Sticky Fingers	effect:DefinedStaticEffect

@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>card.Counters.Add(CounterType.PlusOnePlusOne, N)</c>. Without a live
 ///   <see cref="Game.TurnState"/> (shape / dispatcher tests) the count is 0
 ///   and no counters are placed.
-/// - <b>Mode 1 — "You gain 2 life and scry 2."</b> (CR 119.3 / CR 701.20):
+/// - <b>Mode 1 — "You gain 2 life and scry 2."</b> (CR 119.3 / CR 701.22):
 ///   <c>controller.GainLife(2)</c> then the standard <see cref="ScryAction"/>
 ///   pipeline for N=2 (same as <see cref="CharmingPrinceFactory"/>'s scry
 ///   arm). The agent's <see cref="IPlayerAgent.ChooseScryDecisionAsync"/> is
@@ -241,7 +241,7 @@ public static class KutzilsFlankerFactory
     }
 
     /// <summary>
-    /// Mode 1 — "You gain 2 life and scry 2." (CR 119.3 / CR 701.20). Gain
+    /// Mode 1 — "You gain 2 life and scry 2." (CR 119.3 / CR 701.22). Gain
     /// happens first, then scry 2 via the standard <see cref="ScryAction"/>
     /// pipeline (same body as <see cref="CharmingPrinceFactory"/>'s scry arm).
     /// </summary>
@@ -249,24 +249,7 @@ public static class KutzilsFlankerFactory
     {
         Fx.GainLife(controller, LifeGainAmount);
 
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: all peeked cards to bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
+        await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
     }
 
     /// <summary>

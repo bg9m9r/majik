@@ -19,6 +19,9 @@ internal static class PrintedCastOptions
     /// <param name="printedName">The name its card data is filed under.</param>
     /// <param name="cardRepo">The card data; nothing is recorded without it.</param>
     public static void Record(ICard built, string printedName, ICardRepository? cardRepo)
+        => Record(built, cardRepo?.GetByName(printedName));
+
+    internal static void Record(ICard built, CardEntity? entity)
     {
         Majik.Core.Definitions.DefinitionRoute.Refuse(built, "the printed casting options");
         // CR 702.34a — record printed flashback so the priority prompt can
@@ -27,7 +30,7 @@ internal static class PrintedCastOptions
         // grants flashback to other cards (Snapcaster Mage) does not.
         if (built is Card concrete
             && (CurrentTypes.HasType(built, CardType.Instant) || CurrentTypes.HasType(built, CardType.Sorcery))
-            && cardRepo?.GetByName(printedName)?.OracleText is { } oracle
+            && entity?.OracleText is { } oracle
             && PrintedFlashbackLine.Match(oracle) is { Success: true } line
             // Reminder text ("(You may cast this card from your graveyard
             // ...)") is not part of the cost.
@@ -46,7 +49,7 @@ internal static class PrintedCastOptions
         // CR 702.62a — record printed suspend ("Suspend 3—{2}{B}{B}") so the
         // priority prompt can offer suspending the card from hand.
         if (built is Card suspendable && suspendable.PrintedSuspend is null
-            && cardRepo?.GetByName(printedName)?.OracleText is { } suspendOracle
+            && entity?.OracleText is { } suspendOracle
             && SuspendOracleParser.TryParse(suspendOracle) is { } suspend)
         {
             suspendable.SetPrintedSuspend(suspend);
@@ -55,7 +58,7 @@ internal static class PrintedCastOptions
         // CR 702.33a / 702.74a — record printed kicker and evoke so the
         // priority prompt can offer a kicked cast and an evoked cast. Evoke is
         // a creature keyword.
-        if (built is Card withCosts && cardRepo?.GetByName(printedName)?.OracleText is { } costText)
+        if (built is Card withCosts && entity?.OracleText is { } costText)
         {
             withCosts.SetPrintedCastCosts(
                 PrintedCastCostParser.Kicker(costText),
