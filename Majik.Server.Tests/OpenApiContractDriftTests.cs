@@ -21,7 +21,7 @@ namespace Majik.Server.Tests;
 /// contract fails CI here — at PR time, in one repo — until the snapshot is
 /// regenerated. The snapshot is one file for each schema and each path, plus
 /// <c>document.json</c> for the rest, so that changes to different parts of the
-/// contract never meet in one file (#4898). See <c>majik.core/CLAUDE.md</c>.
+/// contract never meet in one file (#4898). See <c>docs/reference/server-contract.md</c>.
 /// </summary>
 [Trait("Category", "Guard")]
 public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFactory<Program>>

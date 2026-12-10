@@ -49,7 +49,10 @@ generators_exist() (
     source "$here/pr-refresh.sh"
     cd "$repo" || exit 1
     status=0
-    while IFS='|' read -r name path key judge switch project write checks also stage; do
+    while IFS='|' read -r name path key judge switch project write checks also stage end; do
+        [[ $stage == [12] ]] || { echo "$name: stage \"$stage\" is not 1 or 2" >&2; status=1; }
+        # The eleven columns, read in place (the vocabulary of "end" is the guard test's, GeneratedTablesTests).
+        [[ -n $end && $end != *"|"* ]] || { echo "$name: not eleven columns (end state \"$end\")" >&2; status=1; }
         [[ $judge == old || -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
         [[ $also == - || -n $(git ls-files -- "$also") ]] || { echo "$name: nothing at $also" >&2; status=1; }
         if [[ $switch == MAJIK_* ]]; then
