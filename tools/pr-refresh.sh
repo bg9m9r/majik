@@ -76,7 +76,7 @@ load_tables() {
     SCRIPTS=${1:-$SCRIPT_DIR/../scripts}
     LIST=$SCRIPTS/generated-tables.tsv
     ROWS=()
-    local line tabs row stage name width=''
+    local line tabs row stage name version width=''
     TABLES_PROBLEM="could not read scripts/generated-tables.tsv"
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
@@ -90,7 +90,9 @@ load_tables() {
                 width=10
                 continue ;;
             '# format:'*)
-                TABLES_PROBLEM="scripts/generated-tables.tsv uses format${line#\# format:}; this tools/pr-refresh.sh supports $TABLE_FORMAT. Use the script from the tree being refreshed."
+                version=${line#\# format:}
+                version=${version# }
+                TABLES_PROBLEM="scripts/generated-tables.tsv uses format ${version:-<empty>}; this tools/pr-refresh.sh supports $TABLE_FORMAT. Use the script from the tree being refreshed."
                 return 1 ;;
             \#*) continue ;;
         esac
@@ -106,6 +108,10 @@ load_tables() {
         row=${line//$'\t'/|}
         if [[ $line == *'|'* || $row == '|'* || $row == *'||'* || $row == *'|' ]]; then
             TABLES_PROBLEM="malformed row in scripts/generated-tables.tsv for $name: empty field or literal pipe"
+            return 1
+        fi
+        if [[ $name == *[!a-zA-Z0-9_-]* ]]; then
+            TABLES_PROBLEM="invalid generator name '$name' in scripts/generated-tables.tsv"
             return 1
         fi
         IFS='|' read -r _ _ _ _ _ _ _ _ _ stage _ <<<"$row"

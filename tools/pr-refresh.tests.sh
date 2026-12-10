@@ -130,6 +130,7 @@ format_one=$'# format: 1\n'
 check "format 1 requires the end column" bad_registry '*unsupported column count*records*' "$format_one${registry_row%$'\t'*}"
 check "a pipe within a field is rejected" bad_registry '*malformed row*records*' "$format_one${registry_row/Records/Records|extra}"
 check "an empty field is rejected" bad_registry '*malformed row*records*' "$format_one${registry_row/MAJIK_UPDATE_CARD_RECORDS/}"
+check "a generator name containing whitespace is rejected" bad_registry '*invalid generator name*records*' "$format_one $registry_row"
 check "an invalid stage is rejected" bad_registry '*invalid stage*records*' "$format_one${registry_row%$'\t1\t'*}"$'\t9\tpermanent'
 check "a repeated version line is rejected" bad_registry '*duplicate format line*' "$format_one$format_one$registry_row"
 check "a registry without any rows is rejected" bad_registry '*no rows*' "$format_one"
