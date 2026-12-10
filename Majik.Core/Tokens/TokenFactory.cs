@@ -230,11 +230,12 @@ public static class TokenFactory
         // Card construction needs a display name. The layer 1 snapshot supplies the empty
         // rules name for a face-up copy of a face-down object (Rules 707.2, 708.2a).
         var token = donor ?? BuildToken(spec.Name.Length == 0 ? spec with { Name = "Token" } : spec, controller);
+        var otherFace = PrepareCopyFaces(token, copied);
         token.IsToken = true;
         token.HasSummoningSickness = true;
         // Rule 111.3: the creation instruction supplies the token's own printed characteristics.
         // These are also read directly for mana value, colours and printed P/T.
-        if (copied is { Spec.Values: var values })
+        if (otherFace is null && copied is { Spec.Values: var values })
         {
             token.SetPrintedManaCost(values.ManaCost);
             token.SetTokenColors(values.Colors.ToArray());
@@ -249,7 +250,7 @@ public static class TokenFactory
         build.Collect(token, game, gifts);
         gifts.OwnTokenBuild();
         var effects = game.Services.Effects;
-        var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
+        var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts, otherFace);
         try
         {
             ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
@@ -263,6 +264,38 @@ public static class TokenFactory
                 });
         }
         return token;
+    }
+
+    private static CopyEffects.Snapshot? PrepareCopyFaces(Permanent token, CopyEffects.Snapshot? copied)
+    {
+        if (copied?.BackFaceUp is not { } backUp)
+        {
+            // A single-faced permanent can itself be copying either face (CR 707.8).
+            if (token.MdfcState?.BackFaceCharacteristics is not null) token.KeepOnlyUpFace();
+            return null;
+        }
+
+        if (copied.SameOnBothFaces)
+        {
+            // An ordinary copy effect applies whichever face of its double-faced source is up.
+            token.KeepOnlyUpFace();
+            var values = copied.Spec.Values;
+            var back = new CardData.MDFCs.BackFaceCharacteristics(values.Name, values.Types.Contains(CardType.Creature),
+                values.Power ?? 0, values.Toughness ?? 0, [.. values.Types], [.. values.Subtypes],
+                [.. values.Supertypes], colors: [.. values.Colors]);
+            token.MdfcState = new CardData.MDFCs.MdfcState(values.Name, values.Name, back);
+            if (backUp) token.MdfcState.TurnBackFaceUpToEnter();
+            return copied with { BackFaceUp = !backUp };
+        }
+
+        // Read the other printed face before entry, while no battlefield effect applies. Choosing
+        // the initial face does not transform a permanent (CR 707.8a, 712.14a).
+        var faces = token.MdfcState!;
+        if (backUp) faces.ReturnToFrontFace(); else faces.TurnBackFaceUpToEnter();
+        var other = CopyEffects.CopiableValuesOf(token);
+        foreach (var exception in copied.FaceExceptions) other = other.Apply(exception);
+        if (backUp) faces.TurnBackFaceUpToEnter(); else faces.ReturnToFrontFace();
+        return other;
     }
 
     /// <summary>
@@ -502,17 +535,6 @@ public static class TokenFactory
         var permanent = BuildPredefined(token, controller);
         ZoneService.PutNewObjectOntoBattlefield(permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
         return permanent;
-    }
-
-    // Rule 707.8a: build a double-faced token with the same face showing as its source.
-    internal sealed record TransformedToken(PredefinedToken Token) : CardData.IPrintedCardBuild
-    {
-        public ICard Build(Player owner, Game.GameServices services)
-        {
-            var permanent = BuildPredefined(Token, owner);
-            permanent.MdfcState!.Transform();
-            return permanent;
-        }
     }
 
     internal static Permanent BuildPredefined(PredefinedToken token, Player controller)

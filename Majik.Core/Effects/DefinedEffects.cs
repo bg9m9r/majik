@@ -207,7 +207,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool ChangesCharacteristics => Rule is null;
 
     /// <summary>What the effect does.</summary>
-    public ContinuousEffectDef Def => _def;
+    public ContinuousEffectDef Def => Copy?.OtherFaceDefinition ?? _def;
 
     /// <summary>The object it applies to; null for an effect with a set of its own.</summary>
     public Permanent? Anchor => _anchor;

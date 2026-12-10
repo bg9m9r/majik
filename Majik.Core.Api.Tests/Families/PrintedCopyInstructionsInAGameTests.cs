@@ -16,6 +16,64 @@ namespace Majik.Core.Api.Tests.Families;
 
 public sealed class PrintedCopyInstructionsInAGameTests
 {
+    [Fact]
+    public async Task CopyingReliquaryTowerRemovesTheCopiersHandSizeLimit()
+    {
+        using var game = new TestGame();
+        var tower = game.Place(game.Bob, "Reliquary Tower");
+        var stage = game.Place(game.Alice, "Thespian's Stage");
+        var ability = stage.Abilities.OfType<ActivatedAbility>().Single();
+        game.AddMana(game.Alice, "2");
+        (await game.ActivateAsync(game.Alice, ability, tower)).Should().BeTrue();
+        await game.ResolveAsync();
+        ((Permanent)stage).GetEffectiveName().Should().Be("Reliquary Tower");
+        Majik.Core.Rules.MaximumHandSize.For(game.Alice, game.Players).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TransformingACopiedIncubatorChangesWhatItsDescendantCopies()
+    {
+        using var game = new TestGame();
+        var original = TokenFactory.CreatePredefined(PredefinedToken.Incubator, game.Bob).Single();
+        var copy = TokenFactory.CreateCopies(original, game.Alice, except: new CopyExceptions(AddKeywords: ["Haste"])).Single();
+        copy.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+        game.AddMana(game.Alice, "2");
+        (await game.ActivateAsync(game.Alice, copy.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
+        await game.ResolveAsync();
+
+        copy.GetEffectiveName().Should().Be("Phyrexian Token");
+        CurrentTypes.HasType(copy, CardType.Creature).Should().BeTrue();
+        copy.GetEffectivePower().Should().Be(1);
+        copy.Abilities.OfType<ActivatedAbility>().Should().BeEmpty();
+        var descendant = TokenFactory.CreateCopies(copy, game.Bob).Single();
+        descendant.UpBackFace.Should().NotBeNull();
+        descendant.GetEffectiveName().Should().Be(copy.GetEffectiveName());
+        descendant.HasEffectiveKeyword("Haste").Should().BeTrue();
+        descendant.MdfcState!.Transform();
+        descendant.GetEffectiveName().Should().Be(original.GetEffectiveName());
+        descendant.HasEffectiveKeyword("Haste").Should().BeTrue();
+        descendant.Abilities.OfType<ActivatedAbility>().Should().ContainSingle();
+        original.UpBackFace.Should().BeNull();
+    }
+
+    [Fact]
+    public void TheObjectBeingCopiedDeterminesWhetherItsTokenHasTwoFaces()
+    {
+        using var game = new TestGame();
+        var incubator = TokenFactory.CreatePredefined(PredefinedToken.Incubator, game.Alice).Single();
+        var artifact = (Permanent)game.Place(game.Bob, "Mind Stone");
+        CopyEffects.RegisterCopy(game.Services.Effects, artifact, incubator);
+        TokenFactory.CreateCopies(artifact, game.Alice).Single().MdfcState.Should().BeNull();
+
+        var treasure = TokenFactory.CreatePredefined(PredefinedToken.Treasure, game.Bob).Single();
+        CopyEffects.RegisterCopy(game.Services.Effects, incubator, treasure);
+        var token = TokenFactory.CreateCopies(incubator, game.Bob).Single();
+        token.MdfcState.Should().NotBeNull();
+        token.MdfcState!.Transform();
+        token.GetEffectiveName().Should().Be(treasure.GetEffectiveName());
+        token.Abilities.OfType<IManaAbility>().Should().HaveCount(treasure.Abilities.OfType<IManaAbility>().Count());
+    }
+
     [Theory]
     [InlineData("Sacred Cat", "Embalm", "W", ManaColor.White, 1)]
     [InlineData("Proven Combatant", "Eternalize", "4UU", ManaColor.Black, 4)]

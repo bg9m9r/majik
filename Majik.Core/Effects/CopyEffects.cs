@@ -84,7 +84,29 @@ public static class CopyEffects
     // The layer consumes Spec. Its winning effect carries the printed build or the
     // instruction that creates the intrinsic abilities of a token or an assembled permanent.
     internal sealed record Snapshot(CopySpec Spec, IPrintedCardBuild? PrintedBuild = null,
-        Func<Permanent, Players.Player, IEnumerable<IAbility>>? CreateAbilities = null);
+        Func<Permanent, Players.Player, IEnumerable<IAbility>>? CreateAbilities = null)
+    {
+        // CR 707.8a: a token created as a copy of a physical double-faced object can turn over.
+        internal bool? BackFaceUp { get; init; }
+        internal bool SameOnBothFaces { get; init; }
+        internal ImmutableArray<CopyExceptions> FaceExceptions { get; init; } = [];
+
+        internal Snapshot Apply(CopyExceptions except) => this with
+        {
+            Spec = except.ApplyTo(Spec),
+            FaceExceptions = BackFaceUp.HasValue ? FaceExceptions.Add(except) : [],
+        };
+    }
+
+    private sealed record BackFaceBuild(IPrintedCardBuild Front) : IPrintedCardBuild
+    {
+        public ICard Build(Players.Player owner, Game.GameServices services)
+        {
+            var card = (Permanent)Front.Build(owner, services);
+            card.MdfcState!.TurnBackFaceUpToEnter();
+            return card;
+        }
+    }
 
     /// <summary>
     /// <paramref name="target"/> becomes a copy of <paramref name="source"/>
@@ -152,13 +174,15 @@ public static class CopyEffects
             }
         }
 
-        return RegisterValues(effects, target, copied, expiresAtEndOfTurn, tracking, gifts);
+        // Becoming a copy changes this object's visible characteristics. It does not give it another face.
+        return RegisterValues(effects, target, copied with { BackFaceUp = null, SameOnBothFaces = false, FaceExceptions = [] },
+            expiresAtEndOfTurn, tracking, gifts);
     }
 
     /// <summary>The layer 1 effect that gives <paramref name="target"/> the copiable values <paramref name="copied"/>.</summary>
     internal static DefinedEffect RegisterValues(
         ContinuousEffectsService effects, Permanent target, Snapshot copied, bool expiresAtEndOfTurn, ObjectTracking tracking,
-        CopyGifts gifts)
+        CopyGifts gifts, Snapshot? otherFace = null)
     {
         var def = new ContinuousEffectDef(
             Selector.Source,
@@ -168,8 +192,10 @@ public static class CopyEffects
         {
             Copy = gifts,
         };
-        gifts.PrintedBuild = copied.PrintedBuild;
-        gifts.CreateAbilities = copied.CreateAbilities;
+        gifts.Values = copied;
+        if (otherFace is not null)
+            gifts.OtherFace = (otherFace, new ContinuousEffectDef(def.Affects,
+                [new LayerPart.Copy(OnCopier(otherFace.Spec, target))], def.Duration));
         gifts.Stamp(copy.Timestamp);
         target.ActiveEffects ??= effects;
         effects.Register(copy);
@@ -185,9 +211,10 @@ public static class CopyEffects
     internal static Snapshot CopiableValuesOf(Permanent source, CopyExceptions? except = null, ObjectRef? sourceObject = null)
     {
         // Rule 608.2h: a trigger still refers to the particular object that left, even after a return.
-        var departed = sourceObject is { } reference && reference != source.Ref ? source.Memory?.Of(reference) : null;
-        var snapshot = departed?.Copiable ?? ReadSnapshot(source);
-        return except is null ? snapshot : snapshot with { Spec = except.ApplyTo(snapshot.Spec) };
+        var snapshot = sourceObject is { } reference && reference != source.Ref
+            ? source.Memory?.Of(reference)?.Copiable ?? throw new InvalidOperationException($"Missing copiable values for departed object {reference}.")
+            : ReadSnapshot(source);
+        return except is null ? snapshot : snapshot.Apply(except);
     }
 
     private static Snapshot ReadSnapshot(Permanent source)
@@ -199,15 +226,21 @@ public static class CopyEffects
         {
             // The power and toughness abilities are bound to a bearer: the next
             // copy binds its own.
-            return new Snapshot(spec with
+            var active = copying.Copy?.ActiveValues ?? new Snapshot(spec);
+            if (active.BackFaceUp is null && source.MdfcState is { BackFaceCharacteristics: not null } physical)
+                active = active with { BackFaceUp = physical.IsBackFace, SameOnBothFaces = true };
+            return active with
             {
-                // CR 707.9b — the exceptions are copiable values of what is copied next.
-                ExceptionKeywords = [],
-                Values = spec.Values with
+                Spec = spec with
                 {
-                    Abilities = spec.Values.Abilities.RemoveAll(static a => a.Def is not AbilityDef.Keyword),
+                    // CR 707.9b — the exceptions are copiable values of what is copied next.
+                    ExceptionKeywords = [],
+                    Values = spec.Values with
+                    {
+                        Abilities = spec.Values.Abilities.RemoveAll(static a => a.Def is not AbilityDef.Keyword),
+                    },
                 },
-            }, copying.Copy?.PrintedBuild, copying.Copy?.CreateAbilities);
+            };
         }
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
@@ -238,9 +271,12 @@ public static class CopyEffects
                 ? (loyalty, back.OracleText) : null,
         };
         var build = source.PrintedBuild;
-        if (build is Tokens.PredefinedToken { BackFace: not null } token && source.UpBackFace is not null)
-            build = new Tokens.TokenFactory.TransformedToken(token);
-        return new Snapshot(printed, build, IntrinsicAbilitiesOf(source));
+        var doubleFaced = build is not null && source.MdfcState?.BackFaceCharacteristics is not null;
+        if (doubleFaced && source.UpBackFace is not null) build = new BackFaceBuild(build!);
+        return new Snapshot(printed, build, IntrinsicAbilitiesOf(source))
+        {
+            BackFaceUp = doubleFaced ? source.UpBackFace is not null : null,
+        };
     }
 
     /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
@@ -291,7 +327,9 @@ public static class CopyEffects
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
         return (fromCopy ?? source.Abilities)
             .Where(a => granted?.Contains(a) != true)
-            .Where(a => a is ManaAbility or ActivatedAbility or TriggeredAbility or ExertAsItAttacksAbility)
+            // Keyword values travel in CopySpec. Back-face loyalty abilities are supplied
+            // by the visible loyalty face in RegisterCopy. Every other printed ability binds.
+            .Where(a => a is not KeywordAbility && !source.BackFaceLoyaltyAbilities.Contains(a))
             .ToList();
     }
 

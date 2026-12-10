@@ -19,8 +19,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
     internal Timestamp Since { get; private set; }
-    internal CardData.IPrintedCardBuild? PrintedBuild { get; set; }
-    internal Func<Permanent, Players.Player, IEnumerable<IAbility>>? CreateAbilities { get; set; }
+    internal CopyEffects.Snapshot? Values { get; set; }
+    internal (CopyEffects.Snapshot Values, ContinuousEffectDef Definition)? OtherFace { get; set; }
+    private bool ShowingOtherFace => OtherFace.HasValue && Values!.BackFaceUp != target.MdfcState!.IsBackFace;
+    internal CopyEffects.Snapshot? ActiveValues => ShowingOtherFace ? OtherFace!.Value.Values : Values;
+    internal ContinuousEffectDef? OtherFaceDefinition => ShowingOtherFace ? OtherFace!.Value.Definition : null;
 
     internal void Add(Action give, Action take) => _registrations.Add((give, take));
     internal void Add(ContinuousEffect effect) => _effects.Add(effect);
@@ -36,7 +39,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void OwnTokenBuild()
     {
         _active = true;
-        _abilities.AddRange(target.Abilities);
+        _abilities.AddRange(target.AbilitiesOfEveryFace);
         if (_abilities.Count == 0) return;
         var triggers = (target.Controller ?? target.Owner)?.Game?.Services.Triggers;
         Add(() => AbilityGrant.Attach(target, _abilities, triggers),
