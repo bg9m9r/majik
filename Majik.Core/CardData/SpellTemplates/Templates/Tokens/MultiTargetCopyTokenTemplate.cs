@@ -76,7 +76,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
         if (pool.Contains("target player") && p.Targets.Count > 0 && p.Targets[0].Count > 0
             && resolver(p.Targets[0][0]) is Player target)
         {
-            return target.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+            return target.Zones.Battlefield.GetCards().Creatures().ToList();
         }
         if (pool.Contains("token you control"))
         {
@@ -86,6 +86,6 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                 .ToList();
         }
         // Default: "creature you control".
-        return caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+        return caster.Zones.Battlefield.GetCards().Creatures().ToList();
     }
 }

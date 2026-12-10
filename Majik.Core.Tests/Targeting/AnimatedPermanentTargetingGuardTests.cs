@@ -180,7 +180,6 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         ["DrownInTheLochFactory.cs"] = 1,
         ["EarthshakerKhenraFactory.cs"] = 1,
         ["EatenAliveFactory.cs"] = 2,
-        ["EsikasChariotFactory.cs"] = 1,
         ["FatefulAbsenceFactory.cs"] = 2,
         ["FeedTheSwarmFactory.cs"] = 1,
         ["FellTheProfaneFactory.cs"] = 2,

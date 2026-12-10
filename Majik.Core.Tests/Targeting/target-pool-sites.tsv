@@ -26,7 +26,6 @@ custom	CardData/Factories/BoomBustFactory.cs	2
 custom	CardData/Factories/BragoKingEternalFactory.cs	1
 custom	CardData/Factories/BrazenBorrowerFactory.cs	1
 custom	CardData/Factories/ByForceFactory.cs	1
-custom	CardData/Factories/CaretakersTalentFactory.cs	1
 custom	CardData/Factories/CastDownFactory.cs	1
 custom	CardData/Factories/CatharticPyreFactory.cs	1
 custom	CardData/Factories/CharmingPrinceFactory.cs	1
@@ -43,7 +42,6 @@ custom	CardData/Factories/DrownInTheLochFactory.cs	2
 custom	CardData/Factories/EarthshakerKhenraFactory.cs	1
 custom	CardData/Factories/EatenAliveFactory.cs	1
 custom	CardData/Factories/EchoingTruthFactory.cs	1
-custom	CardData/Factories/EsikasChariotFactory.cs	1
 custom	CardData/Factories/EsperCharmFactory.cs	1
 custom	CardData/Factories/ExorciseFactory.cs	1
 custom	CardData/Factories/ExtirpateFactory.cs	1

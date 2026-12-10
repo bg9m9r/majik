@@ -813,7 +813,6 @@ non-static card lambda	CardData/Factories/DoomBladeFactory.cs	2
 non-static card lambda	CardData/Factories/DoomedDissenterFactory.cs	1
 non-static card lambda	CardData/Factories/DoomedTravelerFactory.cs	1
 non-static card lambda	CardData/Factories/DoomskarFactory.cs	1
-class test: Creature	CardData/Factories/DoppelgangFactory.cs	1
 non-static card lambda	CardData/Factories/DoppelgangFactory.cs	2
 non-static card lambda	CardData/Factories/DoublingSeasonFactory.cs	3
 CardDef.Instant(string, string)	CardData/Factories/DovinsVetoFactory.cs	1
@@ -944,7 +943,6 @@ non-static card lambda	CardData/Factories/EnsoulArtifactFactory.cs	1
 non-static card lambda	CardData/Factories/EphemerateFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/EscapeTunnelFactory.cs	1
 non-static card lambda	CardData/Factories/EscapeTunnelFactory.cs	2
-class test: Creature	CardData/Factories/EsikasChariotFactory.cs	3
 non-static card lambda	CardData/Factories/EsikasChariotFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/EsperCharmFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/EsperCharmFactory.cs	1
@@ -3811,7 +3809,6 @@ new Stack	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	8
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	2
-class test: Creature	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	3
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/TokensSpellFactory.cs	10
 non-static card lambda	CardData/SubtypeEntersTappedBinder.cs	2
