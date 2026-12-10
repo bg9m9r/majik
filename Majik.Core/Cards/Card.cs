@@ -655,7 +655,7 @@ public partial class Card : ICard
 
     internal void NotifyZoneChange(ZoneType from, ZoneType to)
     {
-        _battlefieldRegistrations?.OnZoneChanged(from, to);
+        _battlefieldRegistrations?.OnZoneChanged(from, to, BattlefieldFaceOrdinal);
         ZoneChanged?.Invoke(from, to);
     }
 
@@ -809,14 +809,14 @@ public partial class Card : ICard
     /// <see cref="BattlefieldRegistrations"/>; a factory reaches this through
     /// <c>CardBuildContext.WhileOnBattlefield</c>.
     /// </summary>
-    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false)
+    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false, int? faceOrdinal = null)
     {
         ArgumentNullException.ThrowIfNull(register);
-        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting));
+        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting, faceOrdinal));
     }
 
     internal void InstallBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
-        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield);
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Add(entry, _zone == ZoneType.Battlefield, BattlefieldFaceOrdinal);
 
     /// <summary>
     /// #4441 — simulation pass 2c: this copy keeps <paramref name="source"/>'s

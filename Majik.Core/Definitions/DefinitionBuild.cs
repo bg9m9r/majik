@@ -61,7 +61,7 @@ public static class DefinitionBuild
         }
         for (var i = 0; i < expectedFaces; i++)
             MaterializeFace(definition, definition.Faces[i],
-                new FrameBuildContext(card, context, face: expectedFaces == 2 ? i : null), owner, markers: true);
+                new FrameBuildContext(card, context, i), owner, markers: true);
 
         card.PrintedBuild = definition;
         return card;

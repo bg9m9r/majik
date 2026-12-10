@@ -256,6 +256,7 @@ public class Permanent : Card
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = true;
         State.FaceDownId ??= NewFaceDownId();
+        SyncFaceRegistrations();
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
@@ -282,6 +283,7 @@ public class Permanent : Card
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = false;
         State.FaceDownId = null;
+        SyncFaceRegistrations();
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();

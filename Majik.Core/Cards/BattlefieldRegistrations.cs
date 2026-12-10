@@ -31,10 +31,10 @@ internal sealed class BattlefieldRegistrations
 
     internal void Remove(Entry entry) => _entries.Remove(entry);
 
-    internal void Add(Entry entry, bool onBattlefield)
+    internal void Add(Entry entry, bool onBattlefield, int upFace)
     {
         _entries.Add(entry);
-        if (onBattlefield) entry.Activate();
+        if (onBattlefield && entry.IsOnFace(upFace)) entry.Activate();
     }
 
     /// <summary>
@@ -51,11 +51,19 @@ internal sealed class BattlefieldRegistrations
         return carried;
     }
 
-    internal void OnZoneChanged(ZoneType from, ZoneType to)
+    internal void OnZoneChanged(ZoneType from, ZoneType to, int upFace)
     {
         if (from == to) return;
         if (from == ZoneType.Battlefield) foreach (var e in _entries) e.Deactivate();
-        if (to == ZoneType.Battlefield) foreach (var e in _entries) e.Activate();
+        if (to == ZoneType.Battlefield) SyncFace(upFace);
+    }
+
+    internal void SyncFace(int upFace)
+    {
+        foreach (var entry in _entries)
+            if (!entry.IsOnFace(upFace)) entry.Deactivate();
+        foreach (var entry in _entries)
+            if (entry.IsOnFace(upFace)) entry.Activate();
     }
 
     internal void OnControllerChanged()
@@ -68,7 +76,7 @@ internal sealed class BattlefieldRegistrations
         }
     }
 
-    internal sealed class Entry(Func<Action> register, bool restrictsCasting)
+    internal sealed class Entry(Func<Action> register, bool restrictsCasting, int? faceOrdinal = null)
     {
         private Action? _undo;
 
@@ -77,6 +85,7 @@ internal sealed class BattlefieldRegistrations
         public bool RestrictsCasting { get; } = restrictsCasting;
 
         public bool IsActive => _undo is not null;
+        public bool IsOnFace(int ordinal) => faceOrdinal is null || faceOrdinal == ordinal;
 
         internal Effects.CopyGifts? FromCopy { get; set; }
 

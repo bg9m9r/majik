@@ -204,6 +204,7 @@ public static class DeckCardBuilder
             if (built is Card card) card.PrintedDefinition = Print;
             LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
+            ModalLandFaces.Bind(built);
             return FinishSplitCard(built);
         }
     }

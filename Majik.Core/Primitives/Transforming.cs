@@ -53,6 +53,9 @@ public static class Transforming
             permanent.StampFaceChange();
         }
 
+        foreach (var (permanent, _, _, _, _) in turns)
+            permanent.SyncFaceRegistrations();
+
         foreach (var game in turns.Select(t => t.Game).Distinct())
             game?.Services.Effects.SyncAbilityGrants();
 

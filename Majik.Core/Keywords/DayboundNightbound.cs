@@ -28,10 +28,12 @@ public static class DayboundNightbound
     /// <summary>CR 702.145b. At night a daybound card enters back face up.</summary>
     public static void OnEnter(Card card, DayNightDesignation designation)
     {
-        if (designation == DayNightDesignation.Night && card is Permanent { IsFaceDown: false,
-            MdfcState: { IsBackFace: false, BackFaceCharacteristics: not null } faces } && HasDaybound(card))
-            faces.TurnBackFaceUpToEnter();
+        if (EntersBackFace(card, designation)) card.MdfcState!.TurnBackFaceUpToEnter();
     }
+
+    internal static bool EntersBackFace(Card card, DayNightDesignation designation) =>
+        designation == DayNightDesignation.Night && card is Permanent { IsFaceDown: false,
+            MdfcState: { IsBackFace: false, BackFaceCharacteristics: not null } } && HasDaybound(card);
 
     public static DayNightDesignation EntryDesignation(Card card, DayNightDesignation current)
     {

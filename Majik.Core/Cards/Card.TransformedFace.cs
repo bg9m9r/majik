@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
+using Majik.Core.Cards.Types;
 
 namespace Majik.Core.Cards;
 
@@ -15,6 +16,13 @@ public partial class Card
 {
     internal void StampFaceChange() =>
         StampAgain(Game.TimestampAuthority.For(this).ForATransformedPermanent());
+
+    internal void SyncFaceRegistrations()
+    {
+        if (Zone == Zones.ZoneType.Battlefield) _battlefieldRegistrations?.SyncFace(BattlefieldFaceOrdinal);
+    }
+
+    private int BattlefieldFaceOrdinal => this is Permanent { IsFaceDown: true } ? -1 : UpFaceOrdinal;
 
     // The abilities printed on one face only; every other ability (printed on
     // both, or granted by an effect) is there whichever face is up.
@@ -44,21 +52,35 @@ public partial class Card
     }
 
     /// <summary>Attach an ability printed on the front face only.</summary>
-    public void AddFrontFaceAbility(IAbility ability)
-    {
-        (_frontFaceAbilities ??= new()).Add(ability);
-        AddAbility(ability);
-    }
+    public void AddFrontFaceAbility(IAbility ability) => AddFaceAbility(0, ability);
 
     /// <summary>Attach an ability printed on the back face only.</summary>
-    public void AddBackFaceAbility(IAbility ability)
+    public void AddBackFaceAbility(IAbility ability) => AddFaceAbility(1, ability);
+
+    internal void AddFaceAbility(int ordinal, IAbility ability)
     {
-        (_backFaceAbilities ??= new()).Add(ability);
+        MarkAbilityFace(ordinal, ability);
         AddAbility(ability);
     }
 
+    internal void MarkAbilityFace(int ordinal, IAbility ability)
+    {
+        var face = ordinal switch
+        {
+            0 => _frontFaceAbilities ??= new(),
+            1 => _backFaceAbilities ??= new(),
+            _ => throw new ArgumentOutOfRangeException(nameof(ordinal)),
+        };
+        face.Add(ability);
+    }
+
+    internal bool HasAbilitiesOnFace(int ordinal) =>
+        (ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities) is { Count: > 0 };
+
+    internal int UpFaceOrdinal => _mdfcState?.IsBackFace == true ? 1 : 0;
+
     private HashSet<IAbility>? HiddenFaceAbilities =>
-        _mdfcState is { IsBackFace: true } ? _frontFaceAbilities : _backFaceAbilities;
+        UpFaceOrdinal == 1 ? _frontFaceAbilities : _backFaceAbilities;
 
     // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
     internal void KeepOnlyUpFace()
@@ -83,9 +105,18 @@ public partial class Card
 
     /// <summary>False when <paramref name="ability"/> is printed on the face
     /// that is not up.</summary>
-    internal bool IsOnUpFace(IAbility ability) =>
-        HiddenFaceAbilities?.Contains(ability) != true &&
-        (ability is not TriggeredAbility { RoomDoorOrdinal: { } ordinal } || this is Permanent room && room.IsDoorUnlocked(ordinal));
+    internal bool IsOnUpFace(IAbility ability)
+    {
+        if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
+            && split.Faces[0].Printed.Subtypes.Contains(CardSubtype.Room))
+            return (_frontFaceAbilities?.Contains(ability) != true || room.IsDoorUnlocked(0))
+                && (_backFaceAbilities?.Contains(ability) != true || room.IsDoorUnlocked(1))
+                && (ability is not TriggeredAbility { RoomDoorOrdinal: { } door } || room.IsDoorUnlocked(door));
+
+        return HiddenFaceAbilities?.Contains(ability) != true &&
+            (ability is not TriggeredAbility { RoomDoorOrdinal: { } ordinal }
+                || this is Permanent copiedRoom && copiedRoom.IsDoorUnlocked(ordinal));
+    }
 
     /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
     /// card left the battlefield.</summary>
@@ -98,7 +129,7 @@ public partial class Card
     /// battlefield is its front face again.</summary>
     internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
     {
-        gone.LeftWithBackFaceUp = UpBackFace is not null;
+        gone.LeftWithBackFaceUp = UpFaceOrdinal == 1;
         if (_mdfcState is { } faces && (faces.BackFaceCharacteristics is not null
             || PrintedDefinition?.Layout is Definitions.Layout.Transform or Definitions.Layout.ModalDfc))
             faces.ReturnToFrontFace();

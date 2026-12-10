@@ -2263,7 +2263,7 @@ rule	status	mechanism	owner
 702.144a	not started		
 702.145	proved in a game	TurnDriver; DayNightChangedEvent; DayNightState; ...	
 702.145a	not started		
-702.145b	proved in a game	DayboundNightbound	
+702.145b	proved in a game	DayboundNightbound; ZoneMoveIntent	
 702.145c	proved in a game	DayboundNightbound; Transforming	
 702.145d	proved in a game	DayboundNightbound	
 702.145e	not started		
@@ -2640,8 +2640,8 @@ rule	status	mechanism	owner
 712.8a	proved in a game	Card; ZoneService; CardMovedEvent; ...	
 712.8b	not started		
 712.8c	not started		
-712.8d	proved in a game	Card; TokenFactory	
-712.9	not started		
+712.8d	proved in a game	ActivatedAbilityRestrictions; Card; FaceReplacement; ...	
+712.9	implemented	ModalLandFaces	
 712.10	cited elsewhere		
 712.11	tested only		
 712.11a	not started		
