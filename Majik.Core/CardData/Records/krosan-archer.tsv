@@ -1,0 +1,5 @@
+card	line	proved by	text
+Krosan Archer	hash	fccff98b7b4b91c8	
+Krosan Archer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Centaur Archer 2/3
+Krosan Archer	1	family:combat-keyword(reach)	Reach
+Krosan Archer	2	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{G}, Discard a card: This creature gets +0/+2 until end of turn.

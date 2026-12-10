@@ -1,4 +1,4 @@
 card	line	proved by	text
 Ghost Warden	hash	29838b1808085007	
-Ghost Warden	0	-	{1}{W} Creature — Spirit 1/1
-Ghost Warden	1	-	{T}: Target creature gets +1/+1 until end of turn.
+Ghost Warden	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Spirit 1/1
+Ghost Warden	1	PilotDefinitionCardsInAGameTests.ATapAbility_IsRefusedTheSecondTime_ForTheCardIsTapped, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{T}: Target creature gets +1/+1 until end of turn.

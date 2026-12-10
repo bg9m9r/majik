@@ -74,6 +74,9 @@ public static class SpellDefinitionResolverFactory
             players: players);
 
         return (card, caster, stk) =>
-            spellFactory.LookupSpellDefinition(SplitCards.PrintedName(card), caster, raw => raw, stk, card);
+            // A definition card's spell is its SpellDef: the one existing cast path takes it as it takes any other.
+            card is Card { Definition: { } defined }
+                ? defined.Faces[0].Spell?.ToSpellDefinition(card, defined.Faces[0].Printed)
+                : spellFactory.LookupSpellDefinition(SplitCards.PrintedName(card), caster, raw => raw, stk, card);
     }
 }

@@ -152,3 +152,5 @@ IPlayerAgent.DeclareBlockersAsync(GameContext, IReadOnlyList<Permanent>, IReadOn
 IPlayerAgent.OrderTriggersAsync(GameContext, IReadOnlyList<ITriggeredAbility>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
 IPlayerAgent.SplitIntoPilesAsync(GameContext?, IReadOnlyList<ICard>, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
 AgentRegistry.Get(Player)	Decisions/PlayerDecisions.cs	the by-hand path of a player of no game, and the agent of a seat for code not yet moved (#4613, step 8.6)
+PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	Definitions/Effects/ModifyPt.cs	the one node that builds a definition's pump (L5, #4623 R11): the leaf files may grow
+AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	Definitions/Effects/GrantKeywords.cs	the one node that builds a definition's keyword grant (L5, #4623 R11): the leaf files may grow

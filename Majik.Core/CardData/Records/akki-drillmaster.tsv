@@ -1,0 +1,4 @@
+card	line	proved by	text
+Akki Drillmaster	hash	1e5d1c1ee6bc6b39	
+Akki Drillmaster	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Shaman 2/2
+Akki Drillmaster	1	PilotDefinitionCardsInAGameTests.ATapAbility_IsRefusedTheSecondTime_ForTheCardIsTapped, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{T}: Target creature gains haste until end of turn.

@@ -9,6 +9,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -36,6 +37,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 public class WallOfFireFactoryTests
 {
     private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -170,9 +172,10 @@ public class WallOfFireFactoryTests
     [Fact]
     public void WallOfFire_ActivatingPump_IncreasePowerByOne()
     {
-        var svc = new ContinuousEffectsService();
-        var card = WallOfFireFactory.Create(_alice);
-        card.ActiveEffects = svc;
+        // The ability's source is in play: "this creature" is the same object on the battlefield (CR 400.7, 611.2c).
+        var svc = _game.Services.Effects;
+        var card = WallOfFireFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, card);
 
         // Baseline: printed 0/5.
         card.GetPower().Should().Be(0);
@@ -190,9 +193,10 @@ public class WallOfFireFactoryTests
     [Fact]
     public void WallOfFire_PumpEffect_ExpiresAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
-        var card = WallOfFireFactory.Create(_alice);
-        card.ActiveEffects = svc;
+        // The ability's source is in play: "this creature" is the same object on the battlefield (CR 400.7, 611.2c).
+        var svc = _game.Services.Effects;
+        var card = WallOfFireFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, card);
 
         var pump = card.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in pump.Effects) effect.Execute();
@@ -211,9 +215,10 @@ public class WallOfFireFactoryTests
     [Fact]
     public void WallOfFire_PumpEffect_IsRepeatable()
     {
-        var svc = new ContinuousEffectsService();
-        var card = WallOfFireFactory.Create(_alice);
-        card.ActiveEffects = svc;
+        // The ability's source is in play: "this creature" is the same object on the battlefield (CR 400.7, 611.2c).
+        var svc = _game.Services.Effects;
+        var card = WallOfFireFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, card);
 
         var pump = card.Abilities.OfType<ActivatedAbility>().Single();
         // Activate twice (spend {R} twice — no once-per-turn restriction printed).

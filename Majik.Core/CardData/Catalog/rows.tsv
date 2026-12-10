@@ -354,7 +354,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 02b22ab3e7e6	If an opponent controls a Forest and you control a Swamp, you may cast this spell without paying its mana cost.	unique	static		1	1	0	0	Deepwood Legate	not started		
 02b9b0c87e8e	Whenever a creature you control deals combat damage to a player, put a time counter on this creature.	unique	triggered		1	1	0	0	Lavacore Elemental	not started		
 02be0677a9ec	Prevent all combat damage that would be dealt by target attacking creature this turn.	candidate:02be0677a9ec	replacement		2	2	0	0	Restrain | Warning	not started	unowned	
-02bee010dee8	Sacrifice a creature: This creature gets +N/+N until end of turn.	candidate:02bee010dee8	activated		7	7	0	0	Bloodthrone Vampire | Devouring Swarm | Fallen Angel	not started	unowned	
+02bee010dee8	Sacrifice a creature: This creature gets +N/+N until end of turn.	candidate:02bee010dee8	activated		7	7	1	1	Bloodthrone Vampire | Devouring Swarm | Fallen Angel	proved (own test)	unowned	
 02bf670a576c	At the beginning of your upkeep, sacrifice this creature unless you discard a card. When you discard a card this way, destroy target nonland permanent an opponent controls with mana value less than or equal to the mana value of the discarded card.	unique	triggered		1	1	0	0	Argentum Masticore	not started		
 02c0b8f2fb83	Whenever an opponent discards a card, this creature gets +N/+N and gains fear until end of turn.	unique	triggered		1	1	0	0	Abyssal Nocturnus	not started		
 02c1a09e0ab2	Target creature defending player controls gets +N/+N until end of turn. That creature can block up to N additional creatures this turn.	unique	spell		1	1	0	0	Yare	not started		
@@ -1350,7 +1350,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 0a47dc940932	Whenever you cycle or discard another card, scry N.	unique	triggered		1	1	1	0	Curator of Mysteries	implemented		
 0a4ce79f278a	Whenever you cast an instant or sorcery spell that targets only ~ or activate an ability that targets only ~, copy that spell or ability. You may choose new targets for the copy. This ability triggers only once each turn.	unique	triggered		1	1	0	0	Bill Potts	not started		
 0a4d2c4ff777	Whenever a creature you control enters, you may have this artifact become a N/N white Angel artifact creature with flying until end of turn.	unique	triggered		1	1	0	0	Angel's Tomb	not started		
-0a4d7b704050	{T}: Target creature gets +N/+N until end of turn.	candidate:0a4d7b704050	activated		8	8	1	0	Crenellated Wall | Ghost Warden | Heart of Yavimaya	implemented	unowned	
+0a4d7b704050	{T}: Target creature gets +N/+N until end of turn.	candidate:0a4d7b704050	activated		8	8	2	2	Crenellated Wall | Ghost Warden | Heart of Yavimaya	proved (own test)	unowned	
 0a4fc116f76f	Tempting offer — Return a creature card from your graveyard to the battlefield. Each opponent may return a creature card from their graveyard to the battlefield. For each opponent who does, return a creature card from your graveyard to the battlefield.	unique	spell		1	1	0	0	Tempt with Immortality	not started		
 0a4fdafc5cc6	Players play with their hands revealed.	candidate:0a4fdafc5cc6	static		3	3	0	0	Revelation | Wandering Eye | Zur's Weirding	not started	unowned	
 0a52b6ae926c	{M}, Sacrifice an artifact token: Put a +N/+N counter on each Dog you control.	unique	activated		1	1	0	0	Sophia, Dogged Detective	not started		
@@ -2794,7 +2794,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 15512457ff83	Destroy target artifact or enchantment and up to N other target artifact or enchantment.	unique	spell		1	1	0	0	Relic Crush	not started		
 15536b054d58	{M}, {T}: Choose N. Activate only as a sorcery.	unique	activated		1	1	0	0	Aetheric Amplifier	not started		
 1553a0fc94c5	Target opponent loses N life. You may search your library and/or graveyard for a card named Vraska, Scheming Gorgon, reveal it, and put it into your hand. If you search your library this way, shuffle.	unique	spell		1	1	0	0	Vraska's Scorn	not started		
-1557477db022	{M}, Discard a card: This creature gains flying until end of turn.	unique	activated		1	1	0	0	Fledgling Imp	not started		
+1557477db022	{M}, Discard a card: This creature gains flying until end of turn.	unique	activated		1	1	1	1	Fledgling Imp	proved (own test)		
 155abb8ddbc2	When this creature leaves the battlefield, return the exiled cards to their owner's hand.	candidate:155abb8ddbc2	triggered		2	2	0	0	Hypnox | Wormfang Behemoth	not started	unowned	
 1564d7124867	When Red Guardian enters, destroy target creature an opponent controls that dealt damage this turn.	unique	triggered		1	1	0	0	Red Guardian, Super-Soldier	not started		
 15655ea7945e	Huang Zhong can't be blocked by more than N creature.	unique	static		1	1	0	0	Huang Zhong, Shu General	not started		
@@ -4180,7 +4180,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 20650617ddf6	When this Equipment enters, roll a dN.	unique	triggered		1	1	0	0	Goblin Morningstar	not started		
 20654629e2c2	{M}: The next N damage that would be dealt to this creature this turn is dealt to target creature you control instead.	candidate:20654629e2c2	activated		6	6	0	0	Lancers en-Kor | Nomads en-Kor | Outrider en-Kor	not started	unowned	
 206681ec3eb8	{M}: Each player loses N life.	candidate:206681ec3eb8	activated		2	2	0	0	Orzhov Guildmage | Spiteflame Witch	not started	unowned	
-2068b81b75d4	Reach	combat-keyword	keyword		426	428	76	66	Aang, Swift Savior // Aang and La, Ocean's Fury | Acid Web Spider | Aerie Bowmasters	family proved	unowned	
+2068b81b75d4	Reach	combat-keyword	keyword		426	428	77	67	Aang, Swift Savior // Aang and La, Ocean's Fury | Acid Web Spider | Aerie Bowmasters	family proved	unowned	
 2070b7539340	{T}: Add {G}. If you control a creature with power N or greater, add {G}{G} instead.	unique	mana		1	1	0	0	Raucous Audience	not started		
 2070d8bae40f	Sacrifice this creature: Another target creature you control gains indestructible until end of turn.	candidate:2070d8bae40f	activated		2	2	0	0	Selfless Samurai | Selfless Savior	not started	unowned	
 2071ee39c6d5	Exile target creature with mana value N or greater.	unique	spell		1	1	0	0	Epic Downfall	not started		
@@ -8465,7 +8465,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 42603528ef29	{M}, {T}: Mill N cards. Put all creature cards with activated abilities that aren't mana abilities from among the milled cards into your hand.	unique	activated		1	1	0	0	Tazri, Stalwart Survivor	not started		
 4260db1bf7e4	Whenever another nonland permanent you control is returned to its owner's hand, put a +N/+N counter on Justice.	unique	triggered		1	1	0	0	Justice, Vance Astrovik	not started		
 4260f82f7c0f	Other Soldier creatures you control get +N/+N.	candidate:4260f82f7c0f	static		2	2	0	0	Veteran Armorsmith | Veteran Swordsmith	not started	unowned	
-4261a64a6db7	{M}: This creature gets +N/+N until end of turn.	candidate:4261a64a6db7	activated		218	224	7	1	Adarkar Sentinel | Aetherflame Wall | Almighty Brushwagg	proved (own test)	unowned	
+4261a64a6db7	{M}: This creature gets +N/+N until end of turn.	candidate:4261a64a6db7	activated		218	224	7	3	Adarkar Sentinel | Aetherflame Wall | Almighty Brushwagg	proved (own test)	unowned	
 426612e7a1c3	{M}, Sacrifice an artifact: Imskir deals damage equal to the sacrificed artifact's mana value to any target.	unique	activated		1	1	0	0	Imskir Iron-Eater	not started		
 42665d022166	Morbid — At the beginning of each end step, if a creature died this turn, untap this creature.	unique	triggered		1	1	0	0	Slumbering Cerberus	not started		
 4266896af29a	Return target creature card from your graveyard to the battlefield.	candidate:4266896af29a	spell		12	12	1	0	Breath of Life | Diregraf Rebirth | Dread Return	implemented	unowned	
@@ -14236,7 +14236,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 6fb0cd800d77	At the beginning of your first main phase, add {G} for each charge counter on this enchantment.	unique	triggered		1	1	0	0	Gardenize	not started		
 6fb10ba5dc51	At the beginning of your end step, if you haven't cast a spell from your hand this turn and this enchantment isn't a creature, it becomes a N/N Spirit creature with flying in addition to its other types.	unique	triggered		1	1	0	0	Emergent Haunting	not started		
 6fb1e86183a1	At the beginning of your upkeep, if your opponents control no permanents with bounty counters on them, put a bounty counter on target creature or planeswalker an opponent controls.	unique	triggered		1	1	0	0	Chevill, Bane of Monsters	not started		
-6fb3bd3a0f2a	Sacrifice this creature: The chosen creature gains indestructible until end of turn.	unique	activated		1	1	1	0	Dauntless Bodyguard	implemented		
+6fb3bd3a0f2a	Sacrifice this creature: The chosen creature gains indestructible until end of turn.	unique	activated		1	1	1	1	Dauntless Bodyguard	proved (own test)		
 6fb616ed99ba	When this artifact is put into a graveyard from the battlefield, it deals N damage to any target.	candidate:6fb616ed99ba	triggered		2	2	0	0	Goblin Boom Keg | Retributive Wand	not started	unowned	
 6fb7f8d6ade5	Whenever you roll N or more dice, this creature deals N damage to each opponent.	unique	triggered		1	1	0	0	Brazen Dwarf	not started		
 6fbb75dea591	{T}, Put a page counter on this artifact: Scry N.	unique	activated		1	1	1	0	Mazemind Tome	implemented		
@@ -14999,7 +14999,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 759b7ea9bb86	Destroy all nonartifact permanents.	unique	spell		1	1	0	0	Soulscour	not started		
 759f96c85af7	~ deals N damage to target creature, where N is N plus the number of artifacts you control.	unique	spell		1	1	0	0	Welding Sparks	not started		
 75a14a75f1a7	At the beginning of each end step, if an opponent lost N or more life this turn, you may put a quest counter on this enchantment.	unique	triggered		1	1	1	0	Bloodchief Ascension	implemented		
-75a4c2fe3b9e	Flying	combat-keyword	keyword		3188	3223	375	305	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	family proved	unowned	
+75a4c2fe3b9e	Flying	combat-keyword	keyword		3188	3223	377	307	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	family proved	unowned	
 75a5932955dd	I — Gain control of target creature for as long as this Saga remains on the battlefield.	unique	triggered		1	1	0	0	The Akroan War	not started		
 75a7dfe795e0	• Remove N loyalty counters from each planeswalker.	unique	spell		1	1	0	0	Pestilent Haze	not started		
 75a95ea48920	Affinity for planeswalkers	unique	keyword		1	1	0	0	Tomik, Wielder of Law	not started		
@@ -15688,7 +15688,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 7ad87fd52c0c	{M}, {T}, Sacrifice this artifact: Destroy target creature or enchantment.	unique	activated		1	1	0	0	Urn of Godfire	not started		
 7ad951090667	{M}, {T}: Put a +N/+N counter on this creature and a +N/+N counter on up to N target commander creature you control.	unique	activated		1	1	0	0	Drillworks Mole	not started		
 7ad96c996ca6	{T}: Add {R} or {G}. This artifact deals N damage to you.	tap-for-mana-and-damage	mana		1	1	1	1	Talisman of Impulse	family proved	unowned	
-7adb33f207d5	Choose N —	candidate:7adb33f207d5	spell		374	374	44	7	Abrade | Abuna's Chant | Abzan Charm	proved (own test)	unowned	
+7adb33f207d5	Choose N —	candidate:7adb33f207d5	spell		374	374	45	8	Abrade | Abuna's Chant | Abzan Charm	proved (own test)	unowned	
 7adc8acd6eaf	All Slivers have "When this permanent enters, draw a card."	unique	replacement		1	1	0	0	Dormant Sliver	not started		
 7ade1c3313e2	During your turn, equipped creatures you control have double strike and haste.	unique	static		1	1	0	0	Blacksmith's Talent	not started		
 7ade84ee8c3e	This creature enters with a +N/+N counter on it if you control a permanent with mana value N or greater.	unique	replacement		1	1	0	0	Ascendant Packleader	not started		
@@ -16166,7 +16166,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 7e8d29ded4a9	{M}: The next time a source of your choice would deal damage to you this turn, that damage is dealt to target creature you control instead.	unique	activated		1	1	0	0	General's Regalia	not started		
 7e8e414d91c6	Persist	candidate:7e8e414d91c6	keyword		24	24	6	0	Aerie Ouphes | Furystoke Giant | Glen Elendra Archmage	implemented	unowned	
 7e91e7eba8d6	You may cast this card from your graveyard by paying {M} rather than paying its mana cost.	unique	static		1	1	0	0	Raffine's Guidance	not started		
-7e9511c7c787	Sacrifice an artifact: This creature gets +N/+N until end of turn.	candidate:7e9511c7c787	activated		5	5	1	0	Atog | Lithatog | Ravenous Intruder	implemented	unowned	
+7e9511c7c787	Sacrifice an artifact: This creature gets +N/+N until end of turn.	candidate:7e9511c7c787	activated		5	5	1	1	Atog | Lithatog | Ravenous Intruder	proved (own test)	unowned	
 7e95de3d0e2d	When this artifact enters, exile the top N cards of target player's library face down. You may look at those cards for as long as they remain exiled.	unique	triggered		1	1	0	0	Jester's Scepter	not started		
 7e977bbcb85a	Whenever Frodo attacks, if you gained N or more life this turn, the Ring tempts you. Then if Frodo is your Ring-bearer and the Ring has tempted you N or more times this game, draw a card.	unique	triggered		1	1	0	0	Frodo, Adventurous Hobbit	not started		
 7e97bec05aba	Whenever this creature or another creature you control dies, target opponent loses N life and you gain N life.	candidate:7e97bec05aba	triggered		2	2	1	0	Pious Evangel // Wayward Disciple | Vengeful Bloodwitch	implemented	unowned	
@@ -16578,7 +16578,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 81cd71c9a292	When this enchantment enters, return up to N target instant or sorcery card from your graveyard to your hand.	unique	triggered		1	1	0	0	Chakra Meditation	not started		
 81d0476adedb	As this creature enters, choose a card type.	unique	replacement		1	1	1	0	Serra's Emissary	implemented		
 81d08a2d64e5	Threshold — If there are N or more cards in your graveyard, instead ~ deals N damage to that creature and N damage to that creature's controller.	unique	replacement		1	1	0	0	Kamahl's Sledge	not started	#4890	
-81d66b97aac5	{M}, {T}, Discard a card: Target creature gets +N/+N until end of turn.	candidate:81d66b97aac5	activated		2	2	0	0	Cackling Witch | Deepwood Drummer	not started	unowned	
+81d66b97aac5	{M}, {T}, Discard a card: Target creature gets +N/+N until end of turn.	candidate:81d66b97aac5	activated		2	2	1	1	Cackling Witch | Deepwood Drummer	proved (own test)	unowned	
 81d7872afab4	Whenever a player sacrifices another permanent, put a +N/+N counter on each creature you control.	unique	triggered		1	1	0	0	Mazirek, Kraul Death Priest	not started		
 81da84fca881	{M}, Sacrifice a creature: This creature deals N damage to any target.	unique	activated		1	1	0	0	Krovikan Horror	not started		
 81da92c25e30	{T}, Exile cards from your graveyard equal to the number of opponents you have: Target creature card in your graveyard gains encore until end of turn. The encore cost is equal to its mana cost.	unique	activated		1	1	0	0	Araumi of the Dead Tide	not started		
@@ -19095,7 +19095,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 957cfac6b2be	Whenever Shark Shredder deals combat damage to a player, put up to N target creature card from that player's graveyard onto the battlefield under your control. It enters tapped and attacking that player.	unique	triggered		1	1	0	0	Shark Shredder, Killer Clone	not started		
 957e6227925c	• Remove a counter from a creature you control. If you do, draw a card.	unique	static		1	1	0	0	Mister Hyde, Monster Within	not started		
 957e6238f11a	When this creature enters, if an opponent controls more lands than you, create a Lander token.	unique	triggered		1	1	0	0	Sunstar Expansionist	not started		
-9581b88d6ffa	{M}, Discard a card: This creature gets +N/+N until end of turn.	candidate:9581b88d6ffa	activated		6	6	0	0	Aven Trooper | Burning-Fist Minotaur | Glint-Eye Nephilim	not started	unowned	
+9581b88d6ffa	{M}, Discard a card: This creature gets +N/+N until end of turn.	candidate:9581b88d6ffa	activated		6	6	2	2	Aven Trooper | Burning-Fist Minotaur | Glint-Eye Nephilim	proved (own test)	unowned	
 9587aadc9de7	Exile target nonland permanent. Its controller incubates N, where N is its mana value.	unique	spell		1	1	0	0	Excise the Imperfect	not started		
 9589fb510db5	Equipment spells you cast cost {M} less to cast for each Ally you control.	unique	static		1	1	0	0	Sokka, Swordmaster	not started		
 958b9a46bc5a	Whenever a source you control deals exactly N damage to you and whenever a spell or ability you control causes you to lose exactly N life, put a +N/+N counter on Sahir. If this is the second time this ability has resolved this turn, draw a card.	unique	triggered		1	1	0	0	Sahir, Visitor in Darkness	not started		
@@ -19549,7 +19549,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 992395b8b39f	This creature has double strike as long as you control a Dinosaur.	unique	static		1	1	0	0	Imperial Lancer	not started		
 9924bb6bb8b8	{T}, Sacrifice this land: Target attacking creature without flying gets -N/-N until end of turn.	unique	activated		1	1	1	0	Quicksand	implemented		
 9925638ddaf9	{M}, {T}, Sacrifice this land: Target opponent sacrifices a creature of their choice.	unique	activated		1	1	0	0	Blighted Fen	not started		
-992628bc6bef	As this creature enters, choose another creature you control.	candidate:992628bc6bef	replacement		2	2	1	0	Dauntless Bodyguard | Tyrannical Pitlord	implemented	unowned	
+992628bc6bef	As this creature enters, choose another creature you control.	candidate:992628bc6bef	replacement		2	2	1	1	Dauntless Bodyguard | Tyrannical Pitlord	proved (own test)	unowned	
 992d13d0333c	Whenever another Human you control enters, untap this creature.	unique	triggered		1	1	0	0	Captain of the Mists	not started		
 992d1cc22d22	Whenever you cast an instant or sorcery spell, creatures you control get +N/+N and gain trample until end of turn.	unique	triggered		1	1	0	0	Balmor, Battlemage Captain	not started		
 992d303c1521	Equipped creature gets +N/+N and attacks each combat if able.	unique	static		1	1	0	0	Tormentor's Trident	not started		
@@ -21890,7 +21890,7 @@ ab8eb2a4a9cd	{M}, {T}, Tap an untapped creature you control: Create a N/N green 
 ab9397fb9a51	This creature can't attack or block unless it's paired with a creature with soulbond.	unique	static		1	1	0	0	Flowering Lumberknot	not started		
 ab95e533c3fa	When Happy Hogan enters, the owner of target creature an opponent controls puts it into their library second from the top or on the bottom.	unique	triggered		1	1	0	0	Happy Hogan, Bodyguard	not started		
 ab969558febb	• You may sacrifice another creature. If you do, scry N, then draw a card.	unique	static		1	1	0	0	Lord Skitter's Butcher	not started		
-ab98de1e4121	{T}: This creature gets +N/+N until end of turn.	candidate:ab98de1e4121	activated		2	2	0	0	Boa Constrictor | Llanowar Vanguard	not started	unowned	
+ab98de1e4121	{T}: This creature gets +N/+N until end of turn.	candidate:ab98de1e4121	activated		2	2	1	1	Boa Constrictor | Llanowar Vanguard	proved (own test)	unowned	
 ab998b9e422e	{M}, {T}: Add N mana of any color. Spend this mana only to cast an instant or sorcery spell.	unique	mana		1	1	0	0	Hydro-Channeler	not started		
 ab99b87dc270	• Target player gains N life, where N is the greatest power among creatures they control.	unique	spell		1	1	0	0	Inscription of Abundance	not started		
 ab99ce1e2219	At the beginning of each player's upkeep, that player draws a card for each +N/+N counter on this creature.	unique	triggered		1	1	0	0	Walking Archive	not started		
@@ -22106,7 +22106,7 @@ ad07b6a82e67	Look at the top N cards of your library. Put N of them into your ha
 ad0840fcdf39	At the beginning of your upkeep, the Ring tempts you.	unique	triggered		1	1	0	0	Call of the Ring	not started		
 ad08eefed987	I — Create N N/N white Ally creature tokens.	candidate:ad08eefed987	triggered		2	2	0	0	Founding of Omashu | The Cave of Two Lovers	not started	unowned	
 ad09a334cdc6	Each attacking creature doesn't untap during its controller's next untap step.	unique	spell		1	1	0	0	Tangle	not started		
-ad0b861c0456	• Target Pirate gets +N/+N and gains double strike until end of turn.	unique	spell		1	1	0	0	Buccaneer's Bravado	not started		
+ad0b861c0456	• Target Pirate gets +N/+N and gains double strike until end of turn.	unique	spell		1	1	1	1	Buccaneer's Bravado	proved (own test)		
 ad0c522c6a5d	Chroma — This creature's power and toughness are each equal to the number of green mana symbols in the mana costs of permanents you control.	unique	static		1	1	0	0	Primalcrux	not started		
 ad0cac8cc504	Target player discards N cards. If this spell was kicked, that player discards N cards instead.	unique	replacement		1	1	0	0	Bog Down	not started		
 ad12942a77f7	Target creature you control deals damage equal to its power to target creature or planeswalker you don't control. When the permanent you don't control dies this turn, you gain N life.	unique	spell		1	1	0	0	Devouring Tendrils	not started		
@@ -23627,7 +23627,7 @@ b8ad1a04bb68	This spell costs {M} less to cast if a creature died this turn.	can
 b8ad5f35e956	Whenever this creature attacks, detain up to N target nonland permanents your opponents control.	unique	triggered		1	1	0	0	Archon of the Triumvirate	not started		
 b8ae0a2ef4a4	Tap up to N target creatures. Those creatures don't untap during their controller's next untap step. Create a N/N colorless Eldrazi Scion creature token. It has "Sacrifice this token: Add {C}."	unique	spell		1	1	0	0	Adverse Conditions	not started		
 b8ae7774f70d	At the beginning of the upkeep of enchanted creature's controller, remove a sleep counter from that creature.	unique	triggered		1	1	0	0	Venarian Gold	not started		
-b8b07de2201b	{T}: Target creature gains haste until end of turn.	candidate:b8b07de2201b	activated		5	5	0	0	Akki Drillmaster | Axgard Cavalry | Battle Rampart	not started	unowned	
+b8b07de2201b	{T}: Target creature gains haste until end of turn.	candidate:b8b07de2201b	activated		5	5	1	1	Akki Drillmaster | Axgard Cavalry | Battle Rampart	proved (own test)	unowned	
 b8b0b746313a	At the beginning of your end step, put a +N/+N counter on target Beast creature you control.	unique	triggered		1	1	0	0	Advocate of the Beast	not started		
 b8b0d5677299	• Put target noncreature permanent on the bottom of its owner's library.	unique	static		1	1	0	0	Brutalizer Exarch	not started		
 b8bad39b08f6	{M}, Sacrifice another creature: This creature gains menace until end of turn.	unique	activated		1	1	0	0	Body Dropper	not started		
@@ -25295,7 +25295,7 @@ c52e40f30b56	Whenever you cast an instant or sorcery spell, this creature gets +
 c5337b63fa99	{T}, Sacrifice this creature: Put a +N/+N counter on target creature.	unique	activated		1	1	0	0	Armor Thrull	not started		
 c533c86a6feb	{T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color.	unique	activated		1	1	0	0	Nyx Lotus	not started		
 c53503522f4f	This creature gets +N/+N as long as you control N or more lands.	candidate:c53503522f4f	static		2	2	0	0	Crash of Rhino Beetles | Scurrid Colony	not started	unowned	
-c5382c85c55a	• Target creature gets +N/+N and gains first strike until end of turn.	candidate:c5382c85c55a	spell		2	2	0	0	Buccaneer's Bravado | Mouser Attack!	not started	unowned	
+c5382c85c55a	• Target creature gets +N/+N and gains first strike until end of turn.	candidate:c5382c85c55a	spell		2	2	1	1	Buccaneer's Bravado | Mouser Attack!	proved (own test)	unowned	
 c53a7fa70aef	Whenever this creature attacks, return target creature card with mana value N or less from your graveyard to the battlefield, where N is the number of players you attacked this combat.	unique	triggered		1	1	0	0	Custodi Soulcaller	not started		
 c53c16755f0e	−N: When you next cast a creature spell this turn, search your library for a creature card with lesser mana value, put it onto the battlefield, then shuffle.	unique	activated		1	1	0	0	Vivien, Monsters' Advocate	not started		
 c541af83f8f2	Tap an untapped Cleric you control: Prevent the next N damage that would be dealt to any target this turn.	unique	activated		1	1	0	0	Master Apothecary	not started		
@@ -27277,7 +27277,7 @@ d40b0137bd7f	Whenever this creature attacks, add {R} or {G}. Until end of turn, 
 d40b32db431c	Draw N cards. If this spell was kicked, draw N cards instead.	unique	replacement		1	1	0	0	Field Research	not started		
 d40c1ca4ca6e	{M}, {T}: Prevent all combat damage that would be dealt by target blocked creature this turn.	unique	activated		1	1	0	0	Benalish Missionary	not started		
 d40e2ca1a864	When this creature dies, create N N/N blue Squid creature tokens with islandwalk, where N is the number of +N/+N counters on this creature.	unique	triggered		1	1	0	0	Chasm Skulker	not started		
-d40f093e55b7	Sacrifice a creature: This creature gains flying until end of turn.	unique	activated		1	1	0	0	Dross Hopper	not started		
+d40f093e55b7	Sacrifice a creature: This creature gains flying until end of turn.	unique	activated		1	1	1	1	Dross Hopper	proved (own test)		
 d41320f69c22	Whenever a creature you control deals combat damage to a player, add that much {M}. Until end of turn, you don't lose this mana as steps and phases end.	unique	triggered		1	1	0	0	Sakiko, Mother of Summer	not started		
 d413b79b0f48	~ deals N damage to target creature. You may search your library and/or graveyard for a card named Chandra, Pyrogenius, reveal it, and put it into your hand. If you search your library this way, shuffle.	unique	spell		1	1	0	0	Liberating Combustion	not started		
 d415711f4d51	Whenever equipped creature attacks or blocks, it and Zombies you control gain deathtouch until end of turn.	unique	triggered		1	1	0	0	Wand of Orcus	not started		
