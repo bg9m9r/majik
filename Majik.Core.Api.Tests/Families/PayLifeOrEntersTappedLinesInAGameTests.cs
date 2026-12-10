@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players.Agents;
@@ -23,13 +24,11 @@ namespace Majik.Core.Api.Tests.Families;
 [Trait("Category", "Guard")]
 public sealed class PayLifeOrEntersTappedLinesInAGameTests
 {
-    public const string Line = "As this land enters, you may pay 2 life. If you don't, it enters tapped.";
-
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new("pay-life-or-enters-tapped", (_, text) => text == Line ? "2" : null, NotYet);
+    public static readonly LineFamily Family = new(new PayLifeOrEntersTappedFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
