@@ -136,6 +136,38 @@ public class CopiedDefinitionCardsGuardTests
         bear.Power.Should().Be(expectedPower);
     }
 
+    [Fact]
+    public void ACopyOfAPredefinedRoleAppliesItsStaticAbilitiesToItsOwnHost()
+    {
+        using var game = new TestGame();
+        var first = (Creature)game.Place(game.Bob, "Grizzly Bears");
+        var second = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var original = TokenFactory.CreatePredefined(PredefinedToken.MonsterRole, game.Bob, attachedTo: first).Single();
+        var recipient = game.Place(game.Alice, new Enchantment("Copying Aura", "", subtypes: [CardSubtype.Aura]));
+        recipient.AttachTo(second);
+        CopyEffects.RegisterCopy(game.Services.Effects, recipient, original);
+        foreach (var host in new[] { first, second })
+        {
+            host.Power.Should().Be(3);
+            host.HasEffectiveKeyword("Trample").Should().BeTrue();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IncubatorTokenCopyIsBuiltWithTheFaceTheDonorShows(bool transformed)
+    {
+        using var game = new TestGame();
+        var original = TokenFactory.CreatePredefined(PredefinedToken.Incubator, game.Alice, plusOneCounters: 3).Single();
+        if (transformed) original.MdfcState!.Transform();
+        var token = TokenFactory.CreateCopies(original, game.Bob).Single();
+        token.MdfcState.Should().NotBeNull();
+        (token.UpBackFace is not null).Should().Be(transformed);
+        token.GetEffectiveName().Should().Be(original.GetEffectiveName());
+        token.Abilities.OfType<ActivatedAbility>().Count().Should().Be(original.Abilities.OfType<ActivatedAbility>().Count());
+    }
+
     [Theory]
     [InlineData("Keywords/Embalm.cs", true)]
     [InlineData("Keywords/OffspringAbility.cs", true)]

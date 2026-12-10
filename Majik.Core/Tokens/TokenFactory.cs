@@ -367,6 +367,16 @@ public static class TokenFactory
 
     private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
     {
+        var aura = BuildRole(role, controller);
+        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
+        // CR 303.4f, 701.3 — it enters attached to that creature.
+        aura.AttachTo(host);
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        return aura;
+    }
+
+    private static Permanent BuildRole(PredefinedToken role, Player controller)
+    {
         var aura = new Enchantment(role.TokenName, manaCost: "", subtypes: role.Subtypes)
         {
             Owner = controller,
@@ -374,8 +384,6 @@ public static class TokenFactory
             IsToken = true,
         };
         aura.SetTokenColors(role.Colors);
-        // CR 303.4i, 702.16c — attached to a creature with protection from it, the token is not created.
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
 
         if (role == PredefinedToken.WickedRole) aura.AddAbility(WickedDrain(aura, controller));
         // CR 611.3a — its static abilities work while it is on the battlefield.
@@ -392,9 +400,7 @@ public static class TokenFactory
             }
         }
 
-        // CR 303.4f, 701.3 — it enters attached to that creature.
-        aura.AttachTo(host);
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        aura.PrintedBuild = role;
         return aura;
     }
 
@@ -492,13 +498,16 @@ public static class TokenFactory
     private static Permanent MintPredefined(
         PredefinedToken token, Player controller, ZoneService? zones, bool entersTapped, int plusOneCounters)
     {
-        // CR 111.10d — the one predefined creature token has no ability.
+        var permanent = BuildPredefined(token, controller);
+        ZoneService.PutNewObjectOntoBattlefield(permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
+        return permanent;
+    }
+
+    internal static Permanent BuildPredefined(PredefinedToken token, Player controller)
+    {
+        if (token.IsAura) return BuildRole(token, controller);
         if (token.Size is { } size)
-        {
-            return Mint(
-                new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors),
-                controller, zones, entersTapped);
-        }
+            return BuildToken(new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors), controller);
 
         Permanent permanent = token.Type == CardType.Enchantment
             ? new Enchantment(token.TokenName, manaCost: "", subtypes: token.Subtypes)
@@ -522,9 +531,7 @@ public static class TokenFactory
             foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddAbility(ability);
         }
 
-        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(
-            permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
+        permanent.PrintedBuild = token;
         return permanent;
     }
 

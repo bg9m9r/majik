@@ -128,7 +128,7 @@ public partial class Card : ICard
     }
 
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
-    /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
+    /// battlefield or the stack, or was exiled from a graveyard for its copiable values, under its own <see cref="ObjectRef"/>.</summary>
     private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable)
     {
         if ((from is not (ZoneType.Battlefield or ZoneType.Stack) && copiable is null) || Memory is not { } memory) return;
