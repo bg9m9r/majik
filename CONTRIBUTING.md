@@ -5,7 +5,7 @@ Thanks for your interest. This repo holds the C# / .NET 10 rules engine, server,
 ## Before you start
 
 - Read [`README.md`](./README.md) for the project layout and common commands.
-- Read [`CLAUDE.md`](./CLAUDE.md) for architecture (state machines, event bus, stack/priority/SBAs, abilities/effects, keyword pipeline).
+- Read [`CLAUDE.md`](./CLAUDE.md) for the rules every change follows, and the topic file it links under [`docs/reference/`](./docs/reference/architecture.md) for architecture (turn flow, event bus, stack/priority/SBAs, abilities/effects, keyword pipeline).
 - Game-logic decisions cite the official Magic: The Gathering Comprehensive Rules (2025-11-14) and reference rule numbers (e.g. `Rule 704.5j`). The Comp Rules text itself is **not redistributed in this repository** — download the latest TXT from <https://magic.wizards.com/en/rules> and (optionally) place it at `MagicCompRules 20251114.txt` (gitignored). [`RULES_REFERENCE.md`](./RULES_REFERENCE.md) indexes the most-touched rules.
 
 ## Development setup
@@ -76,7 +76,7 @@ Two snapshots are not row tables. They are folders with one JSON file for each r
 
 When both sides changed the same file, regenerate from the merged tree. A branch from before the split conflicts on the old single file (`json-carddef-parity.txt`, `openapi.v1.json`): delete it and regenerate. `tools/pr-refresh.sh <PR>` does both.
 
-A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a row in `scripts/generated-tables.tsv` and a line in `.gitattributes` (`tools/pr-refresh.tests.sh` fails otherwise), and a failure message from `GeneratedTables.HowToRegenerate`.
+A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a row in `scripts/generated-tables.tsv` (with its end state) and a line in `.gitattributes` (`tools/pr-refresh.tests.sh` fails otherwise), and a failure message from `GeneratedTables.HowToRegenerate`.
 
 ## PR conventions
 
