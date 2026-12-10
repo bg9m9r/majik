@@ -13,9 +13,9 @@ public static class Transforming
 {
     /// <summary>Transform <paramref name="permanent"/> for the resolving
     /// spell or ability. False when nothing happens: it is not on the
-    /// battlefield, it has one face (CR 701.27c), or the ability is its own
-    /// activated ability and it has transformed since the ability went on the
-    /// stack (CR 701.27f).</summary>
+    /// battlefield, it has one face (CR 701.27c), or the permanent has already
+    /// transformed since its own ability went on the stack or its delayed
+    /// ability was created (CR 701.27f).</summary>
     public static bool Transform(ResolutionContext rc, Permanent permanent)
     {
         ArgumentNullException.ThrowIfNull(rc);
@@ -23,7 +23,8 @@ public static class Transforming
         if (permanent.Zone != ZoneType.Battlefield) return false;
         if (permanent.MdfcState is not { BackFaceCharacteristics: not null } faces) return false;
         if (ReferenceEquals(rc.Source, permanent)
-            && rc.SourceTransformsWhenActivated is { } then && then != faces.TransformCount) return false;
+            && (rc.SourceTransformsWhenActivated ?? rc.SourceTransformsWhenTriggered) is { } then
+            && then != faces.TransformCount) return false;
         faces.Transform();
         return true;
     }

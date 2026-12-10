@@ -889,7 +889,7 @@ rule	status	mechanism	owner
 502.3	proved in a game	TurnDriver; UntapStepRestrictions	
 502.4	not started		
 503.1	cited elsewhere		
-503.1a	cited elsewhere		
+503.1a	implemented	ControllerStepDef	
 503.2	not started		
 504.1	proved in a game	TurnDriver	
 504.2	not started		

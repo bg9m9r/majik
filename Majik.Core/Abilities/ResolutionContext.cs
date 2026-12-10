@@ -175,6 +175,8 @@ public sealed record ResolutionContext(
     /// </summary>
     public int? SourceTransformsWhenActivated { get; init; }
 
+    internal int? SourceTransformsWhenTriggered { get; init; }
+
     /// <summary>
     /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
     /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,

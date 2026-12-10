@@ -4,7 +4,7 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Definitions;
 
-/// <summary>Rule 603.2. At the beginning of the specified step of your turn.</summary>
+/// <summary>Rules 503.1a, 603.2. At the beginning of the specified step of your turn.</summary>
 public sealed record ControllerStepDef(StepStateType Step, EffectDef Effect) : FrameDef
 {
     internal override IEnumerable<LinkDef> Reads => Effect.Links;
