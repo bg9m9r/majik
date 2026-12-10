@@ -3,6 +3,9 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Keywords;
+using Majik.Core.CardData.Factories;
+using Majik.Core.Definitions;
+using Majik.Core.Effects;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -79,5 +82,32 @@ public sealed class PrintedCopyInstructionsInAGameTests
         game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard);
         await game.ResolveAsync();
         game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PaidOffspringUsesTheDepartedParentsLastCopiableDefinition()
+    {
+        using var game = new TestGame();
+        // Start with the paid Mouse spell on the stack. Its move, waiting trigger, copy effect,
+        // departure and the offspring's activation all run in the same game.
+        var mouse = (Creature)game.Place(game.Alice, "Manifold Mouse", ZoneType.Stack);
+        ManifoldMouseFactory.BuildOffspringCost(mouse).Pay(game.Alice).Should().BeTrue();
+        game.Services.Zones.MoveCard(mouse, ZoneType.Stack, ZoneType.Battlefield);
+        var definition = CardDefinition.Creature("Unregistered parent", "{R}", 3, 3)
+            .Activated(static costs => costs.Mana("{R}"), static _ => { },
+                EffectDef.Pump(new Affected.ThisObject(), QuantityDef.Of(3), QuantityDef.Of(0))).Build();
+        var donor = game.Place(game.Bob, (Creature)DefinitionBuild.Build(definition, game.Bob));
+        CopyEffects.RegisterCopy(game.Services.Effects, mouse, donor);
+        game.Services.Zones.MoveCard(mouse, ZoneType.Battlefield, ZoneType.Graveyard);
+        game.Services.Zones.MoveCard(mouse, ZoneType.Graveyard, ZoneType.Hand);
+        await game.ResolveAsync();
+
+        var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
+        token.Definition.Should().BeSameAs(definition);
+        (token.Power, token.Toughness).Should().Be((1, 1));
+        game.AddMana(game.Alice, "R");
+        (await game.ActivateAsync(game.Alice, token.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
+        await game.ResolveAsync();
+        (token.Power, donor.Power).Should().Be((4, 3));
     }
 }

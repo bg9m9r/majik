@@ -191,7 +191,7 @@ public class OffspringTests
         _alice.Zones.Battlefield.GetCards().OfType<Creature>()
             .Count(c => c.IsToken)
             .Should().Be(1, "the 1/1 token copy is minted on the post-resolution ETB");
-        mouse.WasOffspringPaid.Should().BeFalse("ETB consumed the flag (CR 400.7)");
+        mouse.WasOffspringPaid.Should().BeTrue("every trigger of this entry sees the same paid cost");
     }
 
     [Fact]
