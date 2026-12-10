@@ -272,11 +272,12 @@ public class CardSeedFieldsTests
     [
         Printing("Soon Banned", "o-soon", "tst", "2024-01-01", modern: "banned"),
         Printing("Still Legal", "o-still", "tst", "2024-01-01"),
-        Printing("Long Banned", "o-long", "tst", "2010-01-01", modern: "banned", legacy: "banned"),
+        Printing("Long Banned", "o-long", "tst", "2010-01-01", modern: "banned", legacy: "legal"),
+        Printing("Banned Everywhere", "o-all", "tst", "2010-01-01", modern: "banned", legacy: "banned"),
     ];
 
     [Fact]
-    public async Task Refresh_DropsNoCardForBeingBanned()
+    public async Task Refresh_DropsACardOnlyWhenNoSupportedFormatLetsItIn()
     {
         using var tmp = new TempFiles();
         await Export(tmp, Before);
