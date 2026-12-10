@@ -303,7 +303,7 @@ public static class StateSnapshotter
             var looks = exiledFaceDown.MayLookAtFaceDownExile(viewer);
             return new CardSnapshotDto(
                 InstanceId: IdFor(card, viewer),
-                Name: looks ? card.Name : FaceDownExileName,
+                Name: FaceDownExileName,
                 ManaCost: "",
                 Types: System.Array.Empty<string>(),
                 Power: null,
@@ -378,6 +378,19 @@ public static class StateSnapshotter
             ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null);
     }
 
+    private static CardSnapshotDto ConcealedPrint(Permanent card)
+    {
+        var shape = SelectedFaces.Physical(card, inspectingConcealedPrint: true);
+        var face = shape?.Printed.FirstOrDefault();
+        // Rule 708.6. This authorized inspection reads the underlying print of a legacy card.
+        var types = face?.Types.AsEnumerable() ?? card.TypesForPrintInspection;
+        return new CardSnapshotDto(card.InstanceId, face?.Name ?? card.PrintedName, face?.ManaCost ?? card.ManaCost,
+            types.Select(t => t.ToString()).ToArray(),
+            face?.Power ?? card.PrintedPowerToughness?.Power, face?.Toughness ?? card.PrintedPowerToughness?.Toughness,
+            false, false, [], PrintedFaces: shape is null ? null : Print(shape.Definition),
+            FaceStatus: shape is null ? null : new FaceStatusDto(shape.Names, shape.Ordinals.ToArray(), new("Physical")));
+    }
+
     private static IReadOnlyList<PrintedFaceDto> Print(CardDefinition definition) =>
         definition.Faces.Select((face, ordinal) =>
         {
@@ -444,7 +457,7 @@ public static class StateSnapshotter
                 Details: System.Array.Empty<KeywordDto>());
         return new CardSnapshotDto(
             InstanceId: IdFor(perm, viewer),
-            Name: looks ? represented.Name : FaceDownName,
+            Name: FaceDownName,
             ManaCost: "",
             Types: new[] { nameof(CardType.Creature) },
             Power: onBattlefield ? f.Power ?? 2 : 2,
@@ -461,9 +474,8 @@ public static class StateSnapshotter
             Keywords: keywords.Enforced,
             UnprovenKeywords: keywords.Unproven,
             KeywordDetails: keywords.Details,
-            FaceDownCard: looks && !ReferenceEquals(represented, perm)
-                ? SnapshotCard(represented, includeImprints: false, viewer: null)
-                : null);
+            FaceDownCard: looks ? ReferenceEquals(represented, perm)
+                ? ConcealedPrint(perm) : SnapshotCard(represented, includeImprints: false, viewer: null) : null);
     }
 
     /// <summary>
@@ -817,6 +829,7 @@ public static class StateSnapshotter
             Targets = SnapshotTargets(obj, viewer, entryIds),
             SourceCardId = SourceCardId(obj switch
             {
+                Majik.Core.Spells.Spell { IsCopy: true } => null,
                 ISpell s => s.Card,
                 ITriggeredAbility t => t.Source as ICard,
                 IActivatedAbility a => a.Source as ICard,
@@ -955,6 +968,9 @@ public static class StateSnapshotter
         // CR 113.7 — one entry of an ability on the stack: that ability, under
         // the entry's id (the id the stack snapshot gives that entry).
         Majik.Core.Stack.StackEntry entry => SnapshotStackObjectCore(entry.Object, viewer) with { Id = entry.EntryId },
+        Majik.Core.Spells.Spell { IsCopy: true, CopiedAppearance: CardObservation observation } copy
+            when observation.For(viewer) is { } captured => new StackObjectDto(copy.Id, "Spell", copy.Controller.Id,
+                captured.Name, Card: captured with { InstanceId = copy.Id }),
         ISpell spell => new StackObjectDto(
             Id: spell.Id,
             Kind: "Spell",

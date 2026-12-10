@@ -69,7 +69,8 @@ public sealed record CardMovedPayload(
     // whose name and characteristics the card fields carry. Omitted otherwise.
     Guid? RevealedCardId = null,
     CardSnapshotDto? Departure = null,
-    CardSnapshotDto? Arrival = null);
+    CardSnapshotDto? Arrival = null,
+    string? RevealedName = null);
 
 public sealed record PermanentFaceChangedPayload(Guid PermanentId, string Kind, CardSnapshotDto Before, CardSnapshotDto After);
 

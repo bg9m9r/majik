@@ -79,7 +79,8 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
             Layout.ModalDfc or Layout.Transform when card.MdfcState?.IsBackFace == true => FaceSelection.Back,
             _ => FaceSelection.Front,
         });
-        return new(print, selection);
+        return selection is FaceSelection.Back or FaceSelection.Both && print.Faces.Count < 2
+            ? null : new(print, selection);
     }
 
     internal static CopySpec? CopyOn(Card card) =>

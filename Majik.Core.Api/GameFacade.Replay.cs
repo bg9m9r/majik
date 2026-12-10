@@ -34,6 +34,60 @@ public sealed partial class GameFacade
         return bindings;
     }
 
+    private sealed record ReferenceOption(string Wire, string Kind, Card? Source);
+
+    private static IEnumerable<ReferenceOption> ReferenceOptions(string field, RemoteAgent agent)
+    {
+        var p = agent.PendingPayload;
+        Card? Source(Guid? id) => id is { } value ? agent.ReplayCard(value) as Card : null;
+        return field switch
+        {
+            "AbilityId" => (p?.LegalActions?.ActivatableAbilities ?? []).Select(a =>
+                new ReferenceOption(a.AbilityId.ToString(), a.Kind, Source(a.PermanentInstanceId))),
+            "TargetInstanceIds" or "SelectedInstanceIds" => (p?.StackCandidates ?? []).Select(s =>
+                new ReferenceOption(s.Id.ToString(), $"{s.Kind}/{s.CardName}", Source(s.Card?.InstanceId))),
+            "StackObjectIdsInOrder" => (p?.TriggerOptions ?? []).Select(t =>
+                new ReferenceOption(t.TriggerId.ToString(), t.Text, Source(t.SourceInstanceId))),
+            "Plan.Assignments" => (p?.ManaPayment?.Units ?? []).Select(u =>
+                new ReferenceOption(u.Key, $"{u.Mana}/{u.Floating}/{u.Restriction}/{u.Rider}", Source(u.SourceId))),
+            _ => [],
+        };
+    }
+
+    private IReadOnlyList<ReplayReference>? BindReferences(GameCommand command, RemoteAgent agent)
+    {
+        List<ReplayReference>? bindings = null;
+        string Capture(string wire, string field, int position)
+        {
+            var choices = ReferenceOptions(field, agent).ToList();
+            if (choices.SingleOrDefault(o => o.Wire == wire) is { } option)
+            {
+                var equal = choices.Where(o => o.Kind == option.Kind && o.Source == option.Source);
+                (bindings ??= []).Add(new(field, position, option.Kind, option.Source is null ? null : _game.ReplayInstances.For(option.Source),
+                    option.Source?.Ref.Incarnation, equal.TakeWhile(o => o.Wire != wire).Count()));
+            }
+            return wire;
+        }
+        RewriteReferences(command, Capture);
+        return bindings;
+    }
+
+    private static GameCommand RewriteReferences(GameCommand command, Func<string, string, int, string> map)
+    {
+        Guid Id(Guid id, string field, int index = 0) => Guid.Parse(map(id.ToString(), field, index));
+        return command switch
+        {
+            ActivateAbilityCommand c => c with { AbilityId = Id(c.AbilityId, "AbilityId") },
+            ActivateLoyaltyAbilityCommand c => c with { LoyaltyAbilityId = Id(c.LoyaltyAbilityId, "AbilityId") },
+            ChooseTargetsCommand c => c with { TargetInstanceIds = c.TargetInstanceIds.Select((id, i) => Id(id, "TargetInstanceIds", i)).ToArray() },
+            ChoiceCommand c => c with { SelectedInstanceIds = c.SelectedInstanceIds.Select((id, i) => Id(id, "SelectedInstanceIds", i)).ToArray() },
+            OrderTriggersCommand c => c with { StackObjectIdsInOrder = c.StackObjectIdsInOrder.Select((id, i) => Id(id, "StackObjectIdsInOrder", i)).ToArray() },
+            ChooseManaCommand { Plan.Assignments: { } assignments } c => c with { Plan = c.Plan with
+                { Assignments = assignments.Select((a,i) => a with { Unit = map(a.Unit, "Plan.Assignments", i) }).ToArray() } },
+            _ => command,
+        };
+    }
+
     private GameCommand RebindForReplay(LoggedCommand action, PromptDto prompt,
         IReadOnlyDictionary<Guid, Player> seats, IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, ReplayInstanceKey>? keys, Dictionary<Guid, Guid> legacyBindings)
@@ -126,6 +180,15 @@ public sealed partial class GameFacade
             ActivateLoyaltyAbilityCommand a when abilityId is Guid id => a with { LoyaltyAbilityId = id },
             _ => rebound,
         };
+        if (action.References is { Count: > 0 } references)
+            rebound = RewriteReferences(rebound, (id, field, i) =>
+            {
+                if (references.SingleOrDefault(r => r.Field == field && r.Position == i) is not { } bound) return id;
+                var fresh = ReferenceOptions(field, seat.Remote).Where(o => o.Kind == bound.Kind
+                    && (o.Source is null ? null : _game.ReplayInstances.For(o.Source)) == bound.Source
+                    && o.Source?.Ref.Incarnation == bound.Incarnation).ElementAtOrDefault(bound.Ordinal);
+                return fresh?.Wire ?? throw new InvalidOperationException($"{field}[{i}] has no matching {bound.Kind} offer.");
+            });
         if (action.OfferedChoice is not { } choice) return rebound;
         string[] offers = rebound switch
         {
@@ -135,7 +198,8 @@ public sealed partial class GameFacade
             CastSpellCommand c => (prompt.LegalActions?.CastOptions ?? [])
                 .Where(o => o.CardInstanceId == c.CardInstanceId && o.Kind == choice.Kind && o.Zone == choice.Zone
                     && o.ManaCost == choice.Cost && (o.FaceSelection is [var ordinal] ? (int?)ordinal : null) == choice.Ordinal)
-                .Where(o => o.Id == c.CastOptionId).Select(o => o.Id).ToArray(),
+                .Where(o => c.CastOptionId?.StartsWith(CastOptions.PitchIdPrefix, StringComparison.Ordinal) != true &&
+                            c.CastOptionId?.StartsWith(CastOptions.EvokeIdPrefix, StringComparison.Ordinal) != true || o.Id == c.CastOptionId).Select(o => o.Id).ToArray(),
             _ => [],
         };
         if (offers.Length != 1)

@@ -163,7 +163,9 @@ public static class DeckCardBuilder
                     return new PoolBuild(withServices && ContextFactories.Contains(front) ? Route.ContextFactory : Route.FrontFactory,
                         front, frontEntity);
             }
-            if ((!land || LandsBuiltByDefinition.Contains(name, landsFromText)) && ImplementedCardNames.HasRealFactory(name))
+            // CR 712.3. A modal land factory can supply the opposite face even when the front binds from text.
+            if ((!land || (shell as Card)?.PrintedDefinition?.Layout == Majik.Core.Definitions.Layout.ModalDfc
+                || LandsBuiltByDefinition.Contains(name, landsFromText)) && ImplementedCardNames.HasRealFactory(name))
                 return new PoolBuild(Route.Factory, name, entity);
         }
         return new PoolBuild(Route.Binder, name, entity);

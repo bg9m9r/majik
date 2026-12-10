@@ -20,7 +20,7 @@ internal sealed record CardObservation(CardSnapshotDto Full, IReadOnlyDictionary
         var views = new Dictionary<Guid, CardSnapshotDto?>();
         foreach (var seat in game.Players.Append(game.Spectator!))
         {
-            if (zone == ZoneType.Library || zone == ZoneType.Hand && seat != card.Owner)
+            if (zone == ZoneType.Library || zone == ZoneType.Hand && seat != card.Owner && !HandReveals.IsVisibleTo(card, seat))
                 views.Add(seat.Id, null);
             else views.Add(seat.Id, Show(seat));
         }

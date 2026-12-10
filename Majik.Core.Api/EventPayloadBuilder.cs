@@ -113,8 +113,9 @@ public static class EventPayloadBuilder
     internal static JsonElement Build(GameEvent e, Player? viewer, PhaseStateType? turnState,
         Majik.Core.Stack.Stack? stack) => e switch
     {
-        PermanentFaceChanged x when x.Before is CardObservation was && x.After is CardObservation now =>
-            SerializeCard(new PermanentFaceChangedPayload(x.Permanent.InstanceId, x.Kind.ToString(), was.For(viewer)!, now.For(viewer)!)),
+        PermanentFaceChanged x when x.Before is CardObservation was && x.After is CardObservation now
+            && was.For(viewer) is { } before && now.For(viewer) is { } after =>
+            SerializeCard(new PermanentFaceChangedPayload(after.InstanceId, x.Kind.ToString(), before, after)),
         CardMovedEvent x => BuildCardMoved(x, viewer, stack),
         CardDrawnEvent x => BuildCardDrawn(x, viewer),
         CardRevealedEvent x => BuildCardRevealed(x, viewer),
@@ -333,7 +334,8 @@ public static class EventPayloadBuilder
         CardsNamed(e).Any(c => c is Card { FaceDownId: not null }) || e switch
         {
             PermanentFaceChanged => true,
-            CardMovedEvent x => IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone) || x.LeftFaceDown is not null
+            CardMovedEvent x => (x.Departure is not null || x.Arrival is not null) && (IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone))
+                || BothZonesHidden(x.FromZone, x.ToZone) || x.LeftFaceDown is not null
                 || x.LeftFaceDownExile || x.ArrivedCard is Card { IsExiledFaceDown: true },
             CardDrawnEvent => true, // library → hand: always both hidden
             // Library-bound cards are shown only to the surveilling player.
@@ -353,6 +355,7 @@ public static class EventPayloadBuilder
     private static IEnumerable<ICard?> CardsNamed(GameEvent e) => e switch
     {
         CardMovedEvent x => [x.Card, x.RevealedCard],
+        PermanentFaceChanged x => [x.Permanent],
         SpellCastEvent x => [(x.Spell as ISpell)?.Card],
         StackObjectAddedEvent x => [StackCard(x.StackObject)],
         StackObjectResolvedEvent x => [StackCard(x.StackObject)],
@@ -506,7 +509,9 @@ public static class EventPayloadBuilder
                 shown.ProducedManaColors, shown.Counters, IsFaceDown: shown.IsFaceDown ? true : null,
                 StackEntryId: x.ToZone == ZoneType.Stack && arrival is not null ? StackEntryOf(x.ArrivedCard, stack) : null,
                 RevealedCardId: departure?.IsFaceDown == true && arrival is { IsFaceDown: false } ? arrival.InstanceId : null,
-                Departure: departure, Arrival: arrival));
+                Departure: departure, Arrival: arrival,
+                RevealedName: x.FromZone == ZoneType.Battlefield && departure?.IsFaceDown == true && arrival is null
+                    ? (x.Arrival as CardObservation)?.Full.Name : null));
         }
         bool mask = ShouldMaskCardForViewer(viewer, ownerId, x.FromZone, x.ToZone)
             // CR 406.3 / 706 — from face-down exile into a hidden zone: a

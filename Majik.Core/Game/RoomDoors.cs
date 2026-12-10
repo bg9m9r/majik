@@ -15,7 +15,7 @@ namespace Majik.Core.Game;
 internal sealed record RoomDoor(Permanent Room, ObjectRef Object, CardDefinition Definition, int Ordinal)
 {
     internal PrintedFace Printed => Definition.Faces[Ordinal].Printed;
-    private ManaCost Cost => ManaCost.Parse(Printed.ManaCost);
+    private TotalCost Total => TotalCost.OfMana(ManaCost.Parse(Printed.ManaCost), ManaSpendContext.None, what: Printed.Name);
 
     internal static IEnumerable<RoomDoor> Offered(Permanent room, GameContext game, ManaAvailability mana)
     {
@@ -28,7 +28,7 @@ internal sealed record RoomDoor(Permanent Room, ObjectRef Object, CardDefinition
         {
             if (room.IsDoorUnlocked(ordinal)) continue;
             var door = new RoomDoor(room, room.Ref, faces.Definition, ordinal);
-            if (mana.CanPayWithAnySource(door.Cost, ManaSpendContext.None, room)) yield return door;
+            if (Payment.IsPayable(door.Total, PaymentContext.For(game.Self), mana, room)) yield return door;
         }
     }
 
@@ -39,8 +39,7 @@ internal sealed record RoomDoor(Permanent Room, ObjectRef Object, CardDefinition
     internal async Task<bool> PayAndUnlock(GameContext game, IPlayerAgent agent, CancellationToken ct)
     {
         var payer = PaymentContext.For(game.Self);
-        var total = TotalCost.OfMana(Cost, ManaSpendContext.None, what: Printed.Name);
-        var receipt = await Payment.PayAsync(total, payer, Room, AgentDecisions.Of(agent), game, ct)
+        var receipt = await Payment.PayAsync(Total, payer, Room, AgentDecisions.Of(agent), game, ct)
             .ConfigureAwait(false);
         if (receipt is not { Paid: true } || Room.Ref != Object) return false;
         Room.SetDoor(Ordinal, true);

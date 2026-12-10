@@ -174,14 +174,15 @@ public partial class Card : ICard
     // PLAN 08 — per-game deterministic id (portal's `cardId`). Reseeded from
     // the ambient DeterministicIdSource when a game scope is installed; falls
     // back to Guid.NewGuid() for scope-less direct construction (unit tests).
-    private readonly Guid _instanceId = Majik.Core.Game.DeterministicIdScope.NewId();
-    public Guid InstanceId => BackFaceOf?.InstanceId ?? _instanceId;
+    public Guid InstanceId { get; } = Majik.Core.Game.DeterministicIdScope.NewId();
     /// <summary>The card's name. While the card is a spell cast as one of
     /// its faces (a split card's half, a fused split card, an adventure), the
     /// face's name (CR 709.3a, 715.3b); a transforming card has the name of
     /// the face that is up (CR 712.8d-e, <see cref="UpBackFace"/>); a split
     /// card elsewhere has both halves' names, "Wear // Tear"
     /// (CR 709.4a); otherwise <see cref="PrintedName"/>.</summary>
+    internal IReadOnlyList<CardType> TypesForPrintInspection => _cardTypes;
+
     internal Definitions.SelectedFaces? SelectedPrint => Definitions.SelectedFaces.Multi(this);
     public string Name => SelectedPrint is { } faces ? string.Join(" // ", faces.Names)
         : FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
@@ -2650,7 +2651,7 @@ public partial class Card : ICard
     {
         // Overwrite the InstanceId that the field initialiser just minted so
         // the clone carries the SAME stable identity as the original.
-        _instanceId = src.InstanceId;
+        InstanceId = src.InstanceId;
 
         // -- definition data: shared by reference (immutable after construction) --
         PrintedName = src.PrintedName;

@@ -203,6 +203,12 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
             Check("cost", c?.SplitSpec is { } whole ? whole.FusedCost.ToBraceString() : card.ManaCost, faces[0]);
             return problems;
         }
+        if (c is not null && Majik.Core.Definitions.SelectedFaces.Physical(c) is { IsRoom: true } room)
+        {
+            Check(names[0], room.Definition.Faces[0].Printed.ManaCost, faces[0]);
+            Check(names[1], room.Definition.Faces[1].Printed.ManaCost, faces[1]);
+            return problems;
+        }
         if (c?.SplitSpec is { } split)
         {
             // CR 709.3a — each half is cast for its own cost.

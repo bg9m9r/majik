@@ -73,7 +73,7 @@ public class FaceDownPermanentTests
         {
             var dto = Battlefield(view, _bob);
             dto.InstanceId.Should().Be(wrapper.InstanceId);
-            dto.Name.Should().Be("Tarmogoyf");
+            dto.Name.Should().Be(StateSnapshotter.FaceDownName);
             dto.IsFaceDown.Should().BeTrue();
             dto.FaceDownCard!.Name.Should().Be("Tarmogoyf");
             dto.FaceDownCard.ManaCost.Should().Be("{1}{G}");
@@ -183,7 +183,7 @@ public class FaceDownPermanentTests
         var mine = new RemoteAgent(_bob, _ => wrapper);
         _ = mine.ChooseTargetsAsync(ctx, new Majik.Core.Players.Agents.TargetRequest(
             "target creature", 1, 1, new object[] { wrapper }, BotIntent.None));
-        mine.PendingPayload!.Candidates!.Single().Name.Should().Be("Tarmogoyf");
+        mine.PendingPayload!.Candidates!.Single().Name.Should().Be(StateSnapshotter.FaceDownName);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class FaceDownPermanentTests
         theirs.GetProperty("isFaceDown").GetBoolean().Should().BeTrue();
         theirs.GetProperty("abilities").EnumerateArray().Should().BeEmpty();
         var mine = EventPayloadBuilder.Build(moved, _bob);
-        mine.GetProperty("cardName").GetString().Should().Be("Tarmogoyf");
+        mine.GetProperty("cardName").GetString().Should().Be(StateSnapshotter.FaceDownName);
         mine.GetProperty("isFaceDown").GetBoolean().Should().BeTrue();
     }
 }

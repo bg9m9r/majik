@@ -349,7 +349,8 @@ public sealed class NamedSpellBlockInAGameTests
         names.Should().NotBeEmpty();
         unnameable.Should().BeEmpty();
         t.Alice.Zones.Library.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
-            .Where(c => Majik.Core.Cards.CardNames.Of(c).Count > 1 && Majik.Core.Game.SplitCards.For(c) is null)
+            .Where(c => Majik.Core.Cards.CardNames.Of(c).Count > 1 && Majik.Core.Game.SplitCards.For(c) is null
+                && c is not Card { PrintedDefinition.Layout: Majik.Core.Definitions.Layout.Split })
             .Should().BeEmpty("only a split card has two names");
     }
 }

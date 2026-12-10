@@ -54,10 +54,10 @@ public class FaceDownExileMaskingTests
 
         var aliceSees = ExiledAs(_alice, _alice);
         aliceSees.IsFaceDown.Should().BeTrue();
-        aliceSees.Name.Should().Be("Goblin Bear");
+        aliceSees.Name.Should().Be(StateSnapshotter.FaceDownExileName);
         aliceSees.FaceDownCard!.Name.Should().Be("Goblin Bear");
 
-        ExiledAs(_alice, null).Name.Should().Be("Goblin Bear", "the all-revealed view");
+        ExiledAs(_alice, null).FaceDownCard!.Name.Should().Be("Goblin Bear", "the all-revealed view");
     }
 
     [Fact]

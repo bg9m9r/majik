@@ -57,7 +57,7 @@ public partial class ZoneService
     private readonly record struct Announcement(
         CardMovedEvent Moved,
         IReadOnlyList<(CounterType Type, int Amount)> EntryCounters,
-        PermanentSacrificedEvent? Sacrifice = null);
+        PermanentSacrificedEvent? Sacrifice = null, int? UnlockedDoor = null);
 
     private readonly record struct PendingMove(
         ICard Card,

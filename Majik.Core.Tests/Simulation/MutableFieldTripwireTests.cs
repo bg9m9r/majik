@@ -75,7 +75,7 @@ public sealed class MutableFieldTripwireTests
             // ── auto-property backing fields (normalized to PropName) ────────
             "AdventureSpec",                        // COPIED (definition ref — AdventureSpec = src.AdventureSpec)
             "ColorIndicator",                       // COPIED (immutable list ref)
-            "_instanceId",                           // COPIED (InstanceId = src.InstanceId — stable identity)
+            "InstanceId",                           // COPIED (InstanceId = src.InstanceId — stable identity)
             "Intensity",                            // COPIED (Intensity = src.Intensity)
             "IsDevoid",                             // COPIED (IsDevoid = src.IsDevoid)
             "IsVanillaShell",                       // COPIED (IsVanillaShell = src.IsVanillaShell)
@@ -125,6 +125,7 @@ public sealed class MutableFieldTripwireTests
             "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
+            "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
             "EnchantOnly",              // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
             "PlayerHost",               // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.

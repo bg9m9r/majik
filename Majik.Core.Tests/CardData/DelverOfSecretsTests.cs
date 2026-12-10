@@ -82,6 +82,7 @@ public class DelverOfSecretsTests
         // Lightning Bolt (Instant) on top of Alice's library → Delver flips.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Script(_alice).QueueYesNo(true);
 
         var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         _game.Place(_alice, delver);
@@ -104,6 +105,7 @@ public class DelverOfSecretsTests
     {
         var divination = new Sorcery("Divination", "2U") { Owner = _alice };
         _game.Place(_alice, divination, ZoneType.Library);
+        _game.Script(_alice).QueueYesNo(true);
 
         var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         _game.Place(_alice, delver);
@@ -123,6 +125,7 @@ public class DelverOfSecretsTests
             "Grizzly Bears", "1G", 2, 2,
             subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
         _game.Place(_alice, grizzly, ZoneType.Library);
+        _game.Script(_alice).QueueYesNo(true);
 
         var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         _game.Place(_alice, delver);
@@ -182,6 +185,7 @@ public class DelverOfSecretsTests
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Script(_alice).QueueYesNo(true);
 
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
@@ -199,7 +203,7 @@ public class DelverOfSecretsTests
     }
 
     [Fact]
-    public async Task DelverOfSecrets_EmitsNoRevealedEvent_WhenNonInstantSorceryOnTop()
+    public async Task DelverOfSecrets_EmitsNoRevealedEvent_WhenControllerDeclines()
     {
         var bus = _game.Services.EventBus;
 
@@ -207,6 +211,7 @@ public class DelverOfSecretsTests
             "Grizzly Bears", "1G", 2, 2,
             subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
         _game.Place(_alice, grizzly, ZoneType.Library);
+        _game.Script(_alice).QueueYesNo(false);
 
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
@@ -217,8 +222,7 @@ public class DelverOfSecretsTests
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
         await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
-        revealed.Should().BeEmpty(
-            "v1 only emits reveal when the trigger condition (instant/sorcery) is satisfied");
+        revealed.Should().BeEmpty("the controller declined to reveal the card");
     }
 
     [Fact]

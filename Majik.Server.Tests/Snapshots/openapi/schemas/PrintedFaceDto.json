@@ -1,0 +1,88 @@
+{
+  "properties": {
+    "colorIndicator": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "colors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "defense": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "loyalty": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "manaCost": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "oracleText": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "ordinal": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "power": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "toughness": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "typeLine": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ordinal",
+    "name",
+    "manaCost",
+    "typeLine",
+    "colors",
+    "power",
+    "toughness",
+    "loyalty",
+    "defense",
+    "oracleText"
+  ],
+  "type": "object"
+}

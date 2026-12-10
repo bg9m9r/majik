@@ -139,6 +139,7 @@ public class PlayPermissionsAreOfferedTests
     }.ToDictionary(t => t, _ => "a way to cast a card from the hand")
         .Concat(new Dictionary<Type, string>
         {
+            [typeof(RoomDoorCastCost)] = "chooses a door for a cast that already has permission",
             [typeof(CastFromExileAlternativeCost)] = "a cast made while an effect resolves",
             [typeof(MadnessAlternativeCost)] = "madness is offered as an exile cast permission",
             [typeof(ConvokeAlternativeCost)] = "a way to pay, not a place to cast from",

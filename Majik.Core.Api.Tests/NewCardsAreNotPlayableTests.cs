@@ -36,7 +36,7 @@ public class NewCardsAreNotPlayableTests
             .ToList();
         undefined.Count.Should().BeGreaterThan(900);
 
-        var refused = CardPlayability.NotPlayableIn(undefined, Repo)
+        var refused = CardPlayability.RefusedIn(undefined, Repo)
             .Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
 
         undefined.Where(n => !refused.Contains(n)).Should().BeEmpty();
