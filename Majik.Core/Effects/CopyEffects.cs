@@ -148,6 +148,11 @@ public static class CopyEffects
             {
                 Majik.Core.Definitions.CopiedFace.Give(target, definition, effects, expiresAtEndOfTurn, tracking);
             }
+            else if (copied.Origin is { Length: > 0 } origin)
+            {
+                // The static abilities and replacement effects its build registers, made for the copy.
+                CopiedRegistrations.Give(target, origin, effects, expiresAtEndOfTurn, tracking);
+            }
             foreach (var ability in DefaultAbilityRebind(source, target))
             {
                 // CR 707.2 — an ability of the copy, which lives as long as the copy does.

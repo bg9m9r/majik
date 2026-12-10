@@ -90,6 +90,9 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// copy orders it as the live game does (CR 613.7).</summary>
     internal void CopyCreationTimeFrom(ContinuousEffect other) => CreatedAt = other.CreatedAt;
 
+    /// <summary>CR 613.7b — a copy of this effect made for another object is created now: stamped by the game it is made in.</summary>
+    internal void RenewCreationTime() => CreatedAt = TimestampAuthority.Current.ForAnEffect();
+
     /// <summary>Carry another effect's duration (a sim clone), the player named by <paramref name="map"/>.</summary>
     internal void CopyNextTurnDurationFrom(ContinuousEffect other, Func<Player, Player?> map)
     {
