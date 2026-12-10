@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -49,12 +51,41 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
             var reader = Find(start.Compilation.GlobalNamespace);
             if (reader is null) return;
 
-            // Only a name some type of the namespace has is looked up in the semantic model.
-            var names = reader.GetTypeMembers().Select(t => t.Name).ToImmutableHashSet();
+            // Only a name some type of the namespace (or of a namespace under it, or nested in one of its types) has, or a
+            // member of such a type has, is looked up in the semantic model: a member reached without naming its type
+            // ("line.Parts" on a value an API returned, an extension method) refers to the reader all the same.
+            var names = ImmutableHashSet.CreateBuilder<string>();
+            foreach (var type in TypesOf(reader))
+            {
+                names.Add(type.Name);
+                foreach (var member in type.GetMembers())
+                    if (member.CanBeReferencedByName && !member.IsOverride && !ObjectMembers.Contains(member.Name)) names.Add(member.Name);
+            }
 
-            start.RegisterSyntaxNodeAction(c => AnalyzeName(c, names), SyntaxKind.IdentifierName, SyntaxKind.GenericName);
-            start.RegisterSyntaxNodeAction(c => AnalyzeUsing(c, reader), SyntaxKind.UsingDirective);
+            var gamePath = new ConcurrentDictionary<SyntaxTree, bool>();
+            var lookup = names.ToImmutable();
+            start.RegisterSyntaxNodeAction(c => AnalyzeName(c, lookup, gamePath), SyntaxKind.IdentifierName, SyntaxKind.GenericName);
+            start.RegisterSyntaxNodeAction(c => AnalyzeUsing(c, reader, gamePath), SyntaxKind.UsingDirective);
         });
+    }
+
+    // What every type has (a record's members among them): looking these up would find System.Object's or the caller's own.
+    private static readonly ImmutableHashSet<string> ObjectMembers =
+        ImmutableHashSet.Create("ToString", "Equals", "GetHashCode", "GetType", "Deconstruct", "PrintMembers", "EqualityContract");
+
+    private static IEnumerable<INamedTypeSymbol> TypesOf(INamespaceSymbol ns)
+    {
+        foreach (var type in ns.GetTypeMembers())
+            foreach (var t in WithNested(type)) yield return t;
+        foreach (var inner in ns.GetNamespaceMembers())
+            foreach (var t in TypesOf(inner)) yield return t;
+    }
+
+    private static IEnumerable<INamedTypeSymbol> WithNested(INamedTypeSymbol type)
+    {
+        yield return type;
+        foreach (var nested in type.GetTypeMembers())
+            foreach (var t in WithNested(nested)) yield return t;
     }
 
     private static INamespaceSymbol? Find(INamespaceSymbol root)
@@ -69,33 +100,48 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
         return current;
     }
 
-    private static void AnalyzeName(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> names)
+    private static void AnalyzeName(SyntaxNodeAnalysisContext context, ImmutableHashSet<string> names, ConcurrentDictionary<SyntaxTree, bool> gamePath)
     {
         var name = (SimpleNameSyntax)context.Node;
         if (!names.Contains(name.Identifier.ValueText)) return;
 
         // A <see cref> is documentation, not a dependency.
-        if (name.IsPartOfStructuredTrivia() || !IsGamePath(name)) return;
+        if (name.IsPartOfStructuredTrivia() || !IsGamePath(name.SyntaxTree, gamePath)) return;
 
-        if (context.SemanticModel.GetSymbolInfo(name, context.CancellationToken).Symbol is not INamedTypeSymbol type
-            || !IsReaderType(type))
+        var info = context.SemanticModel.GetSymbolInfo(name, context.CancellationToken);
+        var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+        if (symbol is IMethodSymbol { ReducedFrom: { } reduced }) symbol = reduced;
+        var type = symbol as INamedTypeSymbol ?? symbol?.ContainingType;
+        if (type is null || !IsReaderType(type)) return;
+
+        // "LineSplitter.Lines": the type's name is the reference, reported once; its member is not reported again.
+        if (symbol is not INamedTypeSymbol && name.Parent is MemberAccessExpressionSyntax access && access.Name == name
+            && context.SemanticModel.GetSymbolInfo(access.Expression, context.CancellationToken).Symbol is INamedTypeSymbol owner
+            && IsReaderType(owner))
         {
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(Rule, name.GetLocation(), type.Name));
+        context.ReportDiagnostic(Diagnostic.Create(Rule, name.GetLocation(), symbol is INamedTypeSymbol ? type.Name : type.Name + "." + symbol!.Name));
     }
 
-    private static void AnalyzeUsing(SyntaxNodeAnalysisContext context, INamespaceSymbol reader)
+    private static void AnalyzeUsing(SyntaxNodeAnalysisContext context, INamespaceSymbol reader, ConcurrentDictionary<SyntaxTree, bool> gamePath)
     {
         var directive = (UsingDirectiveSyntax)context.Node;
-        if (directive.Name is null || !IsGamePath(directive)) return;
+        if (directive.Name is null || !IsGamePath(directive.SyntaxTree, gamePath)) return;
 
-        var symbol = context.SemanticModel.GetSymbolInfo(directive.Name, context.CancellationToken).Symbol;
-        if (symbol is INamespaceSymbol ns && SymbolEqualityComparer.Default.Equals(ns, reader))
+        // The namespace itself or one under it ("using static" and aliases of a type are reported by the name they hold).
+        if (context.SemanticModel.GetSymbolInfo(directive.Name, context.CancellationToken).Symbol is INamespaceSymbol ns && IsUnder(ns, reader))
         {
-            context.ReportDiagnostic(Diagnostic.Create(Rule, directive.Name.GetLocation(), "using " + Namespace));
+            context.ReportDiagnostic(Diagnostic.Create(Rule, directive.Name.GetLocation(), "using " + ns.ToDisplayString()));
         }
+    }
+
+    private static bool IsUnder(INamespaceSymbol ns, INamespaceSymbol reader)
+    {
+        for (var current = ns; current is not null; current = current.ContainingNamespace)
+            if (SymbolEqualityComparer.Default.Equals(current, reader)) return true;
+        return false;
     }
 
     private static bool IsReaderType(INamedTypeSymbol type)
@@ -105,13 +151,14 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
             || (display is not null && display.StartsWith(Namespace + ".", System.StringComparison.Ordinal));
     }
 
-    /// <summary>A file that declares a namespace of the game path is game-path code.</summary>
-    private static bool IsGamePath(SyntaxNode node) =>
-        node.SyntaxTree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
+    /// <summary>A file that declares a namespace of the game path is game-path code. A nested declaration
+    /// (<c>namespace Majik.Core { namespace Rules { ... } }</c>) counts by its full name.</summary>
+    private static bool IsGamePath(SyntaxTree tree, ConcurrentDictionary<SyntaxTree, bool> cache) =>
+        cache.GetOrAdd(tree, t => t.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
             .OfType<BaseNamespaceDeclarationSyntax>()
             .Any(n =>
             {
-                var declared = n.Name.ToString();
+                var declared = string.Join(".", n.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(a => a.Name.ToString()));
                 return GamePath.Any(p => declared == p || declared.StartsWith(p + ".", System.StringComparison.Ordinal));
-            });
+            }));
 }

@@ -14,8 +14,11 @@ public sealed partial class BannedApiAnalyzerTests
         namespace Majik.Core.CardText
         {
             public static class LineSplitter { public static int Count() => 1; }
-            public sealed record PrintedLine(int Number);
+            public sealed record PrintedLine(int Number) { public int Parts => 1; }
+            public static class Text { public static int Words(this string s) => 1; }
+            namespace Families { public static class Flying { public static int Read() => 1; } }
         }
+        namespace Majik.Core.CardData { public static class Api { public static Majik.Core.CardText.PrintedLine First() => new(1); } }
         """;
 
     private static string CardTextSource(string consumer) => Reader + "\n" + consumer;
@@ -72,5 +75,23 @@ public sealed partial class BannedApiAnalyzerTests
 
         (await Run(source)).Where(d => d.Id == "MJKB12").Should().HaveCount(1);
         (await Run(source, list: null)).Where(d => d.Id == "MJKB12").Should().BeEmpty();
+    }
+
+    [Theory]
+    // The holes a name check alone leaves: a using static, an alias of a type or of the namespace, a member reached through a
+    // value another namespace returned, an extension method, a type of a namespace under the reader's, a nested namespace
+    // declaration.
+    [InlineData("namespace Majik.Core.Rules { using static Majik.Core.CardText.LineSplitter; class Zz { int M() => Count(); } }", 2)]
+    [InlineData("namespace Majik.Core.Rules { using L = Majik.Core.CardText.LineSplitter; class Zz { int M() => L.Count(); } }", 1)]
+    [InlineData("namespace Majik.Core.Rules { using T = Majik.Core.CardText; class Zz { int M() => T.LineSplitter.Count(); } }", 2)]
+    [InlineData("namespace Majik.Core.Rules { class Zz { int M() => Majik.Core.CardData.Api.First().Parts; } }", 1)]
+    [InlineData("namespace Majik.Core.Rules { using Majik.Core.CardText; class Zz { int M() => \"a\".Words(); } }", 2)]
+    [InlineData("namespace Majik.Core.Rules { class Zz { int M() => Majik.Core.CardText.Families.Flying.Read(); } }", 1)]
+    [InlineData("namespace Majik.Core { namespace Rules { class Zz { int M() => Majik.Core.CardText.LineSplitter.Count(); } } }", 1)]
+    public async Task GamePathCode_ThatReachesTheReader_WithoutNamingItsType_IsReported(string consumer, int expected)
+    {
+        var diagnostics = await Run(CardTextSource(consumer));
+
+        diagnostics.Where(d => d.Id == "MJKB12").Should().HaveCount(expected);
     }
 }
