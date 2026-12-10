@@ -15,6 +15,9 @@ public class CardMovedEvent : GameEvent
     /// </summary>
     public ICard Card { get; }
 
+    internal ICardObservation? Departure { get; init; }
+    internal ICardObservation? Arrival { get; init; }
+
     /// <summary>
     /// The zone the card moved from.
     /// </summary>

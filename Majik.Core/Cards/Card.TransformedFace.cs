@@ -80,7 +80,9 @@ public partial class Card
 
     /// <summary>False when <paramref name="ability"/> is printed on the face
     /// that is not up.</summary>
-    internal bool IsOnUpFace(IAbility ability) => HiddenFaceAbilities?.Contains(ability) != true;
+    internal bool IsOnUpFace(IAbility ability) =>
+        HiddenFaceAbilities?.Contains(ability) != true &&
+        (ability is not TriggeredAbility { RoomDoorOrdinal: { } ordinal } || this is Permanent room && room.IsDoorUnlocked(ordinal));
 
     /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
     /// card left the battlefield.</summary>

@@ -151,11 +151,18 @@ public sealed class MdfcState
     /// transformed since the ability went on the stack).</summary>
     public int TransformCount { get; private set; }
 
-    public void Transform()
+    public void Transform() => Turn(Primitives.FaceChangeKind.Transform);
+
+    internal Func<Events.ICardObservation?>? ObserveBeforeTurn { get; set; }
+    internal Action<Primitives.FaceChangeKind, Events.ICardObservation?>? Turned { get; set; }
+
+    internal void Turn(Primitives.FaceChangeKind kind)
     {
+        var before = ObserveBeforeTurn?.Invoke();
         IsBackFace = !IsBackFace;
         TransformCount++;
         OnFaceChanged?.Invoke();
+        Turned?.Invoke(kind, before);
         OnTransformed?.Invoke();
     }
 
@@ -291,7 +298,7 @@ public sealed class MdfcFace
         if (_spellFace is { } known) return known;
         var built = _buildCard(owner, null);
         return _spellFace = new Majik.Core.Cards.SpellFace(
-            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList());
+            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList(), Majik.Core.Definitions.FaceSelection.Back);
     }
     /// <summary>Materialize a fresh runtime card instance for this face,
     /// owned by <paramref name="owner"/>, wired to <paramref name="replacements"/>

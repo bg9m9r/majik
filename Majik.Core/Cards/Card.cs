@@ -35,7 +35,7 @@ public partial class Card : ICard
     /// <summary>The immutable physical print on every construction route.</summary>
     public Majik.Core.Definitions.CardDefinition? PrintedDefinition
     {
-        get => Definition ?? _legacyPrint;
+        get => _legacyPrint ?? Definition;
         internal set => _legacyPrint = value;
     }
     private Majik.Core.Definitions.CardDefinition? _legacyPrint;
@@ -181,7 +181,11 @@ public partial class Card : ICard
     /// the face that is up (CR 712.8d-e, <see cref="UpBackFace"/>); a split
     /// card elsewhere has both halves' names, "Wear // Tear"
     /// (CR 709.4a); otherwise <see cref="PrintedName"/>.</summary>
-    public string Name => FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
+    internal IReadOnlyList<CardType> TypesForPrintInspection => _cardTypes;
+
+    internal Definitions.SelectedFaces? SelectedPrint => Definitions.SelectedFaces.Multi(this);
+    public string Name => SelectedPrint is { } faces ? string.Join(" // ", faces.Names)
+        : FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
     /// being cast as: the key for card data and definition lookups. A split
@@ -192,12 +196,12 @@ public partial class Card : ICard
     /// 715.3b); off the stack, a split card's is both halves' combined
     /// (CR 709.4b); back face up, one carrying only the front face's mana
     /// value (CR 712.8e); otherwise the printed cost.</summary>
-    public string ManaCost => FaceBeingCast?.ManaCostText ?? BackFaceUpCost?.Text ?? _splitCombinedCost?.Text ?? _printedManaCost;
+    public string ManaCost => SelectedPrint?.Cost ?? FaceBeingCast?.ManaCostText ?? BackFaceUpCost?.Text ?? _splitCombinedCost?.Text ?? _printedManaCost;
 
     /// <summary>The mana cost as a client shows it. Off the stack a split card
     /// shows both halves' costs, "{1}{R} // {W}" (CR 709.4a); the cost the
     /// rules use (<see cref="ManaCost"/>) is their total (CR 709.4b).</summary>
-    public string DisplayManaCost =>
+    public string DisplayManaCost => SelectedPrint is { } selected ? selected.DisplayCost :
         FaceBeingCast is null && UpBackFace is not null ? "" // a back face prints no mana cost
         : FaceBeingCast is null && SplitSpec is { } split
             ? $"{split.Left.Cost.ToBraceString()} // {split.Right.Cost.ToBraceString()}"
@@ -303,7 +307,7 @@ public partial class Card : ICard
     /// <summary>
     /// The mana cost as a value object.
     /// </summary>
-    public ValueObjects.ManaCost ManaCostValue =>
+    public ValueObjects.ManaCost ManaCostValue => SelectedPrint is { } selected ? ValueObjects.ManaCost.Parse(selected.ManaValueBasis) :
         FaceBeingCast?.ManaCost ?? BackFaceUpCost?.Value ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
@@ -318,17 +322,17 @@ public partial class Card : ICard
     /// <summary>
     /// The card types (cards can have multiple types).
     /// </summary>
-    public IReadOnlyList<CardType> CardTypes => FaceBeingCast?.CardTypes ?? UpBackFace?.Types ?? EffectiveCardTypes();
+    public IReadOnlyList<CardType> CardTypes => SelectedPrint is { } print ? print.TypeLine.SelectMany(p => p.Types).Distinct().ToArray() : FaceBeingCast?.CardTypes ?? UpBackFace?.Types ?? EffectiveCardTypes();
 
     /// <summary>
     /// The card supertypes.
     /// </summary>
-    public IReadOnlyList<CardSupertype> Supertypes => FaceBeingCast != null ? Array.Empty<CardSupertype>() : UpBackFace?.Supertypes ?? (_supertypesView ??= _supertypes.AsReadOnly());
+    public IReadOnlyList<CardSupertype> Supertypes => SelectedPrint is { } print ? print.TypeLine.SelectMany(p => p.Supertypes).Distinct().ToArray() : FaceBeingCast != null ? Array.Empty<CardSupertype>() : UpBackFace?.Supertypes ?? (_supertypesView ??= _supertypes.AsReadOnly());
 
     /// <summary>
     /// The card subtypes.
     /// </summary>
-    public IReadOnlyList<CardSubtype> Subtypes => FaceBeingCast?.Subtypes ?? UpBackFace?.Subtypes ?? EffectiveSubtypes();
+    public IReadOnlyList<CardSubtype> Subtypes => SelectedPrint is { } print ? print.TypeLine.SelectMany(p => p.Subtypes).Distinct().ToArray() : FaceBeingCast?.Subtypes ?? UpBackFace?.Subtypes ?? EffectiveSubtypes();
     
     public Player? Owner { get; internal set; }
 
@@ -522,6 +526,10 @@ public partial class Card : ICard
     /// </summary>
     public ObjectRef Ref => new(Identity.InstanceId, Identity.ZoneChangeCount);
 
+    // Host recovery identifies even unattached delayed triggers within the physical source.
+    private int _nextTriggerSlot;
+    internal int NextReplayTriggerSlot() => Identity._nextTriggerSlot++;
+
     /// <summary>
     /// CR 613.7 — this object's timestamp, given by the game's
     /// <see cref="Majik.Core.Game.TimestampAuthority"/>: when it entered the zone
@@ -612,7 +620,12 @@ public partial class Card : ICard
                 Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
-            else (this as Permanent)?.NameAgainOnItsHost();
+            else
+            {
+                // A permanent spell copy gets its physical token here. Its announced face ends with the spell.
+                if (previousZone == ZoneType.Stack) SetCastFace(null);
+                (this as Permanent)?.NameAgainOnItsHost();
+            }
         }
         // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
         // new object with no damage marked on it, including a card set up
@@ -673,6 +686,8 @@ public partial class Card : ICard
     /// stands in for it (<see cref="BackFaceOf"/>): it is in no zone. Not a
     /// zone change, so nothing about the card is reset and
     /// <see cref="ReturnFromAside"/> restores it exactly.</summary>
+    internal void ContinueIncarnation(Card previous) => ZoneChangeCount = previous.Ref.Incarnation;
+
     internal void SetAside()
     {
         HeldBy?.RemoveCard(this);
@@ -2398,14 +2413,21 @@ public partial class Card : ICard
             // Card.ActiveEffects lives on Permanent. Idempotent / null-safe.
             if (value != null && this is Permanent perm)
             {
+                value.ObserveBeforeTurn = () => perm.Zone == Zones.ZoneType.Battlefield
+                    ? perm.Owner?.Game?.ObserveCard?.Invoke(perm, perm.Zone) : null;
+                value.Turned = (kind, before) =>
+                {
+                    if (perm.Zone != Zones.ZoneType.Battlefield || perm.Controller?.Game is not { } game) return;
+                    perm.StampAgain(game.Timestamps.ForATransformedPermanent());
+                    game.Services.EventBus.Publish(new Events.PermanentFaceChanged(perm, kind, before,
+                        game.ObserveCard?.Invoke(perm, perm.Zone)));
+                };
                 value.OnFaceChanged = () =>
                 {
                     // CR 613.7g — a double-faced permanent receives a new
                     // timestamp each time it transforms or converts. (The face
                     // a card enters with, or has again once it has left, is no
                     // transformation of a permanent: CR 712.8a, 712.14a.)
-                    if (perm.Zone == ZoneType.Battlefield)
-                        perm.StampAgain(Majik.Core.Game.TimestampAuthority.For(perm).ForATransformedPermanent());
                     perm.ActiveEffects?.BumpGeneration();
                     SyncTransientLoyalty(perm, value);
                 };
@@ -2639,6 +2661,7 @@ public partial class Card : ICard
         // Overwrite the InstanceId that the field initialiser just minted so
         // the clone carries the SAME stable identity as the original.
         InstanceId = src.InstanceId;
+        _nextTriggerSlot = src._nextTriggerSlot;
 
         // -- definition data: shared by reference (immutable after construction) --
         PrintedName = src.PrintedName;
@@ -2831,8 +2854,8 @@ public partial class Card : ICard
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            if (HiddenFaceAbilities is { } hidden)
-                return _abilities.Where(a => !hidden.Contains(a)).ToList().AsReadOnly();
+            if (HiddenFaceAbilities is not null || _abilities.Any(a => a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
+                return _abilities.Where(IsOnUpFace).ToList().AsReadOnly();
             return _abilitiesView ??= _abilities.AsReadOnly();
         }
     }
@@ -3029,10 +3052,10 @@ public partial class Card : ICard
 
     /// <summary>The printed card types, without any an off-battlefield ability
     /// grants (<see cref="CardTypes"/> includes those off the battlefield).</summary>
-    public IReadOnlyList<CardType> PrintedCardTypes => UpBackFace?.Types ?? (_cardTypesView ??= _cardTypes.AsReadOnly());
+    public IReadOnlyList<CardType> PrintedCardTypes => SelectedPrint is { } selected ? selected.TypeLine.SelectMany(p => p.Types).Distinct().ToArray() : UpBackFace?.Types ?? (_cardTypesView ??= _cardTypes.AsReadOnly());
 
     /// <summary>The printed subtypes; see <see cref="PrintedCardTypes"/>.</summary>
-    public IReadOnlyList<CardSubtype> PrintedSubtypes => UpBackFace?.Subtypes ?? (_subtypesView ??= _subtypes.AsReadOnly());
+    public IReadOnlyList<CardSubtype> PrintedSubtypes => SelectedPrint is { } selected ? selected.TypeLine.SelectMany(p => p.Subtypes).Distinct().ToArray() : UpBackFace?.Subtypes ?? (_subtypesView ??= _subtypes.AsReadOnly());
 
     /// <summary>Subtype companion to <see cref="EffectiveCardTypes"/>.</summary>
     private IReadOnlyList<CardSubtype> EffectiveSubtypes()
@@ -3044,6 +3067,7 @@ public partial class Card : ICard
 
     public bool HasType(CardType type)
     {
+        if (SelectedPrint is { } selected) return selected.TypeLine.Any(p => p.Types.Contains(type));
         // CR 709.3a / 715.3b — a spell cast as a face has only its types.
         if (FaceBeingCast is { } face) return face.CardTypes.Contains(type);
         if (UpBackFace is { } back) return back.Types.Contains(type);
@@ -3060,12 +3084,14 @@ public partial class Card : ICard
 
     public bool HasSupertype(CardSupertype supertype)
     {
+        if (SelectedPrint is { } selected) return selected.TypeLine.Any(p => p.Supertypes.Contains(supertype));
         if (FaceBeingCast != null) return false;
         return Supertypes.Contains(supertype);
     }
 
     public bool HasSubtype(CardSubtype subtype)
     {
+        if (SelectedPrint is { } selected) return selected.TypeLine.Any(p => p.Subtypes.Contains(subtype));
         if (FaceBeingCast is { } face) return face.Subtypes.Contains(subtype);
         if (UpBackFace is { } back) return back.Subtypes.Contains(subtype);
         if (_subtypes.Contains(subtype)) return true;

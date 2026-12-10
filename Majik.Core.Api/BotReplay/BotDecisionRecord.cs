@@ -46,6 +46,7 @@ public sealed record BotDecisionRecord(int BotSeq, BotDecisionKind Kind, BotDeci
 [JsonDerivedType(typeof(PassPayload), "pass")]
 [JsonDerivedType(typeof(CastSpellPayload), "cast")]
 [JsonDerivedType(typeof(PlayLandPayload), "play-land")]
+[JsonDerivedType(typeof(UnlockDoorPayload), "unlockDoor")]
 [JsonDerivedType(typeof(ActivateAbilityPayload), "activate")]
 [JsonDerivedType(typeof(ActivateLoyaltyAbilityPayload), "loyalty")]
 [JsonDerivedType(typeof(ActivateManaAbilityPayload), "mana-ability")]
@@ -126,7 +127,10 @@ public sealed record CastSpellPayload(
     IReadOnlyList<RefTag> Targets,
     bool HoldPriority,
     AltCostDescriptor? AlternativeCost,
-    IReadOnlyList<AdditionalCostDescriptor>? AdditionalCosts) : BotDecisionPayload;
+    IReadOnlyList<AdditionalCostDescriptor>? AdditionalCosts,
+    int? FaceSelection = null) : BotDecisionPayload;
+
+public sealed record UnlockDoorPayload(Guid PermanentId, int DoorOrdinal) : BotDecisionPayload;
 
 /// <summary>Play a land from hand.</summary>
 public sealed record PlayLandPayload(Guid LandId, bool HoldPriority) : BotDecisionPayload;

@@ -12498,7 +12498,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 60cc2e2fbfd4	{T}, Remove any number of charge counters from this artifact: Add {W}, then add an additional {M} for each charge counter removed this way.	unique	mana		1	1	0	0	White Mana Battery	not started		
 60d216bddd7a	All Rats have fear.	unique	static		1	1	0	0	Marrow-Gnawer	not started		
 60d2495a1d95	Whenever a creature you control attacks alone, target opponent loses N life and you gain N life.	unique	triggered		1	1	0	0	HYDRA Infiltration	not started		
-60d502653a3e	When you unlock this door, return up to N target creature to its owner's hand.	unique	triggered		1	1	0	0	Bottomless Pool // Locker Room	not started		
+60d502653a3e	When you unlock this door, return up to N target creature to its owner's hand.	unique	triggered		1	1	1	0	Bottomless Pool // Locker Room	implemented		
 60d6af262bfe	[mode] Return any number of target nonland permanents with total mana value N or less to their owners' hands.	unique	static		1	1	0	0	Kairi, the Swirling Sky	not started		
 60d8324b53ec	Whenever N or more cards are put into your graveyard from your library, this creature gets +N/+N until end of turn and can't be blocked this turn.	unique	triggered		1	1	0	0	Devourer of Memory	not started		
 60daf4dee125	At the beginning of combat on your turn, put an oil counter on this artifact, then create an X/N red Phyrexian Horror creature token with trample and haste, where X is the number of oil counters on this artifact. Sacrifice that token at the beginning of the next end step.	unique	triggered		1	1	0	0	Urabrask's Forge	not started		
@@ -27081,7 +27081,7 @@ d1539ade0168	Whenever Sin enters or attacks, exile a permanent card from your gr
 d15538521fbb	{T}: Target creature gains all creature types until end of turn.	unique	activated		1	1	0	0	Amoeboid Changeling	not started		
 d155ed951fc8	~ is all colors.	candidate:d155ed951fc8	static		4	4	0	0	Invasion of Alara // Awaken the Maelstrom | Sphinx of the Guildpact | The Kami War // O-Kagachi Made Manifest	not started	unowned	
 d1589dd92b37	Exile target creature or planeswalker.	candidate:d1589dd92b37	spell		6	6	2	0	Baleful Mastery | Eaten Alive | Feed the Serpent	implemented	unowned	
-d15afd7bafd9	Whenever N or more creatures you control deal combat damage to a player, draw a card.	candidate:d15afd7bafd9	triggered		4	4	0	0	Bottomless Pool // Locker Room | Grazilaxx, Illithid Scholar | Spider-Man 2099, Miguel O'Hara	not started	unowned	
+d15afd7bafd9	Whenever N or more creatures you control deal combat damage to a player, draw a card.	candidate:d15afd7bafd9	triggered		4	4	1	0	Bottomless Pool // Locker Room | Grazilaxx, Illithid Scholar | Spider-Man 2099, Miguel O'Hara	implemented	unowned	
 d15b097913e0	At the beginning of your upkeep, you may sacrifice this land. If you do, return each card exiled with this land to the battlefield under its owner's control.	unique	triggered		1	1	0	0	Safe Haven	not started		
 d15c54f9aca8	Whenever a creature dealt damage by equipped creature this turn dies, return that card to the battlefield under your control. Attach this Equipment to that creature.	unique	triggered		1	1	0	0	Scythe of the Wretched	not started		
 d1605d3f1b19	{T}: Choose target permanent you control or suspended card you own. If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it.	unique	activated		1	1	0	0	Jhoira's Timebug	not started		

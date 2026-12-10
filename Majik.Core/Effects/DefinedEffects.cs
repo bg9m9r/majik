@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Layers;
@@ -207,7 +208,21 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool ChangesCharacteristics => Rule is null;
 
     /// <summary>What the effect does.</summary>
-    public ContinuousEffectDef Def => Copy?.OtherFaceDefinition ?? _def;
+    public ContinuousEffectDef Def
+    {
+        get
+        {
+            var current = Copy?.OtherFaceDefinition ?? _def;
+            if (_anchor is null || current.Parts[0] is not LayerPart.Copy { Spec.Faces.IsRoom: true } part) return current;
+            var faces = part.Spec.Faces!.ForReceiver(_anchor);
+            var spec = part.Spec with { Faces = faces, Values = part.Spec.Values with
+            {
+                Name = string.Join(" // ", faces.Names), ManaCost = faces.Cost,
+                Colors = faces.Printed.SelectMany(p => p.ToCharacteristics().Colors).ToImmutableHashSet(),
+            }};
+            return new ContinuousEffectDef(current.Affects, [new LayerPart.Copy(spec)], current.Duration);
+        }
+    }
 
     /// <summary>The object it applies to; null for an effect with a set of its own.</summary>
     public Permanent? Anchor => _anchor;

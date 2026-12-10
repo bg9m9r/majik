@@ -370,6 +370,7 @@ public sealed partial class GameFacade : IDisposable
     {
         _game = game;
         _spectatorViewer = game.Spectator!;
+        game.ObserveCard = (card, zone) => CardObservation.Capture(game, card, zone);
 
         // Route per-match EventBus handler exceptions to the process-wide
         // sink so a throwing trigger / SBA / wire-bridge handler can't vanish
@@ -1028,7 +1029,16 @@ public sealed partial class GameFacade : IDisposable
         // sees a registered prompt instead of "Agent has no pending prompt".
         var settled = _nextPromptSignal.Task;
 
-        agent.Submit(command, selected => _log.Append(command, BindOperands(command, agent, selected)));
+        agent.Submit(command, selected =>
+        {
+            if (command is OrderTriggersCommand order)
+            {
+                var entries = ReplayTriggerOptions(agent).ToDictionary(option => option.Id, option => option.Entry);
+                _log.Append(command, [], triggerEntries: order.StackObjectIdsInOrder.Select(id => entries[id]).ToArray());
+            }
+            else _log.Append(command, BindOperands(command, agent, selected), agent.ReplayOfferFor(command),
+                BindReferences(command, agent));
+        });
 
         var loop = _run?.Ended;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
@@ -1292,7 +1302,10 @@ public sealed partial class GameFacade : IDisposable
             // somehow surfaces is answered by its own agent, not by dequeuing a
             // human command (which would desync the human log against the wrong
             // prompt).
-            while (pending.Count > 0)
+            // Old Delver automatically revealed an instant or sorcery. Its optional
+            // reveal can be the very last instruction before the saved priority window.
+            var legacy = instanceKeys is null && instanceNames is not null;
+            while (pending.Count > 0 || (legacy && channel.Reader.TryPeek(out _)))
             {
                 if (game.IsCompleted) break;
 
@@ -1307,6 +1320,17 @@ public sealed partial class GameFacade : IDisposable
                 // re-installed agent answers it in-engine.
                 if (!facade.IsHumanSeat(prompt.PlayerId)) continue;
 
+                if (legacy && prompt.YesNoView is { SourceCardName: "Delver of Secrets" } reveal
+                    && facade._seatsById[prompt.PlayerId].Player.Zones.Library.GetCards().FirstOrDefault() is { } top
+                    && reveal.Question == $"Reveal {top.Name} from the top of your library?")
+                {
+                    var answer = CurrentTypes.HasType(top, Cards.Types.CardType.Instant)
+                        || CurrentTypes.HasType(top, Cards.Types.CardType.Sorcery);
+                    await facade.SubmitAsync(new ChooseYesNoCommand(answer) { PlayerId = prompt.PlayerId }, ct)
+                        .ConfigureAwait(false);
+                    continue;
+                }
+                if (pending.Count == 0) break;
                 var logged = pending.Dequeue();
                 try
                 {

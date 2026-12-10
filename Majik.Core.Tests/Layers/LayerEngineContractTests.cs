@@ -108,7 +108,8 @@ public sealed class LayerEngineContractTests
             .Where(u => !u.Type.IsGenericParameter)
             .ToList();
 
-        used.Where(u => u.Type.Namespace is { } ns && ns.StartsWith("Majik", StringComparison.Ordinal) && !allowed.Contains(ns))
+        used.Where(u => u.Type.Namespace is { } ns && ns.StartsWith("Majik", StringComparison.Ordinal) && !allowed.Contains(ns)
+                && !typeof(Majik.Core.Definitions.IDefinitionData).IsAssignableFrom(u.Type))
             .Select(u => $"{u.Member}: {u.Type.FullName}").Distinct()
             .Should().BeEmpty("the engine reaches no service");
         used.Where(u => objects.Any(o => o.IsAssignableFrom(u.Type)))

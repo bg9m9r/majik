@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Game.Offering;
@@ -67,15 +68,22 @@ public static class PriorityLegalActions
     /// option, so a submitted <c>CastSpellCommand.CastOptionId</c> can be
     /// turned into the exact cast that was offered.
     /// </summary>
-    internal static (LegalActionsDto Dto, IReadOnlyList<CastOption> CastOptions) BuildWithOptions(
-        GameContext ctx, ContinuousEffectsService? layers = null)
+    internal sealed record Offers(LegalActionsDto Dto, IReadOnlyList<CastOption> CastOptions,
+        IReadOnlyDictionary<string, RoomDoor> Doors)
+    {
+        public void Deconstruct(out LegalActionsDto dto, out IReadOnlyList<CastOption> options)
+            => (dto, options) = (Dto, CastOptions);
+    }
+
+    internal static Offers BuildWithOptions(GameContext ctx, ContinuousEffectsService? layers = null,
+        long promptNumber = 0)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var self = ctx.Self;
         if (self.HasLost)
         {
-            return (new LegalActionsDto(Array.Empty<Guid>(), Array.Empty<Guid>(), Array.Empty<AbilityRefDto>(),
-                Array.Empty<CastOptionDto>()), Array.Empty<CastOption>());
+            return new(new LegalActionsDto(Array.Empty<Guid>(), Array.Empty<Guid>(), Array.Empty<AbilityRefDto>(),
+                Array.Empty<CastOptionDto>()), [], new Dictionary<string, RoomDoor>());
         }
 
         // CR 117.1 — the offer is the dry run of the stages: one for this
@@ -87,6 +95,8 @@ public static class PriorityLegalActions
         var casts = new List<Guid>();
         var abilities = new List<AbilityRefDto>();
         var unavailable = new List<UnavailableAbilityDto>();
+        var doors = new Dictionary<string, RoomDoor>();
+        var doorOptions = new List<UnlockDoorOptionDto>();
 
         // CR 305.1 / 305.2 — land plays.
         if (sorceryWindow && ctx.LandPlayAvailable)
@@ -135,6 +145,13 @@ public static class PriorityLegalActions
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
                 CollectAbilities(permanent, list, self, dry, abilities, unavailable);
+                if (!sorceryWindow) continue;
+                foreach (var door in RoomDoor.Offered(permanent, ctx, dry.Mana))
+                {
+                    var id = $"{self.Id:N}/{promptNumber}/{doors.Count}";
+                    doors.Add(id, door);
+                    doorOptions.Add(new(id, permanent.InstanceId, door.Ordinal, $"Unlock {door.Printed.Name}", door.Printed.ManaCost));
+                }
             }
         }
 
@@ -157,12 +174,13 @@ public static class PriorityLegalActions
             }
         }
 
-        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(ToDto).ToList(), unavailable), castOptions);
+        return new(new LegalActionsDto(lands, casts, abilities, castOptions.Select(ToDto).ToList(), unavailable,
+            doorOptions), castOptions, doors);
     }
 
     private static CastOptionDto ToDto(CastOption option) =>
         new(option.Id, option.Card.InstanceId, option.Zone.ToString(), option.Kind,
-            CastOptions.Braces(option.ManaCost), option.Label);
+            CastOptions.Braces(option.ManaCost), option.Label, option.SelectedFace?.Ordinals());
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>

@@ -69,7 +69,7 @@ public static class DefinitionBuild
                     if (keyword.Value is not null || !KeywordMarkers.IsReadFromMarker(keyword.Name))
                         throw new NotSupportedException(
                             $"{definition.Name}: the keyword {keyword.Name} is more than a marker the rules read; its family brings it.");
-                    if (markers) card.AddAbility(new KeywordAbility(keyword.Name, card, owner));
+                    if (markers) frames.Add(new KeywordAbility(keyword.Name, card, owner));
                     break;
                 case AbilityDef.Static:
                     throw new NotSupportedException($"{definition.Name}: a static ability has no frame yet.");

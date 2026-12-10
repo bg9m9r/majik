@@ -113,9 +113,11 @@ public class FaceDownIdGuardTests
         var attacked = LiveAttack.Declare(Bob, hidden, bystander);
 
         var mana = ManaCost.Parse("G");
+        var face = CardObservation.Capture(_game.Game, hidden, hidden.Zone);
         return new GameEvent[]
         {
             new CardMovedEvent(hidden, hidden.Zone, hidden.Zone),
+            new PermanentFaceChanged(hidden, Majik.Core.Primitives.FaceChangeKind.Transform, face, face),
             new SpellCastEvent(spell),
             new StackObjectAddedEvent(spell),
             new StackObjectAddedEvent(trigger),

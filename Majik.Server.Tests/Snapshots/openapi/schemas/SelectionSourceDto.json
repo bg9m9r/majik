@@ -1,0 +1,26 @@
+{
+  "properties": {
+    "definitionKey": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "faces": {
+      "items": {
+        "$ref": "#/components/schemas/PrintedFaceDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "kind": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "type": "object"
+}

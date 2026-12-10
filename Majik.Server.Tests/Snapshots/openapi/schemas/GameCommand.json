@@ -7,6 +7,9 @@
       "$ref": "#/components/schemas/GameCommandPlayLandCommand"
     },
     {
+      "$ref": "#/components/schemas/GameCommandUnlockDoorCommand"
+    },
+    {
       "$ref": "#/components/schemas/GameCommandCastSpellCommand"
     },
     {
@@ -98,6 +101,7 @@
       "pass": "#/components/schemas/GameCommandPassPriorityCommand",
       "play-land": "#/components/schemas/GameCommandPlayLandCommand",
       "targets": "#/components/schemas/GameCommandChooseTargetsCommand",
+      "unlockDoor": "#/components/schemas/GameCommandUnlockDoorCommand",
       "x": "#/components/schemas/GameCommandChooseXCommand"
     },
     "propertyName": "$type"

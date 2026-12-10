@@ -4,6 +4,20 @@
       "format": "uuid",
       "type": "string"
     },
+    "faceSelection": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
     "id": {
       "type": "string"
     },

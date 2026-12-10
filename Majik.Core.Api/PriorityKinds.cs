@@ -88,6 +88,9 @@ public static class PriorityKinds
         // the permissive side: if any mana source plausibly CanActivate,
         // surface the kind and let the engine validate on submit.
         var battlefield = ctx.Self.Zones.Battlefield.GetCards();
+        if (sorceryWindow && battlefield.OfType<Permanent>().Any(p =>
+                RoomDoor.Offered(p, ctx, new Payments.ManaAvailability(Payments.PaymentContext.For(ctx.Self))).Any()))
+            kinds.Add(typeof(UnlockDoorCommand));
         var hasManaSource = battlefield.Any(c =>
             c.Abilities.OfType<IManaAbility>().Any(a => a.CanActivate()));
         if (hasManaSource)

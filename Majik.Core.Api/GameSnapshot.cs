@@ -53,7 +53,24 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
+    ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
+{
+    /// <summary>Host-only trigger identities, in the order the player submitted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }
+}
+
+/// <summary>An accepted non-card operand and its ordinal among equivalent offers on that source.</summary>
+public sealed record ReplayReference(string Field, int Position, string Kind, Majik.Core.Game.ReplayInstanceKey? Source,
+    int? Incarnation, int Ordinal);
+
+/// <summary>The meaning of an accepted option. The rebuilt prompt supplies the current wire ID.</summary>
+public sealed record ReplayOffer(string Kind, int? Ordinal, string? Cost = null, string? Zone = null);
+
+/// <summary>One firing, identified within its physical source or by exact wire ID.</summary>
+public sealed record ReplayTriggerEntry(Majik.Core.Game.ReplayInstanceKey? Source, int? Incarnation, int? CreationSlot,
+    int Occurrence, Guid? ExactId = null);
 
 /// <summary>Trusted binding captured for a card operand of an accepted command.</summary>
 public sealed record ReplayOperand(string Field, int Position, Majik.Core.Game.ReplayInstanceKey Key, int ZoneChangeCount,

@@ -484,6 +484,9 @@ public sealed class PriorityLoop
     {
         switch (action)
         {
+            case PriorityAction.UnlockDoor unlock:
+                return RoomDoor.Current(unlock.Room, unlock.DoorOrdinal, ctx) is { } door
+                    && await door.PayAndUnlock(ctx, _agents[actor], ct).ConfigureAwait(false);
             case PriorityAction.PlayLand land:
                 {
                     // CR 116.2a / 305 — judged before anything moves, whoever
@@ -711,7 +714,7 @@ public sealed class PriorityLoop
         // CR 605.3a — activating a mana ability does not cause the player
         // to pass priority. Implicit hold so the same player gets the next
         // prompt and can spend the mana they just produced.
-        PriorityAction.ActivateManaAbility => true,
+        PriorityAction.ActivateManaAbility or PriorityAction.UnlockDoor => true,
         _ => false,
     };
 }

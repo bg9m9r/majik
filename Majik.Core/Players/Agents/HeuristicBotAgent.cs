@@ -1603,6 +1603,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
             return Task.FromResult(proliferateAnswer);
         // What a tap cost taps: the policy shared by both bots.
+        if (req.Legends is { } legends)
+            return Task.FromResult(legends.RankedAnswer());
         if (TapCostPolicy.TryChoose(req, out var tapAnswer))
             return Task.FromResult(tapAnswer);
         // A card discarded as a cost: the policy shared by both bots.

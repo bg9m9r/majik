@@ -99,6 +99,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal Layers.Timestamp CopyEffect { get; set; }
 
     public DateTime Timestamp { get; private set; }
+    internal int? ReplayTriggerSlot { get; private set; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
@@ -126,6 +127,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// churn across the day/night flip). Null ⇒ always active.
     /// </summary>
     public Func<bool>? ActiveWhen { get; }
+
+    internal int? RoomDoorOrdinal { get; init; }
 
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
@@ -504,6 +507,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // DeterministicIdSource inside a game scope; Guid.NewGuid() fallback
         // outside one.
         Id = DeterministicIdScope.NewId();
+        ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
         // Determinism (PLAN 08 prerequisite): order-determining timestamp comes
         // from the per-game logical clock, not wall-clock. Consumed by
         // ApnapOrdering.Triggers (a player's abilities, in the order they
@@ -557,6 +561,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal void StartAsCopiedAbility()
     {
         Id = DeterministicIdScope.NewId();
+        ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
         Timestamp = LogicalClockScope.Current.NextTimestamp();
         _resolutionState = ResolutionState.NotResolving();
         _held = HeldTargets.None;
@@ -602,6 +607,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         var copy = (TriggeredAbility)MemberwiseClone();
         copy.Id = DeterministicIdScope.NewId();
+        copy.ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
         copy._resolutionState = ResolutionState.NotResolving();
         copy._held = HeldTargets.None;
         copy._chosenModes = null;

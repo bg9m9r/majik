@@ -121,12 +121,11 @@ public static class CardNameChoice
         var names = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue))
         {
-            var faces = e.Name.Split(" // ");
-            var lines = (e.TypeLine ?? string.Empty).Split(" // ");
-            for (var i = 0; i < faces.Length; i++)
+            foreach (var face in e.Print.Faces)
             {
-                var line = i < lines.Length ? lines[i] : lines[0];
-                names.TryAdd(faces[i], line.Contains("Land", StringComparison.Ordinal));
+                var printed = face.Printed;
+                var land = printed.Types.Contains(Majik.Core.Cards.Types.CardType.Land);
+                names[printed.Name] = land && names.GetValueOrDefault(printed.Name, true);
             }
         }
         return names;

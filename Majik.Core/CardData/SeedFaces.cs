@@ -16,12 +16,21 @@ internal static class SeedFaces
             [RowFace(row)];
         if (authored is not null && source.Count != authored.Faces.Count)
             throw new InvalidDataException($"{row.Name}: the definition and seed have different face counts.");
+        var frames = source.Count > 1 ? NamedCardFactory.DeclaredFaceFrames(source[0].Name) : default;
+        if (frames.Count == 0 && source.Count > 1) frames = NamedCardFactory.DeclaredFaceFrames(row.Name);
+        if (frames.Count != 0 && frames.Count != source.Count) throw new InvalidDataException($"{row.Name}: frame ordinals disagree with print.");
         var faces = source.Select((face, ordinal) =>
         {
             var behavior = authored?.Faces[ordinal];
             if (behavior is not null && behavior.Printed.Name != face.Name)
                 throw new InvalidDataException($"{row.Name}: face {ordinal} disagrees with the definition.");
-            return new FaceDef(Printed(face), behavior?.Abilities ?? default, behavior?.Spell);
+            var abilities = behavior?.Abilities ?? (frames.Count == 0 ? default : frames[ordinal]);
+            // Rule 702.114. The keyword itself, printed on this face, defines its colour.
+            if (source.Count > 1 && face.OracleText?.Split('\n').Any(line => line == "Devoid"
+                    || line.StartsWith("Devoid (", StringComparison.Ordinal)) == true
+                && !abilities.OfType<Layers.AbilityDef.Keyword>().Any(k => k.Name == "Devoid"))
+                abilities = new Seq<Layers.AbilityDef>(abilities.Append(new Layers.AbilityDef.Keyword("Devoid")));
+            return new FaceDef(Printed(face), abilities, behavior?.Spell);
         });
         return new CardDefinition(row.Name, Layouts.FromSeed(row.Layout), new Seq<FaceDef>(faces), row.OracleId);
     }

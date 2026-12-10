@@ -34,6 +34,7 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
+            "_nextTriggerSlot",                     // COPIED by Card(Card) so each simulation continues its own trigger creation sequence
             "_object",                              // COPIED (ObjectState.CopyFor, #4575; ObjectStateClassificationTests.ASimulationCopy_*; players re-linked in Card.RelinkReferences)
             "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions only (CarryCastingRestrictionsFrom, #4441). The other while-on-battlefield registrations (#3654 stage 1) are not carried (#3696; the clone's continuous effects are cloned with the effects service)
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
@@ -125,6 +126,7 @@ public sealed class MutableFieldTripwireTests
             "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
+            "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
             "EnchantOnly",              // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
             "PlayerHost",               // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.

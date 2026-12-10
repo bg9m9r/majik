@@ -150,7 +150,11 @@ public static class PrintedStructure
                 notBuilt.Add(expected.Name);
                 continue;
             }
-            foreach (var d in Diff(expected, match))
+            // The discrepant Regent printing's positions map to an ordinary Dragon and its Omen.
+            // The raw printing is checked independently. Rules characteristics follow the canonical face.
+            var canonical = row.CanonicalRow is { Faces.Count: > 1 } alias
+                ? ExpectedFaces(alias).Single(f => f.Name == expected.Name) : expected;
+            foreach (var d in Diff(canonical, match))
                 differences.Add($"{expected.Name}: {d}");
         }
         return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList());
