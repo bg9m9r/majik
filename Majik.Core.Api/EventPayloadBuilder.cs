@@ -113,6 +113,8 @@ public static class EventPayloadBuilder
     internal static JsonElement Build(GameEvent e, Player? viewer, PhaseStateType? turnState,
         Majik.Core.Stack.Stack? stack) => e switch
     {
+        PermanentFaceChanged x when x.Before is CardObservation was && x.After is CardObservation now =>
+            SerializeCard(new PermanentFaceChangedPayload(x.Permanent.InstanceId, x.Kind.ToString(), was.For(viewer)!, now.For(viewer)!)),
         CardMovedEvent x => BuildCardMoved(x, viewer, stack),
         CardDrawnEvent x => BuildCardDrawn(x, viewer),
         CardRevealedEvent x => BuildCardRevealed(x, viewer),
@@ -330,8 +332,9 @@ public static class EventPayloadBuilder
         // CR 708.2 / 406.3 — a face-down object's id and name are the viewer's own.
         CardsNamed(e).Any(c => c is Card { FaceDownId: not null }) || e switch
         {
-            CardMovedEvent x => BothZonesHidden(x.FromZone, x.ToZone) || x.LeftFaceDown is not null
-                || (x.LeftFaceDownExile && IsHiddenZone(x.ToZone)),
+            PermanentFaceChanged => true,
+            CardMovedEvent x => IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone) || x.LeftFaceDown is not null
+                || x.LeftFaceDownExile || x.ArrivedCard is Card { IsExiledFaceDown: true },
             CardDrawnEvent => true, // library → hand: always both hidden
             // Library-bound cards are shown only to the surveilling player.
             SurveilEvent => true,
@@ -490,6 +493,21 @@ public static class EventPayloadBuilder
     private static JsonElement BuildCardMoved(CardMovedEvent x, Player? viewer, Majik.Core.Stack.Stack? stack)
     {
         var ownerId = x.DepartedCard.Owner?.Id;
+        if (x.Departure is CardObservation || x.Arrival is CardObservation)
+        {
+            var departure = (x.Departure as CardObservation)?.For(viewer);
+            var arrival = (x.Arrival as CardObservation)?.For(viewer);
+            var shown = arrival ?? departure;
+            if (shown is null)
+                return SerializeCard(new CardMovedPayload(x.FromZone.ToString(), x.ToZone.ToString(), ownerId, Hidden: true));
+            return SerializeCard(new CardMovedPayload(x.FromZone.ToString(), x.ToZone.ToString(), ownerId,
+                departure?.InstanceId ?? shown.InstanceId, shown.Name, shown.ManaCost, shown.Types,
+                shown.Power, shown.Toughness, shown.Tapped, shown.SummoningSickness, shown.Abilities,
+                shown.ProducedManaColors, shown.Counters, IsFaceDown: shown.IsFaceDown ? true : null,
+                StackEntryId: x.ToZone == ZoneType.Stack && arrival is not null ? StackEntryOf(x.ArrivedCard, stack) : null,
+                RevealedCardId: departure?.IsFaceDown == true && arrival is { IsFaceDown: false } ? arrival.InstanceId : null,
+                Departure: departure, Arrival: arrival));
+        }
         bool mask = ShouldMaskCardForViewer(viewer, ownerId, x.FromZone, x.ToZone)
             // CR 406.3 / 706 — from face-down exile into a hidden zone: a
             // non-owner never saw the card and still may not.

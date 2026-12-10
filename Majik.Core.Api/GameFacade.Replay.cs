@@ -67,6 +67,8 @@ public sealed partial class GameFacade
             "CardInstanceId" => prompt.LegalActions?.CastableCardIds,
             "TargetInstanceIds" when action.Command is ChooseTargetsCommand => (prompt.Candidates ?? []).Select(c => c.InstanceId),
             "SelectedInstanceIds" => prompt.Candidates?.Select(c => c.InstanceId),
+            "PermanentInstanceId" when action.Command is UnlockDoorCommand =>
+                prompt.LegalActions?.UnlockDoorOptions?.Select(o => o.PermanentInstanceId),
             "PermanentInstanceId" => prompt.LegalActions?.ActivatableAbilities.Select(a => a.PermanentInstanceId),
             "SourceInstanceIds" or "Plan.Activations" => prompt.ManaPayment?.PayableSources?.Select(s => s.PermanentId),
             "SelectedInstanceId" => prompt.LibraryView?.Select(c => c.InstanceId),
@@ -81,7 +83,27 @@ public sealed partial class GameFacade
             _ => null,
         };
 
-        return RewriteOperands(action.Command with { PlayerId = prompt.PlayerId }, Bind);
+        var rebound = RewriteOperands(action.Command with { PlayerId = prompt.PlayerId }, Bind);
+        if (action.OfferedChoice is not { } choice) return rebound;
+        string[] offers = rebound switch
+        {
+            UnlockDoorCommand u => (prompt.LegalActions?.UnlockDoorOptions ?? [])
+                .Where(o => choice.Kind == "UnlockDoor" && o.PermanentInstanceId == u.PermanentInstanceId
+                    && o.DoorOrdinal == choice.Ordinal && o.ManaCost == choice.Cost).Select(o => o.Id).ToArray(),
+            CastSpellCommand c => (prompt.LegalActions?.CastOptions ?? [])
+                .Where(o => o.CardInstanceId == c.CardInstanceId && o.Kind == choice.Kind && o.Zone == choice.Zone
+                    && o.ManaCost == choice.Cost && (o.FaceSelection is [var ordinal] ? (int?)ordinal : null) == choice.Ordinal)
+                .Where(o => o.Id == c.CastOptionId).Select(o => o.Id).ToArray(),
+            _ => [],
+        };
+        if (offers.Length != 1)
+            throw new InvalidOperationException($"OfferedChoice {choice.Kind} has {offers.Length} legal matches.");
+        return rebound switch
+        {
+            UnlockDoorCommand u => u with { OptionId = offers[0] },
+            CastSpellCommand c => c with { CastOptionId = offers[0] },
+            _ => throw new InvalidOperationException("Unknown recovery offer."),
+        };
     }
 
     private static bool Named(Card card, string saved)
@@ -107,6 +129,7 @@ public sealed partial class GameFacade
         }
         return command switch
         {
+            UnlockDoorCommand c => c with { PermanentInstanceId = One(c.PermanentInstanceId, nameof(c.PermanentInstanceId)) },
             PlayLandCommand c => c with { LandInstanceId = One(c.LandInstanceId, nameof(c.LandInstanceId)) },
             CastSpellCommand c => c with { CardInstanceId = One(c.CardInstanceId, nameof(c.CardInstanceId)),
                 TargetInstanceIds = Many(c.TargetInstanceIds, nameof(c.TargetInstanceIds)), CastOptionId = Option(c.CastOptionId) },

@@ -3,6 +3,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Events;
+using Majik.Core.Definitions;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -71,6 +73,11 @@ public static class DelverOfSecretsFactory
     public const string BackName = "Insectile Aberration";
     public const string FrontCost = "{U}";
 
+    public static Seq<Seq<AbilityDef>> FaceFrames { get; } = Seq.Of(
+        Seq.Of<AbilityDef>(new ControllerStepDef(StateMachine.StepStateType.Upkeep,
+            new EffectDef.RevealTopIf(Seq.Of(CardType.Instant, CardType.Sorcery), new EffectDef.TransformSelf()))),
+        Seq.Of<AbilityDef>(new AbilityDef.Keyword("Flying")));
+
     /// <summary>
     /// Construct Delver of Secrets with no live bus / trigger-manager wiring.
     /// The upkeep peek trigger is attached to the card but not registered
@@ -114,8 +121,23 @@ public static class DelverOfSecretsFactory
                 power: 3,
                 toughness: 2,
                 subtypes: new[] { CardSubtype.Human, CardSubtype.Insect },
-                keywords: new[] { "Flying" },
+                keywords: owner.Game is null ? new[] { "Flying" } : Array.Empty<string>(),
                 colors: new[] { Majik.Core.ValueObjects.ManaColor.Blue }));
+
+        if (owner.Game is { } game)
+        {
+            var row = (game.Services.Cards ?? EmbeddedCardRepository.Shared).GetByName(FrontName)
+                ?? EmbeddedCardRepository.Shared.GetByName(FrontName)!;
+            var definition = row.Print;
+            card.PrintedDefinition = definition;
+            var build = new CardBuildContext(owner, row, game.Services);
+            for (int ordinal = 0; ordinal < definition.Faces.Count; ordinal++)
+                DefinitionBuild.MaterializeFace(definition, definition.Faces[ordinal],
+                    new FrameBuildContext(card, build, face: ordinal), owner, markers: true);
+            foreach (var ability in card.Abilities.OfType<TriggeredAbility>())
+                triggers?.RegisterTriggeredAbility(ability);
+            return card;
+        }
 
         // ----------------------------------------------------------------
         // Upkeep trigger — CR 603.1, CR 500.4.

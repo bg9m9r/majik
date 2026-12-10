@@ -56,6 +56,8 @@ public sealed class PermanentState
     /// <summary>CR 708 — face down.</summary>
     public bool IsFaceDown { get; internal set; }
 
+    internal int UnlockedDoorBits { get; set; }
+
     /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
     /// <see cref="IsFaceDown"/> is.</summary>
     internal Guid? FaceDownId { get; set; }

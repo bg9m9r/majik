@@ -271,7 +271,13 @@ public static class TokenFactory
         if (copied?.BackFaceUp is not { } backUp)
         {
             // A single-faced permanent can itself be copying either face (CR 707.8).
-            if (token.MdfcState?.BackFaceCharacteristics is not null) token.KeepOnlyUpFace();
+            if (token.MdfcState is not null) token.KeepOnlyUpFace();
+            if (copied?.Spec.Faces is { IsRoom: false, Definition.Faces.Count: > 1 } faces)
+            {
+                var face = faces.Faces.First();
+                token.PrintedDefinition = new Definitions.CardDefinition(face.Printed.Name, Definitions.Layout.Normal,
+                    Definitions.Seq.Of(face), $"token:{faces.Definition.DefinitionKey}/{faces.Selection}");
+            }
             return null;
         }
 

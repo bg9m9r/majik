@@ -18,19 +18,18 @@ namespace Majik.Core.Definitions;
 internal static class CopiedFace
 {
     /// <summary>
-    /// Give <paramref name="target"/> the frames of the face of <paramref name="definition"/>, bound to it.
+    /// Give <paramref name="target"/> the frames of the face of <paramref name="selection"/>, bound to it.
     /// </summary>
     internal static void Give(
-        Permanent target, CardDefinition definition, CopyGifts gifts)
+        Permanent target, SelectedFaces selection, CopyGifts gifts)
     {
         var controller = target.Controller ?? target.Owner
             ?? throw new InvalidOperationException("Copy target has no controller/owner to give abilities to.");
         var services = controller.Game?.Services ?? GameBuilder.BuildDetached().Services;
         var host = new CopyHost(gifts, services.Replacements);
-        DefinitionBuild.MaterializeFace(
-            definition, definition.Faces[0],
-            new FrameBuildContext(target, new CardBuildContext(controller, null, services), host),
-            controller, markers: false);
+        var context = new FrameBuildContext(target, new CardBuildContext(controller, null, services), host);
+        foreach (var face in selection.Faces)
+            DefinitionBuild.MaterializeFace(selection.Definition, face, context, controller, markers: false);
     }
 
     private sealed class CopyHost(CopyGifts gifts, ReplacementBus bus) : IFrameHost

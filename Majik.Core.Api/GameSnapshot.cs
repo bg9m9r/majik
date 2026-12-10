@@ -58,7 +58,11 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
+    ReplayOffer? OfferedChoice = null);
+
+/// <summary>The meaning of an accepted option. The rebuilt prompt supplies the current wire ID.</summary>
+public sealed record ReplayOffer(string Kind, int? Ordinal, string? Cost = null, string? Zone = null);
 
 /// <summary>Trusted binding captured for a card operand of an accepted command.</summary>
 public sealed record ReplayOperand(string Field, int Position, Majik.Core.Game.ReplayInstanceKey Key, int ZoneChangeCount);

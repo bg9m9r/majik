@@ -331,7 +331,8 @@ public sealed class LiveTable
         p.Zones.GetZone(zone).GetCards().First(c => IsNamed(c, name));
 
     private static bool IsNamed(ICard c, string name) =>
-        c.Name == CardNameAliases.Resolve(name) || Majik.Core.Game.SplitCards.PrintedName(c) == CardNameAliases.Resolve(name);
+        c.Name == CardNameAliases.Resolve(name) || Majik.Core.Game.SplitCards.PrintedName(c) == CardNameAliases.Resolve(name)
+        || (c as Card)?.PrintedDefinition?.Name == CardNameAliases.Resolve(name);
 
     public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
     public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;

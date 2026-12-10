@@ -283,7 +283,7 @@ public static class StateSnapshotter
     /// "with" this permanent, so a client renders them UNDER it. False on the
     /// nested pass so the snapshot stays SHALLOW (an imprinted card never
     /// carries its own imprints).</param>
-    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
+    internal static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
         // Zone fan (#4397), CR 400.2: zone and owner are public, so every
         // snapshot (face-up, face-down, face-down exile) states them here.
         SnapshotCardCore(card, includeImprints, viewer) with
@@ -338,14 +338,16 @@ public static class StateSnapshotter
         var playable = CardPlayability.Of(card);
         var concrete = card as Card;
         var physical = concrete?.PrintedDefinition;
-        var names = CardNames.Of(card);
+        var names = concrete?.IsExiledFaceDown == true ? SelectedFaces.Physical(concrete, true)?.Names ?? [concrete.PrintedName] : CardNames.Of(card);
         var copy = concrete is null ? null : SelectedFaces.CopyOn(concrete);
-        var selected = concrete is null ? null : copy is null ? SelectedFaces.Physical(concrete) : copy.Faces;
+        var selected = concrete is null ? null : copy is null ? SelectedFaces.Physical(concrete, concrete.IsExiledFaceDown) : copy.Faces;
         var status = selected is null ? null : new FaceStatusDto(names, selected.Ordinals.ToArray(),
             copy is null ? new SelectionSourceDto("Physical") :
                 new SelectionSourceDto("Captured", selected.Definition.DefinitionKey, Print(selected.Definition)),
             physical?.Layout is Layout.ModalDfc or Layout.Transform && card.Zone == ZoneType.Battlefield
-                ? (concrete!.BackFaceOf is not null || concrete.MdfcState?.IsBackFace == true ? 1 : 0) : null);
+                ? (concrete!.MdfcState?.IsBackFace == true ? 1 : 0) : null,
+            UnlockedDoorOrdinals: card is Permanent { Zone: ZoneType.Battlefield } room && selected.IsRoom
+                ? new SelectedFaces(selected.Definition, room.UnlockedDoors).Ordinals.ToArray() : null);
         return new CardSnapshotDto(
             IsPlayable: playable.IsPlayable,
             NotPlayableReason: playable.Reason,

@@ -224,6 +224,25 @@ public class Permanent : Card
     /// </summary>
     public bool IsFaceDown => State.IsFaceDown;
 
+    /// <summary>Rule 709.5. A Room's unlocked designations belong to this incarnation.</summary>
+    internal Definitions.FaceSelection UnlockedDoors => State.UnlockedDoorBits switch
+    {
+        0 => Definitions.FaceSelection.Neither, 1 => Definitions.FaceSelection.Front,
+        2 => Definitions.FaceSelection.Back, 3 => Definitions.FaceSelection.Both,
+        _ => throw new InvalidOperationException("Invalid door designations."),
+    };
+
+    internal bool IsDoorUnlocked(int ordinal) => (State.UnlockedDoorBits & (1 << ordinal)) != 0;
+
+    internal void SetDoor(int ordinal, bool unlocked)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ordinal);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ordinal, 1);
+        var mask = 1 << ordinal;
+        State.UnlockedDoorBits = unlocked ? State.UnlockedDoorBits | mask : State.UnlockedDoorBits & ~mask;
+        ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>
     /// CR 708.2 — flip this permanent to face-down. Native abilities are
     /// suppressed via the <see cref="IsFaceDown"/> gate (callers read
@@ -793,7 +812,7 @@ public class Permanent : Card
     /// CR 306.5a — the printed loyalty of the planeswalker this permanent is
     /// (or is entering as), else <c>null</c>.
     /// </summary>
-    internal virtual int? PrintedLoyalty => State.LoyaltyBody;
+    internal virtual int? PrintedLoyalty => SelectedPrint is { } faces ? faces.Printed.FirstOrDefault()?.Loyalty : State.LoyaltyBody;
 
     /// <summary>True on a planeswalker card, whose printed loyalty is its own
     /// (<see cref="Planeswalker.StartingLoyalty"/>), so no loyalty body is
@@ -919,7 +938,7 @@ public class Permanent : Card
     /// <see cref="GetEffectivePower"/>.
     /// </summary>
     public virtual (int Power, int Toughness)? PrintedPowerToughness =>
-        UpBackFace is null ? _printedPowerToughness
+        SelectedPrint is { } faces ? faces.Stats : UpBackFace is null ? _printedPowerToughness
         : UpBackFace is { IsCreature: true } back ? (back.Power, back.Toughness)
         : null;
 

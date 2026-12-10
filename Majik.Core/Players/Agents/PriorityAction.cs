@@ -66,6 +66,9 @@ public abstract record PriorityAction
     /// <summary>Play a land from hand (special action, doesn't use the stack).</summary>
     public sealed record PlayLand(ICard Land, bool HoldPriority = false) : PriorityAction;
 
+    /// <summary>Rule 709.5e. Pay to unlock a locked half of a Room you control.</summary>
+    public sealed record UnlockDoor(Permanent Room, int DoorOrdinal) : PriorityAction;
+
     /// <summary>Shared "pass" singleton — cheap, no allocation per pump.</summary>
     public static readonly PriorityAction Pass = new PassAction();
 }

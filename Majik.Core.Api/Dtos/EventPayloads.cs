@@ -67,7 +67,11 @@ public sealed record CardMovedPayload(
     // CardId is the face-down permanent that left (the id clients know on the
     // battlefield); this is the id of the card it was, now in To, face up,
     // whose name and characteristics the card fields carry. Omitted otherwise.
-    Guid? RevealedCardId = null);
+    Guid? RevealedCardId = null,
+    CardSnapshotDto? Departure = null,
+    CardSnapshotDto? Arrival = null);
+
+public sealed record PermanentFaceChangedPayload(Guid PermanentId, string Kind, CardSnapshotDto Before, CardSnapshotDto After);
 
 /// <summary>
 /// CR 120 — a player drawing a card (Library → Hand). Dual-shape: the

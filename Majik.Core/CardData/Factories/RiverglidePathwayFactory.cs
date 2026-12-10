@@ -63,7 +63,8 @@ public static class RiverglidePathwayFactory
         // CR 711 / 712 — attach the MDFC face tracker so the printed
         // back-face name (Lavaglide Pathway) is observable from the
         // front-face card object. Starts on the front face.
-        land.MdfcState = new MdfcState(CardName, BackName);
+        land.MdfcState = new MdfcState(CardName, BackName,
+            MdfcFace.Land(BackName, static (player, _) => LavaglidePathwayFactory.Create(player)));
 
         return land;
     }

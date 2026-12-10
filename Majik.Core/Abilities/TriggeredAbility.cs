@@ -130,6 +130,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
     /// no gate). Reads the live face state each call — no caching.</summary>
+    internal int? RoomDoorOrdinal { get; init; }
+
     public bool IsActiveFace() => (ActiveWhen?.Invoke() ?? true)
         && (Source is not Card card || card.IsOnUpFace(this));
 
@@ -374,8 +376,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<(ObjectRef? Object, Player? Controller)> _firingStamps = new();
-    private Dictionary<Guid, (ObjectRef? Object, Player? Controller)> _entryStamps = new();
+    internal int? TransformsWhenTriggered { get; private set; }
+    private Queue<(ObjectRef? Object, Player? Controller, int? Turns)> _firingStamps = new();
+    private Dictionary<Guid, (ObjectRef? Object, Player? Controller, int? Turns)> _entryStamps = new();
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -403,6 +406,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>For an ability a resolving spell or ability made (CR 603.7): the
     /// object its source was then. Null for an ability of the card itself.</summary>
     private protected virtual ObjectRef? SourceObjectWhenCreated => null;
+    private protected virtual int? TransformsWhenCreated => null;
 
     /// <summary>What a subclass refers to besides its source and the object
     /// that triggered it.</summary>
@@ -420,7 +424,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         ControllerWhenTriggered = ControllerNow();
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
+        TransformsWhenTriggered = TransformsWhenCreated ?? (Source as Card)?.MdfcState?.TransformCount;
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered, TransformsWhenTriggered));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -460,7 +465,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) (SourceObject, ControllerWhenTriggered) = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp)) (SourceObject, ControllerWhenTriggered, TransformsWhenTriggered) = stamp;
         }
     }
 
@@ -741,6 +746,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringAmount = TriggeringAmount,
                 TriggeringAttack = TriggeringAttack,
                 SourceObject = SourceObject,
+                SourceTransformsWhenActivated = TransformsWhenTriggered,
                 CopyEffect = CopyEffect,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
@@ -803,7 +809,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
         var lent = _firingOf?.Lend(_held, _chosenModes, _chosenDamageDivision, Firing,
-            (SourceObject, ControllerWhenTriggered));
+            (SourceObject, ControllerWhenTriggered, TransformsWhenTriggered));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -843,15 +849,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     private (HeldTargets Targets, IReadOnlyList<int>? Modes,
         IReadOnlyList<Game.DamageAllocation>? Division, TriggerFiring Firing,
-        (ObjectRef? Object, Player? Controller) Stamp) Lend(
+        (ObjectRef? Object, Player? Controller, int? Turns) Stamp) Lend(
         HeldTargets targets, IReadOnlyList<int>? modes,
         IReadOnlyList<Game.DamageAllocation>? division, TriggerFiring firing,
-        (ObjectRef? Object, Player? Controller) stamp)
+        (ObjectRef? Object, Player? Controller, int? Turns) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_held, _chosenModes, _chosenDamageDivision, Firing, (SourceObject, ControllerWhenTriggered));
-        (SourceObject, ControllerWhenTriggered) = stamp;
+        var mine = (_held, _chosenModes, _chosenDamageDivision, Firing, (SourceObject, ControllerWhenTriggered, TransformsWhenTriggered));
+        (SourceObject, ControllerWhenTriggered, TransformsWhenTriggered) = stamp;
         _held = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;

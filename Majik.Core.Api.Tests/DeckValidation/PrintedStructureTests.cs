@@ -63,7 +63,10 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
             File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), string.Concat(live.Select(row => row + "\n")));
 
         var committed = Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path);
-        Ratchet.Rows(committed).Select(row => string.Join('\t', row)).Should().Equal(live,
+        var entries = Ratchet.Rows(committed).Select(row => string.Join('\t', row)).ToList();
+        live.Except(entries).Should().BeEmpty("the committed ledger cannot omit a live missing face");
+        entries.Except(live).Should().BeEmpty("each repaired face leaves the ledger");
+        entries.Should().Equal(live,
             "the table records the sorted live production result, including each layout and Oracle ID");
         var baseline = Ratchet.Base;
         if (baseline is null) return;

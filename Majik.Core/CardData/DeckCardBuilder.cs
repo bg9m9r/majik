@@ -109,7 +109,7 @@ public static class DeckCardBuilder
             services, game.Options.LandsBuiltFromText);
         // A definition card's casting options are data: nothing is recorded from its text.
         if (built is not Majik.Core.Cards.Card { Definition: not null })
-            PrintedCastOptions.Record(built, shell.Name, services.Cards);
+            PrintedCastOptions.Record(built, BuildName(shell), services.Cards);
         return built;
     }
 
@@ -126,9 +126,9 @@ public static class DeckCardBuilder
         GameServices? services,
         IReadOnlySet<string> landsBuiltFromText)
     {
-        var entity = cardRepo?.GetByName(shell.Name);
+        var entity = cardRepo?.GetByName(BuildName(shell));
         // A definition card has one route. No binder or printed-text overlay runs.
-        if (NamedCardFactory.DefinitionOf(shell.Name) is { } definition)
+        if (NamedCardFactory.DefinitionOf(BuildName(shell)) is { } definition)
             return Majik.Core.Definitions.DefinitionBuild.Build(definition, new CardBuildContext(owner, entity,
                 services ?? GameBuilder.BuildDetached().Services));
 
@@ -137,6 +137,8 @@ public static class DeckCardBuilder
         return build.Materialize(shell, owner, replacements, effects, triggers, zones, eventBus, services);
     }
 
+    private static string BuildName(ICard shell) => shell is Card { PrintedDefinition: not null } card ? card.PrintedName : shell.Name;
+
     private enum Route { Binder, ContextFactory, Factory, FrontFactory }
 
     private static readonly FrozenSet<string> ContextFactories = NamedCardFactory.ContextEntryPointNames.ToFrozenSet(StringComparer.Ordinal);
@@ -144,7 +146,7 @@ public static class DeckCardBuilder
     private static PoolBuild SelectBuild(ICard shell, CardEntity? entity, ICardRepository? cards,
         bool routeFactories, bool withServices, IReadOnlySet<string> landsFromText)
     {
-        var name = shell.Name;
+        var name = BuildName(shell);
         if (routeFactories)
         {
             var land = CurrentTypes.HasType(shell, Cards.Types.CardType.Land);
@@ -193,8 +195,9 @@ public static class DeckCardBuilder
                     replacements, effects, triggers, zones, eventBus),
                 _ => throw new InvalidOperationException($"Unknown deck build route {Route}."),
             };
-            if (built is Permanent permanent && (Route != Route.Binder || Entity is not null))
-                permanent.PrintedBuild = this;
+            if (built is Card created && (built is Permanent || Print?.Layout == Majik.Core.Definitions.Layout.ModalDfc)
+                && (Route != Route.Binder || Entity is not null))
+                created.PrintedBuild = this;
             if (built is Card card) card.PrintedDefinition = Print;
             AddNoMaximumHandSize(built, Entity);
             return FinishSplitCard(built);
