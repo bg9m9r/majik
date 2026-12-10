@@ -14,8 +14,8 @@ namespace Majik.Core.Analyzers;
 /// proof design, 6.1, step L7). A game is run from definitions built once per card and committed as data; no reader
 /// of Oracle text runs on a live game's path. The game path is the namespaces <c>Game</c>, <c>Rules</c>, <c>Stack</c>,
 /// <c>Zones</c>, <c>Effects</c>, <c>Combat</c>, <c>Layers</c>, <c>Targeting</c>, <c>Payments</c> and <c>StateMachine</c> of
-/// <c>Majik.Core</c> and what lies under them; a file belongs to it when it declares one of them. No baseline: the count
-/// is zero. After the assembly split (step 8.11) the compiler holds this line and the rule goes.
+/// <c>Majik.Core</c> and what lies under them; code belongs to it when it stands in one of them (a <c>using</c> at the
+/// top of a file, when the file declares one). No baseline: the count is zero. After the assembly split (step 8.11) the compiler holds this line and the rule goes.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
@@ -106,7 +106,7 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
         if (!names.Contains(name.Identifier.ValueText)) return;
 
         // A <see cref> is documentation, not a dependency.
-        if (name.IsPartOfStructuredTrivia() || !IsGamePath(name.SyntaxTree, gamePath)) return;
+        if (name.IsPartOfStructuredTrivia() || !IsGamePath(name, gamePath)) return;
 
         var info = context.SemanticModel.GetSymbolInfo(name, context.CancellationToken);
         var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
@@ -128,7 +128,7 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeUsing(SyntaxNodeAnalysisContext context, INamespaceSymbol reader, ConcurrentDictionary<SyntaxTree, bool> gamePath)
     {
         var directive = (UsingDirectiveSyntax)context.Node;
-        if (directive.Name is null || !IsGamePath(directive.SyntaxTree, gamePath)) return;
+        if (directive.Name is null || !IsGamePath(directive, gamePath)) return;
 
         // The namespace itself or one under it ("using static" and aliases of a type are reported by the name they hold).
         if (context.SemanticModel.GetSymbolInfo(directive.Name, context.CancellationToken).Symbol is INamespaceSymbol ns && IsUnder(ns, reader))
@@ -151,14 +151,20 @@ public sealed class CardTextReferenceAnalyzer : DiagnosticAnalyzer
             || (display is not null && display.StartsWith(Namespace + ".", System.StringComparison.Ordinal));
     }
 
-    /// <summary>A file that declares a namespace of the game path is game-path code. A nested declaration
-    /// (<c>namespace Majik.Core { namespace Rules { ... } }</c>) counts by its full name.</summary>
-    private static bool IsGamePath(SyntaxTree tree, ConcurrentDictionary<SyntaxTree, bool> cache) =>
-        cache.GetOrAdd(tree, t => t.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
-            .OfType<BaseNamespaceDeclarationSyntax>()
-            .Any(n =>
-            {
-                var declared = string.Join(".", n.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(a => a.Name.ToString()));
-                return GamePath.Any(p => declared == p || declared.StartsWith(p + ".", System.StringComparison.Ordinal));
-            }));
+    /// <summary>Code inside a namespace declaration of the game path is game-path code, a nested declaration
+    /// (<c>namespace Majik.Core { namespace Rules { ... } }</c>) by its full name; code outside every declaration (a
+    /// <c>using</c> at the top) is when its file declares one.</summary>
+    private static bool IsGamePath(SyntaxNode node, ConcurrentDictionary<SyntaxTree, bool> files)
+    {
+        var declaration = node.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>();
+        if (declaration is not null) return IsGamePath(declaration);
+        return files.GetOrAdd(node.SyntaxTree, t => t.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
+            .OfType<BaseNamespaceDeclarationSyntax>().Any(IsGamePath));
+    }
+
+    private static bool IsGamePath(BaseNamespaceDeclarationSyntax declaration)
+    {
+        var declared = string.Join(".", declaration.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(a => a.Name.ToString()));
+        return GamePath.Any(p => declared == p || declared.StartsWith(p + ".", System.StringComparison.Ordinal));
+    }
 }
