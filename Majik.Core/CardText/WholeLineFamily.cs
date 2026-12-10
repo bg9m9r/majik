@@ -14,7 +14,7 @@ namespace Majik.Core.CardText;
 public abstract class WholeLineFamily : INodeFamily<LineReading>
 {
     /// <summary>What a render writes for the card's own name; the printed line has the name (CR 201.4).</summary>
-    public const string OwnName = "~";
+    public const string OwnName = SelfReference.Mark;
 
     private readonly string _name;
 
@@ -52,6 +52,10 @@ public abstract class WholeLineFamily : INodeFamily<LineReading>
     protected virtual string? SelfOf(CardEntity? card) => null;
 
     public LineReading? Read(Phrase phrase, IGrammar grammar) => ReadLine(phrase.Text, phrase.Card);
+
+    /// <summary>The printed line with the card's own name, and "this &lt;its own type&gt;", written as <see cref="OwnName"/>, the way a
+    /// node family reads it (<see cref="SelfReference.Normalise"/>): a whole-line family matches the mark, never the name.</summary>
+    protected static string Normalised(string text, CardEntity card) => SelfReference.Normalise(text, card);
 
     /// <summary>The reading of <paramref name="text"/> on <paramref name="card"/>, or null.</summary>
     public LineReading? Read(CardEntity? card, string text) => ReadLine(text, card);
