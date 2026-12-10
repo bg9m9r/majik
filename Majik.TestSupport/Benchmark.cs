@@ -34,4 +34,22 @@ public static class Benchmark
                 $"Benchmark: the best of three runs took {best.TotalMilliseconds:0} ms; the limit is {limit.TotalMilliseconds:0} ms.");
         }
     }
+
+    /// <summary>Run <paramref name="work"/> exactly once (for work that cannot
+    /// repeat, such as a game that is played out); the limit holds only when
+    /// benchmarks are on.</summary>
+    public static void Once(TimeSpan limit, Action work) =>
+        OnceAsync(limit, () => { work(); return Task.CompletedTask; }).GetAwaiter().GetResult();
+
+    /// <summary>The asynchronous <see cref="Once"/>.</summary>
+    public static async Task OnceAsync(TimeSpan limit, Func<Task> work)
+    {
+        var watch = Stopwatch.StartNew();
+        await work();
+        if (Enabled && watch.Elapsed >= limit)
+        {
+            throw new InvalidOperationException(
+                $"Benchmark: the run took {watch.Elapsed.TotalMilliseconds:0} ms; the limit is {limit.TotalMilliseconds:0} ms.");
+        }
+    }
 }

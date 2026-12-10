@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -21,11 +20,9 @@ namespace Majik.Core.Tests.Costs;
 public class ManaPaymentSearchBoundTests
 {
     private readonly TestGame _game = new();
-    /// <summary>Generous ceiling per call on a CI runner (locally each call
-    /// takes under a millisecond: 1,108 states for the unpayable white-blue
-    /// cost, 830 for the cost that needs every land); the state counts below
-    /// are the precise bound.</summary>
-    private const int MaxMillisecondsPerCall = 50;
+    // The bound is the number of search states, not time (#5435): a loaded
+    // runner makes a call take any number of milliseconds. Locally 1,108 states
+    // for the unpayable white-blue cost, 830 for the cost that needs every land.
 
     private Player _alice => _game.Alice;
 
@@ -49,21 +46,10 @@ public class ManaPaymentSearchBoundTests
         return land;
     }
 
-    private (bool Ok, SourceChoice Payment, long Ms, int States) AutoSelect(string cost)
+    private (bool Ok, SourceChoice Payment, int States) AutoSelect(string cost)
     {
-        var resolver = new ManaPaymentResolver();
-        resolver.TryAutoSelectSources(_alice, ManaCost.Parse(cost), out _); // warm up (JIT)
-        // Best of five, so a busy test runner does not make it flaky.
-        var best = long.MaxValue;
-        var ok = false;
-        var payment = SourceChoice.Empty;
-        for (var run = 0; run < 5; run++)
-        {
-            var watch = Stopwatch.StartNew();
-            ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse(cost), out payment);
-            best = Math.Min(best, watch.ElapsedMilliseconds);
-        }
-        return (ok, payment, best, ManaPaymentResolver.LastSearchStates);
+        var ok = new ManaPaymentResolver().TryAutoSelectSources(_alice, ManaCost.Parse(cost), out var payment);
+        return (ok, payment, ManaPaymentResolver.LastSearchStates);
     }
 
     [Fact]
@@ -75,10 +61,9 @@ public class ManaPaymentSearchBoundTests
         // so 25 white-or-blue pips cannot be paid.
         var cost = new string('W', 13) + new string('U', 12);
 
-        var (ok, _, ms, states) = AutoSelect(cost);
+        var (ok, _, states) = AutoSelect(cost);
 
         ok.Should().BeFalse();
-        ms.Should().BeLessThan(MaxMillisecondsPerCall);
         // At most (13 + 1) * (12 + 1) states per source.
         states.Should().BeLessThanOrEqualTo(25 * 14 * 13);
     }
@@ -88,7 +73,7 @@ public class ManaPaymentSearchBoundTests
     {
         TwentyFiveLandBoard();
 
-        var (ok, _, _, states) = AutoSelect("{26}");
+        var (ok, _, states) = AutoSelect("{26}");
 
         ok.Should().BeFalse("25 lands make at most 25 mana");
         states.Should().Be(0, "the capacity check answers before any search");
@@ -101,11 +86,10 @@ public class ManaPaymentSearchBoundTests
         // All 25 lands, three of each colour plus ten generic.
         var cost = "{10}" + "WWWUUUBBBRRRGGG";
 
-        var (ok, payment, ms, states) = AutoSelect(cost);
+        var (ok, payment, states) = AutoSelect(cost);
 
         ok.Should().BeTrue();
         payment.Sources.Should().HaveCount(25);
-        ms.Should().BeLessThan(MaxMillisecondsPerCall);
         // At most 4^5 * 11 states per source.
         states.Should().BeLessThanOrEqualTo(25 * 1024 * 11);
     }
@@ -115,11 +99,11 @@ public class ManaPaymentSearchBoundTests
     {
         TwentyFiveLandBoard();
 
-        var (ok, payment, ms, _) = AutoSelect("{2}{W}{U}{B}{R}{G}");
+        var (ok, payment, states) = AutoSelect("{2}{W}{U}{B}{R}{G}");
 
         ok.Should().BeTrue();
         payment.Sources.Should().HaveCount(7);
-        ms.Should().BeLessThan(MaxMillisecondsPerCall);
+        states.Should().BeLessThanOrEqualTo(1_000, "8 states locally; a blow-up is orders of magnitude more");
     }
 
     [Fact]

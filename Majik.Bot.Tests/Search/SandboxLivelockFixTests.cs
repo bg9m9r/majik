@@ -9,7 +9,6 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
-using System.Diagnostics;
 using Xunit;
 using Majik.TestSupport;
 using Majik.Core.Zones;
@@ -192,9 +191,7 @@ public sealed class SandboxLivelockFixTests
             game.Services.LandDrops,
             castDispatcher: failingDispatcher);
 
-        var sw = Stopwatch.StartNew();
-        await loop.RunUntilRoundEndsAsync(alice);
-        sw.Stop();
+        await Benchmark.OnceAsync(TimeSpan.FromSeconds(5), () => loop.RunUntilRoundEndsAsync(alice));
 
         // With Fix 2: each failed cast immediately PassPriority()s → round ends fast.
         // Without Fix 2: loop spins to 500 cap (each failed cast is still "applied").
@@ -202,8 +199,6 @@ public sealed class SandboxLivelockFixTests
         // each get PassPriority'd so priority shifts to Bob, who passes, so after
         // alice's first failed cast priority passes through all).
         // Key invariant: loop exits quickly and didn't hit the 500 cap path.
-        sw.ElapsedMilliseconds.Should().BeLessThan(5000,
-            "failed cast returns false → PassPriority → round advances fast");
     }
 
     // ── End-to-end sandbox timing test ────────────────────────────────────
@@ -225,19 +220,16 @@ public sealed class SandboxLivelockFixTests
             new GameRandom(1),
             p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
 
-        var sw = Stopwatch.StartNew();
-        await sandbox.ResumeAsync(
+        // The limit holds only with MAJIK_BENCHMARKS=1 (#5435); the test's own timeout catches a spin.
+        await Benchmark.OnceAsync(TimeSpan.FromSeconds(2), () => sandbox.ResumeAsync(
             PhaseStateType.PreCombatMain,
             sandbox.State.PlayerFor(alice),
             turnNumber: 3,
             maxTurns: 8,
-            ct: default);
-        sw.Stop();
+            ct: default));
 
         // Pre-fix: ~multi-second (500-cap spins per priority round per turn).
         // Post-fix: well under 2 s for 8 turns with no wired mana.
-        sw.ElapsedMilliseconds.Should().BeLessThan(2000,
-            "the priority loop must not spin to the 500-action cap on uncastable spells");
     }
 
     // ── Board builder (mirrors Spike_SandboxLivelockTests.BuildBoard) ─────

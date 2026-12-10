@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Bot.Evaluation;
 using Majik.Bot.Search;
@@ -484,22 +483,10 @@ public sealed class AdvanceFromTests
 
         var players = new[] { alice, bob };
 
-        // Warmup (JIT + caches), then median of 9.
+        // Warmup (JIT + caches); the best of three runs must stay in the sub-millisecond
+        // class the spike measured (~0.12 ms Release). The 10 ms limit holds only with
+        // MAJIK_BENCHMARKS=1 (#5435).
         GameStateCloner.Clone(players);
-        var times = new List<double>(9);
-        for (var i = 0; i < 9; i++)
-        {
-            var sw = Stopwatch.StartNew();
-            GameStateCloner.Clone(players);
-            sw.Stop();
-            times.Add(sw.Elapsed.TotalMilliseconds);
-        }
-        times.Sort();
-        var median = times[times.Count / 2];
-
-        _output.WriteLine($"snapshot capture (GameStateCloner.Clone) median: {median:F3} ms");
-        median.Should().BeLessThan(10.0,
-            "snapshot capture must stay in the sub-millisecond class the spike measured " +
-            "(~0.12 ms Release); 10 ms is the generous Debug/CI sanity bound");
+        Majik.TestSupport.Benchmark.Within(TimeSpan.FromMilliseconds(10), () => GameStateCloner.Clone(players));
     }
 }

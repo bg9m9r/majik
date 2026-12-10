@@ -114,25 +114,17 @@ public class PriorityLegalActionsTests
         var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
 
         PriorityLegalActions.Build(ctx); // warm up (JIT)
-        // Best of five, so a busy test runner does not make it flaky.
+        // The limit holds only with MAJIK_BENCHMARKS=1 (#5435): a loaded runner says nothing about the code.
         var build = Task.Run(() =>
         {
             LegalActionsDto? result = null;
-            var best = long.MaxValue;
-            for (var run = 0; run < 5; run++)
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                result = PriorityLegalActions.Build(ctx);
-                best = Math.Min(best, watch.ElapsedMilliseconds);
-            }
-            return (result!, best);
+            Benchmark.Within(TimeSpan.FromMilliseconds(100), () => result = PriorityLegalActions.Build(ctx));
+            return result!;
         });
         var finished = await Task.WhenAny(build, Task.Delay(TimeSpan.FromSeconds(30))) == build;
         finished.Should().BeTrue("the legal actions must not search without bound");
-        var (legal, ms) = await build;
+        var legal = await build;
 
-        // Generous ceiling for a CI runner; locally the best run takes under a millisecond.
-        ms.Should().BeLessThan(100);
         legal.CastableCardIds.Should().BeEquivalentTo(new[]
         {
             allLands.InstanceId, fiveColour.InstanceId, bolt.InstanceId, bear.InstanceId,

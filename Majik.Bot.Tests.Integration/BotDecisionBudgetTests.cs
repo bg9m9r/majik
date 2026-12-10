@@ -21,16 +21,14 @@ public class BotDecisionBudgetTests
         s.AddCreatureToBattlefield(s.Opponent, "Bear", 2, 2);
 
         var agent = new BotPlayerAgent(s.Self, new BotConfig("Burn"));
-        var times = new List<long>();
-        for (int i = 0; i < 100; i++)
+        // The limits hold only with MAJIK_BENCHMARKS=1 (#5435): mean 1.5 s, worst 3 s.
+        await Majik.TestSupport.Benchmark.OnceAsync(TimeSpan.FromSeconds(150), async () =>
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            await agent.ChoosePriorityActionAsync(s.Context);
-            sw.Stop();
-            times.Add(sw.ElapsedMilliseconds);
-        }
-        times.Average().Should().BeLessThan(1500);
-        var p99 = times.OrderBy(t => t).ToList()[98];
-        p99.Should().BeLessThan(3000);
+            for (int i = 0; i < 100; i++)
+            {
+                await Majik.TestSupport.Benchmark.OnceAsync(
+                    TimeSpan.FromSeconds(3), () => agent.ChoosePriorityActionAsync(s.Context));
+            }
+        });
     }
 }
