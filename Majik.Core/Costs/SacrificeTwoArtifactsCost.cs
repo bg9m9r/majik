@@ -136,7 +136,7 @@ public sealed class SacrificeTwoArtifactsCost : ICost, IRebindableCost, ISacrifi
 
         foreach (var pick in picks)
         {
-            SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+            SacrificeCostHelper.Sacrifice(player, pick);
         }
 
         Targets = picks;

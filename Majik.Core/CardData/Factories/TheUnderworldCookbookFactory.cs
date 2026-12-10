@@ -200,7 +200,7 @@ public static class TheUnderworldCookbookFactory
                 AdditionalCost.Tap(card),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
@@ -227,7 +227,7 @@ public static class TheUnderworldCookbookFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, controller, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

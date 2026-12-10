@@ -234,7 +234,7 @@ public static class MagesAttendantFactory
             costs: new ICost[]
             {
                 new ManaCostCost(TokenActivationManaCost),
-                AdditionalCost.Sacrifice(token, eventBus),
+                AdditionalCost.Sacrifice(token),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]

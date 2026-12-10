@@ -575,7 +575,7 @@ public static class TokenFactory
     {
         if (permanent.Zone != ZoneType.Battlefield) return;
         if ((permanent.Controller ?? permanent.Owner) is not { } controller) return;
-        SacrificeCostHelper.Sacrifice(controller, permanent, eventBus: null);
+        SacrificeCostHelper.Sacrifice(controller, permanent);
     }
 
     /// <summary>The abilities of a predefined token, bound to
@@ -772,7 +772,7 @@ public static class TokenFactory
         if (mana != null) costs.Add(new ManaCostCost(ManaCost.Parse(mana)));
         if (tap) costs.Add(AdditionalCost.Tap(source));
         if (otherCost != null) costs.Add(otherCost);
-        if (token.SacrificesItself) costs.Add(AdditionalCost.Sacrifice(source, Majik.Core.Events.EventBusRegistry.Get(controller)));
+        if (token.SacrificesItself) costs.Add(AdditionalCost.Sacrifice(source));
         return new ActivatedAbility(
             source, controller,
             costs: costs,

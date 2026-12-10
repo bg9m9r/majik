@@ -209,7 +209,7 @@ public static class DauntlessBodyguardFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Primitives.Fx.Sacrifice(card);
         else Primitives.Fx.Sacrifice(card);
     }
 }

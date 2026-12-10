@@ -49,7 +49,7 @@ public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCo
     {
         if (!CanPay(caster)) return false;
         var record = new SacrificeRecord(_target, _target.Ref);
-        SacrificeCostHelper.Sacrifice(caster, _target, _eventBus);
+        SacrificeCostHelper.Sacrifice(caster, _target);
         Record = record;
         Sacrificed = _target;
         return true;
@@ -221,7 +221,7 @@ public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeCh
             : Majik.Core.Players.Agents.SacrificeTradePolicy.LeastValuableFirst(eligible).FirstOrDefault();
         if (pick == null) return false;
         var record = new SacrificeRecord(pick, pick.Ref);
-        SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
+        SacrificeCostHelper.Sacrifice(caster, pick);
         Record = record;
         SacrificedPermanent = pick;
         return true;

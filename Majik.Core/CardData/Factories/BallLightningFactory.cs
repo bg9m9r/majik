@@ -99,7 +99,7 @@ public static class BallLightningFactory
     /// LTB / zone-change events fire. May be null — raw-zone sacrifice path.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path (shape / direct-call).</param>
     public static Creature Create(
         Player owner,
@@ -143,7 +143,7 @@ public static class BallLightningFactory
                 // payoffs read.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, rc.You(card), eventBusInPlay);
+                    Fx.Sacrifice(card);
                 }
                 else if (zoneServiceInPlay != null)
                 {

@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -240,21 +241,13 @@ public class SaiMasterThopteristFactoryTests
         // sac-two-artifacts activation cost, so paying it fires a
         // PermanentSacrificedEvent (CR 701.16a) per sacrificed artifact for
         // "whenever you sacrifice …" aristocrat payoffs.
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var seen = new System.Collections.Generic.List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var sai = SaiMasterThopteristFactory.Create(alice, bus, triggers: null, zoneService: null);
-        sai.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(sai);
-
-        var a1 = new Artifact("Mox A", "{0}") { Owner = alice, Controller = alice };
-        var a2 = new Artifact("Mox B", "{0}") { Owner = alice, Controller = alice };
-        a1.SetZone(ZoneType.Battlefield);
-        a2.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(a1);
-        alice.Zones.Battlefield.AddCard(a2);
+        var sai = (Creature)game.Place(alice, "Sai, Master Thopterist");
+        game.Place(alice, "Mind Stone");
+        game.Place(alice, "Sol Ring");
 
         var sac = sai.Abilities.OfType<ActivatedAbility>().Single()
             .Costs.OfType<SacrificeTwoArtifactsCost>().Single();

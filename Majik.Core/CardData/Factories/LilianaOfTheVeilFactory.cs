@@ -178,7 +178,7 @@ public static class LilianaOfTheVeilFactory
                     // CR 701.16 — sacrifice: to its owner's graveyard, publishing
                     // the sacrifice event when the player's bus is known.
                     var bus = Majik.Core.Events.EventBusRegistry.Get(target);
-                    if (bus != null) Fx.Sacrifice(victim, target, bus);
+                    if (bus != null) Fx.Sacrifice(victim);
                     else Fx.Sacrifice(victim);
                 }),
             },

@@ -68,7 +68,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
 
         foreach (var pick in toSacrifice)
         {
-            SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+            SacrificeCostHelper.Sacrifice(player, pick);
         }
     }
 

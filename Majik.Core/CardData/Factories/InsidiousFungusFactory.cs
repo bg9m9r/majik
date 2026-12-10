@@ -165,7 +165,7 @@ public static class InsidiousFungusFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { effect },
             targetRequests: new[]
@@ -210,7 +210,7 @@ public static class InsidiousFungusFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { effect });
 
@@ -262,7 +262,7 @@ public static class InsidiousFungusFactory
     /// Move <paramref name="fungus"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if already off the battlefield. When
     /// <paramref name="eventBus"/> is supplied the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops.
     /// </summary>
@@ -272,7 +272,7 @@ public static class InsidiousFungusFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(fungus, fungus.Controller ?? owner, eventBus);
+            Fx.Sacrifice(fungus);
             return;
         }
 

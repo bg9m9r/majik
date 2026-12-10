@@ -106,7 +106,7 @@ public static class StasisFactory
             ManaCost.Parse("U"),
             // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
             // it, only if they still control it, through the zone service.
-            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you, ResolvingGame.EventBus(rc, null)),
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you),
             promptText: "Pay {U} to keep Stasis?",
             guard: () => card.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

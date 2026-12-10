@@ -264,7 +264,7 @@ public static class SneakAttackFactory
                 // CR 701.21a — only a permanent you control can be sacrificed.
                 if (pick.Zone != ZoneType.Battlefield) return;
                 if (!ReferenceEquals(pick.Controller, controller)) return;
-                if (ResolvingGame.EventBus(rc, null) is { } bus) Majik.Core.Primitives.Fx.Sacrifice(pick, controller, bus);
+                if (ResolvingGame.EventBus(rc, null) is { } bus) Majik.Core.Primitives.Fx.Sacrifice(pick);
                 else Majik.Core.Primitives.Fx.Sacrifice(pick);
             });
 

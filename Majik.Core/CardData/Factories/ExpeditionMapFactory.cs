@@ -135,7 +135,7 @@ public static class ExpeditionMapFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(map, eventBus),
+                AdditionalCost.Sacrifice(map),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -148,7 +148,7 @@ public static class ExpeditionMapFactory
     /// CR 701.16 — move <paramref name="map"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the map, so this closure no-ops (single publish either way).
@@ -159,7 +159,7 @@ public static class ExpeditionMapFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(map, map.Controller ?? owner, eventBus);
+            Fx.Sacrifice(map);
             return;
         }
 

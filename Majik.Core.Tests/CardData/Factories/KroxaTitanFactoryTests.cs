@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -115,17 +116,11 @@ public class KroxaTitanFactoryTests
         // effects.EventBus into the "sacrifice unless escaped" ETB closure so
         // the CR 701.16 sacrifice publishes a PermanentSacrificedEvent (CR
         // 701.16a). Drives the card EXACTLY as prod does.
-        var bus = new EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<PermanentSacrificedEvent>();
 
-        var captured = new System.Collections.Generic.List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Kroxa, Titan of Death's Hunger", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var kroxa = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(kroxa);
-        kroxa.SetZone(ZoneType.Battlefield);
+        var kroxa = (Creature)game.Place(alice, "Kroxa, Titan of Death's Hunger");
 
         var sacTrigger = kroxa.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Effects.Any(e => e.Description != null
@@ -135,9 +130,9 @@ public class KroxaTitanFactoryTests
         captured.Should().ContainSingle(
             "the prod effects-aware dispatch threads the bus so the self-sacrifice "
             + "publishes PermanentSacrificedEvent (CR 701.16a)")
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
         kroxa.Zone.Should().Be(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(kroxa);
+        alice.Zones.Graveyard.GetCards().Should().Contain(kroxa);
     }
 
     // -----------------------------------------------------------------------

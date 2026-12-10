@@ -262,7 +262,7 @@ public static class GildedGooseFactory
                 throw new InvalidOperationException(
                     $"Cannot pay {Description}: no eligible Food to sacrifice.");
 
-            SacrificeCostHelper.Sacrifice(player, pick, null);
+            SacrificeCostHelper.Sacrifice(player, pick);
         }
 
         private static bool IsEligible(Permanent p, Player player) =>

@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -131,28 +132,22 @@ public class DisturbingMirthFactoryTests
     [Fact]
     public void SelfSacrificeTrigger_LiveBus_FiresOnlyWhenThisCardIsSacrificed()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var triggers = game.Services.Triggers;
 
-        var mirth = DisturbingMirthFactory.Create(_alice, triggers, zones: null, eventBus: bus);
-        _alice.Zones.Battlefield.AddCard(mirth);
-        mirth.SetZone(ZoneType.Battlefield);
+        var mirth = game.Place(alice, "Disturbing Mirth");
 
         // A different permanent's sacrifice must NOT fire Disturbing Mirth's
         // self-sacrifice trigger (it scopes to SacrificedCard == this card).
-        var other = new Creature("Other", "{1}{R}", 2, 2);
-        other.SetOwner(_alice);
-        other.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
+        var other = game.Place(alice, "Grizzly Bears");
 
-        Majik.Core.Primitives.Fx.Sacrifice(other, _alice, bus);
+        Majik.Core.Primitives.Fx.Sacrifice(other);
         triggers.PendingCount.Should().Be(0,
             "sacrificing another permanent does not fire \"When you sacrifice THIS enchantment\".");
 
         // Sacrificing Disturbing Mirth itself fires the manifest-dread trigger.
-        Majik.Core.Primitives.Fx.Sacrifice(mirth, _alice, bus);
+        Majik.Core.Primitives.Fx.Sacrifice(mirth);
         triggers.PendingCount.Should().Be(1,
             "sacrificing this enchantment surfaces the manifest-dread trigger (CR 603.6b).");
     }

@@ -195,7 +195,7 @@ public static class WeddingInvitationFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { resolveEffect },
             targetRequests: new[]
@@ -211,8 +211,7 @@ public static class WeddingInvitationFactory
     /// <summary>
     /// CR 701.16 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
-    /// supplied the move routes through <see cref="Fx.Sacrifice(ICard, Player,
-    /// IEventBus)"/>, publishing a <see cref="PermanentSacrificedEvent"/>
+    /// supplied the move routes through <see cref="Fx.Sacrifice(ICard)"/>, publishing a <see cref="PermanentSacrificedEvent"/>
     /// (CR 701.16a). In the live activation path the cost already moved the
     /// card, so this closure no-ops (single publish either way).
     /// </summary>
@@ -222,7 +221,7 @@ public static class WeddingInvitationFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

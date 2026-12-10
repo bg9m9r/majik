@@ -11,3 +11,17 @@ rows: spell	101	5546
 rows: static	65	5374
 rows: triggered	104	13105
 families proved / cited (not progress)	57	57
+cards wholly covered by rows on 2 or more cards	9382	32743
+cards wholly covered by node readings on 2 or more cards	20021	32743
+cards wholly covered by rows on 3 or more cards	7185	32743
+cards wholly covered by node readings on 3 or more cards	17548	32743
+cards wholly covered by rows on 5 or more cards	5469	32743
+cards wholly covered by node readings on 5 or more cards	14990	32743
+cards wholly covered by rows on 10 or more cards	3774	32743
+cards wholly covered by node readings on 10 or more cards	11828	32743
+node readings on 2 or more cards	7430	26413
+node readings on 3 or more cards	4827	26413
+node readings on 5 or more cards	3099	26413
+node readings on 10 or more cards	1721	26413
+node readings on one card	18983	26413
+cards holding a node reading on one card only	12351	32743

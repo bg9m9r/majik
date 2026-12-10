@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -49,17 +50,11 @@ public class RatchetBombFactoryTests
         // Create(Player, ContinuousEffectsService) overload the source-gen
         // routes on the prod GameFacade build threads effects.EventBus so the
         // {T},Sac sweep ability publishes PermanentSacrificedEvent (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Ratchet Bomb", _alice, effects);
-        built.Should().BeOfType<Artifact>();
-        var bomb = (Artifact)built;
-        _alice.Zones.Battlefield.AddCard(bomb);
-        bomb.SetZone(ZoneType.Battlefield);
+        var bomb = (Artifact)game.Place(alice, "Ratchet Bomb");
 
         var sac = bomb.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -67,8 +62,8 @@ public class RatchetBombFactoryTests
         sac.Resolve();
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(bomb);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(bomb);
     }
 
     // -----------------------------------------------------------------------
