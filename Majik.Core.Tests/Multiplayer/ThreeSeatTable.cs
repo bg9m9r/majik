@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
+using Majik.Core.CardText;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Multiplayer;
 
@@ -28,12 +30,13 @@ public static class ThreeSeatTable
         public string Key => $"{Card}|{Line}";
     }
 
-    /// <summary>Every claim in this assembly, (card, line, wording) to "Class.Method".</summary>
-    public static ILookup<(string Card, int Line, OpponentWordings Wording), string> Proofs() =>
+    /// <summary>Every claim in this assembly, by card, line and wording.</summary>
+    public static ILookup<(string Card, int Line, OpponentWordings Wording), LineProofClaim> Proofs() =>
         typeof(ThreeSeatTable).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes().OfType<IThreeSeatProof>().Select(a => (a, m)))
-            .ToLookup(x => (x.a.Card, x.a.Line, x.a.Wording), x => $"{x.m.DeclaringType!.Name}.{x.m.Name}");
+            .ToLookup(x => (x.a.Card, x.a.Line, x.a.Wording),
+                x => new LineProofClaim($"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes));
 
     public static IReadOnlyList<Row> Rows()
     {
@@ -50,11 +53,18 @@ public static class ThreeSeatTable
             .Select(cards.GetByName)
             .Where(c => c is not null)
             .DistinctBy(c => c!.Name, StringComparer.Ordinal) // a face name and the full name are one card
-            .SelectMany(c => OpponentWording.Lines(c!).SelectMany(l => OpponentWording.All
-                .Where(w => l.Wordings.HasFlag(w))
-                .Select(w => new Row(c!.Name, l.Number, w, l.Text,
-                    proofs[(c.Name, l.Number, w)].Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList()))))
+            .SelectMany(c => PrintedLines.Of(c!).Where(l => l.Number > 0)
+                .SelectMany(l => RowsOf(c!.Name, l, proofs)))
             .ToList();
+    }
+
+    internal static IEnumerable<Row> RowsOf(
+        string card, PrintedLine line, ILookup<(string Card, int Line, OpponentWordings Wording), LineProofClaim> proofs)
+    {
+        var wordings = OpponentWording.Of(line.Text);
+        return OpponentWording.All.Where(w => wordings.HasFlag(w))
+            .Select(w => new Row(card, line.Number, w, line.Text,
+                ModalProofCoverage.TestsOf(card, line, proofs[(card, line.Number, w)], w)));
     }
 
     /// <summary>The file's text: a fixed header, rows in a stable order and no

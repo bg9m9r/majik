@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
@@ -19,6 +20,62 @@ namespace Majik.Core.Tests.Multiplayer;
 [Trait("Category", "Guard")]
 public class ThreeSeatTableTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void AModalWording_RequiresAPlayedClaimForEveryModeThatUsesIt()
+    {
+        var card = EmbeddedCardRepository.Shared.GetByName("Pick Your Poison")!;
+        var line = PrintedLines.Of(card).Single(l => l.IsModal);
+        var wording = OpponentWordings.EachOpponent;
+        var first = new LineProofClaim("Proof.First", [1]);
+        var laterModes = new LineProofClaim("Proof.LaterModes", [2, 3]);
+
+        ThreeSeatTable.Row Row(params LineProofClaim[] claims) =>
+            ThreeSeatTable.RowsOf(card.Name, line, claims.ToLookup(_ => (card.Name, line.Number, wording))).Single();
+
+        Action incomplete = () => Row(first);
+        incomplete.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Pick Your Poison*each opponent*mode 2, mode 3*");
+
+        Row(first, laterModes).Tests.Should().Equal("Proof.First", "Proof.LaterModes");
+    }
+
+    [Fact]
+    public void AThreeSeatClaim_OnlyNeedsTheModesUsingItsWording()
+    {
+        var card = EmbeddedCardRepository.Shared.GetByName("Atarka's Command")!;
+        var line = PrintedLines.Of(card).Single(l => l.IsModal);
+        var wording = OpponentWordings.EachOpponent;
+
+        ThreeSeatTable.Row Row(LineProofClaim proof) => ThreeSeatTable.RowsOf(card.Name, line,
+                new[] { proof }.ToLookup(_ => (card.Name, line.Number, wording)))
+            .Single(r => r.Wording == wording);
+
+        Row(new LineProofClaim("Proof.Second", [2])).Tests.Should().Equal("Proof.Second");
+
+        Action unrelatedMode = () => Row(new LineProofClaim("Proof.First", [1]));
+        unrelatedMode.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Atarka's Command*each opponent*Proof.First*mode 1*");
+    }
+
+    [Fact]
+    public void AThreeSeatWording_InTheHeaderAndModes_RequiresBoth()
+    {
+        var card = EmbeddedCardRepository.Shared.GetByName("Parapet Thrasher")!;
+        var line = PrintedLines.Of(card).Single(l => l.IsModal);
+        var wording = OpponentWordings.AnOpponent;
+        var modes = new LineProofClaim("Proof.Modes", [1, 2]);
+        var header = new LineProofClaim("Proof.Header", []);
+
+        ThreeSeatTable.Row Row(params LineProofClaim[] claims) =>
+            ThreeSeatTable.RowsOf(card.Name, line, claims.ToLookup(_ => (card.Name, line.Number, wording))).Single();
+
+        Action missingHeader = () => Row(modes);
+        missingHeader.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Parapet Thrasher*no game plays the line or header*");
+
+        Row(header, modes).Tests.Should().Equal("Proof.Header", "Proof.Modes");
+    }
+
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     [Fact]

@@ -11,6 +11,7 @@ public interface IThreeSeatProof
     string Card { get; }
     int Line { get; }
     OpponentWordings Wording { get; }
+    IReadOnlyList<int> Modes { get; }
 }
 
 /// <summary>
@@ -23,16 +24,19 @@ public interface IThreeSeatProof
 /// reaches both opponents; "target opponent" and "an opponent" can name the
 /// third seat and touch only that one; "each player" reaches all three;
 /// "defending player" is the attacked one. Reviewers enforce this; the guard
-/// only checks that every line names a test.
+/// checks that the claims cover every printed mode using the wording.
+/// Name those modes by their one-based printed positions. A wording in the
+/// header has its own claim without a mode number.
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-public sealed class ThreeSeatProofAttribute(string card, int line, OpponentWordings wording)
+public sealed class ThreeSeatProofAttribute(string card, int line, OpponentWordings wording, params int[] modes)
     : Attribute, IThreeSeatProof
 {
     public string Card { get; } = card;
     public int Line { get; } = line;
     public OpponentWordings Wording { get; } = wording;
+    public IReadOnlyList<int> Modes { get; } = modes;
 }
 
 /// <summary>
@@ -48,6 +52,21 @@ public sealed class ThreeSeatCaseAttribute(string card, int line, OpponentWordin
     public string Card { get; } = card;
     public int Line { get; } = line;
     public OpponentWordings Wording { get; } = wording;
+
+    /// <summary>The position in <c>arguments</c> of the zero-based mode passed to the game.</summary>
+    public int ModeArgument { get; set; } = -1;
+
+    public IReadOnlyList<int> Modes
+    {
+        get
+        {
+            if (ModeArgument == -1) return [];
+            if (ModeArgument < 0 || ModeArgument >= arguments.Length
+                || arguments[ModeArgument] is not int mode || mode < 0 || mode == int.MaxValue)
+                throw new InvalidOperationException($"{Card} line {Line}: ModeArgument must point to a zero-based mode in the theory's arguments.");
+            return [mode + 1];
+        }
+    }
 
     public override IEnumerable<object[]> GetData(MethodInfo testMethod) => [[Card, .. arguments]];
 }

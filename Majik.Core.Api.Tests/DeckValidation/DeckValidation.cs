@@ -3,6 +3,7 @@ using Majik.Bot.Decks;
 using Majik.Bot.Decks.Commander;
 using Majik.Core.CardData;
 using Majik.Core.CardText;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.DeckValidation;
 
@@ -52,17 +53,36 @@ public static class DeckValidation
     /// lines a family proves (<see cref="Families.FamilyProofs"/>, #4888), each
     /// as its <c>family:</c> citation.</summary>
     public static ILookup<(string Card, int Line), string> Proofs() =>
-        Attributed()
-            .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), CharacteristicsInAGameTests.ProofName)))
-            .Concat(Families.FamilyProofs.Claims())
-            .ToLookup(x => x.Item1, x => x.Item2);
+        CheckClaims(Attributed()
+            .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), new LineProofClaim(CharacteristicsInAGameTests.ProofName, []))))
+            .Concat(Families.FamilyProofs.Claims().Select(c => (c.Item1, new LineProofClaim(c.Citation, [])))));
+
+    internal static ILookup<(string Card, int Line), string> CheckClaims(
+        IEnumerable<((string Card, int Line) Key, LineProofClaim Claim)> claims)
+    {
+        var checkedClaims = new List<((string Card, int Line) Key, string Test)>();
+        foreach (var card in claims.GroupBy(c => c.Key.Card, StringComparer.Ordinal))
+        {
+            var row = Repo.GetByName(card.Key) ?? throw new InvalidOperationException($"{card.Key} is not in the card data.");
+            var lines = PrintedLines.Of(row);
+            foreach (var line in card.GroupBy(c => c.Key.Line))
+            {
+                var printed = lines.SingleOrDefault(l => l.Number == line.Key)
+                    ?? throw new InvalidOperationException($"{card.Key} has no printed line {line.Key}.");
+                var tests = ModalProofCoverage.TestsOf(card.Key, printed, line.Select(c => c.Claim));
+                checkedClaims.AddRange(tests.Select(test => ((card.Key, line.Key), test)));
+            }
+        }
+        return checkedClaims.ToLookup(c => c.Key, c => c.Test);
+    }
 
     /// <summary>The hand-written claims: every <see cref="ValidatesAttribute"/>.</summary>
-    public static IEnumerable<((string Card, int Line), string Test)> Attributed() =>
+    public static IEnumerable<((string Card, int Line), LineProofClaim Claim)> Attributed() =>
         typeof(DeckValidation).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes<ValidatesAttribute>().Select(a => (a, m)))
-            .Select(x => ((x.a.Card, x.a.Line), $"{x.m.DeclaringType!.Name}.{x.m.Name}"));
+            .Select(x => ((x.a.Card, x.a.Line), new LineProofClaim(
+                $"{x.m.DeclaringType!.Name}.{x.m.Name}", x.a.Modes, x.a.IsRestrictionCheck)));
 
     public static IReadOnlyList<Row> Rows(string deck)
     {

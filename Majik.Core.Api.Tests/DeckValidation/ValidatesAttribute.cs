@@ -8,9 +8,11 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// paragraph, the header and its bullets, is one line (CR 700.2); line 0 is the
 /// card's characteristics (mana cost, types, power and toughness, and a basic
 /// land's intrinsic mana ability, CR 305.6). A test may prove several lines and
-/// a line may have several tests; the tests that claim a modal line together
-/// play every mode of it;
-/// <see cref="DeckValidationTableTests"/> builds the table from these.
+/// a line may have several tests. The tests that claim a modal line together
+/// play every mode of it. Name the modes by their one-based printed positions.
+/// <see cref="IsRestrictionCheck"/> marks a test that checks an unplayable mode.
+/// Such a test supports the proof once other tests play all the modes.
+/// <see cref="DeckValidationTableTests"/> builds the table from these claims.
 /// <para>
 /// A test counts only if it plays a real game through the game facade (cards
 /// built by the dispatcher, each seat answered as a client answers) and
@@ -18,12 +20,14 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// characteristics, what may legally be done. Asserting only that a prompt
 /// appeared does not prove a line. Where the line has a condition,
 /// restriction or cost, the negative case is tested too. Reviewers enforce
-/// this; the guard only checks that every line names a test.
+/// the asserted gameplay. The guard checks that the claims cover every printed mode.
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-public sealed class ValidatesAttribute(string card, int line) : Attribute
+public sealed class ValidatesAttribute(string card, int line, params int[] modes) : Attribute
 {
     public string Card { get; } = card;
     public int Line { get; } = line;
+    public IReadOnlyList<int> Modes { get; } = modes;
+    public bool IsRestrictionCheck { get; set; }
 }

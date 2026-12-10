@@ -260,7 +260,7 @@ public sealed class PilotDefinitionCardsInAGameTests
     /// <summary>CR 700.2, 700.2c, 514.2 — each mode has its own target; the chosen mode's effects are done
     /// as the spell resolves and end with the turn.</summary>
     [Theory]
-    [Validates("Buccaneer's Bravado", 1)]
+    [Validates("Buccaneer's Bravado", 1, 1, 2)]
     [InlineData(0, "Grizzly Bears", "First strike", 3, 3)]
     [InlineData(1, "Swab Goblin", "Double strike", 3, 3)]
     public async Task BuccaneersBravado_TheChosenMode_PumpsItsTarget_AndGivesItsKeyword(int mode, string target, string keyword, int power, int toughness)
@@ -289,7 +289,7 @@ public sealed class PilotDefinitionCardsInAGameTests
 
     /// <summary>CR 700.2a — a mode with no legal target cannot be chosen: with no Pirate, the second mode is not offered.</summary>
     [Fact]
-    [Validates("Buccaneer's Bravado", 1)]
+    [Validates("Buccaneer's Bravado", 1, 2, IsRestrictionCheck = true)]
     public async Task BuccaneersBravado_WithNoPirate_TheSecondModeCannotBeChosen()
     {
         var t = LiveTable.Create(

@@ -2,6 +2,7 @@ using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Bot.Decks;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -24,6 +25,41 @@ namespace Majik.Core.Api.Tests.DoneRecords;
 [Trait("Category", "Guard")]
 public sealed class CardRecordGuardTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void AModalLine_RequiresAPlayedClaimForEveryMode()
+    {
+        var card = EmbeddedCardRepository.Shared.GetByName("Pick Your Poison")!;
+        var line = PrintedLines.Of(card).Single(l => l.IsModal);
+        var key = (card.Name, line.Number);
+        var first = (key, new LineProofClaim("Proof.First", [1]));
+        var second = (key, new LineProofClaim("Proof.Second", [2]));
+        var third = (key, new LineProofClaim("Proof.Third", [3]));
+        var restriction = (key, new LineProofClaim("Proof.Restriction", [2], IsRestrictionCheck: true));
+
+        Action incomplete = () => DeckValidation.DeckValidation.CheckClaims([first, restriction]);
+        incomplete.Should().Throw<InvalidOperationException>().WithMessage("*Pick Your Poison*mode 2, mode 3*");
+
+        var claims = DeckValidation.DeckValidation.CheckClaims([first, second, third, restriction]);
+        var record = DoneRecords.Of(card, claims);
+        record.Lines.Single(l => l.Line == line.Number).ProvedBy
+            .Should().Equal("Proof.First", "Proof.Restriction", "Proof.Second", "Proof.Third");
+
+        var unclaimed = DoneRecords.Of(card, DeckValidation.DeckValidation.CheckClaims([]));
+        unclaimed.Lines.Single(l => l.Line == line.Number).IsProved.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 0 })]
+    [InlineData(new[] { 4 })]
+    public void AModalClaim_MustNameAPrintedMode(int[] modes)
+    {
+        Action claim = () => DeckValidation.DeckValidation.CheckClaims(
+            [(("Pick Your Poison", 1), new LineProofClaim("Proof.Invalid", modes))]);
+
+        claim.Should().Throw<InvalidOperationException>().WithMessage("*Pick Your Poison*Proof.Invalid*");
+    }
+
     [Fact]
     public void EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent()
     {
