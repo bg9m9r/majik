@@ -1,0 +1,177 @@
+using FluentAssertions;
+using Majik.Core.Api.Tests.Catalog;
+using Majik.Core.CardText;
+using Majik.Core.Definitions;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Majik.Core.Api.Tests.NodePilot;
+
+/// <summary>
+/// L11 criterion 1 and the reader guards of line-shape proof design 7.3, for the node pilot's families: the grammar reads a
+/// whole line or nothing, no two families read a line to different nodes, and the node renders back to the line it was read
+/// from. The gate is the share of the slice's lines that are read whole with a passing round trip.
+/// </summary>
+[Trait("Category", "Guard")]
+public sealed class NodeReaderGuardTests(ITestOutputHelper output)
+{
+    /// <summary>L11 criterion 1: at least this share of the lines the crude split assigns to the slice is read whole and renders back.
+    /// The share is posted with the pull request; the criterion is met or not by it, and a miss goes to the owner (D0).</summary>
+    public const double Gate = 0.90;
+
+    /// <summary>What the families read today, as a floor: it only rises. The unread lines are each a node of their own
+    /// (attached host, snow mana, a rider on a target, an ability word, a duration, a choice) and are printed by the test.</summary>
+    public const double Floor = 0.829;
+
+    private static readonly Grammar Engine = Grammar.Engine;
+
+    public sealed record Outcome(PilotSlice.SliceLine Line, ActivatedAbilityDef? Tree, string? Rendered);
+
+    public static IReadOnlyList<Outcome> Read(Grammar grammar) =>
+    [
+        .. PilotSlice.Lines.Select(line =>
+        {
+            var tree = grammar.ReadLine<ActivatedAbilityDef>(line.Printed, line.Card, out var session);
+            return new Outcome(line, tree, tree is null ? null : session.Render(NodeKind.Ability, tree));
+        }),
+    ];
+
+    private static void Report(string name, IReadOnlyList<Outcome> outcomes, ITestOutputHelper output)
+    {
+        var lines = outcomes.Select(o => o.Line.Normalised).Distinct().Count();
+        var read = outcomes.Where(o => o.Tree is not null).ToList();
+        var back = read.Where(o => o.Rendered == o.Line.Normalised).ToList();
+        output.WriteLine($"{name}: {outcomes.Select(o => o.Line.Card.Name).Distinct().Count()} cards, {lines} distinct lines, {outcomes.Count} line occurrences");
+        output.WriteLine($"{name} read whole and rendered back: {back.Select(o => o.Line.Normalised).Distinct().Count()} distinct lines " +
+            $"({back.Select(o => o.Line.Normalised).Distinct().Count() * 100.0 / lines:F1}%), {back.Select(o => o.Line.Card.Name).Distinct().Count()} cards, " +
+            $"{back.Count} of {outcomes.Count} occurrences");
+        foreach (var o in read.Where(o => o.Rendered != o.Line.Normalised).DistinctBy(o => o.Line.Normalised))
+            output.WriteLine($"ROUND TRIP: {o.Line.Normalised}  =>  {o.Rendered}");
+        foreach (var o in outcomes.Where(o => o.Tree is null).DistinctBy(o => o.Line.Normalised).OrderBy(o => o.Line.Normalised, StringComparer.Ordinal))
+            output.WriteLine($"UNREAD {name}: {o.Line.Normalised}  [{o.Line.Card.Name}]");
+    }
+
+    [Fact]
+    public void TheCrudeSlice_IsReadWhole_AndRendersBack_AtLeastAsWellAsBefore()
+    {
+        var outcomes = Read(Engine).Where(o => o.Line.Crude).ToList();
+        Report("crude slice", outcomes, output);
+
+        var back = outcomes.Where(o => o.Rendered == o.Line.Normalised).Select(o => o.Line.Normalised).Distinct().Count();
+        var share = back / (double)outcomes.Select(o => o.Line.Normalised).Distinct().Count();
+        output.WriteLine($"criterion 1: {share:P1} read whole and rendered back; the gate is {Gate:P0}: {(share >= Gate ? "met" : "NOT met")}");
+        share.Should().BeGreaterThanOrEqualTo(Floor, "the families read at least what they read when this floor was set");
+    }
+
+    [Fact]
+    public void TheWholeSlice_IsReported_WithItsUnreadLines() => Report("slice", Read(Engine), output);
+
+    [Fact]
+    public void AReadNode_RendersBackToItsLine()
+    {
+        var wrong = Read(Engine).Where(o => o.Tree is not null && o.Rendered != o.Line.Normalised).DistinctBy(o => o.Line.Normalised).ToList();
+
+        wrong.Should().BeEmpty("a node that renders to other words than it was read from drops or adds a word: " +
+            string.Join(" | ", wrong.Take(8).Select(o => $"{o.Line.Normalised} => {o.Rendered}")));
+    }
+
+    [Fact]
+    public void NoLineOfThePool_IsReadToDifferentNodes_ByTwoFamilies()
+    {
+        var conflicts = new List<string>();
+        foreach (var card in AbilityCatalog.Pool())
+        foreach (var printed in PrintedLines.Of(card).Where(l => l.Number > 0 && !l.IsModal))
+        {
+            try { Engine.ReadLine<ActivatedAbilityDef>(printed.Text, card, out _); }
+            catch (Grammar.ConflictException e) { conflicts.Add($"{card.Name}: {e.Message}"); }
+        }
+
+        conflicts.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{R}: ~ gets +1/+0 until end of turn")]                        // no full stop: not the whole line
+    [InlineData("{R}: ~ gets +1/+0 until end of turn. Activate only once each turn.")] // a second sentence is not read
+    [InlineData("{R}: ~ gets +1/+0 until end of turn and can't block this turn.")]
+    [InlineData("{R}: ~ gets +1/+0 until your next turn.")]
+    [InlineData("{S}: ~ gets +1/+0 until end of turn.")]                       // snow mana is paid as generic by the engine
+    [InlineData("{R/P}: ~ gets +1/+0 until end of turn.")]                     // Phyrexian mana takes a choice
+    [InlineData("{R}: ~ gets +1 until end of turn.")]
+    [InlineData("{R}: Creatures you control gets +1/+0 until end of turn.")]   // verb does not agree with the subject
+    [InlineData("{R}: ~ get +1/+0 until end of turn.")]
+    [InlineData("{R}: Creatures get +1/+0 until end of turn.")]                // "creatures" alone is no group the family reads
+    [InlineData("Sacrifice a creature you control: ~ gets +1/+0 until end of turn.")]
+    [InlineData("Sacrifice an creature: ~ gets +1/+0 until end of turn.")]     // the article does not follow the word
+    [InlineData("Sacrifice a nonsense: ~ gets +1/+0 until end of turn.")]
+    [InlineData("Discard two cards: ~ gets +1/+0 until end of turn.")]
+    [InlineData("{R}: ~ gains protection from the color of your choice until end of turn.")]
+    [InlineData("{R}: ~ gains flying, first strike until end of turn.")]       // a list of two takes "and"
+    [InlineData("{R}: ~ gains flying and first strike and haste until end of turn.")]
+    [InlineData("{R}: Target creature you control with power 5 or greater gains haste, until end of turn.")]
+    [InlineData("{B}: Target green creature blocking this creature gets -1/-1 until end of turn.")] // Barbed-Back Wurm: the engine reads "blocking" alone
+    [InlineData("{T}: Target Pilot Probe creature gets +1/+1 until end of turn.")] // Assembly-Worker: its name as a subtype is the mark, no word
+    public void ALineThatIsNotTheWholeOfAReading_IsNotRead(string line)
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
+
+        Engine.ReadLine<ActivatedAbilityDef>(line, card, out _).Should().BeNull(line);
+    }
+
+    [Fact]
+    public void ALineThatIsRead_IsRead_ByItsCardsOwnWords()
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Artifact — Equipment" };
+
+        foreach (var line in new[]
+        {
+            "{1}{R}, {T}, Sacrifice Pilot Probe: Target creature gets +2/+0 and gains first strike, trample, and haste until end of turn.",
+            "{R}: This Equipment gets +1/+0 until end of turn.",
+            "{R}: This artifact gets +1/+0 until end of turn.",
+            "{R}: Pilot Probe gets +1/+0 until end of turn.",
+        })
+        {
+            var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out var session);
+            tree.Should().NotBeNull(line);
+            session.Render(NodeKind.Ability, tree!).Should().Be(SelfReference.Normalise(line, card));
+        }
+    }
+
+    [Fact]
+    public void TheCardsOwnName_IsReadAsAWholeName_NotInsideAWord()
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Ral, Pilot Probe", TypeLine = "Legendary Creature — Human" };
+
+        SelfReference.Normalise("{R}: Ral gets +1/+0 until end of turn.", card).Should().Be("{R}: ~ gets +1/+0 until end of turn.");
+        SelfReference.Normalise("Rally behind Ral.", card).Should().Be("Rally behind ~.");
+    }
+
+    [Fact]
+    public void AReader_ThatDropsYouControl_FailsTheRoundTrip()
+    {
+        var families = Engine.Families.Where(f => f.Id != "affected.group").Append(new GroupDroppingYouControl());
+        var broken = new Grammar(families);
+
+        var outcomes = Read(broken).Where(o => o.Tree is not null).ToList();
+        var yours = outcomes.Where(o => o.Line.Normalised.Contains(" you control ", StringComparison.Ordinal)
+            && o.Line.Normalised.Contains("reatures you control g", StringComparison.Ordinal)).ToList();
+
+        yours.Should().NotBeEmpty("the slice has groups you control");
+        yours.Should().OnlyContain(o => o.Rendered != o.Line.Normalised, "the round trip sees the dropped words");
+    }
+
+    /// <summary>The group family with a deliberate defect: it reads "you control" and forgets it.</summary>
+    private sealed class GroupDroppingYouControl : INodeFamily<Affected.Each>
+    {
+        private readonly Majik.Core.CardText.Families.AffectedGroupFamily _real = new();
+
+        public string Id => _real.Id;
+        public NodeKind Kind => _real.Kind;
+        public Type NodeType => _real.NodeType;
+        public FamilyInfo Info => _real.Info;
+
+        public Affected.Each? Read(Phrase phrase, IGrammar grammar) =>
+            _real.Read(phrase with { Text = phrase.Text.Replace(" you control", "", StringComparison.Ordinal) }, grammar);
+
+        public string Render(Affected.Each node, IRenderer renderer) => _real.Render(node, renderer);
+    }
+}
