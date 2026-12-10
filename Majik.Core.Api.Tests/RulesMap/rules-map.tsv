@@ -2533,7 +2533,7 @@ rule	status	mechanism	owner
 706.8b	not started		
 706.8c	not started		
 707.1	not started		
-707.2	proved in a game	OracleActivatedAbilityBinder; CopyEffects; ContinuousEffectsService; ...	
+707.2	proved in a game	OracleActivatedAbilityBinder; ContinuousEffectsService; CopyEffects; ...	
 707.2a	not started		#5301; #5302; #5320
 707.2b	not started		#5301; #5302; #5320
 707.2c	not started		#5301; #5302; #5320
