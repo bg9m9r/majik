@@ -134,26 +134,12 @@ public static class CopyEffects
 
         // CR 712.4, 306.5b — a copy of a transforming card with a planeswalker
         // back face up needs that face's loyalty body and loyalty abilities.
-        var backFace = copied.Spec.LoyaltyBackFace;
         // Rule 306.5b: the entering copy also needs the printed loyalty of a planeswalker front.
-        var loyalty = backFace?.Loyalty ?? (tracking == ObjectTracking.NextBattlefieldObject ? source.PrintedLoyalty : null);
-        if (loyalty is { } startingLoyalty && target is not Planeswalker)
+        var loyalty = copied.Spec.BackFaceLoyalty ?? (tracking == ObjectTracking.NextBattlefieldObject ? source.PrintedLoyalty : null);
+        if (loyalty is { } startingLoyalty && target is not Planeswalker && copied.Spec.Values.Types.Contains(CardType.Planeswalker))
         {
-            if (copied.Spec.Values.Types.Contains(CardType.Planeswalker))
-                gifts.Add(() => target.SetTransientLoyalty(startingLoyalty),
-                    () => target.SetTransientLoyalty(target.UpBackFace?.Loyalty));
-
-            // CR 707.2, 606 — bound to the copy, so "[+1]" raises its loyalty.
-            var controller = target.Controller ?? target.Owner;
-            if (controller != null && backFace?.OracleText is { Length: > 0 } loyaltyText)
-            {
-                foreach (var loyaltyAbility in
-                    Majik.Core.CardData.OracleLoyaltyAbilityBinder.RebindOracleText(
-                        target, loyaltyText, controller))
-                {
-                    gifts.Add(loyaltyAbility);
-                }
-            }
+            gifts.Add(() => target.SetTransientLoyalty(startingLoyalty),
+                () => target.SetTransientLoyalty(target.UpBackFace?.Loyalty));
         }
 
         // CR 707.2 — the copied object's abilities are the copy's: a definition card's frames, bound to
@@ -267,8 +253,7 @@ public static class CopyEffects
                 .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
-            LoyaltyBackFace = source is not Planeswalker && source.UpBackFace is { Loyalty: { } loyalty } back
-                ? (loyalty, back.OracleText) : null,
+            BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
         var build = source.PrintedBuild;
         var doubleFaced = build is not null && source.MdfcState?.BackFaceCharacteristics is not null;
@@ -314,9 +299,8 @@ public static class CopyEffects
     }
 
     /// <summary>
-    /// CR 707.2 — the printed activated, mana, triggered and optional attack-cost abilities.
-    /// They are still bound to
-    /// <paramref name="source"/>: a rebind re-creates them bound to the copy.
+    /// CR 707.2 — the intrinsic ability objects on the visible face, including its loyalty
+    /// and static abilities. Keywords are represented in the copiable characteristics.
     /// </summary>
     public static IReadOnlyList<IAbility> RebindablePrintedAbilities(Permanent source)
     {
@@ -327,9 +311,7 @@ public static class CopyEffects
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
         return (fromCopy ?? source.Abilities)
             .Where(a => granted?.Contains(a) != true)
-            // Keyword values travel in CopySpec. Back-face loyalty abilities are supplied
-            // by the visible loyalty face in RegisterCopy. Every other printed ability binds.
-            .Where(a => a is not KeywordAbility && !source.BackFaceLoyaltyAbilities.Contains(a))
+            .Where(a => a is not KeywordAbility)
             .ToList();
     }
 
