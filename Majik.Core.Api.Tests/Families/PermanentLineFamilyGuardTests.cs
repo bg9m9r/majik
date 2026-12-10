@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -15,6 +16,10 @@ namespace Majik.Core.Api.Tests.Families;
 [Trait("Category", "Guard")]
 public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
 {
+    private static readonly WholeLineFamily ManaFamily = FamilyRegistry.LineFamily("tap-for-mana");
+
+    private static readonly WholeLineFamily TappedFamily = FamilyRegistry.LineFamily("enters-tapped");
+
     [Theory]
     [InlineData("{T}: Add {G}.", "family:tap-for-mana(G)")]
     [InlineData("{T}: Add {C}.", "family:tap-for-mana(C)")]
@@ -23,7 +28,7 @@ public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("{T}: Add {B}, {G}, or {U}.", "family:tap-for-mana(B or G or U)")]
     [InlineData("{T}: Add one mana of any color.", "family:tap-for-mana(any color)")]
     public void TheManaReader_TakesAWholeLine(string line, string citation) =>
-        TapForManaLinesInAGameTests.Read("A Card", 1, line)!.Citation.Should().Be(citation).And.NotContain(",");
+        ManaFamily.Cite(ManaFamily.Read(null, line)!).Should().Be(citation).And.NotContain(",");
 
     [Theory]
     [InlineData("{1}, {T}: Add {U}{B}.")]                                   // another cost
@@ -42,14 +47,14 @@ public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Lands you control have \"{T}: Add one mana of any color.\"")]
     [InlineData("{T}: Draw a card.")]
     public void TheManaReader_LeavesAnythingElse(string line) =>
-        TapForManaLinesInAGameTests.Read("A Card", 1, line).Should().BeNull();
+        ManaFamily.Read(null, line).Should().BeNull();
 
     [Theory]
     [InlineData("This land enters tapped.")]
     [InlineData("This artifact enters tapped.")]
     [InlineData("This creature enters tapped.")]
     public void TheEntersTappedReader_TakesAWholeLine(string line) =>
-        EntersTappedLinesInAGameTests.Reads(line).Should().BeTrue();
+        TappedFamily.Reads(null, line).Should().BeTrue();
 
     [Theory]
     [InlineData("This land enters tapped unless you control two or fewer other lands.")]
@@ -61,7 +66,7 @@ public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("This creature enters tapped and attacking.")]
     [InlineData("This land enters tapped")]
     public void TheEntersTappedReader_LeavesAnythingElse(string line) =>
-        EntersTappedLinesInAGameTests.Reads(line).Should().BeFalse();
+        TappedFamily.Reads(null, line).Should().BeFalse();
 
     /// <summary>A citation in a done record stands for a card the line proof
     /// played: every claim's card is a row of that proof's theory, and no card
@@ -69,19 +74,19 @@ public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
     [Fact]
     public void EveryClaim_IsOfACardItsLineProofPlays()
     {
-        var mana = TapForManaLinesInAGameTests.PlayedCards;
-        TapForManaLinesInAGameTests.Claims().Select(c => c.Item1.Card).Distinct()
-            .Should().BeEquivalentTo(mana).And.NotIntersectWith(TapForManaLinesInAGameTests.NotYet.Keys);
-        var tapped = EntersTappedLinesInAGameTests.PlayedCards;
-        EntersTappedLinesInAGameTests.Claims().Select(c => c.Item1.Card).Distinct()
-            .Should().BeEquivalentTo(tapped).And.NotIntersectWith(EntersTappedLinesInAGameTests.NotYet.Keys);
+        var mana = ManaFamily.PlayedCards();
+        ManaFamily.Claims().Select(c => c.Item1.Card).Distinct()
+            .Should().BeEquivalentTo(mana).And.NotIntersectWith(ManaFamily.NotYet().Keys);
+        var tapped = TappedFamily.PlayedCards();
+        TappedFamily.Claims().Select(c => c.Item1.Card).Distinct()
+            .Should().BeEquivalentTo(tapped).And.NotIntersectWith(TappedFamily.NotYet().Keys);
 
         // A name on a not-yet list is a card the family reads, with its open item.
-        TapForManaLinesInAGameTests.NotYet.Keys.Should().BeSubsetOf(TapForManaLinesInAGameTests.All.Select(l => l.Card))
+        ManaFamily.NotYet().Keys.Should().BeSubsetOf(ManaFamily.All().Select(l => l.Card))
             .And.BeInAscendingOrder(StringComparer.Ordinal);
-        EntersTappedLinesInAGameTests.NotYet.Keys.Should().BeSubsetOf(EntersTappedLinesInAGameTests.All.Select(l => l.Card))
+        TappedFamily.NotYet().Keys.Should().BeSubsetOf(TappedFamily.All().Select(l => l.Card))
             .And.BeInAscendingOrder(StringComparer.Ordinal);
-        TapForManaLinesInAGameTests.NotYet.Values.Concat(EntersTappedLinesInAGameTests.NotYet.Values)
+        ManaFamily.NotYet().Values.Concat(TappedFamily.NotYet().Values)
             .Should().OnlyContain(v => v.StartsWith('#'), "each names its open item first");
     }
 
@@ -90,13 +95,13 @@ public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
     [Fact]
     public void Inventory_CardsThatPrintEachFamilysLine()
     {
-        var mana = TapForManaLinesInAGameTests.All;
-        var tapped = EntersTappedLinesInAGameTests.All;
+        var mana = ManaFamily.All();
+        var tapped = TappedFamily.All();
         output.WriteLine($"tap-for-mana: {mana.Count} lines on {mana.Select(l => l.Card).Distinct().Count()} cards with a definition "
-            + $"({TapForManaLinesInAGameTests.NotYet.Count} not yet)");
+            + $"({ManaFamily.NotYet().Count} not yet)");
         output.WriteLine($"enters-tapped: {tapped.Count} lines on {tapped.Select(l => l.Card).Distinct().Count()} cards with a definition "
-            + $"({EntersTappedLinesInAGameTests.NotYet.Count} not yet)");
-        var whole = FamilyProofs.CardsMadeOfFamilies().Where(c =>
+            + $"({TappedFamily.NotYet().Count} not yet)");
+        var whole = FamilyRegistry.CardsMadeOfFamilies().Where(c =>
             mana.Any(l => l.Card == c) || tapped.Any(l => l.Card == c)).OrderBy(c => c, StringComparer.Ordinal).ToList();
         output.WriteLine($"made of families in full, with one of these two: {whole.Count} cards");
         mana.Should().NotBeEmpty();

@@ -63,6 +63,11 @@ public sealed class PermanentState
     /// <summary>CR 301.5 / 303.4 — the object it is attached to: that object,
     /// never a later one of the same card (CR 400.7).</summary>
     internal TrackedObject? Host { get; set; }
+    internal TrackedObject? EnchantOnly { get; set; }
+    internal Players.Player? PlayerHost { get; set; }
+
+    /// <summary>Rule 303.4. An Aura can enchant a player or a card outside the battlefield.</summary>
+    public object? Enchanted => _asItEnded is { } ended ? ended.Host : (object?)PlayerHost ?? Host?.Current;
 
     /// <summary>
     /// CR 301.5 / 303.4 — what it is attached to. Null once that object has
@@ -71,7 +76,7 @@ public sealed class PermanentState
     /// Equipment or Fortification (CR 704.5m, 704.5n). For an object that has
     /// ended, what it was attached to as it last existed (CR 608.2h).
     /// </summary>
-    public Permanent? AttachedTo => _asItEnded is { } ended ? ended.AttachedTo : Host?.Current as Permanent;
+    public Permanent? AttachedTo => Enchanted as Permanent;
 
     // Each names the attached object, so one that has left is not attached.
     internal List<TrackedObject> AttachmentList { get; private set; } = new();
@@ -97,11 +102,11 @@ public sealed class PermanentState
     // CR 603.10a — the links of an object that has ended, as they were when it
     // ended: its last known information does not change with what happens to
     // the other objects afterwards.
-    private (Permanent? AttachedTo, IReadOnlyList<Permanent> Attachments)? _asItEnded;
+    private (object? Host, IReadOnlyList<Permanent> Attachments)? _asItEnded;
 
     /// <summary>The object this was the state of has ended: keep what it was
     /// attached to, and what was attached to it, as they are now.</summary>
-    internal void EndLinks() => _asItEnded = (AttachedTo, Attachments);
+    internal void EndLinks() => _asItEnded = (Enchanted, Attachments);
 
     /// <summary>What it names as attached to it no longer is one (the object
     /// left, or was attached elsewhere).</summary>
@@ -175,14 +180,16 @@ public sealed class PermanentState
 
     /// <summary>Point this copy's links at the copied cards for what
     /// <paramref name="source"/> was linked to.</summary>
-    internal void RelinkFrom(PermanentState source, Func<Card, Card> copyOf)
+    internal void RelinkFrom(PermanentState source, Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players)
     {
         Host = source.Host?.CopyFor(copyOf);
+        EnchantOnly = source.EnchantOnly?.CopyFor(copyOf);
+        PlayerHost = source.PlayerHost is { } seat ? players[seat] : null;
         foreach (var attached in source.AttachmentList) AttachmentList.Add(attached.CopyFor(copyOf));
         if (source._asItEnded is { } ended)
         {
             _asItEnded = (
-                ended.AttachedTo is { } host ? (Permanent)copyOf(host) : null,
+                ended.Host switch { Card host => copyOf(host), Players.Player player => players[player], _ => null },
                 ended.Attachments.Select(a => (Permanent)copyOf(a)).ToList());
         }
     }

@@ -10,7 +10,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <summary>
 /// #4942 — a keyword line printed beside a predefined token line a family
 /// proves (<see cref="PredefinedTokenLinesInAGameTests"/>) and that no keyword
-/// line family reads (<see cref="KeywordLineFamilies"/>).
+/// line family reads (<see cref="KeywordLineFamilyGuardTests"/>).
 /// </summary>
 public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
 {

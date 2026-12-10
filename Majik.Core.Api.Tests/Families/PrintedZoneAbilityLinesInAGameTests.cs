@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
@@ -34,6 +35,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("zone-ability")]
 public sealed class PrintedZoneAbilityLinesInAGameTests
 {
     /// <summary>Cards the reader takes whose game does not hold yet, sorted by
@@ -42,7 +44,8 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     {
     };
 
-    private const string FamilyName = "zone-ability";
+    /// <summary>The reader of these lines (<c>Majik.Core.CardText</c>).</summary>
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("zone-ability");
 
     /// <summary>Lines beside the family's own that a test of the card proves
     /// (<see cref="LinesBesidePrintedZoneAbilitiesInAGameTests"/>).</summary>
@@ -52,53 +55,46 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);
 
     /// <summary>One printed line of a card the proof plays.</summary>
-    public sealed record Line(string Card, int Number, string Text, Reading Ability)
+    public sealed record Line(string Card, int Number, string Text, Reading Ability);
+
+    /// <summary>The cards this proof plays: not a card with faces, not an Aura (it waits for its own proof, #4895).</summary>
+    public static bool Selects(CardEntity row) => row.Faces.Count == 0 && !row.TypeLine.Contains("Aura", StringComparison.Ordinal);
+
+    /// <summary>A line of a card is played when every line of the card is covered: this family's, a combat keyword, "enters
+    /// tapped", or one a test of the card proves.</summary>
+    public static bool Plays(CardEntity row, PrintedLine line)
     {
-        /// <summary>The line as a done record cites it; no commas.</summary>
-        public string Citation => $"{CardRecords.FamilyProofPrefix}{FamilyName}({Ability.Zone.ToString().ToLowerInvariant()};{Ability.Cost.Replace(", ", ";", StringComparison.Ordinal)})";
+        var combat = FamilyRegistry.LineFamily("combat-keyword");
+        var tapped = FamilyRegistry.LineFamily("enters-tapped");
+        foreach (var other in PrintedLines.Of(row).Where(l => l.Number > 0))
+        {
+            if (Family.Reads(row, other.RecordText) || combat.Reads(row, other.RecordText) || tapped.Reads(row, other.RecordText)
+                || ProvedBeside.Contains((row.Name, other.Number))) continue;
+            return false;
+        }
+        return true;
     }
 
-    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
-    public static IEnumerable<int> LinesRead(CardEntity row) =>
-        row.Faces.Count == 0 && PrintedZoneAbilities.LinesOf(row.OracleText).Count > 0 && !row.TypeLine.Contains("Aura", StringComparison.Ordinal)
-            ? Covered(row).Select(l => l.Number) : [];
-
-    private static readonly Lazy<IReadOnlyList<Line>> Found = new(() => EmbeddedCardRepository.Shared
-        .Search(q: null, implementedOnly: false, limit: int.MaxValue)
-        .Where(row => row.Faces.Count == 0 && PrintedZoneAbilities.LinesOf(row.OracleText).Count > 0)
-        // A card another rule refuses cannot be played; an Aura waits for its own proof (#4895).
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _) && !row.TypeLine.Contains("Aura", StringComparison.Ordinal))
-        .SelectMany(Covered)
-        .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Number)
+    private static readonly Lazy<IReadOnlyList<Line>> Found = new(() => Family.All()
+        .Select(l =>
+        {
+            var bare = Reminder.Replace(l.Text, "").Trim();
+            return new Line(l.Card, l.Line, bare, Reading.Of(bare)!);
+        })
         .ToList());
 
-    // The card's lines when every one of them is covered, else none.
-    private static IReadOnlyList<Line> Covered(CardEntity row)
-    {
-        var lines = new List<Line>();
-        foreach (var (number, text) in Records.Lines(row).Where(l => l.Line > 0).Select(l => (l.Line, l.Text)))
-        {
-            var bare = Reminder.Replace(text, "").Trim();
-            if (Reading.Of(bare) is { } ability) lines.Add(new Line(row.Name, number, bare, ability));
-            else if (CombatKeywordLinesInAGameTests.Family.Read(row, text) is null && !EntersTappedLinesInAGameTests.Reads(text)
-                && !ProvedBeside.Contains((row.Name, number))) return [];
-        }
-        return lines;
-    }
-
     /// <summary>Every card the proof plays.</summary>
-    public static IReadOnlyList<string> PlayedCards =>
-        Found.Value.Select(l => l.Card).Distinct().Where(c => !NotYet.ContainsKey(c)).ToList();
+    public static IReadOnlyList<string> PlayedCards => Family.PlayedCards();
 
     /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        Found.Value.Where(l => !NotYet.ContainsKey(l.Card)).Select(l => ((l.Card, l.Number), l.Citation));
+    public static IEnumerable<((string Card, int Line), string Citation)> Claims() => Family.Claims();
 
-    public static TheoryData<string> Cards()
+    public static TheoryData<string> Cards() => Family.Cards();
+
+    [Fact]
+    public void EveryCostPartTheReaderTakes_HasAGameThatPaysIt()
     {
-        var data = new TheoryData<string>();
-        foreach (var card in PlayedCards) data.Add(card);
-        return data;
+        ZoneAbilityFamily.CostParts.Where(p => Reading.Part(p) is null).Should().BeEmpty("the proof arranges every part of a cost the reader takes");
     }
 
     [Fact]
@@ -314,25 +310,12 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     {
         internal const int X = 2;
 
-        private static readonly Regex Shape = new(
-            "^(?:(?:Channel|Delirium|Metalcraft|Corrupted|Descend 8|Bloodrush|Renew|Dinosaur Formula|Forecast) — )?(?<cost>[^:\"•—]+): (?<effect>.+?)(?: Activate only (?<riders>[^.]+)\\.)?$",
-            RegexOptions.CultureInvariant);
-
-        private static readonly Regex Clause = new(
-            "^(?:as a sorcery|once each turn|during your turn|during your upkeep|if an opponent (?:lost life|was dealt damage) this turn"
-            + "|if an opponent has three or more poison counters|if you have one or fewer cards in hand"
-            + "|if you control (?:an enchantment|a legendary creature|three or more artifacts|a Vivien planeswalker)"
-            + "|if there are (?:four or more card types among cards|eight or more permanent cards) in your graveyard)$",
-            RegexOptions.CultureInvariant);
-
-        private static readonly Regex ManaSymbols = new(@"^(?:\{(?:\d+|X|[WUBRGC]|[WUBRG]/[WUBRG])\})+$", RegexOptions.CultureInvariant);
-
         public bool HasX => Cost.Contains("{X}", StringComparison.Ordinal);
 
         /// <summary>CR 702.57 — the one family line that reveals the card.</summary>
         public bool Forecast => Cost.Split(", ").Any(IsReveal);
 
-        private static bool IsReveal(string part) => part is "Reveal this card from your hand" or "Reveal this creature from your hand";
+        private static bool IsReveal(string part) => ZoneAbilityFamily.IsReveal(part);
 
         public int Life => Regex.Match(Cost, @"Pay (\d+) life") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 
@@ -350,7 +333,7 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         public IReadOnlyList<string> Pool()
         {
             var pool = new List<string>();
-            foreach (var part in Cost.Split(", ").Where(p => ManaSymbols.IsMatch(p)))
+            foreach (var part in Cost.Split(", ").Where(ZoneAbilityFamily.IsMana))
             {
                 foreach (Match symbol in Regex.Matches(part, @"\{([^}]+)\}"))
                 {
@@ -367,31 +350,10 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
 
         /// <summary>The line's reading, or null when a part of it is one the
         /// proof does not play.</summary>
-        public static Reading? Of(string bare)
-        {
-            if (Shape.Match(bare) is not { Success: true } m) return null;
-            var cost = m.Groups["cost"].Value;
-            var effect = m.Groups["effect"].Value;
-            var parts = cost.Split(", ");
-            ZoneType zone;
-            if (parts.Contains("Discard this card") || parts.Any(IsReveal)) zone = ZoneType.Hand;
-            else if (parts.Contains("Exile this card from your graveyard")
-                || effect.Contains("this card from your graveyard", StringComparison.Ordinal)) zone = ZoneType.Graveyard;
-            else return null;
-            if (parts.Any(p => !ManaSymbols.IsMatch(p) && !IsReveal(p) && p is not ("Discard this card" or "Exile this card from your graveyard") && Part(p) is null))
-                return null;
-            var riders = m.Groups["riders"].Success ? m.Groups["riders"].Value.Split(" and only ") : [];
-            // CR 702.57b — forecast's restriction is the keyword's, not printed on its line.
-            if (parts.Any(IsReveal))
-            {
-                if (!bare.StartsWith("Forecast — ", StringComparison.Ordinal) || riders.Length > 0) return null;
-                riders = ["during your upkeep", "once each turn"];
-            }
-            if (riders.Any(r => !Clause.IsMatch(r)) || !Outcome.Reads(effect)) return null;
-            return new Reading(zone, cost, effect, riders);
-        }
+        public static Reading? Of(string bare) =>
+            ZoneAbilityFamily.ReadAbility(bare) is { } a ? new Reading(a.Zone, a.Cost, a.Effect, a.Riders) : null;
 
-        private static CostPart? Part(string part)
+        internal static CostPart? Part(string part)
         {
             static CostPart Of(Action<Board> arrange) => new(arrange);
             static CostPart Holds(string name, int count, ZoneType from, ZoneType to) => Of(board =>
@@ -438,31 +400,23 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
 
     private sealed record Outcome(object[] Targets, Func<IReadOnlyList<ICard>, string, Task> Check)
     {
-        private const string Returns = @"^Return this card from your graveyard to (?:(?<hand>your hand)|the battlefield(?<tapped> tapped)?(?: with (?<n>a|two) (?<kind>finality|\+1/\+1) counters? on it)?)\.(?<lose> You lose 1 life\.)?$";
-        private const string Library = @"^Put this card from your graveyard (?:(?<top>on top of your library)|into your library (?<nth>second|third) from the top)\.$";
-        private const string TokenShape = @"^Create (?<n>a|two) (?<p>\d+)/(?<t>\d+) (?<colors>[a-z]+(?: and [a-z]+)?) (?<types>(?:[A-Z][a-z]+ )+)(?<artifact>artifact )?creature tokens?(?<flying> with flying)?\.$";
-        private const string Treasure = @"^Create a Treasure token\.$";
-        private const string Draw = @"^Draw a card\.$";
-        private const string DrawDiscard = @"^Draw two cards, then discard a card\.$";
-        private const string Gain = @"^You gain (?<n>\d+) life\.$";
-        private const string GainSurveil = @"^You gain 2 life\. Surveil 1\.$";
-        private const string Scry = @"^Scry 2\.$";
-        private const string CountersOnTarget = @"^Put (?<n>a|two) \+1/\+1 counters? on target creature\.(?: It gains (?<kw>flying|deathtouch) until end of turn\.)?$";
-        private const string CountersOnEach = @"^Put a \+1/\+1 counter on each creature you control\. Draw a card\.$";
-        private const string Pump = @"^Target (?<attacking>attacking )?creature(?: gets \+(?<p>\d+)/\+(?<t>\d+))?(?:(?: and)? gains (?<kw>flying|haste|first strike|double strike|deathtouch|trample|reach|shadow))? until end of turn\.$";
-        private const string CounterItem = @"(?:a|two) (?:\+1/\+1|flying|deathtouch|lifelink|trample|reach) counters?";
-        private const string KeywordCounters = @"^Put (?<list>" + CounterItem + "(?:(?:, and |, | and )" + CounterItem + @")*) on target creature\.$";
-        private const string BecomesType = @"^Until end of turn, target creature you control gets \+(?<p>\d+)/\+(?<t>\d+) and becomes a (?<type>[A-Z][a-z]+) in addition to its other types\.$";
-        private const string DestroyFlyer = @"^Destroy target creature with flying\.$";
-        private const string BasicLand = @"^Search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.$";
-
-        private static readonly string[] Shapes =
-        [
-            Returns, Library, TokenShape, Treasure, Draw, DrawDiscard, Gain, GainSurveil, Scry,
-            CountersOnTarget, CountersOnEach, Pump, DestroyFlyer, BasicLand, KeywordCounters, BecomesType,
-        ];
-
-        public static bool Reads(string effect) => Shapes.Any(s => Regex.IsMatch(effect, s));
+        private const string Returns = ZoneAbilityEffects.Returns;
+        private const string Library = ZoneAbilityEffects.Library;
+        private const string TokenShape = ZoneAbilityEffects.TokenShape;
+        private const string Treasure = ZoneAbilityEffects.Treasure;
+        private const string Draw = ZoneAbilityEffects.Draw;
+        private const string DrawDiscard = ZoneAbilityEffects.DrawDiscard;
+        private const string Gain = ZoneAbilityEffects.Gain;
+        private const string GainSurveil = ZoneAbilityEffects.GainSurveil;
+        private const string Scry = ZoneAbilityEffects.Scry;
+        private const string CountersOnTarget = ZoneAbilityEffects.CountersOnTarget;
+        private const string CountersOnEach = ZoneAbilityEffects.CountersOnEach;
+        private const string Pump = ZoneAbilityEffects.Pump;
+        private const string CounterItem = ZoneAbilityEffects.CounterItem;
+        private const string KeywordCounters = ZoneAbilityEffects.KeywordCounters;
+        private const string BecomesType = ZoneAbilityEffects.BecomesType;
+        private const string DestroyFlyer = ZoneAbilityEffects.DestroyFlyer;
+        private const string BasicLand = ZoneAbilityEffects.BasicLand;
 
         private static Outcome Sync(object[] targets, Action<IReadOnlyList<ICard>, string> check) =>
             new(targets, (hand, because) =>
@@ -495,7 +449,7 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
                     card.Zone.Should().Be(ZoneType.Battlefield, because);
                     var permanent = (Permanent)card;
                     var tapped = back.Groups["tapped"].Success
-                        || Records.Lines(row).Any(l => EntersTappedLinesInAGameTests.Reads(l.Text));
+                        || PrintedLines.Of(row).Any(l => FamilyRegistry.LineFamily("enters-tapped").Reads(row, l.RecordText));
                     permanent.IsTapped.Should().Be(tapped, because);
                     var finality = back.Groups["kind"].Value == "finality" ? 1 : 0;
                     permanent.Counters.Count(CounterType.Finality).Should().Be(finality, because);

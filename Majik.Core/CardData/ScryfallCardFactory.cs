@@ -158,6 +158,7 @@ public sealed class ScryfallCardFactory
         OracleActivatedAbilityBinder.BindPrinted(card, entity, owner);
         if (replacements != null)
         {
+            Effects.LibraryActionReplacement.Bind(card, entity.OracleText, replacements);
             // Chain (most specific → least): Shock → Subtype → Count → Unconditional.
             // Each binder short-circuits when its predecessors claim the card.
             if (!ShockLandBinder.Bind(card, entity, replacements) &&

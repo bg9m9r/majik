@@ -87,7 +87,7 @@ public sealed class CharacteristicsInAGameTests
             .Concat(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Attributed().Select(a => a.Item1.Card))
             .Concat(ImplementedCardNames.InlineFallbackNames)
             .Concat(OnlyLineZero)
-            .Concat(Majik.Core.Api.Tests.Families.FamilyProofs.CardsMadeOfFamilies())
+            .Concat(Majik.Core.Api.Tests.Families.FamilyRegistry.CardsMadeOfFamilies())
             .Concat(Majik.Core.Api.Tests.Families.FamilyCards.WithoutRulesText().Select(c => c.Name))
             .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
 

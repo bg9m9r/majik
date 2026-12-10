@@ -50,12 +50,12 @@ public static class DeckValidation
     /// <see cref="CharacteristicsInAGameTests"/> proves (#4118): line 0 is
     /// generated from that proof's card list, never written by hand
     /// (<see cref="LineZeroIsClaimedOnlyByTheCharacteristicsProof"/>). And the
-    /// lines a family proves (<see cref="Families.FamilyProofs"/>, #4888), each
+    /// lines a family proves (<see cref="Families.FamilyRegistry"/>, #4888), each
     /// as its <c>family:</c> citation.</summary>
     public static ILookup<(string Card, int Line), string> Proofs() =>
         CheckClaims(Attributed()
             .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), new LineProofClaim(CharacteristicsInAGameTests.ProofName, []))))
-            .Concat(Families.FamilyProofs.Claims().Select(c => (c.Item1, new LineProofClaim(c.Citation, [])))),
+            .Concat(Families.FamilyRegistry.Claims().Select(c => (c.Item1, new LineProofClaim(c.Citation, [])))),
             new ModalProofReplay());
 
     internal static ILookup<(string Card, int Line), string> CheckClaims(

@@ -41,6 +41,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("equip")]
 public sealed class EquipLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -49,7 +50,7 @@ public sealed class EquipLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new(new EquipFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("equip");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

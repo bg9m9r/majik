@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Sorcery shape, mana cost {2}{B}.
 /// - Resolve effect via <see cref="BuildResolveEffect"/>:
-///     1. Scry 2 — peek top 2 of caster's library (CR 701.20). When an
+///     1. Scry 2 — peek top 2 of caster's library (CR 701.22). When an
 ///        <see cref="IPlayerAgent"/> is registered via
 ///        <see cref="AgentRegistry"/> the controller decides the
 ///        bottom/top partition; otherwise the pre-agent default sends
@@ -93,31 +93,15 @@ public static class ReadTheBonesFactory
                 $"{CardName}: scry 2, then draw 2, then lose 2 life.",
                 async ctx =>
                 {
-                    // CR 701.20 — Scry 2. Look at top two cards; controller
+                    // CR 701.22 — Scry 2. Look at top two cards; controller
                     // partitions bottom-bound vs top-ordered. Agent-driven
                     // when registered; pre-agent default sends both to the
                     // bottom (matches SerumVisionsFactory / PreordainFactory).
-                    var peeked = ScryAction.Peek(caster, ScryAmount);
-                    if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                    {
-                        ScryAction.ScryDecision decision;
-                        if (ctx.Decisions.IsSeated(caster))
-                        {
-                            // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: peeked.ToList(),
-                                TopOrder: Array.Empty<ICard>());
-                        }
-                        ScryAction.Apply(caster, ScryAmount, decision);
-                    }
+                    await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
 
                     // CR 121.1 — draw 2. Replacement bus per-draw; empty
                     // library stamps the SBA loss flag (CR 704.5b).
-                    Fx.DrawCards(caster, DrawAmount);
+                    await Fx.DrawCardsAsync(caster, DrawAmount, ctx).ConfigureAwait(false);
 
                     // CR 119.3 — lose 2 life. Single life-loss event for
                     // the resolved life total (not 2 x 1).

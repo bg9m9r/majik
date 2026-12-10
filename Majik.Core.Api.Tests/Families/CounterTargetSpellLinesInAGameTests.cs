@@ -24,13 +24,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("counter-target-spell")]
 public sealed class CounterTargetSpellLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new CounterTargetSpellFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("counter-target-spell");
 
     /// <summary>An opponent's spell of each card type, with the mana that casts it.</summary>
     private static readonly (string Card, string Mana, string[] Types)[] Spells =

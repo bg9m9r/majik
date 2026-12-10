@@ -48,7 +48,14 @@ public sealed class CardEntity
 
     /// <summary>Colors as JSON array string (e.g. <c>["R"]</c>). Empty
     /// array for colorless.</summary>
-    public string Colors { get; set; } = "[]";
+    public string Colors
+    {
+        get => PrintedColorsJson ?? "[]";
+        set => PrintedColorsJson = value;
+    }
+
+    // The seed can omit colors. Preserve that distinction for the physical print.
+    internal string? PrintedColorsJson { get; set; } = "[]";
 
     /// <summary>Color identity as JSON array string.</summary>
     public string ColorIdentity

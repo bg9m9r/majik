@@ -71,7 +71,7 @@ public sealed class ReorderOnlyEffectsGuardTests
         Enum.GetNames(decision).Should().Contain("ReorderLibrary");
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Decisions", "EffectQuestions.cs"));
         var body = source[source.IndexOf("ReorderTopAsync(", StringComparison.Ordinal)..];
-        body = body[..body.IndexOf("CR 701.25", StringComparison.Ordinal)];
+        body = body[..body.IndexOf("return order;", StringComparison.Ordinal)];
         body.Should().Contain("ChooseOrder<ICard>").And.NotContain("Separate(").And.NotContain("DecisionReason.Scry");
     }
 

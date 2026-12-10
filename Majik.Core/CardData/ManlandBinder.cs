@@ -729,23 +729,7 @@ public static class ManlandBinder
                 async ctx =>
                 {
                     var ctrl = ctx.You(land); // CR 109.5, 603.3a
-                    var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
-                    if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
-
-                    var decisions = ctx.DecisionsOf(ctrl);
-                    Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                    if (decisions != null)
-                    {
-                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct)
-                            .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: System.Array.Empty<ICard>());
-                    }
-                    Majik.Core.Keywords.ScryAction.Apply(ctrl, n, decision);
+                    await Majik.Core.Keywords.ScryAction.RunAsync(ctrl, n, ctx).ConfigureAwait(false);
                 });
         }
         else if (Anthem.Match(effectText) is { Success: true } anm)

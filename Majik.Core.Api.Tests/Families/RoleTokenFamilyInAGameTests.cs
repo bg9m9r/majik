@@ -241,8 +241,8 @@ public sealed class RoleTokenFamilyInAGameTests
     public async Task AStolenSorcerer_ScriesForItsNewController()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Zealous Conscripts"], Battlefield: ["Mountain", "Wastes", "Wastes", "Wastes", "Wastes"],
-                Library: ["Forest", "Forest"], Wastes: 0),
+            new Seat(Hand: ["Zealous Conscripts"], Battlefield: ["Kenessos, Priest of Thassa", "Mountain", "Wastes", "Wastes", "Wastes", "Wastes"],
+                Library: ["Forest", "Island", "Mountain"], Wastes: 0),
             new Seat(Battlefield: ["Grizzly Bears"], Library: ["Swamp", "Swamp"], Wastes: 0));
         var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
         Create(PredefinedToken.SorcererRole, t.Bob, bears, t.Facade.Zones).Should().ContainSingle();
@@ -254,7 +254,7 @@ public sealed class RoleTokenFamilyInAGameTests
         t.Problems.Should().BeEmpty();
         t.Bob.LifeTotal.Should().Be(17, "Alice attacked with it");
         t.Prompts.Where(p => p.ScryView is { Count: > 0 }).Should().ContainSingle()
-            .Which.ScryView!.Single().Name.Should().Be("Forest", "the top card of Alice's library, not Bob's");
+            .Which.ScryView!.Select(c => c.Name).Should().Equal("Island", "Mountain");
     }
 
     /// <summary>The player who controlled the Wicked Role as it left controls

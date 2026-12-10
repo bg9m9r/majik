@@ -179,7 +179,7 @@ set-after-add	CardData/Factories/AetherSpellbombFactory.cs	1
 set-after-add	CardData/Factories/AetherVialFactory.cs	1
 set-after-add	CardData/Factories/AgathasSoulCauldronFactory.cs	1
 set-after-add	CardData/Factories/AnguishedUnmakingFactory.cs	1
-set-after-add	CardData/Factories/AnimateDeadFactory.cs	2
+set-after-add	CardData/Factories/AnimateDeadFactory.cs	1
 set-after-add	CardData/Factories/ArchonOfCrueltyFactory.cs	1
 set-after-add	CardData/Factories/ArmillarySphereFactory.cs	1
 set-after-add	CardData/Factories/ArtistsTalentFactory.cs	1
@@ -528,7 +528,6 @@ set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
 set-after-add	Keywords/PersistFactory.cs	1
-set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
 set-after-add	Primitives/Fx.cs	2
 set-unpaired	CardData/OracleActivatedAbilityBinder.cs	1

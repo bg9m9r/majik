@@ -31,9 +31,21 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
     public Affected.Each? Read(Phrase phrase, IGrammar grammar)
     {
-        var words = phrase.Text.Split(' ');
+        var parts = phrase.Text.Split(" with ", 2, StringSplitOptions.None);
+        ObjectFilter? restriction = null;
+        if (parts.Length == 2)
+        {
+            var condition = parts[1];
+            if (condition == "counters on them") restriction = ObjectFilter.HasCounters();
+            else if (!condition.StartsWith("protection from ", StringComparison.Ordinal)
+                && grammar.Read<Layers.AbilityDef.Keyword>(NodeKind.Keyword, phrase with { Text = condition }) is not null)
+                restriction = ObjectFilter.HasKeyword(condition);
+            else return null;
+        }
+        var words = parts[0].Split(' ');
         if (words.Length == 2 && Eq(words[0], "all") && words[1] == "creatures")
-            return new Affected.Each(Selector.Permanents(ObjectFilter.Is(CardType.Creature)));
+            return new Affected.Each(Selector.Permanents(restriction is null
+                ? ObjectFilter.Is(CardType.Creature) : ObjectFilter.Is(CardType.Creature) & restriction));
 
         var i = 0;
         ObjectFilter? filter = null;
@@ -50,7 +62,8 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
         if (i >= words.Length) return null;
         var token = false;
-        if (words[i] == "creatures") i++;
+        var permanents = Eq(words[i], "permanents");
+        if (permanents || words[i] == "creatures") i++;
         else if (i + 1 < words.Length && words[i] == "creature" && words[i + 1] == "tokens") { token = true; i += 2; }
         else if (i == 0 && Eq(words[i], "creatures")) i++;
         else return null;
@@ -61,12 +74,13 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         // "creatures" alone says no group ("all creatures" does), and neither does "other creatures".
         if (!mine && mod is null && subtype is null && !token && !other) return null;
 
-        filter = ObjectFilter.Is(CardType.Creature);
+        filter = permanents ? ObjectFilter.Any : ObjectFilter.Is(CardType.Creature);
         if (mod is not null) filter &= mod;
         if (subtype is not null) filter &= subtype;
         if (token) filter &= ObjectFilter.Token;
         if (mine) filter &= ObjectFilter.YouControl;
         if (other) filter &= ObjectFilter.Other;
+        if (restriction is not null) filter &= restriction;
         return new Affected.Each(Selector.Permanents(filter));
     }
 
@@ -84,12 +98,15 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     public string Render(Affected.Each node, IRenderer renderer)
     {
         var filter = ((ZoneSelector)node.Filter).Filter;
-        bool other = false, mine = false, token = false;
-        string? mod = null, subtype = null;
+        bool other = false, mine = false, token = false, permanents = false;
+        string? mod = null, subtype = null, restriction = null;
         foreach (var term in Terms(filter))
         {
             switch (term)
             {
+                case ObjectFilter.WithCounters { Kind: null }: restriction = "with counters on them"; break;
+                case ObjectFilter.WithKeyword k: restriction = $"with {k.Keyword}"; break;
+                case ObjectFilter.AnyObject: permanents = true; break;
                 case ObjectFilter.NotTheSource: other = true; break;
                 case ObjectFilter.ControlledByYou: mine = true; break;
                 case ObjectFilter.IsAToken: token = true; break;
@@ -103,10 +120,11 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
             }
         }
 
-        if (!other && !mine && !token && mod is null && subtype is null) return "all creatures";
+        if (!other && !mine && !token && mod is null && subtype is null) return restriction is null ? "all creatures" : $"all creatures {restriction}";
         return string.Join(' ', new[]
         {
-            other ? "other" : null, mod, subtype, token ? "creature tokens" : "creatures", mine ? "you control" : null,
+            other ? "other" : null, mod, subtype, permanents ? "permanents" : token ? "creature tokens" : "creatures",
+            mine ? "you control" : null, restriction,
         }.Where(w => w is not null));
     }
 

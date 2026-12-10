@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace Majik.Core.Keywords;
 
@@ -60,15 +59,16 @@ public sealed record KeywordActionLine(
 
 /// <summary>
 /// #4888 — the keyword actions (CR 701) as families: one entry point each,
-/// one mechanism proof each, and the reader that says when a printed line is
-/// one action with its parameters. A done record cites the family for such a
+/// and one mechanism proof each. The reader that says when a printed line is
+/// one action with its parameters is <c>Majik.Core.CardText.KeywordActionLineFamily</c>,
+/// one whole-line family for each action. A done record cites the family for such a
 /// line (<see cref="KeywordActionLine.Citation"/>) once a real game has shown
 /// that the card's line runs the entry point with the printed parameters
 /// (<c>KeywordActionLinesInAGameTests</c> of <c>Majik.Core.Api.Tests</c>); the
 /// family's proof then stands for the copies, replacement effects, zone changes
 /// and seats of the line.
 /// <para>
-/// The reader takes whole lines only. A line that joins an action to something
+/// The readers take whole lines only. A line that joins an action to something
 /// else ("{1}, {T}: Scry 2.", "Draw a card. Investigate.", "Scry 2, then draw
 /// a card.") is not one family's, and is proved by its own test.
 /// </para>
@@ -100,8 +100,8 @@ public static class KeywordActionFamilies
     /// its amounts test plays 1, the largest, and more than the library holds.</summary>
     public static readonly IReadOnlyList<KeywordActionFamily> All =
     [
-        new(Scry, "CR 701.22", "ScryAction.Apply", "Scry", Proved: true, MaxAmount: 20),
-        new(Surveil, "CR 701.25", "SurveilAction.Apply", "Surveil", Proved: true, MaxAmount: 20),
+        new(Scry, "CR 701.22", "ScryAction.RunAsync", "Scry", Proved: true, MaxAmount: 20),
+        new(Surveil, "CR 701.25", "SurveilAction.RunAsync", "Surveil", Proved: true, MaxAmount: 20),
         new(Mill, "CR 701.17", "MillAction.Apply", "Mill", Proved: true, MaxAmount: 20),
         new(Fight, "CR 701.14", "Fx.Fight", "Fight", Proved: true),
         new(Investigate, "CR 701.16", "Fx.Investigate", "Investigate", Proved: true),
@@ -133,82 +133,4 @@ public static class KeywordActionFamilies
 
     /// <summary>The family of this name.</summary>
     public static KeywordActionFamily Get(string name) => ByName[name];
-
-    private const string Count = @"(?<n>a card|(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty) cards)";
-
-    // The permanent's own trigger around an action.
-    private const string This = @"When this (?:creature|artifact|land|enchantment|Vehicle|permanent) (?<trigger>enters or dies|enters|dies), ";
-
-    private static readonly (string Family, Regex Shape)[] Shapes =
-    [
-        (Scry, Whole(@"Scry (?<n>\d+)\.")),
-        (Surveil, Whole(@"Surveil (?<n>\d+)\.")),
-        (Mill, Whole(@"Mill " + Count + @"\.")),
-        (Mill, Whole(@"(?<who>Target player|Target opponent|Each opponent|Each player) mills " + Count + @"\.")),
-        (Fight, Whole(@"(?<who>Target creature you control) fights (?<other>target creature you don't control)\.")),
-        (Investigate, Whole(@"Investigate\.")),
-        (Proliferate, Whole(@"Proliferate\.")),
-        (Scry, Whole(This + @"scry (?<n>\d+)\.")),
-        (Surveil, Whole(This + @"surveil (?<n>\d+)\.")),
-        (Mill, Whole(This + @"mill " + Count + @"\.")),
-        (Investigate, Whole(This + @"investigate\.")),
-        (Proliferate, Whole(This + @"proliferate\.")),
-        (Explore, Whole(This + @"(?<who>it) explores\.")),
-        (Amass, Whole(@"Amass " + Army + @"\.")),
-        (Amass, Whole(This + @"amass " + Army + @"\.")),
-        (Adapt, Whole(ManaCost + @": Adapt (?<n>\d+)\.")),
-        (Populate, Whole(@"Populate\.")),
-        (Populate, Whole(This + @"populate\.")),
-        (Populate, Whole(ManaCost + @": Populate\.")),
-        (Exert, Whole(@"You may exert this creature (?<as>as it attacks)\.")),
-    ];
-
-    // "Orcs 2": the printed creature type, then N (CR 701.47a).
-    private const string Army = @"(?<subtype>[A-Z][a-z]+s) (?<n>\d+)";
-
-    // An activated ability's cost of mana alone, or of mana and {T}.
-    private const string ManaCost = @"(?<cost>(?:\{[0-9WUBRGCXSP/]+\})+(?:, \{T\})?)";
-
-    private static Regex Whole(string pattern) => new("^" + pattern + "$", RegexOptions.CultureInvariant);
-
-    private static readonly string[] Words =
-    [
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
-        "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
-    ];
-
-    /// <summary>
-    /// The action this printed line is, when the line is one action of
-    /// a proved family with a number its proof covers; else null. The text is
-    /// the line as a done record holds it (reminder text left out).
-    /// </summary>
-    public static KeywordActionLine? Read(string? line)
-    {
-        if (string.IsNullOrEmpty(line)) return null;
-        foreach (var (name, shape) in Shapes)
-        {
-            var m = shape.Match(line);
-            if (!m.Success) continue;
-            var family = ByName[name];
-            if (!family.Proved) return null;
-            var amount = name == Fight ? 0 : m.Groups["n"].Success ? Number(m.Groups["n"].Value) : 1;
-            if (name != Fight && (amount < 1 || amount > family.MaxAmount)) return null;
-            return new KeywordActionLine(family,
-                name == Adapt ? "it" : m.Groups["who"].Success ? m.Groups["who"].Value.ToLowerInvariant() : "you",
-                amount,
-                m.Groups["other"].Success ? m.Groups["other"].Value : "",
-                m.Groups["trigger"].Success ? m.Groups["trigger"].Value : "",
-                m.Groups["subtype"].Success ? m.Groups["subtype"].Value : "",
-                m.Groups["cost"].Success ? m.Groups["cost"].Value : "",
-                m.Groups["as"].Success ? m.Groups["as"].Value[3..] : "");
-        }
-        return null;
-    }
-
-    private static int Number(string printed)
-    {
-        if (printed == "a card") return 1;
-        var word = printed.Split(' ')[0];
-        return int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : Array.IndexOf(Words, word);
-    }
 }

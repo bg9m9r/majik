@@ -30,13 +30,12 @@ namespace Majik.Core.CardData.Factories;
 ///   two cards, sequenced left-to-right exactly like
 ///   <see cref="PreordainFactory"/> ("Scry 2, then draw a card") — the only
 ///   delta is the draw count (two instead of one).
-///   - <b>Scry 2 (CR 701.20)</b> — look at the top two cards; the controller
+///   - <b>Scry 2 (CR 701.22)</b> — look at the top two cards; the controller
 ///     chooses which (if any) to put on the bottom of the library. Sourced
 ///     from the registered <see cref="IPlayerAgent"/> via
 ///     <see cref="AgentRegistry"/> when available; the pre-agent default
 ///     sends every peeked card to the bottom (same fallback as Preordain /
-///     Serum Visions). An empty library short-circuits the scry cleanly
-///     (peek returns an empty list).
+///     Serum Visions).
 ///   - <b>Draw two (CR 121.1)</b> — routed through <see cref="Fx.DrawCards"/>
 ///     so any active replacement effect (Dredge etc.) gets a shot per draw;
 ///     a library that empties mid-draw flags the SBA-driven loss
@@ -63,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Rules citations
 /// - CR 117.5 — printed mana cost.
-/// - CR 701.20 — Scry.
+/// - CR 701.22 — Scry.
 /// - CR 121.1 — Draw two cards.
 /// - CR 704.5b — draw-from-empty-library loss.
 /// - CR 702.143 — Foretell (not yet implemented).
@@ -119,34 +118,18 @@ public static class BeholdTheMultiverseFactory
         {
             new Effect("Behold the Multiverse: scry 2, then draw two cards.", async ctx =>
             {
-                // CR 701.20 — Scry 2. Look at the top two cards; the
+                // CR 701.22 — Scry 2. Look at the top two cards; the
                 // controller chooses which (if any) to put on the bottom of
                 // the library. Sourced from the registered agent when
                 // available; the pre-agent default sends everything to the
                 // bottom (same fallback as PreordainFactory / SerumVisions).
-                var peeked = ScryAction.Peek(caster, ScryAmount);
-                if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                {
-                    ScryAction.ScryDecision decision;
-                    if (ctx.Decisions.IsSeated(caster))
-                    {
-                        // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    ScryAction.Apply(caster, ScryAmount, decision);
-                }
+                await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
 
                 // CR 121.1 — "draw two cards." Route through Fx.DrawCards so a
                 // ReplacementBus (Dredge etc.) gets a shot per draw; a library
                 // that empties mid-draw flags the SBA-driven loss (CR 704.5b)
                 // inside Fx without throwing.
-                Fx.DrawCards(caster, DrawAmount);
+                await Fx.DrawCardsAsync(caster, DrawAmount, ctx).ConfigureAwait(false);
             }),
         };
     }

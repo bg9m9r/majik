@@ -167,7 +167,8 @@ public static class PrintedStructure
         }
         IReadOnlyList<CardEntityFace> expected = row.Faces.Count > 0 ? row.Faces :
             [new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness,
-                 row.Loyalty, JsonSerializer.Deserialize<string[]>(row.Colors), row.ColorIndicator, row.Defense)];
+                 row.Loyalty, string.IsNullOrEmpty(row.PrintedColorsJson) ? null : JsonSerializer.Deserialize<string[]>(row.PrintedColorsJson),
+                 row.ColorIndicator, row.Defense)];
         if (print.Faces.Count != expected.Count)
         {
             yield return $"physical face count {print.Faces.Count}, expected {expected.Count}";

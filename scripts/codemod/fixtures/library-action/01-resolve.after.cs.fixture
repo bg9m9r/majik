@@ -1,0 +1,7 @@
+class Factory
+{
+    async Task Resolve(Player you, ResolutionContext ctx)
+    {
+        await Majik.Core.Keywords.ScryAction.RunAsync(you, 2, ctx).ConfigureAwait(false);
+    }
+}

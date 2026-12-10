@@ -189,14 +189,32 @@ public static class TokenFactory
         int count = 1,
         ZoneService? zones = null,
         CopyExceptions? except = null,
-        bool entersTapped = false,
-        ObjectRef? sourceObject = null)
+        bool entersTapped = false, ObjectRef? sourceObject = null, AuraEntry? auraEntry = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        if (count <= 0) return Array.Empty<Permanent>();
-        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        CreateCopies(source, controller, count, zones ?? controller.Game?.Services.Zones, except, entersTapped, sourceObject, auraEntry, created);
+        return created;
+    }
 
+    /// <summary>One instruction creates copies of several permanents simultaneously.
+    /// A later source's Aura copies choose against the same battlefield as the first one's.</summary>
+    internal static IReadOnlyList<Permanent> CreateCopiesOfEach(
+        IEnumerable<Permanent> sources, Player controller, int count, ZoneService? zones = null)
+    {
+        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        using var together = zones?.Simultaneously();
+        foreach (var source in sources)
+            CreateCopies(source, controller, count, zones, null, false, null, null, created);
+        return created;
+    }
+
+    private static void CreateCopies(Permanent source, Player controller, int count, ZoneService? zones,
+        CopyExceptions? except, bool entersTapped, ObjectRef? sourceObject, AuraEntry? auraEntry, List<Permanent> created)
+    {
+        if (count <= 0) return;
         var copied = CopyEffects.CopiableValuesOf(source, except, sourceObject);
 
         // What a doubler sees; the tokens themselves are made below.
@@ -204,20 +222,20 @@ public static class TokenFactory
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
-            if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
+            if (bus.Apply(intent) is not { } replaced) return;
             intent = replaced;
         }
 
-        var minted = new List<Permanent>(intent.Count);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            minted.Add(MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped));
+            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, created.Add);
         }
-        return minted;
     }
 
-    private static Permanent MintCopy(
-        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
+    private static void MintCopy(
+        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped,
+        AuraEntry? auraEntry, Action<Permanent> onEntered)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
@@ -249,11 +267,13 @@ public static class TokenFactory
         var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);
         build.Collect(token, game, gifts);
         gifts.OwnTokenBuild();
+        // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
         var effects = game.Services.Effects;
         var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts, otherFace);
         try
         {
-            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
+            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
+                auraEntry: auraEntry, onEntered: onEntered);
         }
         finally
         {
@@ -263,7 +283,6 @@ public static class TokenFactory
                     if (token.Zone != ZoneType.Battlefield) effects.Unregister(copy);
                 });
         }
-        return token;
     }
 
     private static CopyEffects.Snapshot? PrepareCopyFaces(Permanent token, CopyEffects.Snapshot? copied)
@@ -368,12 +387,12 @@ public static class TokenFactory
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(controller);
         if (count <= 0) return Array.Empty<Permanent>();
-        if (token.IsAura && (attachedTo is null || !CanBeEnchanted(attachedTo))) return Array.Empty<Permanent>();
 
         var intent = new TokenCreationIntent(
             controller,
             new TokenSpec(token.TokenName, token.Size?.Power ?? 0, token.Size?.Toughness ?? 0, token.Subtypes, Colors: token.Colors),
             count);
+        var proposed = intent.Spec;
         if (controller.Replacements is { } bus)
         {
             if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
@@ -381,12 +400,15 @@ public static class TokenFactory
         }
 
         var made = new List<Permanent>();
+        zones ??= ZoneServiceRegistry.Get(controller);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            if (token.IsAura)
-            {
-                if (MintRole(token, intent.Controller, attachedTo!, zones) is { } role) made.Add(role);
-            }
+            if (intent.Spec != proposed)
+                ZoneService.PutNewObjectOntoBattlefield(BuildToken(intent.Spec, intent.Controller), intent.Controller,
+                    zones, entersTapped: entersTapped, onEntered: made.Add);
+            else if (token.IsAura)
+                MintRole(token, intent.Controller, attachedTo, zones, made.Add);
             else made.Add(MintPredefined(token, intent.Controller, zones, entersTapped, plusOneCounters));
         }
         return made;
@@ -394,19 +416,12 @@ public static class TokenFactory
 
     // ── Role tokens (CR 111.10j-r, 303.7) ───────────────────────────────
 
-    /// <summary>Enchant creature: a creature on the battlefield.</summary>
-    private static bool CanBeEnchanted(Permanent host) =>
-        host.Zone == ZoneType.Battlefield && host.IsEffectivelyCreature();
-
-    private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
+    private static void MintRole(PredefinedToken role, Player controller, Permanent? host, ZoneService? zones,
+        Action<Permanent> onEntered)
     {
         var aura = BuildRole(role, controller);
-        // CR 303.4i, 702.16c — protection prevents the proposed attachment.
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
-        // CR 303.4f, 701.3 — it enters attached to that creature.
-        aura.AttachTo(host);
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
-        return aura;
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones,
+            auraEntry: AuraEntry.AttachedTo(host), onEntered: onEntered);
     }
 
     private static Permanent BuildRole(PredefinedToken role, Player controller)
@@ -795,14 +810,7 @@ public static class TokenFactory
             static async ctx =>
             {
                 var you = ctx.Controller;
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, 1);
-                if (!Majik.Core.Keywords.ScryAction.NothingToSee(you, 1, peeked))
-                {
-                    var decision = ctx.DecisionsOf(you) is { } decisions
-                        ? await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false)
-                        : new Majik.Core.Keywords.ScryAction.ScryDecision(Array.Empty<ICard>(), peeked.ToList());
-                    Majik.Core.Keywords.ScryAction.Apply(you, 1, decision);
-                }
+                await Majik.Core.Keywords.ScryAction.RunAsync(you, 1, ctx, keepUnasked: true).ConfigureAwait(false);
                 await DrawOne(ctx).ConfigureAwait(false);
             });
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.CardData.Parsing;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -39,6 +40,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("zone-keyword")]
 public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
 {
     /// <summary>Cards that print one of the keywords with a cost that is not
@@ -58,71 +60,54 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
         ["Vizier of Many Faces"] = "#4997 the embalmed token enters as a copy by the card's own text",
     };
 
-    /// <summary>A printed line made only of these keywords.</summary>
-    public sealed record ZoneLine(string Card, int Line, IReadOnlyList<PrintedKeyword> Keywords)
-    {
-        /// <summary>The line as a done record cites it; no commas.</summary>
-        public string Citation => CardRecords.FamilyProofPrefix + string.Join("+", Keywords.Select(Cite));
+    /// <summary>The reader of these lines (<c>Majik.Core.CardText</c>).</summary>
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("zone-keyword");
 
-        private static string Cite(PrintedKeyword keyword)
-        {
-            var family = ZoneKeywords.Family(keyword.Name)!;
-            var parameter = (keyword.Parameter ?? "").TrimStart('—').Replace(", ", ";", StringComparison.Ordinal)
-                .Replace("—", ";", StringComparison.Ordinal);
-            return family.Name == ZoneKeywords.Typecycling
-                ? $"typecycling({keyword.Name};{parameter})"
-                : $"{family.Name.ToLowerInvariant()}({parameter})";
-        }
-    }
+    private static ZoneKeywordFamily Reader => (ZoneKeywordFamily)Family;
+
+    /// <summary>A printed line made only of these keywords.</summary>
+    public sealed record ZoneLine(string Card, int Line, IReadOnlyList<PrintedKeyword> Keywords, string Citation);
 
     private static IReadOnlyList<CardEntity> Pool() =>
         EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue);
 
-    private static IReadOnlyList<PrintedKeyword> ZoneKeywordsOf(CardEntity row) =>
-        KeywordBinder.PrintedKeywords(row).Where(k => ZoneKeywords.Family(k.Name) is not null).ToList();
+    private static readonly Regex Conditional = new(@"^(?:LEVEL \d|STATION \d|\{[^}]+\}: Level \d)", RegexOptions.CultureInvariant);
 
-    private static IEnumerable<ZoneLine> LinesOf(CardEntity row) => row.Faces.Count == 0 && ZoneKeywordsOf(row).Count > 0 && ZoneKeywords.UnbuiltLine(row.OracleText) is null
-        // An Aura is refused, its abilities in hand too, until its record is whole (#4895).
-        && (!row.TypeLine.Contains("Aura", StringComparison.Ordinal) || UnimplementedCards.ProvedAuras.Contains(row.Name))
-        ? Records.Lines(row).Where(l => l.Line > 0)
-            .Select(l => (l.Line, Keywords: PrintedKeywordLines.Parse(l.Text)))
-            .Where(l => l.Keywords.Count > 0 && l.Keywords.All(k => ZoneKeywords.Family(k.Name) is not null && ZoneKeywords.Reads(k)))
-            .Select(l => new ZoneLine(row.Name, l.Line, l.Keywords))
-        : [];
+    /// <summary>The cards this proof plays: not a card with faces, not a card whose keyword cost is not built, and not an
+    /// Aura until its record is whole (#4895).</summary>
+    public static bool Selects(CardEntity row) =>
+        row.Faces.Count == 0 && ZoneKeywords.UnbuiltLine(row.OracleText) is null
+        && (!row.TypeLine.Contains("Aura", StringComparison.Ordinal) || UnimplementedCards.ProvedAuras.Contains(row.Name));
 
-    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
-    public static IEnumerable<int> LinesRead(CardEntity row) => LinesOf(row).Select(l => l.Line);
+    /// <summary>The lines this proof plays: the ones before a card's first level, station or level-up line.</summary>
+    public static bool Plays(CardEntity row, PrintedLine line) =>
+        PrintedLines.Of(row).TakeWhile(l => !Conditional.IsMatch(l.Text)).Any(l => l.Number == line.Number);
 
-    private static readonly Lazy<IReadOnlyList<ZoneLine>> Found = new(() => Pool()
-        // A card another rule refuses cannot be played: it joins when it is implemented.
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-        .SelectMany(LinesOf)
-        .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
+    private static readonly Lazy<IReadOnlyList<ZoneLine>> Found = new(() => Family.All()
+        .Select(l => new ZoneLine(l.Card, l.Line, Reader.ReadKeywords(EmbeddedCardRepository.Shared.GetByName(l.Card), l.Text)!, Family.Citation(l)))
         .ToList());
 
-    // "Cycling [cost]" on a card with a definition is the cycling family's
-    // (CyclingLinesInAGameTests): one line has one proof.
-    private static readonly Lazy<IReadOnlyList<ZoneLine>> Own = new(() =>
-    {
-        var cycling = CyclingLinesInAGameTests.Family.All.Select(l => (l.Card, l.Line)).ToHashSet();
-        return Found.Value.Where(l => !cycling.Contains((l.Card, l.Line))).ToList();
-    });
+    /// <summary>The lines this proof plays: every line made only of these keywords, of the cards no other rule refuses.</summary>
+    public static IReadOnlyList<ZoneLine> All => Found.Value;
 
-    /// <summary>The lines this proof plays: every line made only of these
-    /// keywords, of the cards no other rule refuses, but the ones the cycling
-    /// family plays.</summary>
-    public static IReadOnlyList<ZoneLine> All => Own.Value;
+    /// <summary>Every keyword of this family a card prints, the plain cycling lines (the cycling family's) with them.</summary>
+    private static IReadOnlyList<PrintedKeyword> PrintedKeywordsOf(CardEntity row)
+    {
+        var cycling = FamilyRegistry.LineFamily("cycling");
+        var keywords = new List<PrintedKeyword>();
+        foreach (var line in PrintedLines.Of(row))
+        {
+            if (!Plays(row, line)) continue;
+            if (Reader.ReadKeywords(row, line.RecordText) is { } zone) keywords.AddRange(zone);
+            else if (cycling.Reads(row, line.RecordText)) keywords.Add(new PrintedKeyword("Cycling", null, null));
+        }
+        return keywords;
+    }
 
     /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        All.Where(l => !NotYet.ContainsKey(l.Card)).Select(l => ((l.Card, l.Line), l.Citation));
+    public static IEnumerable<((string Card, int Line), string Citation)> Claims() => Family.Claims();
 
-    public static TheoryData<string> Cards()
-    {
-        var data = new TheoryData<string>();
-        foreach (var card in All.Select(l => l.Card).Distinct().Where(c => !NotYet.ContainsKey(c))) data.Add(card);
-        return data;
-    }
+    public static TheoryData<string> Cards() => Family.Cards();
 
     // ── the guard ───────────────────────────────────────────────────────────
 
@@ -152,7 +137,7 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
                 unbuilt.Add(row.Name);
                 continue;
             }
-            var printed = ZoneKeywordsOf(row);
+            var printed = PrintedKeywordsOf(row);
             if (printed.Count == 0) continue;
 
             var inHand = game.Place(alice, row.Name, ZoneType.Hand);
@@ -301,7 +286,7 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
             ZoneKeywords.Unearth => ZoneType.Graveyard,
             ZoneKeywords.Embalm or ZoneKeywords.Eternalize or ZoneKeywords.Scavenge => ZoneType.Exile,
             // Discarded; a card with madness is exiled instead (CR 702.35a).
-            _ => KeywordBinder.PrintedKeywords(row).Any(k => k.Name == "Madness") ? ZoneType.Exile : ZoneType.Graveyard,
+            _ => Regex.IsMatch(row.OracleText ?? "", @"(^|\n)Madness\b") ? ZoneType.Exile : ZoneType.Graveyard,
         };
         card.Zone.Should().Be(paidWith, because);
         cycled.Should().HaveCount(family.Name is ZoneKeywords.Cycling or ZoneKeywords.Typecycling ? 1 : 0, because);

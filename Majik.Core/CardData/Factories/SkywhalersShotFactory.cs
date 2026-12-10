@@ -57,7 +57,7 @@ public static class SkywhalersShotFactory
     ///   1. Validates that the target is still a Creature on the Battlefield
     ///      AND has power ≥ 3 (CR 608.2b). When valid, destroys the target via
     ///      <see cref="OracleSpellBinder.MoveToGraveyard"/> (CR 701.7).
-    ///   2. Caster scrys 1 (CR 701.20). The scry happens regardless of whether
+    ///   2. Caster scrys 1 (CR 701.22). The scry happens regardless of whether
     ///      the destroy was a no-op (target became illegal), mirroring the
     ///      card's unconditional second clause.
     /// </summary>
@@ -111,29 +111,9 @@ public static class SkywhalersShotFactory
                                 OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
                             }
 
-                            // CR 608.2e step 2 / CR 701.20 — Scry 1 for the caster.
+                            // CR 608.2e step 2 / CR 701.22 — Scry 1 for the caster.
                             // Unconditional: fires even if the destroy was a no-op.
-                            var peeked = ScryAction.Peek(caster, 1);
-                            if (ScryAction.NothingToSee(caster, 1, peeked))
-                            {
-                                return; // empty library — scry short-circuits cleanly.
-                            }
-
-                            ScryAction.ScryDecision decision;
-                            if (ctx.Decisions.IsSeated(caster))
-                            {
-                                decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                                    .ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                // Pre-agent default: send the peeked card to the bottom.
-                                decision = new ScryAction.ScryDecision(
-                                    ToBottom: peeked.ToList(),
-                                    TopOrder: Array.Empty<ICard>());
-                            }
-
-                            ScryAction.Apply(caster, 1, decision);
+                            await ScryAction.RunAsync(caster, 1, ctx).ConfigureAwait(false);
                         }),
                 };
             });

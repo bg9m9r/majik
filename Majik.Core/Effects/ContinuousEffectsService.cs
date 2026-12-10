@@ -1254,6 +1254,9 @@ public sealed class ContinuousEffectsService
         }
     }
 
+    internal bool HasLostPrintedAbilities(Permanent permanent) =>
+        permanent.IsFaceDown || LosesRulesTextAbilities(permanent) || AbilityRemovals()?.ContainsKey(permanent) == true;
+
     /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
     private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
     {
@@ -1446,6 +1449,9 @@ public sealed class ContinuousEffectsService
     internal static bool SeedHasSupertype(Card card, Majik.Core.Cards.Types.CardSupertype supertype) =>
         card is not Permanent { IsFaceDown: true }
         && (CopyLayerValues(card)?.Supertypes.Contains(supertype) ?? card.Supertypes.Contains(supertype));
+    internal bool ForbidsEnchanting(Permanent host, bool entering) =>
+        _effects.Any(effect => DefinedEffects.RuleOf(effect) is Majik.Core.Layers.RuleChange.CantBeEnchanted rule
+            && (entering || !rule.KeepsExisting) && effect.IsLive() && effect.AppliesTo(host));
 
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered

@@ -127,13 +127,14 @@ public static class DeckCardBuilder
         IReadOnlySet<string> landsBuiltFromText)
     {
         var entity = cardRepo?.GetByName(shell.Name);
+        var print = (shell as Card)?.PrintedDefinition ?? entity?.Print;
         // A definition card has one route. No binder or printed-text overlay runs.
-        if (NamedCardFactory.DefinitionOf(shell.Name) is { } definition)
-            return Majik.Core.Definitions.DefinitionBuild.Build(definition, new CardBuildContext(owner, entity,
+        if (NamedCardFactory.DeclaredDefinitionOf(shell.Name) is { } definition)
+            return Majik.Core.Definitions.DefinitionBuild.Build(print ?? definition, new CardBuildContext(owner, entity,
                 services ?? GameBuilder.BuildDetached().Services));
 
         var build = SelectBuild(shell, entity, cardRepo, routeThroughNamedFactories, services is not null, landsBuiltFromText)
-            with { Print = (shell as Card)?.PrintedDefinition ?? entity?.Print };
+            with { Print = print };
         return build.Materialize(shell, owner, replacements, effects, triggers, zones, eventBus, services);
     }
 
@@ -196,6 +197,7 @@ public static class DeckCardBuilder
             if (built is Permanent permanent && (Route != Route.Binder || Entity is not null))
                 permanent.PrintedBuild = this;
             if (built is Card card) card.PrintedDefinition = Print;
+            LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
             return FinishSplitCard(built);
         }

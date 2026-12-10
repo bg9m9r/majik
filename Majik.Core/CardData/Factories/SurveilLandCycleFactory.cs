@@ -11,7 +11,7 @@ namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Parametric named-card factory for the five Duskmourn: House of Horror
-/// surveil-land cycle members (CR 701.42 — surveil keyword action).
+/// surveil-land cycle members (CR 701.25 — surveil keyword action).
 ///
 /// Each surveil land shares the same oracle shape — only the dual basic-land
 /// subtypes + produced colours differ:
@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Thundering Falls",     "Island",   "Mountain", "U", "R")]
 [CardName("Elegant Parlor",       "Mountain", "Plains",   "R", "W")]
 // Commercial District — MKM R/G surveil land. Type line "Land — Mountain Forest",
-// {T}: Add {R} or {G}, enters tapped, ETB surveil 1 (CR 701.42). Identical cycle
+// {T}: Add {R} or {G}, enters tapped, ETB surveil 1 (CR 701.25). Identical cycle
 // shape; the ETB-tapped replacement comes from EntersTappedBinder on the
 // production load path (CR 614.1c), same as the rest of the cycle.
 [CardName("Commercial District",  "Mountain", "Forest",   "R", "G")]
@@ -129,28 +129,14 @@ public static class SurveilLandCycleFactory
         // replacement from EntersTappedBinder via ScryfallCardFactory; tests
         // that want it on a synthetic load can register it directly.
 
-        // "When this land enters, surveil 1." (CR 701.42)
+        // "When this land enters, surveil 1." (CR 701.25)
         var surveilEffect = new Effect(
             $"{cardName}: surveil 1",
             async ctx =>
             {
                 var ctrl = ctx.You(abilitySource);
                 if (ctrl == null) return;
-                var peeked = SurveilAction.Peek(ctrl, 1);
-                if (SurveilAction.NothingToSee(ctrl, 1, peeked)) return;
-
-                SurveilAction.SurveilDecision decision;
-                if (ctx.Decisions.IsSeated(ctrl))
-                {
-                    decision = await ctx.Decisions.SurveilAsync(ctrl, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new SurveilAction.SurveilDecision(
-                        ToGraveyard: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                SurveilAction.Apply(ctrl, 1, decision);
+                await SurveilAction.RunAsync(ctrl, 1, ctx).ConfigureAwait(false);
             });
 
         var surveilTrigger = new TriggeredAbility(

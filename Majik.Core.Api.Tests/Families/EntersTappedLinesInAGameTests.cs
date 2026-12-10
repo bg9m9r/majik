@@ -1,14 +1,13 @@
-using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.CardText;
 using Majik.Core.Events;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
-using Records = Majik.Core.Api.Tests.DeckValidation.DeckValidation;
 
 namespace Majik.Core.Api.Tests.Families;
 
@@ -28,51 +27,19 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("enters-tapped")]
 public sealed class EntersTappedLinesInAGameTests
 {
-    /// <summary>The family's name in a done record's citation.</summary>
-    public const string Family = "enters-tapped";
-
-    /// <summary>What a done record's line says.</summary>
-    public const string Citation = CardRecords.FamilyProofPrefix + Family + "(this)";
-
     /// <summary>Cards whose line does not hold yet, sorted by name, each value
     /// starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    private static readonly Regex Shape = new(
-        @"^This (?:land|artifact|creature|enchantment|permanent) enters tapped\.$", RegexOptions.CultureInvariant);
+    /// <summary>The family: the reader and the render are the engine's.</summary>
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("enters-tapped");
 
-    /// <summary>Whether the line is wholly "This [permanent] enters tapped."</summary>
-    public static bool Reads(string? text) => !string.IsNullOrEmpty(text) && Shape.IsMatch(text);
-
-    private static readonly Lazy<IReadOnlyList<(string Card, int Line)>> Found = new(() => FamilyCards.Rows()
-        // A card another rule refuses cannot be played: no game proves it.
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-        .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0 && Reads(l.Text)).Select(l => (row.Name, l.Line)))
-        .OrderBy(l => l.Name, StringComparer.Ordinal).ThenBy(l => l.Line)
-        .ToList());
-
-    /// <summary>Every line of a card with a definition that the family reads.</summary>
-    public static IReadOnlyList<(string Card, int Line)> All => Found.Value;
-
-    /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        All.Where(l => !NotYet.ContainsKey(l.Card)).Select(l => ((l.Card, l.Line), Citation));
-
-    /// <summary>The cards the line proof below plays: every card the family
-    /// reads a line of, but the ones listed as not holding yet.</summary>
-    public static IReadOnlyList<string> PlayedCards =>
-        All.Select(l => l.Card).Distinct().Where(c => !NotYet.ContainsKey(c)).ToList();
-
-    public static TheoryData<string> Cards()
-    {
-        var data = new TheoryData<string>();
-        foreach (var card in PlayedCards) data.Add(card);
-        return data;
-    }
+    public static TheoryData<string> Cards() => Family.Cards();
 
     private static string Mana(string? cost) => (cost ?? "").Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal);
 

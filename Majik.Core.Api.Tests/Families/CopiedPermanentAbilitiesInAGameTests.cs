@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.CardText;
 using Majik.Core.Rules;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
@@ -222,7 +223,7 @@ public sealed class CopiedPermanentAbilitiesInAGameTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Explore, KeywordActionProof.Copy)]
+    [ProvesFamily("line." + F.Explore, Scenario.Copy)]
     public async Task CloneExploresOnceForItsOwnController()
     {
         using var game = new TestGame(Deck(), Deck());
@@ -238,7 +239,7 @@ public sealed class CopiedPermanentAbilitiesInAGameTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Connive, KeywordActionProof.Copy)]
+    [ProvesFamily("line." + F.Connive, Scenario.Copy)]
     public async Task CloneHasItsControllersTargetConnive()
     {
         using var game = new TestGame(Deck(), Deck());
@@ -257,7 +258,7 @@ public sealed class CopiedPermanentAbilitiesInAGameTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Exert, KeywordActionProof.Copy)]
+    [ProvesFamily("line." + F.Exert, Scenario.Copy)]
     public async Task CloneCanExertAsItAttacksAndDealsTheLinkedDamage()
     {
         using var game = new TestGame(Deck(), Deck());

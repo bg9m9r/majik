@@ -29,7 +29,7 @@ internal static class SeedFaces
 
     internal static CardEntityFace RowFace(CardEntity row) =>
         new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness, row.Loyalty,
-            string.IsNullOrEmpty(row.Colors) ? null : JsonSerializer.Deserialize<string[]>(row.Colors),
+            string.IsNullOrEmpty(row.PrintedColorsJson) ? null : JsonSerializer.Deserialize<string[]>(row.PrintedColorsJson),
             row.ColorIndicator, row.Defense);
 
     internal static PrintedFace Printed(CardEntityFace face)

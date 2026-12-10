@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -9,13 +10,14 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using F = Majik.Core.Keywords.KeywordActionFamilies;
 using Records = Majik.Core.Api.Tests.DeckValidation.DeckValidation;
 
 namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
 /// #4888 — every card with a definition that prints a line a keyword action
-/// family reads (<see cref="KeywordActionFamilies.Read"/>) is played in a real
+/// family reads (<see cref="KeywordActionLineFamily"/>) is played in a real
 /// game, and the line must run the family's action with the printed parameters:
 /// the right player, the printed number (also with an empty library), only when
 /// its trigger says, and nothing the card does not print. This is what lets the
@@ -25,6 +27,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily(F.Scry, F.Surveil, F.Mill, F.Fight, F.Investigate, F.Proliferate, F.Explore, F.Connive)]
 public sealed class KeywordActionLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet, sorted by name, each value
@@ -52,13 +55,13 @@ public sealed class KeywordActionLinesInAGameTests
     /// <summary>A line a family reads.</summary>
     public sealed record FamilyLine(string Card, int Line, KeywordActionLine Action);
 
-    private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => FamilyCards.Rows()
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-        .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
-            // Amass, adapt, populate and exert are played by ArmyTokenAndExertLinesInAGameTests (#4927).
-            .Select(l => KeywordActionFamilies.Read(l.Text) is { } action && !ArmyTokenAndExertLinesInAGameTests.Covers(action.Family)
-                ? new FamilyLine(row.Name, l.Line, action) : null)
-            .OfType<FamilyLine>())
+    /// <summary>The families of the actions this proof plays (amass, adapt, populate and exert are
+    /// <see cref="ArmyTokenAndExertLinesInAGameTests"/>'s, #4927).</summary>
+    public static readonly IReadOnlyList<KeywordActionLineFamily> Families =
+        [.. FamilyRegistry.LineFamilies.OfType<KeywordActionLineFamily>().Where(f => !ArmyTokenAndExertLinesInAGameTests.Covers(f.Action))];
+
+    private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => Families
+        .SelectMany(f => f.All().Select(l => new FamilyLine(l.Card, l.Line, f.ReadAction(l.Text)!)))
         .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)
         .ToList());
 
@@ -66,10 +69,6 @@ public sealed class KeywordActionLinesInAGameTests
     /// the cards no other rule refuses (a refused card cannot be played here;
     /// it joins when it is implemented).</summary>
     public static IReadOnlyList<FamilyLine> All => Found.Value;
-
-    /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        All.Where(f => !NotYet.ContainsKey(f.Card)).Select(f => ((f.Card, f.Line), f.Action.Citation));
 
     public static TheoryData<string> Cards()
     {

@@ -30,13 +30,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("sacrifice-for-a-basic-land")]
 public sealed class BasicLandSearchLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new SacrificeForABasicLandFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("sacrifice-for-a-basic-land");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

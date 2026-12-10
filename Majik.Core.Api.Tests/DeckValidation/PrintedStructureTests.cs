@@ -189,6 +189,22 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         complete.Definition!.DefinitionKey.Should().Be(Repo.GetByName("Fiery Hellhound")!.OracleId);
     }
 
+    [Fact]
+    public void ByNameDefinitionBuildUsesTheGamesRepositoryPrint()
+    {
+        var row = new CardEntity
+        {
+            Name = "Fiery Hellhound", OracleId = "fixture-hellhound", TypeLine = "Creature — Elemental Dog",
+            ManaCost = "{1}{R}{R}", Power = "2", Toughness = "2",
+        };
+        var repo = new EmbeddedCardRepository(() => [row]);
+        using var facade = GameFacade.Create(new GameSetup([new("owner", []), new("opponent", [])], repo, new GameOptions()));
+        var card = (Card)facade.Game.CreateCard(facade.Seats[0], row.Name);
+        card.Definition.Should().BeSameAs(row.Print);
+        card.PrintedDefinition.Should().BeSameAs(card.Definition);
+        card.Abilities.Should().ContainSingle();
+    }
+
     public static TheoryData<string, string> Mutants() => new()
     {
         { "Vindicate", "mana cost" },

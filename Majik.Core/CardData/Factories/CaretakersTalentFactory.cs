@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 706): a <see cref="TriggeredAbility"/> over <see cref="ClassLevelUpEvent"/>
 ///   filtered to THIS Class advancing to level 2. "Create a token that's a
 ///   copy of target token you control" is a true target (CR 115.1): a 1..1
-///   <see cref="TargetRequest"/> over the controller's token creatures routes
+///   <see cref="TargetRequest"/> over the controller's tokens routes
 ///   the choice through the shared prod targeting seam, exactly like
 ///   <see cref="EsikasChariotFactory"/>'s attack copy-trigger (whose
 ///   resolution helper this reuses verbatim). The level-2 activated ability
@@ -75,13 +75,6 @@ namespace Majik.Core.CardData.Factories;
 ///   sim-cloneable lord effect. Classes only gain levels (CR 716 — levels
 ///   never decrease), so a once-registered level-3 anthem stays correct.
 ///
-/// ## Deferred (v1 gaps — shared with the Class / token families)
-/// - <b>Copy of a NONCREATURE token</b>: "target token you control" includes
-///   Treasure / Food / Clue tokens. The copy snapshot (name + base P/T +
-///   subtypes + keywords + colours) is creature-shaped, so the target request
-///   + <see cref="EsikasChariotFactory"/> copy helper scope to token
-///   creatures — the same v1 restriction Esika's Chariot carries. Copying a
-///   noncreature token awaits a noncreature-token copy primitive.
 /// </summary>
 [CardName("Caretaker's Talent")]
 public static class CaretakersTalentFactory
@@ -237,7 +230,7 @@ public static class CaretakersTalentFactory
             condition: copyCondition,
             effects: new IEffect[] { copyEffect },
             activeZones: new[] { ZoneType.Battlefield },
-            targetRequests: new[] { BuildCopyTargetRequest(card, owner) });
+            targetRequests: new[] { TargetRequest.For(TargetSpec.Target("target token you control")) });
 
         card.AddAbility(copyTrigger);
         triggers?.RegisterTriggeredAbility(copyTrigger);
@@ -265,30 +258,6 @@ public static class CaretakersTalentFactory
             power: AnthemBonus,
             toughness: AnthemBonus,
             tokensOnly: true));
-    }
-
-    /// <summary>
-    /// CR 115.1 — the "target token you control" request for the
-    /// becomes-level-2 copy trigger. Candidates are enumerated live at
-    /// agent-prompt time from the Class's CURRENT controller's battlefield
-    /// (so a controller change still scopes "you control" correctly) and
-    /// restricted to token creatures (CR 111.10 — see the noncreature-token
-    /// deferral in the class xmldoc). MinTargets/MaxTargets = 1.
-    /// </summary>
-    private static TargetRequest BuildCopyTargetRequest(Enchantment card, Player owner)
-    {
-        return TargetRequest.For(
-            TargetSpec.Matching(
-                "target token you control",
-                static view => {
-                    var ctrl = view.Viewer;
-                    if (ctrl == null) return Array.Empty<object>();
-                    return ctrl.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
-                        .Cast<object>()
-                        .ToList();
-                }));
     }
 
     /// <summary>

@@ -459,6 +459,9 @@ public static class LandActivatedAbilityBinder
             // A line OracleLandActivatedAbilityBinder builds (the Horizon
             // sac-to-draw line, a fetch line) is its ability, not a second one.
             if (OracleLandActivatedAbilityBinder.Claims(line.Value)) continue;
+            var printed = CardText.LineSplitter.WithoutReminderText(line.Value);
+            if (land.Abilities.OfType<ActivatedAbility>().Any(a => a.Definition is not null && a.Label == printed))
+                continue;
 
             // The bare mana line ("{T}: Add {U}", "{T}: Add one mana of any
             // color") is OracleManaBinder's job — skip it here.
@@ -996,22 +999,8 @@ public static class LandActivatedAbilityBinder
             $"{land.Name}: scry {n}",
             async ctx =>
             {
-                var ctrl = land.Controller ?? controller;
-                var peeked = ScryAction.Peek(ctrl, n);
-                if (ScryAction.NothingToSee(ctrl, n, peeked)) return;
-
-                var decisions = ctx.DecisionsOf(ctrl);
-                ScryAction.ScryDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(), TopOrder: Array.Empty<ICard>());
-                }
-                Fx.Scry(ctrl, n, decision);
+                var ctrl = ctx.You(land);
+                await Majik.Core.Keywords.ScryAction.RunAsync(ctrl, n, ctx).ConfigureAwait(false);
             });
 
         land.AddAbility(new ActivatedAbility(

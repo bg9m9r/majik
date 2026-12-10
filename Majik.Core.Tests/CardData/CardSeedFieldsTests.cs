@@ -85,6 +85,9 @@ public class CardSeedFieldsTests
         row.Faces.Should().BeNull();
 
         var entity = CardSeed.ToEntities(rows).Single();
+        entity.Print.Faces[0].Printed.PrintedColors.Should().BeNull();
+        var colorless = CardSeed.ToEntities([row with { Colors = "[]" }]).Single();
+        colorless.Print.Faces[0].Printed.PrintedColors!.Value.Count.Should().Be(0);
         entity.FirstSet.Should().Be("fst");
         entity.OracleId.Should().Be("o-bear");
     }

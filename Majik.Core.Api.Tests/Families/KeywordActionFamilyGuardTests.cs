@@ -1,11 +1,10 @@
-using System.Reflection;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Keywords;
 using Xunit;
 using Xunit.Abstractions;
 using F = Majik.Core.Keywords.KeywordActionFamilies;
-using P = Majik.Core.Api.Tests.Families.KeywordActionProof;
 
 namespace Majik.Core.Api.Tests.Families;
 
@@ -19,46 +18,37 @@ namespace Majik.Core.Api.Tests.Families;
 [Trait("Category", "Guard")]
 public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
 {
-    /// <summary>A kind of proof that does not apply to a family, and why.</summary>
-    private static readonly Dictionary<(string Family, P Proof), string> DoesNotApply = new()
-    {
-        [(F.Scry, P.Replacement)] = "no card in the engine replaces a scry or any part of it (a scry moves cards only within the library)",
-        [(F.Scry, P.ThreeSeats)] = "a family line's scry is \"you\"; no other player is named",
-        [(F.Surveil, P.ThreeSeats)] = "a family line's surveil is \"you\"; no other player is named",
-        [(F.Explore, P.ThreeSeats)] = "the permanent explores; no player is named",
-        [(F.Connive, P.ThreeSeats)] = "the permanent connives; no player is named",
-        // #4927.
-        [(F.Amass, P.ThreeSeats)] = "a family line's amass is \"you\"; no other player is named",
-        [(F.Adapt, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell adapts (CR 701.46a names \"this permanent\")",
-        [(F.Adapt, P.ThreeSeats)] = "the permanent adapts; no player is named",
-        [(F.Populate, P.ThreeSeats)] = "a family line's populate is \"you\"; no other player is named",
-        [(F.Exert, P.Replacement)] = "an exertion moves no object and puts no counter: no replacement effect in the engine applies to it",
-    };
+    private static readonly Scenario[] Needed =
+        [Scenario.Baseline, Scenario.LastKnownInformation, Scenario.Replacement, Scenario.Copy, Scenario.ThreeSeats];
 
-    private static List<(string Test, ProvesKeywordActionAttribute Proof)> Proofs() =>
-        typeof(KeywordActionFamilyGuardTests).Assembly.GetTypes()
-            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-            .Where(m => m.GetCustomAttributes<FactAttribute>().Any(a => a.Skip is null))
-            .SelectMany(m => m.GetCustomAttributes<ProvesKeywordActionAttribute>()
-                .Select(a => (Test: $"{m.DeclaringType!.Name}.{m.Name}", Proof: a)))
-            .ToList();
+    private static IEnumerable<KeywordActionLineFamily> Readers() => FamilyRegistry.LineFamilies.OfType<KeywordActionLineFamily>();
 
     [Fact]
-    public void EveryProvedFamily_HasARealGameTestOfEveryKindThatApplies()
+    public void EveryProvedFamily_HasARealGameCellOfEveryScenarioThatApplies()
     {
-        var proofs = Proofs();
-        var have = proofs.Select(p => (p.Proof.Family, p.Proof.Proof)).ToHashSet();
-        var missing = F.All.Where(f => f.Proved)
-            .SelectMany(f => Enum.GetValues<P>().Select(kind => (f.Name, kind)))
-            .Where(x => !have.Contains(x) && !DoesNotApply.ContainsKey(x))
-            .Select(x => $"{x.Name}: {x.kind}").ToList();
-        missing.Should().BeEmpty("a family is proved only with every interaction that applies to it");
-        DoesNotApply.Keys.Where(have.Contains).Should().BeEmpty("a kind that has its test is not listed as not applying");
-        proofs.Select(p => p.Proof.Family).Distinct().Should().BeSubsetOf(F.All.Where(f => f.Proved).Select(f => f.Name));
-        foreach (var (test, _) in proofs)
+        var cells = FamilyRegistry.Cells;
+        var missing = new List<string>();
+        foreach (var family in Readers().Where(f => f.Action.Proved))
         {
-            DoneRecords.DoneRecords.IsARealGameTest(test, out var why).Should().BeTrue($"{test}: {why}");
+            foreach (var scenario in Needed)
+            {
+                var proved = cells.Any(c => c.Family == family.Id && c.Scenario == scenario);
+                var excluded = family.Info.Exclusions.Any(e => e.Scenario == scenario);
+                if (!proved && !excluded) missing.Add($"{family.Name}: {scenario}");
+                if (proved && excluded) missing.Add($"{family.Name}: {scenario} has a cell and is also excluded");
+            }
+            foreach (var exclusion in family.Info.Exclusions)
+            {
+                exclusion.Scenario.Should().NotBe(Scenario.ThreeSeats).And.NotBe(Scenario.Baseline);
+                exclusion.Reason.Should().MatchRegex(@"^CR \d", $"{family.Name}: an exclusion starts with its rule");
+                exclusion.Reason.Should().NotMatchRegex(@"#\d|majik#", $"{family.Name}: an exclusion cites no open item");
+            }
         }
+        missing.Should().BeEmpty("a family is proved only with every interaction that applies to it");
+        cells.Where(c => Readers().Any(f => f.Id == c.Family)).Select(c => c.Family).Distinct()
+            .Should().BeSubsetOf(Readers().Where(f => f.Action.Proved).Select(f => f.Id));
+        foreach (var cell in cells.Where(c => Readers().Any(f => f.Id == c.Family)))
+            FamilyRegistry.IsRealGame(cell.Test).Real.Should().BeTrue($"{cell.Test}: {FamilyRegistry.IsRealGame(cell.Test).Why}");
     }
 
     [Fact]
@@ -89,7 +79,16 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("{1}{G}{W}, {T}: Populate.", "family:populate(you;1;cost {1}{G}{W} + {T})")]
     [InlineData("You may exert this creature as it attacks.", "family:exert(you;1;as it attacks)")]
     public void TheReader_TakesAWholeLine(string line, string citation) =>
-        F.Read(line)!.Citation.Should().Be(citation).And.NotContain(",");
+        Cited(line).Should().Be(citation).And.NotContain(",");
+
+    private static string? Cited(string line)
+    {
+        foreach (var family in Readers())
+        {
+            if (family.ParametersOf(null, line) is { } parameters) return CardRecords.FamilyProofPrefix + family.Name + "(" + parameters + ")";
+        }
+        return null;
+    }
 
     [Theory]
     [InlineData("Scry 2, then draw a card.")]
@@ -111,7 +110,7 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("At the beginning of your upkeep, populate.")]
     [InlineData("You may exert this creature as it attacks. When you do, it gets +2/+2 until end of turn.")]
     [InlineData("Choose one —")]
-    public void TheReader_LeavesAnythingElse(string line) => F.Read(line).Should().BeNull();
+    public void TheReader_LeavesAnythingElse(string line) => Cited(line).Should().BeNull();
 
     /// <summary>The class inventory per action, from the card data's keywords.</summary>
     [Fact]

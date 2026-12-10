@@ -23,13 +23,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("damage-to-any-target")]
 public sealed class DamageToAnyTargetLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new DamageToAnyTargetFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("damage-to-any-target");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

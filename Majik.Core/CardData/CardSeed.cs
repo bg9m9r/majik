@@ -161,7 +161,7 @@ internal sealed record CardSeedRow
         Loyalty = Loyalty,
         Defense = Defense,
         ColorIndicator = ColorIndicator,
-        Colors = string.IsNullOrEmpty(Colors) ? "[]" : Colors,
+        PrintedColorsJson = string.IsNullOrEmpty(Colors) ? null : Colors,
         ColorIdentity = string.IsNullOrEmpty(ColorIdentity) ? "[]" : ColorIdentity,
         OracleId = OracleId,
         FirstSet = FirstSet,

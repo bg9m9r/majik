@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {1}{U}{U}.
 /// - <see cref="BuildSpellDefinition"/> declares a single 1..1 "target spell"
 ///   request; on resolution removes the target from the stack (CR 701.5),
-///   then scries 1 for the caster (CR 701.20).
+///   then scries 1 for the caster (CR 701.22).
 /// - Scry decision is sourced from the registered <see cref="IPlayerAgent"/>
 ///   when available; falls back to "all-bottom" when no agent is registered
 ///   (same posture as <see cref="OptFactory"/> / <see cref="SerumVisionsFactory"/>).
@@ -50,7 +50,7 @@ public static class DissolveFactory
     /// Build the "counter target spell, then scry 1" SpellDefinition.
     /// Declares a single 1..1 "target spell" request; on resolution removes
     /// the target from the stack, sends its card to the graveyard (CR 701.5),
-    /// and then scries 1 for <paramref name="caster"/> (CR 701.20).
+    /// and then scries 1 for <paramref name="caster"/> (CR 701.22).
     /// </summary>
     /// <param name="targetResolver">Target resolver from the caller's
     /// <see cref="GameContext"/> (chosen → live stack object).</param>
@@ -87,28 +87,13 @@ public static class DissolveFactory
                             OracleSpellBinder.CounterSpell(stack, spell);
                         }
 
-                        // CR 701.20 — "Scry 1." Look at the top card; the
+                        // CR 701.22 — "Scry 1." Look at the top card; the
                         // controller chooses whether to put it on the bottom
                         // of the library or leave it on top. Decision sourced
                         // from the registered agent when available; otherwise
                         // the pre-agent default sends the peeked card to the
                         // bottom (same fallback as OptFactory / SerumVisionsFactory).
-                        var peeked = ScryAction.Peek(caster, 1);
-                        if (ScryAction.NothingToSee(caster, 1, peeked)) return;
-
-                        ScryAction.ScryDecision decision;
-                        if (ctx.Decisions.IsSeated(caster))
-                        {
-                            // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: peeked.ToList(),
-                                TopOrder: Array.Empty<ICard>());
-                        }
-                        ScryAction.Apply(caster, 1, decision);
+                        await ScryAction.RunAsync(caster, 1, ctx).ConfigureAwait(false);
                     }),
                 };
             });
