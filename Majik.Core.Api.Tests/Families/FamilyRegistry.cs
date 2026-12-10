@@ -5,18 +5,14 @@ namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
 /// Every node family and proof the guards audit. The families and proofs are discovered, so two
-/// do not edit the same file; the whole-line families are the <see cref="LineFamily"/> sources
-/// of <see cref="FamilyProofs.LineFamilies"/>, registered through <see cref="WholeLineFamily"/>.
+/// do not edit the same file; the whole-line families are those of <c>Majik.Core.CardText</c>, whose
+/// claims the <see cref="LineFamily"/> sources of <see cref="FamilyProofs.LineFamilies"/> make.
 /// </summary>
 public static class FamilyRegistry
 {
     private static readonly Assembly Tests = typeof(FamilyRegistry).Assembly;
 
-    public static IReadOnlyList<INodeFamily> Families { get; } =
-    [
-        .. NodeFamilyRegistry.Discover(typeof(INodeFamily).Assembly, Tests),
-        .. FamilyProofs.LineFamilies.Select(f => new WholeLineFamily(f)),
-    ];
+    public static IReadOnlyList<INodeFamily> Families { get; } = NodeFamilyRegistry.Discover(typeof(INodeFamily).Assembly, Tests);
 
     /// <summary>One runner for each <see cref="INodeProof{TNode}"/> type of the test assembly.</summary>
     public static IReadOnlyList<ProofRunner> Proofs { get; } =

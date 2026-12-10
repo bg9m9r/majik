@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Events;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -26,20 +27,7 @@ public sealed class DrawCardsLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("draw-cards", Read, NotYet);
-
-    private static readonly Dictionary<string, int> Counts = new()
-    {
-        ["a card"] = 1, ["two cards"] = 2, ["three cards"] = 3, ["four cards"] = 4, ["five cards"] = 5,
-    };
-
-    /// <summary>The number of cards for "Draw a card." / "Draw N cards." on an instant or sorcery; else null.</summary>
-    public static string? Read(CardEntity row, string text) =>
-        SpellLines.IsInstantOrSorcery(row)
-        && Regex.Match(text, @"^Draw ([a-z ]+)\.$", RegexOptions.CultureInvariant) is { Success: true } m
-        && Counts.TryGetValue(m.Groups[1].Value, out var n)
-            ? n.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : null;
+    public static readonly LineFamily Family = new(new DrawCardsFamily(), NotYet);
 
     private static readonly string[] Library = ["Forest", "Island", "Swamp", "Mountain", "Plains", "Wastes", "Memnite"];
 

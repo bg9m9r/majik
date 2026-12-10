@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -48,14 +49,7 @@ public sealed class EquipLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("equip", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(@"^Equip ((?:\{[^{}]+\})+)$", RegexOptions.CultureInvariant);
-
-    /// <summary>The cost as printed ("{2}") of a line that is wholly "Equip
-    /// [mana cost]"; else null.</summary>
-    public static string? Read(string text) =>
-        Shape.Match(KeywordLines.Bare(text)) is { Success: true } m ? m.Groups[1].Value : null;
+    public static readonly LineFamily Family = new(new EquipFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
