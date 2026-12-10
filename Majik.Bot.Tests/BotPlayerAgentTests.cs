@@ -12,11 +12,9 @@ public class BotPlayerAgentTests
     {
         var s = new BotTestScenario();
         var agent = new BotPlayerAgent(s.Self, new BotConfig("Burn"));
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var action = await agent.ChoosePriorityActionAsync(s.Context);
-        sw.Stop();
+        Majik.Core.Players.Agents.PriorityAction? action = null;
+        await Majik.TestSupport.Benchmark.OnceAsync(TimeSpan.FromSeconds(3), async () => action = await agent.ChoosePriorityActionAsync(s.Context));
         action.Should().NotBeNull();
-        sw.ElapsedMilliseconds.Should().BeLessThan(3000);
     }
 
     [Fact]

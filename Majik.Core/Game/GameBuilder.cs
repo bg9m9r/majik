@@ -181,6 +181,19 @@ public static class GameBuilder
         return new Game(players, ComposeServices(() => players.ToArray(), cards: null), new GameOptions());
     }
 
+    /// <summary>
+    /// A game nobody plays that knows the pool: the place a copy effect builds the card it copies, to
+    /// take what that build registers (CR 707.2). It has its own services and ids, so the build touches
+    /// nothing of the game the copy is in; its registrations are made again for the copy.
+    /// </summary>
+    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        var player = new Player(seat);
+        var players = new[] { player };
+        return (new Game(players, ComposeServices(() => players.ToArray(), cards), new GameOptions()), player);
+    }
+
     private static GameOptions OptionsForACopy(Game? sourceGame) =>
         sourceGame?.Options is { } source
             ? source with

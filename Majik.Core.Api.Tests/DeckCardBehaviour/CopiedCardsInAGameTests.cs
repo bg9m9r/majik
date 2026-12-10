@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -122,5 +123,199 @@ public sealed class CopiedCardsInAGameTests
         token.Should().NotBeNull();
         token!.Name.Should().Be("Fiery Hellhound");
         power.Should().Be(3, "the token's own ability gave the token +1/+0");
+    }
+
+    // ── #5414: a permanent that enters as a copy of a card built from code ────────────────────────
+
+    private static void Choose(LiveTable t, string name) =>
+        t.ChoiceAnswer = p =>
+        {
+            var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
+                ?? p.Candidates!.Select(c => (Id: c.InstanceId, Label: c.Name)).ToList();
+            return new ChoiceCommand(p.ChoiceView!.Kind, [options.First(o => o.Label == name).Id]);
+        };
+
+    private static (int Power, int Toughness) Size(LiveTable t, Creature creature)
+    {
+        var values = t.Facade.ContinuousEffects.Compute(creature);
+        return (values.Power, values.Toughness);
+    }
+
+    /// <summary>
+    /// CR 707.2, 611.3a — a Clone that enters as a copy of Goblin King (a static ability its factory registers)
+    /// has it: the other Goblins get +1/+1 for the copy too. Once the original is gone the copy's ability
+    /// still pumps; when the copy is destroyed the ability goes with it.
+    /// </summary>
+    [Fact]
+    public async Task ACloneEnteringAsAGoblinKing_PumpsTheOtherGoblins_UntilItIsDestroyed()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Clone", "Doom Blade", "Doom Blade"],
+                Battlefield: ["Goblin King", "Goblin Guide", "Island", "Island", "Island", "Island", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]),
+            new Seat());
+        var guide = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Goblin Guide");
+        var king = t.In(t.Alice, ZoneType.Battlefield, "Goblin King");
+        var clone = (Creature)t.In(t.Alice, ZoneType.Hand, "Clone");
+        var blades = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Doom Blade").ToList();
+        Choose(t, "Goblin King");
+        (int, int) before = default, withCopy = default, copyAlone = default, afterwards = default;
+
+        await t.RunAsync(t.InMain(
+            () => { before = Size(t, guide); return LiveTable.Cast(clone); },
+            () =>
+            {
+                withCopy = Size(t, guide);
+                t.PreferTargets.Add(king.InstanceId);
+                return LiveTable.Cast(blades[0]);
+            },
+            () =>
+            {
+                copyAlone = Size(t, guide);
+                t.PreferTargets.Add(clone.InstanceId);
+                return LiveTable.Cast(blades[1]);
+            },
+            () => { afterwards = Size(t, guide); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        before.Should().Be((3, 3), "Goblin Guide is 2/2 and the Goblin King gives +1/+1");
+        withCopy.Should().Be((4, 4), "the Clone is a Goblin King too: a second +1/+1");
+        king.Zone.Should().Be(ZoneType.Graveyard);
+        copyAlone.Should().Be((3, 3), "the copy's own ability pumps once the original is gone");
+        clone.Zone.Should().Be(ZoneType.Graveyard);
+        afterwards.Should().Be((2, 2), "the copy's ability ended with the copy");
+    }
+
+    /// <summary>
+    /// CR 707.2, 614.12, 119.6 — a Clone that enters as a copy of Rampaging Ferocidon (a replacement effect its
+    /// factory registers while it is on the battlefield) has it: players can't gain life, with the original
+    /// gone too. When the copy is destroyed they can.
+    /// </summary>
+    [Fact]
+    public async Task ACloneEnteringAsRampagingFerocidon_StopsLifeGain_UntilItIsDestroyed()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Clone", "Doom Blade", "Doom Blade", "Lightning Helix", "Lightning Helix"],
+                Battlefield: ["Rampaging Ferocidon", "Island", "Island", "Island", "Island", "Swamp", "Swamp", "Swamp", "Swamp", "Mountain", "Mountain", "Mountain", "Mountain", "Plains", "Plains", "Plains", "Plains"]),
+            new Seat());
+        var original = t.In(t.Alice, ZoneType.Battlefield, "Rampaging Ferocidon");
+        var clone = (Creature)t.In(t.Alice, ZoneType.Hand, "Clone");
+        var blades = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Doom Blade").ToList();
+        var helixes = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Lightning Helix").ToList();
+        Choose(t, "Rampaging Ferocidon");
+        int lifeBefore = 0, lifeAfter = 0, lifeAfterAgain = 0, lifeBeforeAgain = 0;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(clone),
+            () =>
+            {
+                t.PreferTargets.Add(original.InstanceId);
+                return LiveTable.Cast(blades[0]);
+            },
+            () =>
+            {
+                lifeBefore = t.Alice.LifeTotal;
+                t.PreferTargets.Add(t.Bob.Id);
+                return LiveTable.Cast(helixes[0]);
+            },
+            () =>
+            {
+                lifeAfter = t.Alice.LifeTotal;
+                t.PreferTargets.Add(clone.InstanceId);
+                return LiveTable.Cast(blades[1]);
+            },
+            () =>
+            {
+                lifeBeforeAgain = t.Alice.LifeTotal;
+                t.PreferTargets.Add(t.Bob.Id);
+                return LiveTable.Cast(helixes[1]);
+            },
+            () => { lifeAfterAgain = t.Alice.LifeTotal; return null; }));
+
+        t.Problems.Should().BeEmpty();
+        original.Zone.Should().Be(ZoneType.Graveyard);
+        clone.Zone.Should().Be(ZoneType.Graveyard);
+        lifeAfter.Should().Be(lifeBefore, "the Clone's copy of Ferocidon stops Lightning Helix's life gain");
+        lifeAfterAgain.Should().Be(lifeBeforeAgain + 3, "with the copy gone, Lightning Helix gains 3");
+    }
+
+    /// <summary>
+    /// CR 707.2, 614.12, 702.43a — a Clone that enters as a copy of Arcbound Worker (0/0 with modular 1, a
+    /// replacement effect its factory registers for its own entering) enters with the +1/+1 counter too: it
+    /// is a 1/1 and stays on the battlefield.
+    /// </summary>
+    [Fact]
+    public async Task ACloneEnteringAsArcboundWorker_EntersWithItsModularCounter()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Clone"], Battlefield: ["Arcbound Worker", "Island", "Island", "Island", "Island"]),
+            new Seat());
+        var clone = (Creature)t.In(t.Alice, ZoneType.Hand, "Clone");
+        // The real Worker is a 0/0 that would die before the Clone is cast: it carries a counter.
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Arcbound Worker")).Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+        Choose(t, "Arcbound Worker");
+        (int, int) size = default;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(clone), () => { size = Size(t, clone); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        clone.Zone.Should().Be(ZoneType.Battlefield, "a 0/0 would have died as a state-based action");
+        size.Should().Be((1, 1), "the copy has modular 1: it entered with a +1/+1 counter");
+    }
+
+    // ── #5414: a permanent that becomes a copy of a card built from code ──────────────────────────
+
+    /// <summary>
+    /// <summary>
+    /// CR 707.2, 602.5 — Saheeli's -2 makes Sol Ring a copy of Cursed Totem (a static ability its factory
+    /// registers) until end of turn: with the real Totem destroyed, activated abilities of creatures still
+    /// can't be activated while the copy lasts, and can be again on the next turn.
+    /// </summary>
+    [Fact]
+    public async Task AnArtifactThatBecomesCursedTotem_StopsCreaturesActivatingAbilities_UntilTheEndOfTheTurn()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Shatter"],
+                Battlefield: ["Saheeli, Sublime Artificer", "Cursed Totem", "Sol Ring", "Fiery Hellhound", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var saheeli = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Saheeli, Sublime Artificer");
+        var totem = t.In(t.Alice, ZoneType.Battlefield, "Cursed Totem");
+        var ring = t.In(t.Alice, ZoneType.Battlefield, "Sol Ring");
+        var hellhound = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Fiery Hellhound");
+        var pump = hellhound.Abilities.OfType<ActivatedAbility>().Single().Id;
+        bool Offered(PromptDto p) => p.LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == pump) == true;
+        bool? withTotem = null, withCopy = null, nextTurn = null;
+        var step = 0;
+        Func<PromptDto, GameCommand?> alice = p =>
+        {
+            if (!t.IsMain || t.StackCount > 0 || !t.AliceTurn) return null;
+            if (t.Facade.CurrentTurn == 1)
+            {
+                switch (step++)
+                {
+                    case 0:
+                        withTotem = Offered(p);
+                        t.TargetOrder.Enqueue(ring.InstanceId);
+                        t.TargetOrder.Enqueue(totem.InstanceId);
+                        return new ActivateLoyaltyAbilityCommand(saheeli.InstanceId,
+                            saheeli.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Id);
+                    case 1:
+                        t.PreferTargets.Add(totem.InstanceId);
+                        return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Shatter"));
+                    case 2:
+                        withCopy = Offered(p);
+                        return null;
+                }
+            }
+            else if (t.Facade.CurrentTurn == 3 && nextTurn is null) nextTurn = Offered(p);
+            return null;
+        };
+
+        await t.RunAsync(alice, maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        totem.Zone.Should().Be(ZoneType.Graveyard, "the real Cursed Totem was destroyed");
+        withTotem.Should().BeFalse("the real Cursed Totem stops the Hellhound's ability");
+        withCopy.Should().BeFalse("Sol Ring, a copy of Cursed Totem, does as well");
+        nextTurn.Should().BeTrue("the copy ended with the turn");
     }
 }

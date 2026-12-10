@@ -788,6 +788,13 @@ public partial class Card : ICard
     internal void CarryCastingRestrictionsFrom(Card source) =>
         _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
 
+    /// <summary>The registrations this card made while on the battlefield, as they were handed in (CR 707.2: a copy of it makes the same).</summary>
+    internal IReadOnlyList<(Func<Action> Register, bool RestrictsCasting)> BattlefieldRegistrationsMade =>
+        _battlefieldRegistrations?.Made ?? [];
+
+    /// <summary>Undo and forget one registration (<see cref="AddBattlefieldRegistration"/>): a copy that ends takes its own away.</summary>
+    internal void RemoveBattlefieldRegistration(Func<Action> register) => _battlefieldRegistrations?.Remove(register);
+
     /// <summary>Registrations made right now (guard tests).</summary>
     internal int ActiveBattlefieldRegistrations => _battlefieldRegistrations?.ActiveCount ?? 0;
 
