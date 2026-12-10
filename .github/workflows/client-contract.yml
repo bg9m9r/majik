@@ -1,0 +1,117 @@
+name: Client contract
+
+# #5371: the engine change against the client. The client uses GameFacade and the
+# Majik.Core.Api DTOs, prompts, events and commands in-process, so an engine change
+# that breaks it was found only by the next client pull request or the nightly sweep
+# (majik.client#170, #180, #207, #252). This job checks out the client's main beside
+# the change (the client builds against the sibling ../majik.core, as in its own
+# ci.yml), builds the client solution and runs the client's tests the way its CI
+# does: Category!=FullGame, no Godot, no visual check (the full-game suites stay in
+# the client's nightly sweep). It runs on every pull request, merge queue run and
+# push to main of this repository.
+#
+# Not a required check, and a workflow of its own on purpose: the client's main can
+# be red by itself, and a red client must not stop engine merges. Kept out of
+# ci.yml so that CI's run result, the build-test aggregate and tools/pr-refresh.sh
+# (which reads the runs named CI and DCO) stay what they were.
+#
+# A failure says which side broke (scripts/ci-client-contract.sh): it names the
+# client commit and reads that commit's own CI result from GitHub instead of
+# building twice. Green client CI and red here: this change broke the client. Red on
+# both: the client was already red.
+#
+# To make it required later: add "client-contract" to the main ruleset's required
+# checks, once the client's main has stayed green against engine main for a few
+# weeks and this job has been steady across them (no failure that was not a real
+# break, no cancelled or timed-out run) with its time under 70% of the limit below.
+# A change to the client contract then needs its client change merged first.
+# Do not path-filter the merge_group trigger: a required check must report there.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+
+# One run per pull request (or ref): a new push to a pull request cancels its
+# older run. Main pushes and the merge queue are never cancelled.
+concurrency:
+  group: client-contract-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  client-contract:
+    name: client-contract
+    runs-on: ubuntu-latest
+    # JOB_LIMIT_MIN repeats timeout-minutes; `scripts/ci-shard.py --self-test` fails
+    # when they differ. A passing run should stay under about 70% of it.
+    timeout-minutes: 10
+    env:
+      JOB_LIMIT_MIN: 10
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      # The engine change, in the folder the client expects (Directory.Build.props,
+      # MajikCoreDir = ../majik.core).
+      - uses: actions/checkout@v7
+        with:
+          path: majik.core
+
+      - uses: actions/checkout@v7
+        with:
+          repository: Majik-Gaming/majik.client
+          ref: main
+          path: majik.client
+
+      - name: Client commit
+        run: majik.core/scripts/ci-client-contract.sh commit majik.client
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: majik.client/global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('majik.client/**/*.csproj', 'majik.client/Directory.Packages.props', 'majik.core/**/*.csproj', 'majik.core/Directory.Packages.props') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
+
+      # Restore and build as the client's ci.yml does; the engine projects do not
+      # see the client's nuget.config, so the source is passed.
+      - name: Build the client against this change
+        working-directory: majik.client
+        run: |
+          set -o pipefail
+          if ! { dotnet restore Majik.Client.sln --source https://api.nuget.org/v3/index.json \
+                 && dotnet build Majik.Client.sln --no-restore --configuration Release; } 2>&1 | tee "$RUNNER_TEMP/client-build.log"; then
+            ../majik.core/scripts/ci-client-contract.sh verdict build . "$RUNNER_TEMP/client-build.log"
+            exit 1
+          fi
+
+      - name: Test the client against this change
+        working-directory: majik.client
+        run: |
+          set -o pipefail
+          if ! dotnet test Majik.Client.sln --no-build --configuration Release --filter "Category!=FullGame" \
+                 --logger trx --results-directory "$RUNNER_TEMP/trx" 2>&1 | tee "$RUNNER_TEMP/client-test.log"; then
+            ../majik.core/scripts/ci-client-contract.sh verdict test . "$RUNNER_TEMP/client-test.log"
+            exit 1
+          fi
+
+      - name: Job time and slowest classes
+        if: always()
+        run: |
+          {
+            python3 majik.core/scripts/ci-job-summary.py duration "client-contract" "$JOB_START" "$JOB_LIMIT_MIN"
+            echo
+            python3 majik.core/scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
+          } >> "$GITHUB_STEP_SUMMARY"
