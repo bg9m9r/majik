@@ -1375,7 +1375,7 @@ rule	status	mechanism	owner
 701.1	not started		
 701.2	not started		
 701.2a	not started		
-701.3	implemented	EquipActivatedAbility; TokenFactory	
+701.3	implemented	EquipActivatedAbility	
 701.3a	tested only		
 701.3b	proved in a game	Permanent	
 701.3c	not started		
@@ -2202,10 +2202,10 @@ rule	status	mechanism	owner
 702.127	proved in a game	ImproviseAltCostProbe; ImproviseAlternativeCost; AlternativeCostProbeRegistry; ...	
 702.127a	proved in a game	CostReduction; IPaysPartOfTotalCost; ImproviseAlternativeCost	
 702.128	proved in a game	Embalm; UnimplementedCards	
-702.128a	proved in a game	Embalm; Card	
+702.128a	proved in a game	Embalm	
 702.128b	implemented	Embalm	
 702.129	proved in a game	UnimplementedCards	
-702.129a	proved in a game	Embalm; Card	
+702.129a	proved in a game	Embalm	
 702.130	implemented	Fx	
 702.130a	not started		
 702.130b	not started		
