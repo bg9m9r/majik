@@ -111,11 +111,9 @@ public class CombatSearchTests
         for (var i = 0; i < 12; i++)
             attackers.Add(s.AddCreatureToBattlefield(s.Self, $"C{i}", 2, 2));
         var policy = new CombatPolicy(ArchetypeWeights.Prowess);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var plan = policy.PickAttackers(s.Context, s.Self, attackers);
-        sw.Stop();
+        var plan = default(Majik.Core.Players.Agents.CombatPlan);
+        Majik.TestSupport.Benchmark.Once(TimeSpan.FromMilliseconds(500), () => plan = policy.PickAttackers(s.Context, s.Self, attackers));
         plan.Should().NotBeNull();
-        sw.ElapsedMilliseconds.Should().BeLessThan(500);
     }
 
     /// <summary>

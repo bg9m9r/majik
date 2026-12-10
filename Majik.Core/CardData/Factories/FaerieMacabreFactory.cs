@@ -146,7 +146,7 @@ public static class FaerieMacabreFactory
                 TargetRequest.For(
                     TargetSpec.Target("up to two target cards in graveyards", min: 0, max: 2),
                     bringsItsPool: true),
-            });
+            }) { ExilesGraveyardCards = true };
 
         card.AddAbility(exileAbility);
 

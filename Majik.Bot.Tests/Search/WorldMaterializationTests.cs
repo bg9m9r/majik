@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Bot.Decks;
 using Majik.Bot.Evaluation;
@@ -312,13 +311,9 @@ public sealed class WorldMaterializationTests
                 new[] { self, opp }, self, 2, PhaseStateType.PreCombatMain, searchedSeat: self)
             .WithDeterminization(deck30, worldSeed: 17);
 
-        var sw = Stopwatch.StartNew();
-        NewSim().DebugSampledOpponentHand(root);
-        sw.Stop();
+        // Must stay well under the per-world budget; holds only with MAJIK_BENCHMARKS=1 (#5435).
+        Benchmark.Once(TimeSpan.FromMilliseconds(250), () => NewSim().DebugSampledOpponentHand(root));
 
         root.MaterializedWorldPlayers.Should().NotBeNull();
-        sw.ElapsedMilliseconds.Should().BeLessThan(250,
-            $"one world materialization (clone + ~30 prod builds) took {sw.ElapsedMilliseconds} ms "
-            + "and must stay well under the per-world budget");
     }
 }

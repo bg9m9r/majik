@@ -162,7 +162,7 @@ public static class NihilSpellbombFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         spellbomb.AddAbility(exileAbility);
 
