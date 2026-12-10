@@ -67,7 +67,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # load_tables [folder] — reads the list of the generated tables in that folder
 # (scripts/, beside this script by default). SCRIPTS is the folder read, ROWS its
 # rows with "|" for the tabs:
-# name|path|key|judge|switch|project|write|check|also|stage
+# name|path|key|judge|switch|project|write|check|also|stage|end
 load_tables() {
     SCRIPTS=${1:-$SCRIPT_DIR/../scripts}
     LIST=$SCRIPTS/generated-tables.tsv
@@ -171,7 +171,7 @@ write_tables() {
     for project in $(table_rows | cut -d'|' -f6 | sort -u); do
         filter='' switches=()
         for row in "${ROWS[@]}"; do
-            IFS='|' read -r name _ _ _ switch p write _ _ at <<<"$row"
+            IFS='|' read -r name _ _ _ switch p write _ _ at _ <<<"$row"
             [[ $p == "$project" && $at == "$stage" && $write != - && $wanted == *" $name "* ]] || continue
             switches+=("$switch=1")
             filter+="${filter:+|}FullyQualifiedName~${write//,/|FullyQualifiedName~}"
