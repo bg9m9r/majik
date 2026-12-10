@@ -55,6 +55,6 @@ public sealed record ActivatedAbilityDef : FrameDef
         {
             Definition = this,
         };
-        card.AddAbility(ability);
+        context.Add(ability);
     }
 }

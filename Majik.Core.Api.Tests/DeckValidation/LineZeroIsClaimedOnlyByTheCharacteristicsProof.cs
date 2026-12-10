@@ -32,7 +32,10 @@ public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
         foreach (var card in CharacteristicsInAGameTests.AllCards())
         {
             var claimed = proofs[(card, 0)].ToList();
-            if (CharacteristicsInAGameTests.NotYet.TryGetValue(card, out var item))
+            // A card is unclaimed because its game does not hold yet (NotYet) or because its built card does not
+            // equal the card data (PrintedStructure); either way an item names why (#5378).
+            var item = CharacteristicsInAGameTests.NotYet.GetValueOrDefault(card) ?? PrintedStructure.NotProvedBecause(card);
+            if (item is not null)
             {
                 claimed.Should().BeEmpty($"{card} is not proved yet ({item})");
                 item.Should().MatchRegex(@"^#\d+ ", $"{card} names its item");

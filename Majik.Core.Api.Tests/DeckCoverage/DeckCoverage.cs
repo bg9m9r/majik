@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Majik.Bot.Decks;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 

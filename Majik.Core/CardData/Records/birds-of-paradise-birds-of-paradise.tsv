@@ -1,6 +1,6 @@
 card	line	proved by	text
 Birds of Paradise // Birds of Paradise	hash	5cb7036d92df5055	
-Birds of Paradise // Birds of Paradise	0	-	(no mana cost) 
+Birds of Paradise // Birds of Paradise	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) 
 Birds of Paradise // Birds of Paradise	1	-	Birds of Paradise: Flying
 Birds of Paradise // Birds of Paradise	2	-	Birds of Paradise: {T}: Add one mana of any color.
 Birds of Paradise // Birds of Paradise	3	-	Birds of Paradise: Flying

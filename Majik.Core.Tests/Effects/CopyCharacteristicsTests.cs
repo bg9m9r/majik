@@ -186,8 +186,7 @@ public class CopyCharacteristicsTests
         source.AddAbility(printed);
 
         CopyEffects.RegisterCopy(
-            svc, land, source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, land, source);
 
         svc.Compute(land); // drives the ability grant sync
 
@@ -213,8 +212,7 @@ public class CopyCharacteristicsTests
             condition: Triggers.OnEnterBattlefieldSelf(source)));
 
         CopyEffects.RegisterCopy(
-            svc, land, source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, land, source);
 
         svc.Compute(land);
 
@@ -238,8 +236,7 @@ public class CopyCharacteristicsTests
             source: source, controller: _alice, effects: System.Array.Empty<IEffect>()));
 
         CopyEffects.RegisterCopy(
-            svc, land, source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, land, source);
 
         svc.Compute(land);
 
@@ -264,8 +261,7 @@ public class CopyCharacteristicsTests
             effects: System.Array.Empty<IEffect>()));
 
         CopyEffects.RegisterCopy(
-            svc, land, source, expiresAtEndOfTurn: true,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, land, source, expiresAtEndOfTurn: true);
 
         svc.Compute(land);
         land.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -454,8 +450,7 @@ public class CopyCharacteristicsTests
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyEffects.RegisterCopy(
-            svc, copier, source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, copier, source);
 
         // CR 712.4 / 707.2 — copiable values come from the back (up) face: the
         // copy takes the Planeswalker type, the Ral subtype, and the colour.
@@ -482,8 +477,7 @@ public class CopyCharacteristicsTests
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyEffects.RegisterCopy(
-            svc, copier, source,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, copier, source);
 
         svc.Compute((Permanent)copier); // drives the ability grant sync
 
@@ -509,8 +503,7 @@ public class CopyCharacteristicsTests
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyEffects.RegisterCopy(
-            svc, copier, pw,
-            abilityRebind: CopyEffects.DefaultAbilityRebind);
+            svc, copier, pw);
 
         copier.GetEffectiveLoyalty().Should().BeNull(
             "a real-PW source has no transient back-face body to stamp; the " +

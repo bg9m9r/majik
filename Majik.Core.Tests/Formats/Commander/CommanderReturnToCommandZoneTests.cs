@@ -395,16 +395,16 @@ public class CommanderReturnToCommandZoneTests
     {
         using var game = Table();
         var isamaru = OnTheBattlefield(game, game.Alice);
+        var entered = game.Record<CardMovedEvent>();
         // Cackling Counterpart: create a token that's a copy of target creature you control.
         await CastAndResolveAsync(game, game.Alice, "Cackling Counterpart", "1UU", isamaru);
-        var token = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(p => p.IsToken);
+        var token = entered.Where(m => m.ToZone == ZoneType.Battlefield).Select(m => m.Card).OfType<Permanent>().Single(p => p.IsToken);
         token.Name.Should().Be(Isamaru);
         game.Game.Commanders.IsCommander(token).Should().BeFalse("CR 903.3: a copy is not the card");
 
-        // The copy dies: it is put into a graveyard, where it ceases to exist
-        // (CR 704.5d). No yes/no is queued, so a question would have thrown.
-        await CastAndResolveAsync(game, game.Bob, "Doom Blade", "1B", token);
-
+        // The copy is legendary too (CR 707.2) and the legend rule puts one of the two into a graveyard
+        // (CR 704.5j): the copy, which ceases to exist there (CR 704.5d). Nobody is asked: no yes/no is
+        // queued, so a question would have thrown.
         token.Zone.Should().NotBe(ZoneType.Battlefield);
         isamaru.Zone.Should().Be(ZoneType.Battlefield);
         game.Script(game.Alice).YesNoAsked.Should().BeEmpty();

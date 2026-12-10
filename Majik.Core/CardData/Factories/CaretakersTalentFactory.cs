@@ -298,7 +298,7 @@ public static class CaretakersTalentFactory
     /// <see cref="EsikasChariotFactory.CreateCopyOfTargetToken"/> — the
     /// identical "copy of target token you control" mechanic.
     /// </summary>
-    private static Creature? CreateCopyOfTargetToken(
+    private static Permanent? CreateCopyOfTargetToken(
         Player controller, TriggeredAbility? trigger, ZoneService? zones) =>
         EsikasChariotFactory.CreateCopyOfTargetToken(
             controller: controller,

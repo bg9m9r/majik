@@ -1,8 +1,4 @@
 card	line	proved by	text
 Kozilek's Command	hash	b8afbb3681b11e70	
 Kozilek's Command	0	-	{X}{C}{C} Kindred Instant — Eldrazi
-Kozilek's Command	1	-	Choose two —
-Kozilek's Command	2	-	• Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with "Sacrifice this token: Add {C}."
-Kozilek's Command	3	-	• Target player scries X, then draws a card.
-Kozilek's Command	4	-	• Exile target creature with mana value X or less.
-Kozilek's Command	5	-	• Exile up to X target cards from graveyards.
+Kozilek's Command	1	-	Choose two — • Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with "Sacrifice this token: Add {C}." • Target player scries X, then draws a card. • Exile target creature with mana value X or less. • Exile up to X target cards from graveyards.

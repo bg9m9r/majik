@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -40,20 +41,7 @@ public sealed class PayAndTapToSurveilLinesInAGameTests
         ["Tocasia's Dig Site"] = "#5392 a game builds it with no \"{3}, {T}: Surveil 1.\" ability",
     };
 
-    public static readonly LineFamily Family = new("pay-and-tap-to-surveil", Read, NotYet);
-
-    private static readonly Regex Shape = new(@"^((?:\{(?:[0-9]|[WUBRG])\})+), \{T\}: Surveil ([1-9][0-9]?)\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>"2RW;1" for a land's "{2}{R}{W}, {T}: Surveil 1."; null for
-    /// any other line, a card that is no land, or a number of cards the
-    /// surveil family's proof does not cover.</summary>
-    public static string? Read(CardEntity card, string text)
-    {
-        if (!card.TypeLine.Split('—')[0].Contains("Land", StringComparison.Ordinal)) return null;
-        if (Shape.Match(text) is not { Success: true } m) return null;
-        if (int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) > KeywordActionFamilies.Get(KeywordActionFamilies.Surveil).MaxAmount) return null;
-        return m.Groups[1].Value.Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal) + ";" + m.Groups[2].Value;
-    }
+    public static readonly LineFamily Family = new(new PayAndTapToSurveilFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

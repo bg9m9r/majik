@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -28,20 +29,9 @@ public sealed class DestroyTargetLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("destroy-target", Read, NotYet);
+    public static readonly LineFamily Family = new(new DestroyTargetFamily(), NotYet);
 
     private static readonly string[] Types = ["artifact", "creature", "enchantment", "land", "planeswalker"];
-
-    /// <summary>The card types a permanent of the line may have, in printed
-    /// order and joined by " or "; null when the line is not the family's.</summary>
-    public static string? Read(CardEntity row, string text)
-    {
-        if (!SpellLines.IsInstantOrSorcery(row)) return null;
-        var m = Regex.Match(text, @"^Destroy target ([a-z, ]+)\.$", RegexOptions.CultureInvariant);
-        if (!m.Success) return null;
-        var kinds = Kinds(m.Groups[1].Value);
-        return kinds is null ? null : string.Join(" or ", kinds);
-    }
 
     private static IReadOnlyList<string>? Kinds(string phrase)
     {

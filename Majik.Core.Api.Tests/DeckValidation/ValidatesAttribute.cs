@@ -3,10 +3,13 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// <summary>
 /// Marks a real-game test as proving one printed line of a card (#3825,
 /// #3827). <c>line</c> is the line's number as <see cref="DeckValidation.Lines"/>
-/// gives it: the paragraphs of the Oracle text, reminder text ignored, from 1;
-/// line 0 is the card's characteristics (mana cost, types, power and
-/// toughness, and a basic land's intrinsic mana ability, CR 305.6). A test may
-/// prove several lines and a line may have several tests;
+/// gives it (<see cref="Majik.Core.CardText.PrintedLines"/>): the paragraphs of
+/// the Oracle text, reminder text ignored, from 1, except that a modal
+/// paragraph, the header and its bullets, is one line (CR 700.2); line 0 is the
+/// card's characteristics (mana cost, types, power and toughness, and a basic
+/// land's intrinsic mana ability, CR 305.6). A test may prove several lines and
+/// a line may have several tests; the tests that claim a modal line together
+/// play every mode of it;
 /// <see cref="DeckValidationTableTests"/> builds the table from these.
 /// <para>
 /// A test counts only if it plays a real game through the game facade (cards

@@ -44,6 +44,11 @@
 #               request, if later) no CI job
 #               or no dco check exists for it, or CI finished and build-test never
 #               reported: label and a comment "CI never started for <sha>"
+#   UNQUEUED    green, auto-merge off, no queue entry, no label shepherd 20 minutes
+#               after the push (#173): label and one comment. It never sets
+#               auto-merge itself. The label "hold" opts a pull request out.
+#   UNMERGEABLE a merge queue entry in state UNMERGEABLE, seen for 3 minutes:
+#               label and one comment
 #   REFRESHED   pr-refresh.sh pushed, re-ran or re-enqueued it
 #   NEEDS-AGENT labelled "needs-agent" (now, or earlier)
 #   GONE        a PR named on the command line that is not open
@@ -81,12 +86,15 @@ NOCI_AFTER=600       # no CI run this long after the head commit: it never start
 BT_AFTER=300         # CI jobs done and build-test absent this long: it never started
 STUCK_AFTER=1200     # green with auto-merge on, and still no queue entry this long after the push
 IDLE_AFTER=1800      # green, labelled "shepherd", auto-merge off this long after the push
+UNQUEUED_AFTER=1200  # green, auto-merge off, no label, not queued this long after the push: reported
+UNMERGEABLE_AFTER=180  # a queue entry in state UNMERGEABLE this long (seen on two passes): reported
 DROP_GRACE=60        # the queue entry clears a little before the state flips to MERGED
 DROP_MAX_AGE=21600   # a drop older than this was dealt with or left alone on purpose
 RETRY_AFTER=300      # between two tries of pr-refresh.sh on the same pull request and commit
 MAX_TRIES=3
 KEEP_STATE=259200
 NEEDS_LABEL=needs-agent
+HOLD_LABEL=hold
 WATCH_LABEL=shepherd
 # The checks that decide whether CI ran: the jobs of ci.yml (the sharded ones
 # carry a suffix) and the aggregate build-test. dco is the other required check.
@@ -120,7 +128,7 @@ state_prune() {
 classify() {
     local json=$1
     shift
-    "$PYTHON" -I - "$json" "$STATE" "$(now)" "$CI_JOBS" "$GRACE|$NOCI_AFTER|$BT_AFTER|$STUCK_AFTER|$IDLE_AFTER|$DROP_GRACE|$DROP_MAX_AGE|$RETRY_AFTER|$MAX_TRIES|$NEEDS_LABEL|$WATCH_LABEL" "$@" <<'PY'
+    "$PYTHON" -I - "$json" "$STATE" "$(now)" "$CI_JOBS" "$GRACE|$NOCI_AFTER|$BT_AFTER|$STUCK_AFTER|$IDLE_AFTER|$DROP_GRACE|$DROP_MAX_AGE|$RETRY_AFTER|$MAX_TRIES|$NEEDS_LABEL|$WATCH_LABEL|$UNQUEUED_AFTER|$UNMERGEABLE_AFTER|$HOLD_LABEL" "$@" <<'PY'
 import json, re, sys
 from datetime import datetime, timezone
 
@@ -128,7 +136,8 @@ path, state_path, now, ci_jobs, knobs = sys.argv[1:6]
 explicit = {int(a.lstrip('#')) for a in sys.argv[6:]}
 now = int(now)
 (grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries,
- needs_label, watch_label) = knobs.split('|')
+ needs_label, watch_label, unqueued_after, unmergeable_after, hold_label) = knobs.split('|')
+unqueued_after, unmergeable_after = int(unqueued_after), int(unmergeable_after)
 grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries = map(
     int, (grace, noci_after, bt_after, stuck_after, idle_after, drop_grace, drop_max, retry_after, max_tries))
 US = '\x1f'
@@ -200,7 +209,14 @@ for pr in prs['nodes']:
     watched = (not pr['isDraft']) and (auto or queue is not None or watch_label in labels or dropped)
     if explicit:
         watched = True
-    if not watched:
+    # Not watched, but open and not a draft: only one thing is looked for, a green
+    # pull request that nobody queued (#173). Labels needs-agent and hold opt out.
+    # A pull request taken out of the queue by a person, or dropped long ago, was
+    # left alone on purpose.
+    removed_before = bool(events) and events[0]['__typename'] == 'RemovedFromMergeQueueEvent'
+    probe = (not watched and not pr['isDraft'] and not removed_before
+             and needs_label not in labels and hold_label not in labels)
+    if not watched and not probe:
         continue
 
     def done(kind):
@@ -217,6 +233,21 @@ for pr in prs['nodes']:
         result('WAITING', '(draft)')
         continue
     if queue is not None:
+        if str(queue['state']).upper() == 'UNMERGEABLE':
+            # The queue cannot build it (a conflict with the entries ahead of it, or
+            # a failed merge). It may clear on its own: report it when seen on two
+            # passes at least UNMERGEABLE_AFTER seconds apart.
+            key = 'unmergeable:%d:%s' % (num, sha)
+            first = min(state.get(key, [now]))
+            if key not in state:
+                out('REC', key)
+            if done('unmergeable'):
+                result('UNMERGEABLE', '(reported for %s)' % short(sha))
+            elif now - first >= unmergeable_after:
+                result('UNMERGEABLE', 'queue entry UNMERGEABLE for %d s' % (now - first), 'label:unmergeable', 'its merge queue entry is UNMERGEABLE (%d s): the queue cannot build it with the entries ahead of it' % (now - first))
+            else:
+                result('UNMERGEABLE', '(queue entry UNMERGEABLE, first seen %d s ago)' % (now - first))
+            continue
         result('MERGING', '(queue %s, position %s)' % (str(queue['state']).lower(), queue.get('position')))
         continue
     if needs_label in labels:
@@ -247,6 +278,17 @@ for pr in prs['nodes']:
     ci_present = [n for n in required if ci_re.match(n)]
     dco_present = any(dco_re.match(n) for n in required)
     names = ', '.join(failed[:8]) + (' and %d more' % (len(failed) - 8) if len(failed) > 8 else '')
+
+    if probe:
+        green = (not failed and not running and not queue and not auto
+                 and required.get('build-test', ('', '', ''))[2] == 'SUCCESS'
+                 and required.get('dco', ('', '', ''))[2] in ('SUCCESS', 'SKIPPED', 'NEUTRAL'))
+        if green and age >= unqueued_after:
+            if done('unqueued'):
+                result('UNQUEUED', '(reported for %s)' % short(sha))
+            else:
+                result('UNQUEUED', 'green for %d min, auto-merge off, not queued' % (age // 60), 'label:unqueued', 'it is green (%d min) but auto-merge is off and it is not in the merge queue; nobody has asked for it to merge' % (age // 60))
+        continue
 
     if pr['mergeable'] == 'CONFLICTING' or pr['mergeStateStatus'] == 'DIRTY':
         n, last = tries('conflict')

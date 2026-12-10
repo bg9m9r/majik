@@ -35,7 +35,6 @@ public sealed record AsEntersChoiceDef : FrameDef
         // candidates (types, names, colours) and come with the first card that needs one.
         if (Slot != ChoiceSlot.Creature)
             throw new NotSupportedException($"{context.Card.Name}: an as-enters choice of {Slot} is not built yet.");
-        context.Build.Services.Replacements.Register(
-            new AsEntersChoiceReplacement((Cards.Card)context.Card, this, context.Build.Services.Zones));
+        context.Replace(new AsEntersChoiceReplacement((Cards.Card)context.Card, this, context.Build.Services.Zones, context.Build.Services.Replacements));
     }
 }

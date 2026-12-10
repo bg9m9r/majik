@@ -38,7 +38,7 @@ public sealed class CopyTokensKeepTheDefinitionGuardTests
             }
         }
 
-        found.Should().BeGreaterThan(5, "the scan finds the copy-token sites");
+        found.Should().Be(0, "a copy token is made by TokenFactory.CreateCopies alone, which takes the definition from the copied permanent (CR 707.2, #3703)");
         offenders.Should().BeEmpty("a token copy without the definition is a 0/0 (CR 707.2)");
     }
 

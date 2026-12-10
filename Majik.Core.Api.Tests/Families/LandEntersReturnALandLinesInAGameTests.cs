@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Events;
@@ -34,12 +35,7 @@ public sealed class LandEntersReturnALandLinesInAGameTests
     {
     };
 
-    public const string Line = "When this land enters, return a land you control to its owner's hand.";
-
-    public static readonly LineFamily Family = new("land-enters-return-a-land", (_, text) => Read(text), NotYet);
-
-    /// <summary>"you control" for the line; null for any other line.</summary>
-    public static string? Read(string text) => text == Line ? "you control" : null;
+    public static readonly LineFamily Family = new(new LandEntersReturnALandFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

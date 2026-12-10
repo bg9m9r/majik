@@ -163,7 +163,6 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     [Fact]
     [Validates("Warping Wail", 1)]
-    [Validates("Warping Wail", 2)]
     public async Task WarpingWail_ExileMode_ExilesTheTargetCreatureWithPowerOrToughnessOneOrLess()
     {
         var t = LiveTable.Create(
@@ -182,7 +181,6 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     [Fact]
     [Validates("Warping Wail", 1)]
-    [Validates("Warping Wail", 2)]
     public async Task WarpingWail_ExileMode_TargetsOnlyACreatureWithPowerOrToughnessOneOrLess()
     {
         var t = LiveTable.Create(
@@ -205,7 +203,6 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     [Fact]
     [Validates("Warping Wail", 1)]
-    [Validates("Warping Wail", 3)]
     public async Task WarpingWail_CounterMode_CountersASorcerySpell()
     {
         var t = LiveTable.Create(
@@ -230,7 +227,6 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     [Fact]
     [Validates("Warping Wail", 1)]
-    [Validates("Warping Wail", 3)]
     public async Task WarpingWail_CounterMode_IsNotChoosableAgainstAnInstant()
     {
         var t = LiveTable.Create(
@@ -256,7 +252,6 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     [Fact]
     [Validates("Warping Wail", 1)]
-    [Validates("Warping Wail", 4)]
     public async Task WarpingWail_ScionMode_MakesAOneOneColorlessEldraziScion_ThatSacrificesForColorless()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Warping Wail"], Battlefield: Wastes(2)), new Seat());

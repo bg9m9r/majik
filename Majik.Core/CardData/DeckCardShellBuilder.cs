@@ -78,16 +78,11 @@ public static class DeckCardShellBuilder
                 concrete.AddCardType(type);
             }
 
-            // CR 202.2c — stamp the printed color indicator (parsed from the
-            // seed's `colors` JSON) so CardColors.GetColors yields the right
-            // answer for Dryad Arbor and any other indicator-only card. Plain
-            // mana-cost colors are duplicate-safe; the indicator is unioned
-            // with the mana-cost pip scan, not substituted for it.
-            var colors = CardColors.ParseScryfallColors(entity.Colors);
-            if (colors.Count > 0)
-            {
-                concrete.SetColorIndicator(colors);
-            }
+            // CR 202.2c, 702.114 — the printed colour: the data's colours as the
+            // colour indicator (Dryad Arbor), or colourless for a card the data
+            // calls colourless despite coloured pips (devoid), whichever route
+            // builds the card (#5378).
+            PrintedCharacteristics.ApplyColours(concrete, entity);
         }
 
         return card;

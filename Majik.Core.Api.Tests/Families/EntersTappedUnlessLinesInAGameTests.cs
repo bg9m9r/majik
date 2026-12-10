@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players.Agents;
@@ -29,17 +30,7 @@ public sealed class EntersTappedUnlessLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("enters-tapped-unless-you-control", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^This land enters tapped unless you control an? (Plains|Island|Swamp|Mountain|Forest) or an? (Plains|Island|Swamp|Mountain|Forest)\.$",
-        RegexOptions.CultureInvariant);
-
-    /// <summary>"Mountain or Plains" for the line; null for any other line.</summary>
-    public static string? Read(string text) =>
-        Shape.Match(text) is { Success: true } m && m.Groups[1].Value != m.Groups[2].Value
-            ? $"{m.Groups[1].Value} or {m.Groups[2].Value}"
-            : null;
+    public static readonly LineFamily Family = new(new EntersTappedUnlessYouControlFamily(), NotYet);
 
     /// <summary>A land that is not basic and has the basic land type.</summary>
     private static readonly Dictionary<string, string> NonbasicWith = new()

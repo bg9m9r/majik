@@ -276,6 +276,10 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
+    /// <summary>The printed name of the card these values were taken from (CR 707.2), the one whose
+    /// abilities the copy has; it outlives the exceptions that rename or restat the copy (CR 707.9b).</summary>
+    internal string? Origin { get; init; }
+
     /// <summary>The numbers of copied keywords ("toxic 2"), which only the legacy working set holds.</summary>
     internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
         ImmutableArray<(string, int)>.Empty;

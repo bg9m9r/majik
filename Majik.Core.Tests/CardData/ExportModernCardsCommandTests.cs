@@ -102,14 +102,14 @@ public class ExportModernCardsCommandTests
             "colors": ["B"],
             "color_identity": ["B"],
             "cmc": 2.0,
-            "legalities": { "modern": "banned" },
+            "legalities": { "modern": "banned", "legacy": "legal" },
             "released_at": "2003-05-23"
           }
         ]
         """;
 
     [Fact]
-    public async Task Run_FiltersNotLegal_AndKeepsBannedCards()
+    public async Task Run_FiltersNotLegal_AndKeepsACardBannedInOneFormatAndLegalInAnother()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", SyntheticScryfallJson);
@@ -130,11 +130,10 @@ public class ExportModernCardsCommandTests
         rows.Should().NotContain(r => r.Name == "Ancestral Recall");
     }
 
-    /// <summary>#4700 — the pool is every card Legacy or Vintage has, banned
-    /// and restricted ones included; a card neither has (and Modern has not)
-    /// stays out, whatever other formats have it.</summary>
+    /// <summary>#5428 — a card Legacy or Vintage lets into a deck (legal or
+    /// restricted) stays; a card they only ban (Contract from Below) is left out.</summary>
     [Fact]
-    public async Task Run_KeepsEveryCardLegacyOrVintageHas()
+    public async Task Run_KeepsEveryCardLegacyOrVintageLetsIn_AndNotOneTheyOnlyBan()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", LegacyAndVintageJson);
@@ -150,20 +149,18 @@ public class ExportModernCardsCommandTests
             "Lightning Bolt",
             "Ancestral Recall",
             "Strip Mine",
-            "Contract from Below",
         });
     }
 
-    /// <summary>#4882 — Commander is a pool format of its own: a card whose
-    /// only legality is <c>commander</c>, legal or banned, has a row, and the
-    /// row keeps that legality for the Commander deck check. A sticker sheet
-    /// has none, whatever legality the input gives it: it is not a card
-    /// (CR 123.2).</summary>
+    /// <summary>#5428 — Commander is a supported format: a card whose only
+    /// legality is <c>commander: legal</c> has a row, and the row keeps that
+    /// legality for the Commander deck check. A card no supported format lets
+    /// in (banned in Commander and absent elsewhere, or only in Brawl) has no
+    /// row, and neither has a sticker sheet, whatever legality the input gives
+    /// it: it is not a card (CR 123.2).</summary>
     [Fact]
-    public async Task Run_KeepsACardOnlyCommanderHas_LegalOrBanned()
+    public async Task Run_KeepsACardOnlyCommanderLetsIn_AndNotOneNoSupportedFormatDoes()
     {
-        ExportModernCardsCommand.PoolFormats.Should().Contain("commander");
-
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", CommanderOnlyJson);
         var outputPath = tmp.Path("modern-cards.json.gz");
@@ -178,14 +175,61 @@ public class ExportModernCardsCommandTests
         {
             "Lightning Bolt",
             "A Commander Only Card",
-            "A Commander Banned Card",
         });
         rows.Should().NotContain(r => r.TypeLine == ExportModernCardsCommand.StickerSheetTypeLine);
 
         var cards = CardSeed.ToEntities(rows).ToDictionary(c => c.Name);
         cards["A Commander Only Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Legal);
-        cards["A Commander Banned Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Banned);
-        cards["A Commander Banned Card"].LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.NotLegal);
+        cards["A Commander Only Card"].LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.NotLegal);
+    }
+
+    /// <summary>#5428 — the one keep rule: legal or restricted in any
+    /// <see cref="GameFormat"/>; banned or absent everywhere leaves the pool, banned in
+    /// one and legal in another stays.</summary>
+    [Theory]
+    [InlineData("standard", "legal", true)]
+    [InlineData("pioneer", "legal", true)]
+    [InlineData("pauper", "legal", true)]
+    [InlineData("vintage", "restricted", true)]
+    [InlineData("commander", "banned", false)]
+    [InlineData("brawl", "legal", false)]
+    [InlineData("oldschool", "legal", false)]
+    public void KeepRule_LegalOrRestrictedInASupportedFormat(string format, string status, bool kept)
+    {
+        CardPoolRule.Keeps(new Dictionary<string, string> { [format] = status }).Should().Be(kept);
+    }
+
+    [Fact]
+    public void KeepRule_BannedInOneFormatAndLegalInAnother_Stays_AndNoLegalitiesIsOut()
+    {
+        CardPoolRule.Keeps(new Dictionary<string, string> { ["modern"] = "banned", ["legacy"] = "legal" }).Should().BeTrue();
+        CardPoolRule.Keeps(new Dictionary<string, string> { ["modern"] = "banned", ["legacy"] = "banned" }).Should().BeFalse();
+        CardPoolRule.Keeps(new Dictionary<string, string>()).Should().BeFalse();
+        CardPoolRule.Keeps(null).Should().BeFalse();
+        CardPoolRule.SupportedFormatKeys.Should().BeEquivalentTo(
+            "commander", "modern", "vintage", "standard", "pioneer", "pauper", "legacy");
+    }
+
+    /// <summary>#5428 — <c>--filter-seed</c> applies the rule to a seed's own legalities.</summary>
+    [Fact]
+    public async Task FilterSeed_DropsTheCardsTheRuleLeavesOut_AndKeepsTheRestAsTheyWere()
+    {
+        using var tmp = new TempFiles();
+        var input = tmp.WriteText("scryfall.json", CommanderOnlyJson);
+        var seed = tmp.Path("seed.json.gz");
+        (await ExportModernCardsCommand.RunAsync(input, seed, new StringWriter(), BoltOnlySanityCheck)).Should().Be(0);
+        var all = ReadGzippedSeed(seed).Append(ReadGzippedSeed(seed)[0] with
+        {
+            Name = "Banned Everywhere",
+            Legalities = new Dictionary<string, string> { ["commander"] = "banned", ["vintage"] = "banned" },
+        }).ToList();
+        CardSeed.WriteFile(seed, all);
+
+        var log = new StringWriter();
+        (await ExportModernCardsCommand.RunAsync(["--filter-seed", seed], log)).Should().Be(0, log.ToString());
+
+        ReadGzippedSeed(seed).Select(r => r.Name).Should().BeEquivalentTo("Lightning Bolt", "A Commander Only Card");
+        log.ToString().Should().Contain("removed: Banned Everywhere");
     }
 
     private const string CommanderOnlyJson = """

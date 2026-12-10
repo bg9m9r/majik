@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -35,15 +36,7 @@ public sealed class BasicLandSearchLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("sacrifice-for-a-basic-land", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^(?:\{([1-9])\}, )?\{T\}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.$",
-        RegexOptions.CultureInvariant);
-
-    /// <summary>"0;tapped" for the line, "1;tapped" with {1} before {T}; null for any other line.</summary>
-    public static string? Read(string text) =>
-        Shape.Match(text) is { Success: true } m ? (m.Groups[1].Success ? m.Groups[1].Value : "0") + ";tapped" : null;
+    public static readonly LineFamily Family = new(new SacrificeForABasicLandFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
