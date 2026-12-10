@@ -1,10 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace Majik.Core.CardData;
 
 /// <summary>
 /// One face of a multi-faced card (CR 709 split, 710 flip, 712 double-faced,
-/// 715 adventurer), as the card data prints it. Data only: the game builds its
-/// faces from the card's factory, and the joined fields on
-/// <see cref="CardEntity"/> are what the binders read.
+/// 715 adventurer), as the card data prints it. Its ordinal is its position on the printing.
 /// </summary>
 public sealed record CardEntityFace(
     string Name,
@@ -14,4 +14,8 @@ public sealed record CardEntityFace(
     string? Power = null,
     string? Toughness = null,
     int? Loyalty = null,
-    IReadOnlyList<string>? Colors = null);
+    IReadOnlyList<string>? Colors = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? ColorIndicator = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? Defense = null);

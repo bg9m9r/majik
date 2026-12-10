@@ -32,6 +32,14 @@ public partial class Card : ICard
     /// card that has one.</summary>
     public Majik.Core.Definitions.CardDefinition? Definition => PrintedBuild as Majik.Core.Definitions.CardDefinition;
 
+    /// <summary>The immutable physical print on every construction route.</summary>
+    public Majik.Core.Definitions.CardDefinition? PrintedDefinition
+    {
+        get => Definition ?? _legacyPrint;
+        internal set => _legacyPrint = value;
+    }
+    private Majik.Core.Definitions.CardDefinition? _legacyPrint;
+
     internal Majik.Core.CardData.IPrintedCardBuild? PrintedBuild { get; set; }
 
     /// <summary>CR 614.12 — what this object chose as it entered; null when it
@@ -2673,6 +2681,7 @@ public partial class Card : ICard
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
         PrintedBuild = src.PrintedBuild;
+        _legacyPrint = src._legacyPrint;
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are
         // already present in the clone's ability list; this ledger must travel

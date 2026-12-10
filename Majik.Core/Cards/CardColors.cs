@@ -131,18 +131,24 @@ public static class CardColors
     /// callers can skip the stamp in that case.
     /// </summary>
     public static IReadOnlyList<ManaColor> ParseScryfallColors(string? scryfallColorsJson)
-    {
-        if (string.IsNullOrWhiteSpace(scryfallColorsJson)) return Array.Empty<ManaColor>();
+        => FromScryfallColors(ReadScryfallColorLetters(scryfallColorsJson));
 
-        List<string>? letters;
+    internal static IReadOnlyList<string>? ReadScryfallColorLetters(string? scryfallColorsJson)
+    {
+        if (string.IsNullOrWhiteSpace(scryfallColorsJson)) return null;
+
         try
         {
-            letters = JsonSerializer.Deserialize<List<string>>(scryfallColorsJson);
+            return JsonSerializer.Deserialize<string[]>(scryfallColorsJson);
         }
-        catch
+        catch (JsonException)
         {
-            return Array.Empty<ManaColor>();
+            return null;
         }
+    }
+
+    internal static IReadOnlyList<ManaColor> FromScryfallColors(IReadOnlyList<string>? letters)
+    {
         if (letters == null || letters.Count == 0) return Array.Empty<ManaColor>();
 
         var colors = new List<ManaColor>(letters.Count);

@@ -686,7 +686,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         sb.AppendLine("    };");
         sb.AppendLine();
         sb.AppendLine($"    /// <summary>The definition of <paramref name=\"name\"/>, or <c>null</c> when its card is built another way.</summary>");
-        sb.AppendLine($"    public static global::Majik.Core.Definitions.CardDefinition? DefinitionOf(string name)");
+        sb.AppendLine($"    internal static global::Majik.Core.Definitions.CardDefinition? DeclaredDefinitionOf(string name)");
         sb.AppendLine("    {");
         sb.AppendLine("        return name switch");
         sb.AppendLine("        {");

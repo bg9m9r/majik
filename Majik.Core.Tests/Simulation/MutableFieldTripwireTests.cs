@@ -68,6 +68,7 @@ public sealed class MutableFieldTripwireTests
             "_subtypes",                            // COPIED (AddRange — definition)
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
+            "_legacyPrint",                         // immutable physical face record shared with the copy
             "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
             "Timestamp",                            // COPIED (Timestamp = src.Timestamp; CR 613.7, replaced on every zone change)
 

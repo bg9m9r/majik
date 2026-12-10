@@ -105,7 +105,9 @@ public static class PrintedStructure
         {
             var repo = EmbeddedCardRepository.Shared;
             var results = new Dictionary<string, Result>(StringComparer.Ordinal);
-            foreach (var chunk in repo.Search(null, implementedOnly: false, limit: int.MaxValue).Chunk(2000))
+            var pool = repo.Search(null, implementedOnly: false, limit: int.MaxValue);
+            var oracleRows = pool.Where(row => row.Layout != "reversible_card").ToLookup(row => row.OracleId);
+            foreach (var chunk in pool.Chunk(2000))
             {
                 // The cards as a player's game builds them: one card for each shell in the library, in deck order.
                 var shells = chunk.Select(DeckCardShellBuilder.Build).ToList();
@@ -119,7 +121,13 @@ public static class PrintedStructure
                 if (built.Count != chunk.Length)
                     throw new InvalidOperationException($"The pool check built {built.Count} cards for {chunk.Length} names.");
                 for (var i = 0; i < chunk.Length; i++)
-                    results[chunk[i].Name] = Compare(chunk[i], built[i], facade.Seats[0]);
+                {
+                    var row = chunk[i];
+                    var canonical = row.Layout == "reversible_card" ? oracleRows[row.OracleId].Single() : row;
+                    var runtime = Compare(row, built[i], facade.Seats[0]);
+                    var physical = ComparePrint(canonical, (built[i] as Card)?.PrintedDefinition);
+                    results.Add(row.Name, runtime with { Differences = [.. runtime.Differences, .. physical] });
+                }
             }
             return (IReadOnlyDictionary<string, Result>)results;
         }).GetAwaiter().GetResult();
@@ -146,6 +154,38 @@ public static class PrintedStructure
                 differences.Add($"{expected.Name}: {d}");
         }
         return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    // Independent of the compiler: compare the record on the returned instance, in seed order.
+    // The runtime comparison above separately guards what the existing rules paths actually use.
+    public static IEnumerable<string> ComparePrint(CardEntity row, Majik.Core.Definitions.CardDefinition? print)
+    {
+        if (print is null || print.DefinitionKey != row.OracleId || print.Name != row.Name)
+        {
+            yield return $"physical definition missing or replaced for {row.Name} ({row.OracleId})";
+            yield break;
+        }
+        IReadOnlyList<CardEntityFace> expected = row.Faces.Count > 0 ? row.Faces :
+            [new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness,
+                 row.Loyalty, string.IsNullOrEmpty(row.PrintedColorsJson) ? null : JsonSerializer.Deserialize<string[]>(row.PrintedColorsJson),
+                 row.ColorIndicator, row.Defense)];
+        if (print.Faces.Count != expected.Count)
+        {
+            yield return $"physical face count {print.Faces.Count}, expected {expected.Count}";
+            yield break;
+        }
+        for (var i = 0; i < expected.Count; i++)
+        {
+            var face = print.Faces[i].Printed;
+            var seed = expected[i];
+            var colors = face.PrintedColors?.Select(ColourLetter);
+            if (face.Name != seed.Name || face.ManaCost != (seed.ManaCost ?? "") || face.TypeLine != seed.TypeLine
+                || face.PrintedPower != seed.Power || face.PrintedToughness != seed.Toughness
+                || face.Loyalty != seed.Loyalty || face.Defense != seed.Defense || face.OracleText != seed.OracleText
+                || !face.ColorIndicator.Select(ColourLetter).SequenceEqual(seed.ColorIndicator ?? [])
+                || (colors is null) != (seed.Colors is null) || !(colors ?? []).SequenceEqual(seed.Colors ?? []))
+                yield return $"physical face {i} ({seed.Name}) differs from its seed record";
+        }
     }
 
     private static IEnumerable<string> Diff(FaceChars expected, FaceChars built)

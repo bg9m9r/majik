@@ -31,6 +31,10 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static partial class NamedCardFactory
 {
+    /// <summary>A complete L5 definition. Legacy cards may carry their print without executable frames.</summary>
+    public static Majik.Core.Definitions.CardDefinition? DefinitionOf(string name) =>
+        DeclaredDefinitionOf(name) is { } authored ? EmbeddedCardRepository.Shared.GetByName(name)?.Print ?? authored : null;
+
     // Also used directly for Saga back faces. Remember which overload actually supplied the rules.
     private sealed record FactoryBuild(string Key, bool WithEffects, bool WithContext = false, CardEntity? Row = null) : IPrintedCardBuild
     {

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.ValueObjects;
 using Majik.TestSupport;
 using Xunit;
@@ -147,6 +148,62 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     }
 
     // ── mutation: each field the comparison reads is read ──────────────────
+
+    [Fact]
+    public void ExchangingSameNamedFaceOrdinalsFailsTheIndependentReader()
+    {
+        var row = new CardEntity
+        {
+            Name = "A // A", OracleId = "ordinal-check", Layout = "split",
+            Faces = [new("A", "{U}", "Instant"), new("A", "{U/P}", "Sorcery")],
+        };
+        var print = ((Card)DeckCardShellBuilder.Build(row)).PrintedDefinition!;
+        PrintedStructure.ComparePrint(row, print).Should().BeEmpty();
+        var swapped = new Majik.Core.Definitions.CardDefinition(row.Name, print.Layout,
+            new Majik.Core.Definitions.Seq<Majik.Core.Definitions.FaceDef>(print.Faces.Reverse()), row.OracleId);
+        PrintedStructure.ComparePrint(row, swapped).Should().HaveCount(2);
+        PrintedStructure.ComparePrint(row, null).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void FactorySideboardAndByNameBuildsKeepThePhysicalPrintAndBehaviorRoute()
+    {
+        var delver = Repo.GetByName("Delver of Secrets // Insectile Aberration")!;
+        var shell = (Card)DeckCardShellBuilder.Build(delver);
+        using var facade = GameFacade.Create(new GameSetup(
+            [new("owner", [shell]), new("opponent", [])], Repo, new GameOptions { UnprovedCardsArePlayable = false }));
+        var card = (Card)facade.Seats[0].Zones.Library.GetCards().Single();
+        card.Should().NotBeSameAs(shell);
+        card.PrintedDefinition.Should().BeSameAs(shell.PrintedDefinition);
+        card.Definition.Should().BeNull();
+        card.MdfcState!.BackFaceName.Should().Be("Insectile Aberration");
+        card.Abilities.Should().NotBeEmpty();
+        facade.PopulateSideboard(facade.Seats[0], [DeckCardShellBuilder.Build(delver)]);
+        var side = (Card)facade.Seats[0].Zones.Sideboard.GetCards().Single();
+        side.PrintedDefinition.Should().BeSameAs(card.PrintedDefinition);
+        side.InstanceId.Should().NotBe(card.InstanceId);
+        var byName = (Card)facade.Game.CreateCard(facade.Seats[0], delver.Name);
+        byName.PrintedDefinition.Should().BeSameAs(card.PrintedDefinition);
+        var complete = (Card)facade.Game.CreateCard(facade.Seats[0], "Fiery Hellhound");
+        complete.Definition.Should().BeSameAs(complete.PrintedDefinition);
+        complete.Definition!.DefinitionKey.Should().Be(Repo.GetByName("Fiery Hellhound")!.OracleId);
+    }
+
+    [Fact]
+    public void ByNameDefinitionBuildUsesTheGamesRepositoryPrint()
+    {
+        var row = new CardEntity
+        {
+            Name = "Fiery Hellhound", OracleId = "fixture-hellhound", TypeLine = "Creature — Elemental Dog",
+            ManaCost = "{1}{R}{R}", Power = "2", Toughness = "2",
+        };
+        var repo = new EmbeddedCardRepository(() => [row]);
+        using var facade = GameFacade.Create(new GameSetup([new("owner", []), new("opponent", [])], repo, new GameOptions()));
+        var card = (Card)facade.Game.CreateCard(facade.Seats[0], row.Name);
+        card.Definition.Should().BeSameAs(row.Print);
+        card.PrintedDefinition.Should().BeSameAs(card.Definition);
+        card.Abilities.Should().ContainSingle();
+    }
 
     public static TheoryData<string, string> Mutants() => new()
     {

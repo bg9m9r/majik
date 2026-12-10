@@ -48,7 +48,14 @@ public sealed class CardEntity
 
     /// <summary>Colors as JSON array string (e.g. <c>["R"]</c>). Empty
     /// array for colorless.</summary>
-    public string Colors { get; set; } = "[]";
+    public string Colors
+    {
+        get => PrintedColorsJson ?? "[]";
+        set => PrintedColorsJson = value;
+    }
+
+    // The seed can omit colors. Preserve that distinction for the physical print.
+    internal string? PrintedColorsJson { get; set; } = "[]";
 
     /// <summary>Color identity as JSON array string.</summary>
     public string ColorIdentity
@@ -144,6 +151,18 @@ public sealed class CardEntity
     /// <summary>Date of the refresh that brought the row into the pool,
     /// <c>yyyy-MM-dd</c>; null for a card the pool had before 2026-12-07.</summary>
     public string? JoinedPool { get; set; }
+
+    public IReadOnlyList<string>? ColorIndicator { get; set; }
+    public int? Defense { get; set; }
+
+    // Assigned when the seed is indexed. Reversible printings share the ordinary Oracle record.
+    internal CardEntity? CanonicalRow { get; set; }
+    internal string? FaceImportDiagnostic { get; set; }
+
+    private Majik.Core.Definitions.CardDefinition? _printedDefinition;
+    internal Majik.Core.Definitions.CardDefinition Print => FaceImportDiagnostic is { } error
+        ? throw new InvalidDataException(error) : CanonicalRow?.Print ??
+        LazyInitializer.EnsureInitialized(ref _printedDefinition, () => SeedFaces.Read(this));
 
     /// <summary>The card's faces; empty for a single-faced card.</summary>
     public IReadOnlyList<CardEntityFace> Faces { get; set; } = [];

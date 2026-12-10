@@ -1,0 +1,46 @@
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.CardData;
+
+/// <summary>Reads each ordinal from its own seed fields (CR 109.3, 202, 204, 205, 208).
+/// A legacy card carries its print without gaining executable frames.</summary>
+internal static class SeedFaces
+{
+    public static CardDefinition Read(CardEntity row)
+    {
+        var authored = NamedCardFactory.DeclaredDefinitionOf(row.Name);
+        IReadOnlyList<CardEntityFace> source = row.Faces.Count > 0 ? row.Faces :
+            [RowFace(row)];
+        if (authored is not null && source.Count != authored.Faces.Count)
+            throw new InvalidDataException($"{row.Name}: the definition and seed have different face counts.");
+        var faces = source.Select((face, ordinal) =>
+        {
+            var behavior = authored?.Faces[ordinal];
+            if (behavior is not null && behavior.Printed.Name != face.Name)
+                throw new InvalidDataException($"{row.Name}: face {ordinal} disagrees with the definition.");
+            return new FaceDef(Printed(face), behavior?.Abilities ?? default, behavior?.Spell);
+        });
+        return new CardDefinition(row.Name, Layouts.FromSeed(row.Layout), new Seq<FaceDef>(faces), row.OracleId);
+    }
+
+    internal static CardEntityFace RowFace(CardEntity row) =>
+        new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness, row.Loyalty,
+            CardColors.ReadScryfallColorLetters(row.PrintedColorsJson),
+            row.ColorIndicator, row.Defense);
+
+    internal static PrintedFace Printed(CardEntityFace face)
+    {
+        var types = TypeLineParser.Parse(face.TypeLine ?? "");
+        return new PrintedFace(face.Name, face.ManaCost ?? "", new Seq<CardType>(types.Types),
+            new Seq<CardSubtype>(types.Subtypes), new Seq<CardSupertype>(types.Supertypes),
+            int.TryParse(face.Power, out var power) ? power : null,
+            int.TryParse(face.Toughness, out var toughness) ? toughness : null, face.Loyalty,
+            new Seq<ManaColor>(CardColors.FromScryfallColors(face.ColorIndicator)),
+            face.TypeLine, face.Power, face.Toughness, face.Defense,
+            face.Colors is null ? null : new Seq<ManaColor>(CardColors.FromScryfallColors(face.Colors)),
+            face.OracleText);
+    }
+}

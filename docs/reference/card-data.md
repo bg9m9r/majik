@@ -41,3 +41,11 @@ How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRule
 - `KeywordParser` — lightweight tokenizer used by the binders to recognize keyword lines on Scryfall oracle text.
 
 Per-card behaviour lives in the named factories under `Majik.Core/CardData/Factories/` (dispatched via `[CardName]` attributes + `Majik.Core.SourceGen`) and the spell templates under `Majik.Core/CardData/SpellTemplates/`.
+
+### Printed faces on a built card
+
+A deck card, sideboard card or card built by name carries its physical print in `Card.PrintedDefinition`. The definition key is the pool Oracle ID. Index `Faces` in seed order. Reversible printings resolve to the ordinary row with that Oracle ID, including the three Dragon/Omen printings. A simulated copy of the game shares the record.
+
+`Card.Definition` identifies a card whose behavior was built by L5. A factory or binder can carry the same printed fields while its existing implementation and proof gates govern play. Both routes use the same typed shell constructor. Physical printing comparisons and runtime characteristic comparisons run over the cards returned by the player deck build.
+
+The seed exporter preserves `color_indicator` separately from face colors, and reads printed defense on each face. The data refresh for #5481 matched the existing rows to the December 10, 2026 Scryfall Oracle Cards release by Oracle ID and face ordinal, and checked reversible rows against their individual printing IDs.
