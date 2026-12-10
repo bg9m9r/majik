@@ -104,7 +104,7 @@ public class UtopiaSprawlTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
 
         // Install the ambient per-game manager (GameDriver.RunGameAsync does
         // this in prod). PushScope isolates it from any concurrent test.
@@ -125,10 +125,8 @@ public class UtopiaSprawlTests
         var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
         activator.ActivateManaAbility(manaAbility, _alice);
 
-        triggers.PendingCount.Should().Be(1, "the factory registered the trigger with the ambient manager");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(2,
             "the Forest's own {G} plus Utopia Sprawl's default-Green bonus");
@@ -151,7 +149,7 @@ public class UtopiaSprawlTests
             var bus = new EventBus();
             var stack = new Majik.Core.Stack.Stack(bus);
             var triggers = new TriggerManager(stack, bus);
-            var activator = new ManaAbilityActivator(bus);
+            var activator = new ManaAbilityActivator(bus, triggers);
 
             using var scope = TriggerManagerRegistry.PushScope();
             TriggerManagerRegistry.Set(triggers);
@@ -186,8 +184,8 @@ public class UtopiaSprawlTests
             var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
             activator.ActivateManaAbility(manaAbility, _alice);
 
-            triggers.PutPendingTriggersOnStack(_alice);
-            stack.Pop()!.Resolve();
+            triggers.PendingCount.Should().Be(0);
+            stack.IsEmpty.Should().BeTrue();
 
             _alice.ManaPool.Red.Should().Be(1,
                 "the agent chose Red, so the bonus is one red mana (CR 614.12)");
@@ -231,11 +229,8 @@ public class UtopiaSprawlTests
         activator.ActivateManaAbility(manaAbility, _alice);
 
         _alice.ManaPool.Green.Should().Be(1, "the Forest's own {G}");
-        _alice.ManaPool.Blue.Should().Be(0, "trigger has not resolved yet");
-        triggers.PendingCount.Should().Be(1);
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Blue.Should().Be(1, "Utopia Sprawl adds the chosen color");
         _alice.ManaPool.Green.Should().Be(1, "the Forest's {G} is untouched");
@@ -266,9 +261,8 @@ public class UtopiaSprawlTests
 
         activator.ActivateManaAbility(manaAbility, _bob);
 
-        triggers.PendingCount.Should().Be(1);
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _bob.ManaPool.Red.Should().Be(1, "the Forest's controller gets the bonus");
         _alice.ManaPool.Red.Should().Be(0, "the Aura's owner does not");
@@ -341,7 +335,7 @@ public class UtopiaSprawlTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         return (bus, stack, triggers, activator);
     }
 }

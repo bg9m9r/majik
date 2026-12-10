@@ -54,6 +54,8 @@ public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
         ["Secluded Courtyard"] = new(["Secluded Courtyard"], "Shock", ["Secluded Courtyard"], "Goblin Guide"),
         // Two mana of the chosen colour for land abilities only; its other line makes one.
         ["Sunken Citadel"] = new(["Sunken Citadel"], "Mind Stone"),
+        // The Island's own {U} falls one short. Snowfall's bonus pays only cumulative upkeep.
+        ["Snowfall"] = new(["Snowfall", "Snow-Covered Island"], "Mind Stone"),
         // Five Forests and the Castle make six unrestricted; Karn needs the six {G}.
         ["Castle Garenbrig"] = new(["Castle Garenbrig", "Forest", "Forest", "Forest", "Forest", "Forest"], "Karn Liberated",
             ["Castle Garenbrig", "Forest", "Forest", "Forest", "Forest"], "Primeval Titan"),
@@ -119,14 +121,16 @@ public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
         var mana = card.Abilities.OfType<ManaAbility>().ToList();
         output.WriteLine(string.Join("; ", mana.Select(a => $"{a.ManaGenerated}: {a.SpendRestriction?.Description ?? "-"}")));
 
-        var restricted = mana.Where(a => a.SpendRestriction is not null).ToList();
+        var restricted = mana.Select(a => a.SpendRestriction)
+            .Concat(card.Abilities.OfType<TriggeredManaAbility>().Select(a => a.SpendRestriction))
+            .OfType<SpendRestriction>().ToList();
         restricted.Should().NotBeEmpty($"{name}'s restricted line makes restricted mana (CR 106.4)");
-        restricted.Should().NotContain(a => a.SpendRestriction!.Description.StartsWith("nothing the engine can check"),
+        restricted.Should().NotContain(r => r.Description.StartsWith("nothing the engine can check"),
             "every implemented source's sentence is read");
 
         // A card whose every mana line is restricted makes no unrestricted mana.
         var otherLines = entity.OracleText!.Split('\n').Where(l => !RestrictedLine.IsMatch(l));
-        if (!otherLines.Any(l => Regex.IsMatch(l, @":\s*Add\b", RegexOptions.IgnoreCase)))
+        if (mana.Count > 0 && !otherLines.Any(l => Regex.IsMatch(l, @":\s*Add\b", RegexOptions.IgnoreCase)))
             mana.Should().OnlyContain(a => a.SpendRestriction != null, $"all of {name}'s mana is restricted");
     }
 

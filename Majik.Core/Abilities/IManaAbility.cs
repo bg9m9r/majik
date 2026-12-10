@@ -26,10 +26,20 @@ public interface IManaAbility : IAbility
     /// </summary>
     bool CanActivate();
 
+    /// <summary>CR 106.12: the source has the tap symbol in this ability’s cost.</summary>
+    bool TapsAsCost => false;
+
+    Mana.SpendRestriction? SpendRestriction => null;
+
+    Mana.ManaRider? Rider => null;
+
     /// <summary>
     /// Activate the mana ability and generate mana.
     /// </summary>
     ValueObjects.ManaCost Activate();
+
+    internal ValueObjects.ManaCost ActivateWithPayment(IReadOnlyList<Mana.ManaUnit>? units) =>
+        units is null ? Activate() : throw new InvalidOperationException("This ability does not declare a mana payment.");
 
     /// <summary>
     /// CR 601.2g / 605.3a — true when this ability's cost sacrifices a

@@ -84,7 +84,7 @@ rule	status	mechanism	owner
 104.3k	not started		#5304
 104.4	implemented	LeaveReason; Game; PlayerLostPayload; ...	
 104.4a	proved in a game	Departure; Game; GameFacade; ...	
-104.4b	proved in a game	PriorityLoop; LoopSafetyNet; LoopSafetyNetTrippedEvent; ...	
+104.4b	proved in a game	LoopSafetyNet; LoopSafetyNetTrippedEvent; LoopSafetyNetTrippedPayload; ...	
 104.4c	not started		
 104.4d	not started		
 104.4e	not started		
@@ -106,19 +106,19 @@ rule	status	mechanism	owner
 106.1a	not started		
 106.1b	proved in a game	ManaCost; ManaUnit; ManaCounts; ...	
 106.2	not started		
-106.3	proved in a game	ManaUnit; Player; Fx; ...	
+106.3	proved in a game	ManaAbilityActivator; ManaUnit; Player; ...	
 106.4	proved in a game	ManaPaymentResolver; OracleManaBinder; CostPayment; ...	
 106.4a	not started		
 106.4b	not started		
 106.5	proved in a game	OracleManaBinder; CommanderIdentityMana	
-106.6	proved in a game	ManaPaymentResolver; Payment; Player; ...	
+106.6	proved in a game	Player; ManaAbility; Payment; ...	
 106.6a	not started		
 106.7	cited elsewhere		
 106.8	not started		
 106.9	not started		
 106.10	not started		
 106.11	not started		
-106.12	tested only		
+106.12	proved in a game	IManaAbility; ManaAbilityActivatedEvent	
 106.12a	not started		
 106.12b	not started		
 106.13	proved in a game	AlternativeCostProbeRegistry; CounterType; EnergyAltCostProbe; ...	
@@ -142,12 +142,12 @@ rule	status	mechanism	owner
 107.3m	proved in a game	EntersWithCountersBinder; EntersWithCountersReplacement; ObjectState	
 107.3n	not started		
 107.3p	not started		
-107.4	proved in a game	ManaCostFamily; Payment; CostSymbol; ...	
+107.4	proved in a game	ManaCostFamily; CostSymbol; CostSymbolKind; ...	
 107.4a	tested only		
 107.4b	proved in a game	ManaCounts; CostSymbolKind; SearchSpellFactory	
-107.4c	proved in a game	ManaCost; ManaPaymentResolver; MadnessCatalog; ...	
+107.4c	proved in a game	ManaCost; MadnessCatalog; ManaCounts; ...	
 107.4d	not started		
-107.4e	proved in a game	ManaPaymentResolver; ManaCost; Payment; ...	
+107.4e	proved in a game	ManaCost; ManaPaymentResolver; Payment; ...	
 107.4f	proved in a game	ManaPaymentResolver; ManaCost; Payment; ...	
 107.4g	implemented	ManaCost	
 107.4h	not started		
@@ -697,7 +697,7 @@ rule	status	mechanism	owner
 306.5	implemented	Permanent	
 306.5a	proved in a game	Permanent; Planeswalker	
 306.5b	proved in a game	EntryCounters; CopyEffects; Planeswalker; ...	
-306.5c	proved in a game	Permanent; Planeswalker; StateSnapshotter	
+306.5c	proved in a game	Permanent; ManaPoolReaders; Planeswalker; ...	
 306.5d	not started		
 306.6	not started		
 306.7	proved in a game	BackFaceCharacteristics; CardDefRuntime; Fx; ...	
@@ -733,7 +733,7 @@ rule	status	mechanism	owner
 310.3	not started		
 310.4	not started		
 310.4a	not started		
-310.4b	tested only		
+310.4b	proved in a game	ManaPoolReaders	
 310.4c	not started		
 310.5	implemented	BattleState	
 310.6	not started		
@@ -1120,14 +1120,14 @@ rule	status	mechanism	owner
 604.7	not started		
 605.1	proved in a game	ManaAbility; OracleManaBinder; ConvokeAdditionalCost; ...	
 605.1a	proved in a game	OracleManaBinder; ActivatedAbilityRestrictions; ManaAbility; ...	
-605.1b	tested only		
+605.1b	proved in a game	TriggeredMana; TriggeredManaAbility	
 605.2	not started		
 605.3	proved in a game	OracleManaBinder; ManaAbility; ActivationPipeline; ...	
 605.3a	proved in a game	Payment; ManaPaymentResolver; ManaAbility; ...	
 605.3b	tested only		
 605.3c	not started		
 605.4	tested only		
-605.4a	not started		
+605.4a	proved in a game	ManaAbilityUse; Payment; TriggerManager; ...	
 605.5	not started		
 605.5a	not started		
 605.5b	not started		
@@ -1811,7 +1811,7 @@ rule	status	mechanism	owner
 702.23a	not started		
 702.23b	not started		
 702.23c	not started		
-702.24	implemented	EchoFactory	
+702.24	implemented	EchoFactory; ManaSpendContext	
 702.24a	not started		
 702.24b	not started		
 702.25	not started		

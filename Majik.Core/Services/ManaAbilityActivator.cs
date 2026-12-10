@@ -2,6 +2,8 @@ using Majik.Core.Abilities;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Game;
+using Majik.Core.Mana;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Services;
@@ -13,16 +15,35 @@ namespace Majik.Core.Services;
 public class ManaAbilityActivator
 {
     private readonly IEventBus? _eventBus;
+    private readonly TriggerManager? _triggers;
 
-    public ManaAbilityActivator(IEventBus? eventBus = null)
+    public ManaAbilityActivator(IEventBus? eventBus = null) : this(eventBus, null) { }
+
+    internal ManaAbilityActivator(IEventBus? eventBus, TriggerManager? triggers)
     {
         _eventBus = eventBus;
+        _triggers = triggers;
     }
 
     /// <summary>
     /// Activate a mana ability and add the generated mana to the player's mana pool.
     /// </summary>
     public ManaCost ActivateManaAbility(IManaAbility ability, Player player)
+    {
+        Validate(ability, player);
+        var (mana, firings) = ProduceBase(ability, player, _eventBus, _triggers);
+        TriggeredMana.ResolveNow(firings);
+        return mana;
+    }
+
+    internal async ValueTask<ManaCost> ActivateManaAbilityAsync(IManaAbility ability, Player player,
+        GameContext? view = null, CancellationToken ct = default)
+    {
+        Validate(ability, player);
+        return await ProduceAsync(ability, player, _eventBus, view: view, ct: ct).ConfigureAwait(false);
+    }
+
+    private static void Validate(IManaAbility ability, Player player)
     {
         if (ability == null)
         {
@@ -43,8 +64,6 @@ public class ManaAbilityActivator
         {
             throw new InvalidPlayerActionException("Cannot activate mana ability");
         }
-
-        return Produce(ability, player, _eventBus);
     }
 
     /// <summary>
@@ -60,28 +79,41 @@ public class ManaAbilityActivator
     /// (<see cref="UnitsOf"/>).</para>
     /// <para>The event is the only bus-visible signal of a mana ability (it
     /// doesn't use the stack, CR 605.3): "whenever a player taps X for mana"
-    /// triggers (Manabarbs, Overgrowth, Mirari's Wake) key on it.</para>
+    /// ordinary triggers such as Manabarbs key on it.</para>
     /// </summary>
-    internal static ManaCost Produce(IManaAbility ability, Player player, IEventBus? eventBus)
+    internal static async ValueTask<ManaCost> ProduceAsync(IManaAbility ability, Player player, IEventBus? eventBus,
+        IReadOnlyList<ManaSelection>? selections = null, GameContext? view = null, CancellationToken ct = default,
+        Action? retain = null, IReadOnlyList<ManaUnit>? activationPayment = null)
     {
-        var manaGenerated = ability.Activate();
+        var choices = selections is null ? null : new Queue<ManaSelection>(selections);
+        var (mana, firings) = ProduceBase(ability, player, eventBus, activationPayment: activationPayment, choices: choices);
+        await TriggeredMana.ResolveAsync(firings, choices, view, ct, player, retain).ConfigureAwait(false);
+        return mana;
+    }
 
-        var concrete = ability as Majik.Core.Abilities.ManaAbility;
-        player.AddManaToPool(manaGenerated, Majik.Core.Mana.ManaUnit.SourceOf(ability), Majik.Core.Mana.ManaDuration.Step,
-            concrete?.SpendRestriction, concrete?.Rider);
-
-        eventBus?.Publish(new ManaAbilityActivatedEvent(ability, player, manaGenerated));
-        return manaGenerated;
+    private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) ProduceBase(
+        IManaAbility ability, Player player, IEventBus? eventBus, TriggerManager? triggers = null,
+        IReadOnlyList<ManaUnit>? activationPayment = null, Queue<ManaSelection>? choices = null)
+    {
+        // A sacrifice cost moves the source to a new zone object. The unit
+        // belongs to the object whose ability was activated (CR 106.3, 400.7).
+        var source = ManaUnit.SourceOf(ability);
+        var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ActivateWithPayment(activationPayment));
+        var orders = ManaEventGraph.Outcomes(player, ability.Source, mana);
+        var order = ManaEventGraph.ChooseOrder(player, orders, choices, source, false);
+        mana = ManaEventGraph.Commit(player, ability.Source, orders[order]);
+        player.DepositMana(mana, source, ManaDuration.Step, ability.SpendRestriction, ability.Rider);
+        var firings = TriggeredMana.ForProduction(ability, player, mana, triggers);
+        eventBus?.Publish(new ManaAbilityActivatedEvent(ability, player, mana));
+        return (mana, firings);
     }
 
     /// <summary>The units <paramref name="ability"/> added when it produced
-    /// <paramref name="produced"/> (<see cref="Produce"/>): what a reversed
+    /// <paramref name="produced"/> (<see cref="ProduceAsync"/>): what a reversed
     /// activation takes back (CR 732.1).</summary>
     internal static IReadOnlyList<Majik.Core.Mana.ManaUnit> UnitsOf(IManaAbility ability, ManaCost produced)
     {
-        var concrete = ability as Majik.Core.Abilities.ManaAbility;
-        return Majik.Core.Mana.ManaUnit.Of(produced, Majik.Core.Mana.ManaUnit.SourceOf(ability),
-            Majik.Core.Mana.ManaDuration.Step, concrete?.SpendRestriction, concrete?.Rider);
+        return ManaUnit.Of(produced, ManaUnit.SourceOf(ability), ManaDuration.Step, ability.SpendRestriction, ability.Rider);
     }
 
     /// <summary>

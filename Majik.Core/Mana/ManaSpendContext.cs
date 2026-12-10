@@ -50,6 +50,11 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool IsAbilitySpend { get; }
 
+    /// <summary>CR 702.24: an upkeep cost paid while its trigger resolves.</summary>
+    internal bool IsCumulativeUpkeep { get; private init; }
+
+    internal static ManaSpendContext ForCumulativeUpkeep => None with { IsCumulativeUpkeep = true };
+
     /// <summary>
     /// CR 609.4b — <c>true</c> when the player paying may spend mana as though
     /// it were mana of any color for THIS spend: an ability spend whose source
@@ -128,7 +133,7 @@ public readonly struct ManaSpendContext
         var source = ability.Source as ICard;
         // An ability with no {T} in its cost (an Eldrazi Spawn's sacrifice)
         // may still be activated (CR 508.1i).
-        if (source is not null && Attacking is { } attacking && ability is not Abilities.ManaAbility { TapsAsCost: false }
+        if (source is not null && Attacking is { } attacking && ability.TapsAsCost
             && attacking.Contains(source, ReferenceEqualityComparer.Instance))
             return true;
         if (Tapped is null && Taken is null) return false;
@@ -170,6 +175,7 @@ public readonly struct ManaSpendContext
     public bool Permits(SpendRestriction? restriction)
     {
         if (restriction is null) return true;
+        if (restriction.ResolutionPredicate is { } resolution) return resolution(this);
         if (IsAbilitySpend) return restriction.SatisfiedBy(this);
         return restriction.SatisfiedBy(Spell);
     }

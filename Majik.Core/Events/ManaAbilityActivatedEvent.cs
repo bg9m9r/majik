@@ -32,6 +32,9 @@ public class ManaAbilityActivatedEvent : GameEvent
     /// permanent that was tapped).</summary>
     public object Source { get; }
 
+    /// <summary>CR 106.12: the source’s tap-symbol ability actually produced mana.</summary>
+    public bool TappedForMana => Ability.TapsAsCost && !ManaGenerated.IsZero;
+
     public ManaAbilityActivatedEvent(
         IManaAbility ability, Player player, ManaCost manaGenerated)
         : base()

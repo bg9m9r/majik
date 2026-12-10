@@ -53,6 +53,13 @@ public sealed class SpendRestriction : IEquatable<SpendRestriction>
     /// permitted.
     /// </summary>
     public Func<ManaSpendContext, bool>? AbilityPredicate { get; }
+    internal Func<ManaSpendContext, bool>? ResolutionPredicate { get; private init; }
+
+    internal static SpendRestriction CumulativeUpkeepOnly { get; } =
+        new("cumulative upkeep costs", static _ => false)
+        {
+            ResolutionPredicate = static spend => spend.IsCumulativeUpkeep,
+        };
 
     /// <summary>
     /// Construct a spend-restriction.
@@ -101,12 +108,13 @@ public sealed class SpendRestriction : IEquatable<SpendRestriction>
         if (ReferenceEquals(this, other)) return true;
         return Description == other.Description
                && Predicate == other.Predicate
-               && AbilityPredicate == other.AbilityPredicate;
+               && AbilityPredicate == other.AbilityPredicate
+               && ResolutionPredicate == other.ResolutionPredicate;
     }
 
     public override bool Equals(object? obj) => Equals(obj as SpendRestriction);
 
-    public override int GetHashCode() => HashCode.Combine(Description, Predicate, AbilityPredicate);
+    public override int GetHashCode() => HashCode.Combine(Description, Predicate, AbilityPredicate, ResolutionPredicate);
 
     public override string ToString() => $"SpendRestriction(\"{Description}\")";
 }

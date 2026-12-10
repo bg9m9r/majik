@@ -32,7 +32,7 @@ public sealed class ActivationPipelineGuardTests
     // Nothing else says an ability was activated.
     [InlineData(@"\bnew (Majik\.Core\.Domain\.DomainEvents\.)?AbilityActivatedEvent\(", "Majik.Core/Game/Activating/BecomeActivated.cs")]
     // A player's mana ability is activated by the dispatch or by a payment.
-    [InlineData(@"(?<!PriorityAction)\.ActivateManaAbility\(", "Majik.Core/Game/TurnDriver.cs")]
+    [InlineData(@"(?<!PriorityAction)\.ActivateManaAbility(?:Async)?\(", "Majik.Core/Game/TurnDriver.cs")]
     public void IsDoneInOnePlace(string use, string only)
     {
         var pattern = new Regex(use);

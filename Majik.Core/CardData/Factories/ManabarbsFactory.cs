@@ -90,6 +90,7 @@ public static class ManabarbsFactory
         // triggered abilities over events.)
         var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
         {
+            if (!e.TappedForMana) return false;
             // Gate on Land — the ability's Source is the tapped permanent.
             if (e.Source is not Card srcCard) return false;
             if (!srcCard.HasType(CardType.Land)) return false;

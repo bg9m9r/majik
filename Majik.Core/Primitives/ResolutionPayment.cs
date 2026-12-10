@@ -65,7 +65,7 @@ public static class ResolutionPayment
         var context = PaymentContext.For(payer);
         // CR 106.4 — neither a spell's cost nor an ability's: mana with a
         // spend restriction does not pay it.
-        var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name);
+        var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name, offer.Spend);
         if (!Payment.IsPayable(cost, context)) return false;
 
         var decisions = ctx.DecisionsOf(payer);
@@ -112,7 +112,7 @@ public static class ResolutionPayment
         // Nothing to name the mana prompt after (a delayed trigger built with
         // no card), or no game to prompt in: paid as the engine proposes,
         // which never sacrifices.
-        return Payment.Propose(cost, context) is { } plan && Payment.Execute(cost, plan, context).Paid;
+        return Payment.Propose(cost, context) is { } plan && (await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false)).Paid;
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ public static class ResolutionPayment
     public static bool CanPay(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts)
     {
         ArgumentNullException.ThrowIfNull(payer);
-        return Payment.IsPayable(CostOf(payer, mana, otherCosts, what: null), PaymentContext.For(payer));
+        return Payment.IsPayable(CostOf(payer, mana, otherCosts, what: null, ManaSpendContext.None), PaymentContext.For(payer));
     }
 
     /// <summary>
@@ -148,6 +148,6 @@ public static class ResolutionPayment
             TotalCost.Of(costs, payer, ManaSpendContext.None), PaymentContext.For(payer)).Paid;
     }
 
-    private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what) =>
-        TotalCost.Of(otherCosts.Prepend(new ManaCostCost(mana)), payer, ManaSpendContext.None, what);
+    private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what, ManaSpendContext spend) =>
+        TotalCost.Of(otherCosts.Prepend(new ManaCostCost(mana)), payer, spend, what);
 }

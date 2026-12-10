@@ -174,6 +174,9 @@ public sealed class NoChangeDetector
         foreach (var (who, p) in new[] { ("A", f.Alice), ("B", f.Bob) })
         {
             fp[$"{who} life"] = p.LifeTotal.ToString();
+            // CR 704.5b: a draw from an empty library changes this flag during resolution.
+            // The player loses at the following state-based action check.
+            fp[$"{who} drew from empty library"] = p.TriedToDrawFromEmptyLibrary.ToString();
             fp[$"{who} lost"] = p.HasLost.ToString();
             // CR 106.4 — mana a spell or ability adds stays in the pool until
             // the step ends, so a ritual's whole effect is here.

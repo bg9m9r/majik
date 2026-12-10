@@ -21,10 +21,9 @@ namespace Majik.Core.Tests.Costs;
 /// <summary>
 /// CR 605 — mana abilities produce mana the same way whether a player
 /// activates one (ManaAbilityActivator) or a payment taps the source
-/// (ManaPaymentResolver). Both now go through ManaAbilityActivator.Produce:
-/// the mana is added with its spend restriction and provenance (CR 106.4)
-/// and a ManaAbilityActivatedEvent is published, so "whenever ... is tapped
-/// for mana" triggers (Manabarbs, Overgrowth, Mirari's Wake) see it.
+/// (ManaPaymentResolver). Both add the mana with its spend restriction and
+/// provenance (CR 106.4). Manabarbs sees the published event and mana
+/// triggers such as Overgrowth resolve immediately (CR 605.4a).
 /// </summary>
 public class ManaProductionFunnelTests
 {

@@ -1,3 +1,4 @@
+using Majik.TestSupport.Blocking;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Mana;
@@ -61,7 +62,7 @@ public static class ResolverPayments
         var spend = spentOn is null ? ManaSpendContext.None : ManaSpendContext.ForSpell(new ProspectiveSpell(spentOn, payer));
         var total = TotalCost.OfMana(cost, spend, spentOn, spendAsAnyColor: spendAsAnyColor);
         var context = resolver.Context(payer);
-        var receipt = Payment.Execute(total, Payment.PlanFrom(total, context, sources, phyrexianLife), context);
+        var receipt = Payment.ExecuteAsync(total, Payment.PlanFrom(total, context, sources, phyrexianLife), context).Sync();
         colorCounts = receipt.Paid ? receipt.ColorCounts : new Dictionary<ManaColor, int>();
         ManaColor[] order = [ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green];
         var counts = colorCounts;

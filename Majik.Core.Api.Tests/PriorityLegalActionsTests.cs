@@ -132,38 +132,23 @@ public class PriorityLegalActionsTests
         legal.CastableCardIds.Should().NotContain(new[] { unpayable.InstanceId, tooBig.InstanceId, heavyBlack.InstanceId });
     }
 
-    /// <summary>
-    /// Issue 3611 — a search that runs out of budget has not shown a cost is
-    /// unpayable. With the budget lowered so the search cannot finish, a
-    /// payable card is still offered and the miss is reported once, naming
-    /// the card; a card a capacity check already rules out is still not
-    /// offered, and with the normal budget nothing is reported.
-    /// </summary>
     [Fact]
-    [ExpectsContainedFault]
-    public void PaymentSearchOverBudget_StillOffersAPayableCard_AndReportsIt()
+    public void PaymentSearchWithOneMemoEntry_OffersOnlyPayableCards()
     {
         MultiLand("WU");
         MultiLand("WU");
         MultiLand("W");
         var spell = InHand(new Sorcery("Dual Payer", "{1}{W}{U}"));
         var tooBig = InHand(new Sorcery("Too Big", "{9}"));
-        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
-        string[] OverBudget() => faults.Faults.Select(f => f.Exception)
-            .OfType<PaymentSearchBudgetExceededException>().Select(e => e.Message).ToArray();
         var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
         PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
-        OverBudget().Should().BeEmpty("the normal budget finishes the search");
 
         using (ManaPaymentResolver.WithSearchBudget(1))
         {
             var legal = PriorityLegalActions.Build(ctx);
-            legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
+            legal.CastableCardIds.Should().Contain(spell.InstanceId, "a small memo still finds the paying assignment");
             legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
-            PriorityLegalActions.Build(ctx);
         }
-
-        OverBudget().Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
     }
 
     private Land MultiLand(string colours)
