@@ -3,7 +3,8 @@
 #   tools/test-slot.sh [-Slots N] -- dotnet test <args>
 #
 #   tools/test-slot.sh [-Slots N] --guards [--no-build] [dotnet args, e.g. -c Release]
-# Run before every push (#5217): builds the solution, then runs the guard and
+# Run before every push (#5217): checks the generated-table merge driver,
+# builds the solution, then runs the guard and
 # inventory classes ([Trait("Category", "Guard")]; Majik.TestSupport/GuardClasses.cs
 # says which those are) of each test project in turn. The run waits for a slot
 # once and holds that one slot for every project (#5245), so it never queues
@@ -44,6 +45,19 @@ done
 cd "$dir/.."
 SECONDS=0
 if [[ $guards == --guards ]]; then
+    python=
+    for candidate in python python3; do
+        if "$candidate" -E -c 'import sys; sys.exit(sys.version_info < (3, 7))' >/dev/null 2>&1; then
+            python=$candidate
+            break
+        fi
+    done
+    if [[ -z $python ]]; then
+        echo "test-slot: Python 3.7 or newer is required on PATH for the generated-table merge self-test" >&2
+        exit 127
+    fi
+    # Ignore PYTHONOPTIMIZE so the self-test's assertions always run.
+    "$python" -E scripts/merge-rows.py --self-test
     if [[ $build ]]; then
         dotnet build Majik.sln --nologo -v quiet ${extra[@]+"${extra[@]}"}
         echo "test-slot: built in ${SECONDS}s"
