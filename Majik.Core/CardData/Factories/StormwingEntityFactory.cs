@@ -74,7 +74,7 @@ namespace Majik.Core.CardData.Factories;
 ///   when a <see cref="ContinuousEffectsService"/> is supplied (Layer 7c
 ///   +1/+1-until-end-of-turn pump per noncreature spell). Same shape as
 ///   <see cref="SoulScarMageFactory"/>.
-/// - <b>ETB scry 2 (CR 603.6a / 701.20)</b>: a <see cref="TriggeredAbility"/>
+/// - <b>ETB scry 2 (CR 603.6a / 701.22)</b>: a <see cref="TriggeredAbility"/>
 ///   whose condition is <see cref="Triggers.OnEnterBattlefieldSelf"/>; on
 ///   resolution it runs the standard <see cref="ScryAction"/> pipeline for
 ///   N=2 (agent-driven decision when an agent is registered, all-bottom
@@ -212,7 +212,7 @@ public static class StormwingEntityFactory
         }
 
         // ----------------------------------------------------------------
-        // ETB scry 2 (CR 603.6a / 701.20) — "When this creature enters,
+        // ETB scry 2 (CR 603.6a / 701.22) — "When this creature enters,
         // scry 2." Standard ScryAction pipeline (N=2), agent-driven when an
         // agent is registered, all-bottom default otherwise. Same body as
         // Charming Prince's scry mode.
@@ -235,30 +235,12 @@ public static class StormwingEntityFactory
         var condition = Triggers.OnEnterBattlefieldSelf(card);
 
         var scryEffect = new Effect(
-            $"{CardName}: when this creature enters, scry {ScryAmount} (CR 701.20)",
+            $"{CardName}: when this creature enters, scry {ScryAmount} (CR 701.22)",
             async ctx =>
             {
                 var controller = ctx.You(card);
 
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(controller))
-                {
-                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default: all peeked cards to bottom (same
-                    // fallback as Charming Prince's scry mode).
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-
-                ScryAction.Apply(controller, ScryAmount, decision);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

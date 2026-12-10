@@ -3686,7 +3686,7 @@ non-static card lambda	CardData/OracleLoyaltyAbilityBinder.cs	8
 non-static card lambda	CardData/OracleManaBinder.cs	17
 AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/OracleTriggeredAbilityBinder.cs	2
 PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/OracleTriggeredAbilityBinder.cs	2
-non-static card lambda	CardData/OracleTriggeredAbilityBinder.cs	44
+non-static card lambda	CardData/OracleTriggeredAbilityBinder.cs	42
 PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Parsing/KeywordRegistry.cs	1
 non-static card lambda	CardData/Parsing/KeywordRegistry.cs	114
 AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/SagaBinder.cs	1

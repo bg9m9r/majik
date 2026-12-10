@@ -1254,6 +1254,9 @@ public sealed class ContinuousEffectsService
         }
     }
 
+    internal bool HasLostPrintedAbilities(Permanent permanent) =>
+        permanent.IsFaceDown || LosesRulesTextAbilities(permanent) || AbilityRemovals()?.ContainsKey(permanent) == true;
+
     /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
     private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
     {

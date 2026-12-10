@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// Two triggered abilities outgrow the JSON schema and are layered on here:
 /// <list type="bullet">
 ///   <item><b>ETB trigger (CR 603.6a)</b>: "When this artifact enters, scry 1,
-///   then draw a card." A single async effect that runs scry 1 (CR 701.20)
+///   then draw a card." A single async effect that runs scry 1 (CR 701.22)
 ///   THEN draws 1 (CR 121.1), in that printed order. Crib of
 ///   <see cref="FaerieSeerFactory"/>'s ETB scry body followed by
 ///   <see cref="OptFactory"/>'s scry-then-draw sequencing — agent scry
@@ -116,7 +116,7 @@ public static class LembasFactory
         // ----------------------------------------------------------------
         // ETB triggered ability (CR 603.6a).
         //   "When this artifact enters, scry 1, then draw a card."
-        // Scry 1 (CR 701.20) THEN draw 1 (CR 121.1), in printed order. The
+        // Scry 1 (CR 701.22) THEN draw 1 (CR 121.1), in printed order. The
         // controller closure re-resolves at execute time so blink /
         // control-change scenarios scry + draw for the correct player.
         // ----------------------------------------------------------------
@@ -194,7 +194,7 @@ public static class LembasFactory
     }
 
     /// <summary>
-    /// Scry 1 (CR 701.20) THEN draw 1 (CR 121.1), in printed order. Look at the
+    /// Scry 1 (CR 701.22) THEN draw 1 (CR 121.1), in printed order. Look at the
     /// top card; the registered agent (when present) decides whether it goes to
     /// the bottom, otherwise the pre-agent default sends it to the bottom (same
     /// fallback as <see cref="FaerieSeerFactory"/> / <c>CharmingPrince</c>
@@ -204,28 +204,10 @@ public static class LembasFactory
     /// </summary>
     private static async ValueTask ExecuteScryThenDrawAsync(Player controller, ResolutionContext ctx)
     {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
-        {
-            ScryAction.ScryDecision decision;
-            if (ctx.Decisions.IsSeated(controller))
-            {
-                decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                    .ConfigureAwait(false);
-            }
-            else
-            {
-                // Pre-agent default: all peeked cards to the bottom.
-                decision = new ScryAction.ScryDecision(
-                    ToBottom: peeked.ToList(),
-                    TopOrder: Array.Empty<ICard>());
-            }
-
-            ScryAction.Apply(controller, ScryAmount, decision);
-        }
+        await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
 
         // CR 121.1 — draw AFTER the scry resolves. Routed through Fx.DrawCards
         // so draw-replacement + empty-library SBA loss fire.
-        Fx.DrawCards(controller, DrawAmount);
+        await Fx.DrawCardsAsync(controller, DrawAmount, ctx).ConfigureAwait(false);
     }
 }

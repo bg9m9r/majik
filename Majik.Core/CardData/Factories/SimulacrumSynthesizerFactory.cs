@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 ///
-/// - <b>ETB scry-2 trigger (CR 603.1 / CR 603.6a / CR 701.20)</b>: "When
+/// - <b>ETB scry-2 trigger (CR 603.1 / CR 603.6a / CR 701.22)</b>: "When
 ///   this artifact enters, scry 2." Unconditional self-ETB via
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/>. Resolution runs the
 ///   standard <see cref="ScryAction"/> pipeline for N=2, consulting the
@@ -137,7 +137,7 @@ public static class SimulacrumSynthesizerFactory
         Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
-        // ETB scry-2 trigger — CR 603.1 / CR 603.6a / CR 701.20.
+        // ETB scry-2 trigger — CR 603.1 / CR 603.6a / CR 701.22.
         //   "When this artifact enters, scry 2."
         // Unconditional self-ETB. The controller closure re-resolves at
         // execute time so blink / control-change scenarios scry for the
@@ -148,7 +148,7 @@ public static class SimulacrumSynthesizerFactory
             ctx =>
             {
                 var controller = ctx.You(abilitySource);
-                return ExecuteScryAsync(controller, ctx);
+                return ScryAction.RunAsync(controller, ScryAmount, ctx);
             });
 
         var scryTrigger = new TriggeredAbility(
@@ -220,33 +220,5 @@ public static class SimulacrumSynthesizerFactory
     {
         if (card is Card c) return c.ManaCostValue.TotalValue;
         return 0;
-    }
-
-    /// <summary>
-    /// Scry 2 (CR 701.20). Look at the top two cards of the library; the
-    /// registered agent (when present) decides how many go to the bottom and
-    /// the order of the rest. Pre-agent default: all peeked cards to the
-    /// bottom (same fallback as <see cref="FaerieSeerFactory"/>). An empty /
-    /// short library peeks up to N cards and is a clean no-op.
-    /// </summary>
-    private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

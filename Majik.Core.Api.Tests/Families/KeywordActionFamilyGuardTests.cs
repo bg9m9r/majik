@@ -22,8 +22,6 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     /// <summary>A kind of proof that does not apply to a family, and why.</summary>
     private static readonly Dictionary<(string Family, P Proof), string> DoesNotApply = new()
     {
-        [(F.Scry, P.Replacement)] = "no card in the engine replaces a scry or any part of it (a scry moves cards only within the library)",
-        [(F.Scry, P.ThreeSeats)] = "a family line's scry is \"you\"; no other player is named",
         [(F.Surveil, P.ThreeSeats)] = "a family line's surveil is \"you\"; no other player is named",
         [(F.Explore, P.ThreeSeats)] = "the permanent explores; no player is named",
         [(F.Connive, P.ThreeSeats)] = "the permanent connives; no player is named",
