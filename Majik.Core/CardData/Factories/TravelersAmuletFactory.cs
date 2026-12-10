@@ -149,7 +149,7 @@ public static class TravelersAmuletFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(amulet, eventBus),
+                AdditionalCost.Sacrifice(amulet),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -169,7 +169,7 @@ public static class TravelersAmuletFactory
     /// CR 701.16 — move <paramref name="amulet"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the amulet, so this closure no-ops (single publish either way).
@@ -180,7 +180,7 @@ public static class TravelersAmuletFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(amulet, amulet.Controller ?? owner, eventBus);
+            Fx.Sacrifice(amulet);
             return;
         }
 

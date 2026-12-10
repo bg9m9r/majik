@@ -12,6 +12,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,7 +40,7 @@ namespace Majik.Core.Tests.CardData;
 /// overload the source generator dispatches in the production routed build
 /// threads <c>effects.EventBus</c> into the resolve closure, which now routes
 /// the self-sacrifice through the bus-aware
-/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
 /// overload. The bus-less single-arg overload still sacrifices (publish-nothing
 /// legacy posture) for shape / dispatcher tests. The on-battlefield guard keeps
 /// it idempotent so the cost-seam publish and the resolve publish never both
@@ -102,15 +103,14 @@ public class UtilityArtifactSelfSacResolveTimeBusTests
 
     [Theory]
     [MemberData(nameof(SelfSacArtifacts))]
-    public void ResolveClosure_WhenBusWired_PublishesPermanentSacrificedEvent(string name)
+    public void ResolveClosure_IsAnnouncedByTheGame(string name)
     {
-        var alice = new Player("Alice", 20);
-        var (_, effects, seen) = Wired();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var card = BuildWithEffects(name, alice, effects);
+        var card = (Artifact)game.Place(alice, name);
         card.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
 
         // Resolve the self-sac ability DIRECTLY (resolve path — the cost is NOT
         // paid here, so the sacrifice happens inside the resolve closure). This
@@ -120,8 +120,8 @@ public class UtilityArtifactSelfSacResolveTimeBusTests
         card.Zone.Should().Be(ZoneType.Graveyard,
             $"'{name}' resolve-closure must sacrifice it to the graveyard");
         seen.Should().ContainSingle(
-            $"'{name}' bus-wired resolve closure must publish PermanentSacrificedEvent " +
-            "(CR 701.16a) crediting the controller")
+            $"'{name}' resolve-closure sacrifice is announced by the game " +
+            "(CR 701.16a), crediting the controller")
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == card
                 && ev.SacrificingPlayer == alice
@@ -158,29 +158,21 @@ public class UtilityArtifactSelfSacResolveTimeBusTests
     /// crediting the controller — already wired (#regression guard).
     /// </summary>
     [Fact]
-    public void GoblinEngineer_ResolveClosure_SacrificesAnotherArtifact_WhenBusWired_Publishes()
+    public void GoblinEngineer_ResolveClosure_SacrificesAnotherArtifact_IsAnnouncedByTheGame()
     {
-        var alice = new Player("Alice", 20);
-        var (_, effects, seen) = Wired();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var engineer = GoblinEngineerFactory.Create(alice, effects);
-        alice.Zones.Battlefield.AddCard(engineer);
-        engineer.SetZone(ZoneType.Battlefield);
+        var engineer = (Creature)game.Place(alice, "Goblin Engineer");
 
         // A separate artifact on the battlefield to feed the "Sacrifice an
         // artifact" cost.
-        var fodder = new Artifact("Ornithopter", "{0}");
-        fodder.SetOwner(alice);
-        fodder.SetController(alice);
-        alice.Zones.Battlefield.AddCard(fodder);
-        fodder.SetZone(ZoneType.Battlefield);
+        var fodder = game.Place(alice, "Ornithopter");
 
         // An artifact card in the graveyard to reanimate (so the closure does
         // not early-out before the sacrifice).
-        var graveArtifact = new Artifact("Memnite", "{1}");
-        graveArtifact.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(graveArtifact);
-        graveArtifact.SetZone(ZoneType.Graveyard);
+        game.Place(alice, "Memnite", ZoneType.Graveyard);
 
         var ability = engineer.Abilities
             .OfType<ActivatedAbility>()
@@ -191,7 +183,7 @@ public class UtilityArtifactSelfSacResolveTimeBusTests
 
         fodder.Zone.Should().Be(ZoneType.Graveyard,
             "Goblin Engineer's resolve closure must sacrifice the chosen artifact");
-        seen.Should().ContainSingle("the bus-wired sacrifice-an-artifact closure must publish")
+        seen.Should().ContainSingle("the sacrifice-an-artifact cost is announced by the game")
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == fodder
                 && ev.SacrificingPlayer == alice

@@ -125,7 +125,7 @@ public static class MindslaverFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(slaver, slaver.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(slaver);
                     }
                     else
                     {
@@ -164,7 +164,7 @@ public static class MindslaverFactory
                 AdditionalCost.Tap(slaver),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(slaver, eventBus),
+                AdditionalCost.Sacrifice(slaver),
             },
             effects: new IEffect[] { mindControlEffect },
             targetRequests: new[]

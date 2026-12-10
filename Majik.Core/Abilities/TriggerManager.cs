@@ -355,10 +355,16 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
-        if (gameEvent is CardMovedEvent { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
+        var theMove = gameEvent switch
+        {
+            CardMovedEvent moved => moved,
+            PermanentSacrificedEvent sacrifice => sacrifice.Move,
+            _ => null,
+        };
+        if (theMove is { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
             snapshot = WithLookBack(snapshot, left);
-        if (batch is not null && gameEvent is CardMovedEvent ofTheBatch)
-            snapshot = batch.Seeing(snapshot, ofTheBatch);
+        if (batch is not null && theMove is not null)
+            snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
         var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
         if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
         {
@@ -569,7 +575,7 @@ public class TriggerManager
         {
             foreach (var ability in group.InTimestampOrder())
             {
-                _stack.Push(ability);
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }
     }
@@ -617,8 +623,12 @@ public class TriggerManager
     /// (<see cref="ApnapOrdering.Triggers"/>). For triggers that declare
     /// <see cref="TriggeredAbility.TargetRequests"/>, the controller's agent is
     /// prompted for targets before the ability is pushed (Rule 603.3).
+    /// Returns whether any ability was waiting: putting them on the stack may
+    /// have made others trigger (their targets became targeted), so the caller
+    /// checks state-based actions and drains again until this is false
+    /// (CR 603.3b, 117.5, 704.3).
     /// </summary>
-    public async Task PutPendingTriggersOnStackAsync(
+    public async Task<bool> PutPendingTriggersOnStackAsync(
         Player activePlayer,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
@@ -629,7 +639,7 @@ public class TriggerManager
 
         if (_pending.Count == 0)
         {
-            return;
+            return false;
         }
 
         // CR 603.3b — each player in APNAP order, then the abilities that
@@ -800,9 +810,13 @@ public class TriggerManager
                     }
                 }
 
-                _stack.Push(ability);
+                // CR 603.3d, 601.2c — on the stack, and its targets become
+                // targeted now (ward, "becomes the target of"). What that
+                // triggers waits for the next pass (CR 603.3b, 117.5).
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }
+        return true;
     }
 
     /// <summary>CR 603.3d — some required request has fewer legal candidates
@@ -890,6 +904,14 @@ public class TriggerManager
         if (e is CardMovedEvent { Simultaneous: { } simultaneous } movedTogether)
         {
             EvaluateTriggers(e, OpenBatch(simultaneous));
+            return;
+        }
+
+        // #5344 — a sacrifice is announced inside the event of its move, after
+        // each move of it: still before the abilities of what left are dropped.
+        if (e is PermanentSacrificedEvent { Simultaneous: { } sacrificedTogether })
+        {
+            EvaluateTriggers(e, OpenBatch(sacrificedTogether));
             return;
         }
 
@@ -984,17 +1006,20 @@ public class TriggerManager
         public List<(ICard Card, ITriggeredAbility Ability)> Leaving { get; } = new();
 
         /// <summary>
-        /// CR 603.10a — a leaves-the-battlefield move is judged against the game
-        /// as it was immediately before the event: an ability of a card of the
-        /// event triggers when the card was then in one of the ability's zones
-        /// (a creature dying with it looks back; one entering with it was not
-        /// there). Any other move is judged after the event (CR 603.6a): when
-        /// the card is now in one of them (creatures entering together see each
-        /// other; one that left sees none of them).
+        /// CR 603.10a — a permanent leaving the battlefield, and a sacrifice, are
+        /// judged against the game as it was immediately before the event: an
+        /// ability of a card of the event triggers when the card was then in one
+        /// of the ability's zones (a creature dying with it looks back; one
+        /// entering with it was not there). Any other move is judged after the
+        /// event (CR 603.6a): when the card is now in one of them (creatures
+        /// entering together see each other; one that left sees none of them,
+        /// and a card that left a graveyard in it does not see a card entering
+        /// from a graveyard in it: the other moves that look back in time are
+        /// #5364's).
         /// </summary>
-        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent e)
+        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent move, bool sacrifice)
         {
-            var lookBack = e.FromZone == ZoneType.Battlefield && e.ToZone != ZoneType.Battlefield;
+            var lookBack = sacrifice || (move.FromZone == ZoneType.Battlefield && move.ToZone != ZoneType.Battlefield);
             List<ITriggeredAbility>? kept = null;
             for (var i = 0; i < registered.Length; i++)
             {

@@ -46,7 +46,6 @@ loop	CardData/Factories/OnduInversionFactory.cs	1
 loop	CardData/Factories/PathOfPerilFactory.cs	1
 loop	CardData/Factories/PayXLifeSpellsFactory.cs	1
 loop	CardData/Factories/PhyrexianObliteratorFactory.cs	1
-loop	CardData/Factories/PlaguecrafterFactory.cs	1
 loop	CardData/Factories/PullFactory.cs	1
 loop	CardData/Factories/RalMonsoonMageFactory.cs	1
 loop	CardData/Factories/RestInPeaceFactory.cs	1

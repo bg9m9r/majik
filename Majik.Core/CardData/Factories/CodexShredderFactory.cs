@@ -209,7 +209,7 @@ public static class CodexShredderFactory
                 AdditionalCost.Tap(card),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
@@ -229,7 +229,7 @@ public static class CodexShredderFactory
     /// <para>
     /// CR 701.16a — when an <paramref name="eventBus"/> is supplied (the prod
     /// effects-aware build), route the resolve-time self-sacrifice through
-    /// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+    /// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
     /// so a <see cref="PermanentSacrificedEvent"/> is published for aristocrat
     /// payoffs (Mayhem Devil, Blood Artist, It That Betrays). In the live
     /// activation path the SAC COST already moved the card off the battlefield,
@@ -244,7 +244,7 @@ public static class CodexShredderFactory
 
         if (eventBus != null)
         {
-            Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBus);
+            Majik.Core.Primitives.Fx.Sacrifice(card);
             return;
         }
 

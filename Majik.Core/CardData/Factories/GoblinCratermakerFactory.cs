@@ -137,7 +137,7 @@ public static class GoblinCratermakerFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
@@ -176,7 +176,7 @@ public static class GoblinCratermakerFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -206,7 +206,7 @@ public static class GoblinCratermakerFactory
     /// owner's graveyard. Idempotent — no-op if already off the
     /// battlefield. When <paramref name="eventBus"/> is supplied (prod
     /// effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops
     /// (single publish either way). Null bus = bare owner-routed move.
@@ -217,7 +217,7 @@ public static class GoblinCratermakerFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(cratermaker, cratermaker.Controller ?? owner, eventBus);
+            Fx.Sacrifice(cratermaker);
             return;
         }
 

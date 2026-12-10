@@ -153,7 +153,7 @@ public static class HorizonSpellbombFactory
             {
                 new ManaCostCost("{2}"),
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { tutorEffect });
 

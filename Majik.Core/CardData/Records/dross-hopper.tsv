@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dross Hopper	hash	c269c48c291cf5d9	
+Dross Hopper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Phyrexian Insect Horror 2/1
+Dross Hopper	1	PilotDefinitionCardsInAGameTests.SacrificeACreature_MayBeTheCardItself_AndThenTheAbilityDoesNothing, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	Sacrifice a creature: This creature gains flying until end of turn.

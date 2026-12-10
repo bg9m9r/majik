@@ -92,7 +92,7 @@ public static class GlintHawkFactory
     /// routed through <see cref="ZoneService.MoveCard"/> so the replacement bus
     /// fires and a <see cref="CardMovedEvent"/> is published. When
     /// <paramref name="eventBus"/> is supplied, the self-sacrifice fallback
-    /// routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> so a
+    /// routes through <see cref="Fx.Sacrifice(ICard)"/> so a
     /// <see cref="PermanentSacrificedEvent"/> fires (CR 701.16a). When
     /// <paramref name="triggers"/> is supplied, the ETB TriggeredAbility is
     /// registered with the TriggerManager so it fires automatically.
@@ -182,7 +182,7 @@ public static class GlintHawkFactory
 
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card);
                 }
                 else
                 {

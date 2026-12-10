@@ -149,7 +149,7 @@ public static class EngineeredExplosivesFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(card);
                     }
                     else
                     {
@@ -196,7 +196,7 @@ public static class EngineeredExplosivesFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sweepEffect });
 

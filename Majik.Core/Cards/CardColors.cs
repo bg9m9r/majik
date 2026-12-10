@@ -31,6 +31,28 @@ namespace Majik.Core.Cards;
 /// </summary>
 public static class CardColors
 {
+    /// <summary>CR 105.2, 202.2 — the colours of the mana symbols in <paramref name="manaCost"/>:
+    /// coloured, hybrid (both colours) and Phyrexian pips; generic and colourless add none.</summary>
+    public static HashSet<ManaColor> OfManaCost(string? manaCost)
+    {
+        var set = new HashSet<ManaColor>();
+        var cost = string.IsNullOrEmpty(manaCost) ? ManaCost.Zero : ManaCost.Parse(manaCost);
+
+        if (cost.White > 0) set.Add(ManaColor.White);
+        if (cost.Blue > 0) set.Add(ManaColor.Blue);
+        if (cost.Black > 0) set.Add(ManaColor.Black);
+        if (cost.Red > 0) set.Add(ManaColor.Red);
+        if (cost.Green > 0) set.Add(ManaColor.Green);
+
+        foreach (var h in cost.HybridPips)
+        {
+            if (h.Color1 != ManaColor.Generic) set.Add(h.Color1);
+            if (h.Color2 != ManaColor.Generic) set.Add(h.Color2);
+        }
+        foreach (var p in cost.PhyrexianPips) set.Add(p);
+        return set;
+    }
+
     public static IReadOnlySet<ManaColor> GetColors(ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -70,22 +92,7 @@ public static class CardColors
             return new HashSet<ManaColor>();
         }
 
-        var set = new HashSet<ManaColor>();
-        var cost = string.IsNullOrEmpty(card.ManaCost)
-            ? ManaCost.Zero : ManaCost.Parse(card.ManaCost);
-
-        if (cost.White > 0) set.Add(ManaColor.White);
-        if (cost.Blue > 0) set.Add(ManaColor.Blue);
-        if (cost.Black > 0) set.Add(ManaColor.Black);
-        if (cost.Red > 0) set.Add(ManaColor.Red);
-        if (cost.Green > 0) set.Add(ManaColor.Green);
-
-        foreach (var h in cost.HybridPips)
-        {
-            if (h.Color1 != ManaColor.Generic) set.Add(h.Color1);
-            if (h.Color2 != ManaColor.Generic) set.Add(h.Color2);
-        }
-        foreach (var p in cost.PhyrexianPips) set.Add(p);
+        var set = OfManaCost(card.ManaCost);
 
         // CR 202.2c — union in any printed color indicator. This is what
         // makes Dryad Arbor green (no mana cost, indicator says green) and

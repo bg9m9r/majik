@@ -192,7 +192,7 @@ public static class HellsparkElementalFactory
     /// owner's graveyard. Guards the battlefield-zone check so a copy that
     /// already left the battlefield is not pulled from elsewhere. When
     /// <paramref name="eventBus"/> is supplied (the prod effects-aware build)
-    /// the move routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>,
+    /// the move routes through <see cref="Fx.Sacrifice(ICard)"/>,
     /// publishing a <see cref="PermanentSacrificedEvent"/> (CR 701.16a)
     /// crediting the controller as the sacrificing player. Otherwise routes
     /// through <see cref="ZoneService.MoveCard"/> when supplied, else a bare
@@ -208,7 +208,7 @@ public static class HellsparkElementalFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, bfPlayer, eventBus);
+            Fx.Sacrifice(card);
         }
         else if (zoneService != null)
         {

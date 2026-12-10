@@ -81,9 +81,15 @@ public sealed class SbaContext
     /// around the pass): replacements are offered now, the move is made with the
     /// others. <paramref name="report"/> is announced after it.
     /// </summary>
-    internal void PutIntoGraveyard(Permanent card, string report)
+    internal void PutIntoGraveyard(Permanent card, string report, bool sacrificed = false)
     {
-        if (ZoneService != null) ZoneService.MoveCardTo(card, ZoneType.Graveyard);
+        if (ZoneService != null)
+        {
+            // CR 714.4 — a Saga's controller sacrifices it: the sacrifice is
+            // announced with the move, like every sacrifice (#5315).
+            if (sacrificed) ZoneService.Sacrifice(card);
+            else ZoneService.MoveCardTo(card, ZoneType.Graveyard);
+        }
         else card.SetZone(ZoneType.Graveyard);
         Report(report);
     }

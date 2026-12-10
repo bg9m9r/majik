@@ -160,7 +160,7 @@ public static class LanternOfInsightFactory
                 AdditionalCost.Tap(lantern),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(lantern, eventBus),
+                AdditionalCost.Sacrifice(lantern),
             },
             effects: new IEffect[] { shuffleEffect },
             targetRequests: new[]
@@ -187,7 +187,7 @@ public static class LanternOfInsightFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(lantern, controller, eventBus);
+            Fx.Sacrifice(lantern);
             return;
         }
 

@@ -92,7 +92,7 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoi
 
         foreach (var pick in picks)
         {
-            SacrificeCostHelper.Sacrifice(player, pick, eventBus);
+            SacrificeCostHelper.Sacrifice(player, pick);
         }
 
         Targets = picks;

@@ -89,6 +89,24 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor DefinitionBesideCreateDescriptor = new(
+        id: "MJK006",
+        title: "A card with a Definition also builds itself",
+        messageFormat: "Class '{0}' has a CardDefinition 'Definition' and also declares {1}; a definition card has one route: Definition builds it, and its Create is generated",
+        category: "Majik.CardData",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor DefinitionNotPartialDescriptor = new(
+        id: "MJK007",
+        title: "A definition card class must be partial",
+        messageFormat: "Class '{0}' has a CardDefinition 'Definition' but is not partial; the generator emits its Create(Player) into the class",
+        category: "Majik.CardData",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private const string DefinitionTypeName = "Majik.Core.Definitions.CardDefinition";
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var factoryEntries = context.SyntaxProvider
@@ -208,6 +226,39 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             hasDefine = true;
             break;
         }
+        // R7 — a definition card: a public static property named Definition whose type is,
+        // by its fully qualified name, the definition root. Matched by the type and never by
+        // the member name alone: 573 factories hold a static member Definition of the JSON DTO.
+        var hasDefinition = false;
+        string? definitionReturn = null;
+        foreach (var definitionMember in cls.GetMembers("Definition"))
+        {
+            if (definitionMember is not IPropertySymbol dp) continue;
+            if (!dp.IsStatic || dp.DeclaredAccessibility != Accessibility.Public) continue;
+            if (dp.Type.ToDisplayString() != DefinitionTypeName) continue;
+            hasDefinition = true;
+            definitionReturn = DefinitionReturnType(dp);
+            break;
+        }
+        var handWritten = ImmutableArray.CreateBuilder<string>();
+        if (hasDefinition)
+        {
+            foreach (var member in cls.GetMembers())
+            {
+                if (member is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsImplicitlyDeclared: false } method
+                    && (method.Name == "Create" || method.Name == "Define"))
+                {
+                    handWritten.Add(method.Name + "()");
+                }
+            }
+        }
+        var isPartial = cls.DeclaringSyntaxReferences
+            .Select(r => r.GetSyntax())
+            .OfType<ClassDeclarationSyntax>()
+            .Any(c => c.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)));
+        var namespaceName = cls.ContainingNamespace.IsGlobalNamespace
+            ? string.Empty
+            : cls.ContainingNamespace.ToDisplayString();
         foreach (var member in cls.GetMembers("Create"))
         {
             if (member is not IMethodSymbol m) continue;
@@ -284,7 +335,47 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             hasDefine,
             hasContextCreate,
             otherPublicCreates,
-            location);
+            location,
+            hasDefinition,
+            definitionReturn,
+            handWritten.ToImmutable(),
+            isPartial,
+            namespaceName,
+            cls.Name);
+    }
+
+    /// <summary>
+    /// The card class a definition's <c>Create(Player)</c> returns, read from the builder entry
+    /// point the property initializer starts from (<c>CardDefinition.Creature(...)</c> makes a
+    /// <c>Creature</c>), so a test that builds the card through its class keeps its type. A
+    /// definition written another way returns <c>ICard</c>.
+    /// </summary>
+    private static string DefinitionReturnType(IPropertySymbol property)
+    {
+        foreach (var reference in property.DeclaringSyntaxReferences)
+        {
+            if (reference.GetSyntax() is not PropertyDeclarationSyntax syntax) continue;
+            SyntaxNode? body = (SyntaxNode?)syntax.Initializer?.Value ?? syntax.ExpressionBody?.Expression;
+            if (body is null) continue;
+            foreach (var invocation in body.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>())
+            {
+                if (invocation.Expression is MemberAccessExpressionSyntax access
+                    && access.Expression.ToString().EndsWith("CardDefinition", StringComparison.Ordinal))
+                {
+                    switch (access.Name.Identifier.Text)
+                    {
+                        case "Creature": return "global::Majik.Core.Cards.Creature";
+                        case "Instant": return "global::Majik.Core.Cards.Instant";
+                        case "Sorcery": return "global::Majik.Core.Cards.Sorcery";
+                        case "Enchantment": return "global::Majik.Core.Cards.Enchantment";
+                        case "Artifact": return "global::Majik.Core.Cards.Artifact";
+                        case "Land": return "global::Majik.Core.Cards.Land";
+                        case "Planeswalker": return "global::Majik.Core.Cards.Planeswalker";
+                    }
+                }
+            }
+        }
+        return "global::Majik.Core.Cards.ICard";
     }
 
     private static readonly DiagnosticDescriptor DuplicateJsonNameDescriptor = new(
@@ -309,13 +400,25 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             if (!entry.HasCreateOverload
                 && !entry.HasNamedCreateOverload
                 && !entry.HasArgsCreateOverload
-                && !entry.HasDefineMethod)
+                && !entry.HasDefineMethod
+                && !entry.HasDefinition)
             {
                 spc.ReportDiagnostic(Diagnostic.Create(
                     MissingCreateDescriptor,
                     entry.Location,
                     entry.DisplayName));
             }
+        }
+
+        foreach (var entry in entries)
+        {
+            if (!entry.HasDefinition) continue;
+            if (entry.HandWrittenBuilders.Length > 0)
+                spc.ReportDiagnostic(Diagnostic.Create(
+                    DefinitionBesideCreateDescriptor, entry.Location, entry.DisplayName,
+                    string.Join(" and ", entry.HandWrittenBuilders.Distinct())));
+            if (!entry.IsPartial)
+                spc.ReportDiagnostic(Diagnostic.Create(DefinitionNotPartialDescriptor, entry.Location, entry.DisplayName));
         }
 
         // Build name → (factory, args) map, reporting duplicates.
@@ -327,7 +430,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             if (!entry.HasCreateOverload
                 && !entry.HasNamedCreateOverload
                 && !entry.HasArgsCreateOverload
-                && !entry.HasDefineMethod) continue;
+                && !entry.HasDefineMethod
+                && !entry.HasDefinition) continue;
             foreach (var reg in entry.Registrations)
             {
                 if (map.TryGetValue(reg.Name, out var existing))
@@ -443,7 +547,12 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             var arm = kvp.Value;
             string call;
 
-            if (arm.Entry.HasArgsCreateOverload)
+            if (arm.Entry.HasDefinition)
+            {
+                // A definition card: its one route is the definition build.
+                call = $"global::Majik.Core.Definitions.DefinitionBuild.Build({arm.Entry.FullyQualifiedName}.Definition, owner)";
+            }
+            else if (arm.Entry.HasArgsCreateOverload)
             {
                 // Parametric cycle factory — emit args[] with the printed
                 // name as args[0] and the per-card payload as args[1..].
@@ -534,7 +643,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         // Factories that declare Create(CardBuildContext) are built through
         // it, for every card type, against the game's live services. Every
         // other name returns null and the caller takes its existing path.
-        var contextNames = map.Where(kvp => kvp.Value.Entry.HasContextCreate).Select(kvp => kvp.Key).ToList();
+        var contextNames = map.Where(kvp => kvp.Value.Entry.HasContextCreate || kvp.Value.Entry.HasDefinition).Select(kvp => kvp.Key).ToList();
         sb.AppendLine($"    /// <summary>Names whose factory declares <c>Create(CardBuildContext)</c>.</summary>");
         sb.AppendLine($"    private static readonly string[] GeneratedContextCardNames =");
         sb.AppendLine("    {");
@@ -554,7 +663,36 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         sb.AppendLine("        {");
         foreach (var n in contextNames)
         {
-            sb.AppendLine($"            {SymbolDisplay.FormatLiteral(n, true)} => {map[n].Entry.FullyQualifiedName}.Create(ctx),");
+            sb.AppendLine(map[n].Entry.HasDefinition
+                ? $"            {SymbolDisplay.FormatLiteral(n, true)} => global::Majik.Core.Definitions.DefinitionBuild.Build({map[n].Entry.FullyQualifiedName}.Definition, ctx),"
+                : $"            {SymbolDisplay.FormatLiteral(n, true)} => {map[n].Entry.FullyQualifiedName}.Create(ctx),");
+        }
+        sb.AppendLine("            _ => null,");
+        sb.AppendLine("        };");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // ── Definition registry (R6, R7) ───────────────────────────────
+        // The one definition of each card that has one: shared, immutable, found by name. The
+        // old routes ask it before they build, and a card it names is built only by its definition.
+        var definitionNames = map.Where(kvp => kvp.Value.Entry.HasDefinition).Select(kvp => kvp.Key).ToList();
+        sb.AppendLine($"    /// <summary>Names whose card is a <c>CardDefinition</c>.</summary>");
+        sb.AppendLine($"    public static readonly string[] GeneratedDefinitionNames =");
+        sb.AppendLine("    {");
+        foreach (var n in definitionNames)
+        {
+            sb.AppendLine($"        {SymbolDisplay.FormatLiteral(n, true)},");
+        }
+        sb.AppendLine("    };");
+        sb.AppendLine();
+        sb.AppendLine($"    /// <summary>The definition of <paramref name=\"name\"/>, or <c>null</c> when its card is built another way.</summary>");
+        sb.AppendLine($"    public static global::Majik.Core.Definitions.CardDefinition? DefinitionOf(string name)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        return name switch");
+        sb.AppendLine("        {");
+        foreach (var n in definitionNames)
+        {
+            sb.AppendLine($"            {SymbolDisplay.FormatLiteral(n, true)} => {map[n].Entry.FullyQualifiedName}.Definition,");
         }
         sb.AppendLine("            _ => null,");
         sb.AppendLine("        };");
@@ -577,6 +715,25 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             }
         }
 
+        // A definition card's Create(Player): the same build as the by-name path, and nothing more.
+        foreach (var entry in entries.Where(e => e.HasDefinition && e.IsPartial && e.HandWrittenBuilders.Length == 0))
+        {
+            var part = new StringBuilder();
+            part.AppendLine("// <auto-generated />");
+            part.AppendLine("#nullable enable");
+            part.AppendLine();
+            if (entry.Namespace.Length > 0) part.AppendLine($"namespace {entry.Namespace};").AppendLine();
+            part.AppendLine($"public static partial class {entry.ClassName}");
+            part.AppendLine("{");
+            part.AppendLine("    /// <summary>The card, built from <see cref=\"Definition\"/> by the one build path.</summary>");
+            part.AppendLine($"    public static {entry.DefinitionReturnType} Create(global::Majik.Core.Players.Player owner) =>");
+            part.AppendLine(entry.DefinitionReturnType == "global::Majik.Core.Cards.ICard"
+                ? "        global::Majik.Core.Definitions.DefinitionBuild.Build(Definition, owner);"
+                : $"        ({entry.DefinitionReturnType})global::Majik.Core.Definitions.DefinitionBuild.Build(Definition, owner);");
+            part.AppendLine("}");
+            spc.AddSource(entry.FullyQualifiedName.Replace("global::", "").Replace('.', '_') + ".Definition.g.cs", part.ToString());
+        }
+
         spc.AddSource("NamedCardFactory.Generated.g.cs", sb.ToString());
     }
 
@@ -593,7 +750,16 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         bool HasDefineMethod,
         bool HasContextCreate,
         int OtherPublicCreates,
-        Location? Location);
+        Location? Location,
+        bool HasDefinition,
+        string? DefinitionReturn,
+        ImmutableArray<string> HandWrittenBuilders,
+        bool IsPartial,
+        string Namespace,
+        string ClassName)
+    {
+        public string DefinitionReturnType => DefinitionReturn ?? "global::Majik.Core.Cards.ICard";
+    }
 
     private sealed record DispatchArm(FactoryEntry Entry, ImmutableArray<string> Args);
 

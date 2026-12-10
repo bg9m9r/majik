@@ -53,6 +53,14 @@ public class ThreeSeatAnOpponentTests
         await _game.ResolveAsync();
     }
 
+    /// <summary><paramref name="player"/> discards a card, by a spell of Alice's.</summary>
+    private async Task DiscardOneAsync(Player player)
+    {
+        _game.PushSpell(Alice, new Sorcery("Probe", "{0}"), new Effect("probe", async rc =>
+            await DiscardChoice.DiscardAsync(rc, player, 1)));
+        await _game.ResolveAsync();
+    }
+
     private async Task<bool> BoltAsync(Player caster, object target)
     {
         var bolt = _game.Place(caster, "Lightning Bolt", ZoneType.Hand);
@@ -360,11 +368,11 @@ public class ThreeSeatAnOpponentTests
         GiveEach("Island", ZoneType.Hand);
         var before = Power(tourach);
 
-        await DoAsync(() => Fx.Discard(Bob, 1));
+        await DiscardOneAsync(Bob);
         Power(tourach).Should().Be(before + 1);
-        await DoAsync(() => Fx.Discard(Carol, 1));
+        await DiscardOneAsync(Carol);
         Power(tourach).Should().Be(before + 2, "Carol is an opponent too");
-        await DoAsync(() => Fx.Discard(Alice, 1));
+        await DiscardOneAsync(Alice);
         Power(tourach).Should().Be(before + 2, "Alice is not her own opponent");
     }
 
@@ -375,9 +383,9 @@ public class ThreeSeatAnOpponentTests
         _game.Place(Alice, "It That Betrays");
         var each = GiveEach("Grizzly Bears");
 
-        await DoAsync(() => Fx.Sacrifice(each[Bob], Bob, _game.Services.EventBus));
-        await DoAsync(() => Fx.Sacrifice(each[Carol], Carol, _game.Services.EventBus));
-        await DoAsync(() => Fx.Sacrifice(each[Alice], Alice, _game.Services.EventBus));
+        await DoAsync(() => Fx.Sacrifice(each[Bob]));
+        await DoAsync(() => Fx.Sacrifice(each[Carol]));
+        await DoAsync(() => Fx.Sacrifice(each[Alice]));
 
         foreach (var opponent in Opponents)
         {
@@ -394,14 +402,14 @@ public class ThreeSeatAnOpponentTests
         _game.Place(Alice, "Vengeful Tracker");
         var each = GiveEach("Memnite");
 
-        await DoAsync(() => Fx.Sacrifice(each[Bob], Bob, _game.Services.EventBus));
+        await DoAsync(() => Fx.Sacrifice(each[Bob]));
         Bob.LifeTotal.Should().Be(18);
         Carol.LifeTotal.Should().Be(20, "\"them\" is Bob");
 
-        await DoAsync(() => Fx.Sacrifice(each[Carol], Carol, _game.Services.EventBus));
+        await DoAsync(() => Fx.Sacrifice(each[Carol]));
         Carol.LifeTotal.Should().Be(18, "Carol is an opponent too");
 
-        await DoAsync(() => Fx.Sacrifice(each[Alice], Alice, _game.Services.EventBus));
+        await DoAsync(() => Fx.Sacrifice(each[Alice]));
         Alice.LifeTotal.Should().Be(20, "Alice is not her own opponent");
     }
 
@@ -900,7 +908,7 @@ public class ThreeSeatAnOpponentTests
 
         await DoAsync(() =>
         {
-            foreach (var opponent in Opponents) Fx.Sacrifice(each[opponent], opponent, _game.Services.EventBus);
+            foreach (var opponent in Opponents) Fx.Sacrifice(each[opponent]);
         });
 
         foreach (var opponent in Opponents)

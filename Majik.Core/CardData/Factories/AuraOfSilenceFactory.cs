@@ -178,7 +178,7 @@ public static class AuraOfSilenceFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
@@ -195,7 +195,7 @@ public static class AuraOfSilenceFactory
     /// CR 701.16 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent. Harmless fallback only: the self-sac is
     /// now paid as the activation cost via
-    /// <see cref="AdditionalCost.Sacrifice(Cards.Permanent, IEventBus?)"/>,
+    /// <see cref="AdditionalCost.Sacrifice(Cards.Permanent)"/>,
     /// which performs the zone move AND publishes
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) when the bus is
     /// threaded (the effects-aware <c>Create</c> overload / the central
@@ -203,7 +203,7 @@ public static class AuraOfSilenceFactory
     /// cost already moved the card, so this closure no-ops.
     ///
     /// <para>CR 701.16a — when a bus is supplied (prod effects-aware build),
-    /// route through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> so a
+    /// route through <see cref="Fx.Sacrifice(ICard)"/> so a
     /// <see cref="PermanentSacrificedEvent"/> is published crediting the
     /// cost-payer even when the resolve closure (not the cost) performs the
     /// move. Mirrors <see cref="SealOfCleansingFactory"/>.</para>
@@ -214,7 +214,7 @@ public static class AuraOfSilenceFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

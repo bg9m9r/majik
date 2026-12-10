@@ -258,7 +258,7 @@ public class PrintedAlternativeCost : IAlternativeCost
                         Fx.BounceToHand(taken, Majik.Core.Services.ZoneServiceRegistry.Get(caster));
                         break;
                     case AlternativeCostAction.Sacrifice:
-                        SacrificeCostHelper.Sacrifice(caster, taken, Majik.Core.Events.EventBusRegistry.Get(caster));
+                        SacrificeCostHelper.Sacrifice(caster, taken);
                         break;
                 }
             }

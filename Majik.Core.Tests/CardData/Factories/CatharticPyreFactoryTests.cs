@@ -35,9 +35,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Mode 1 with an empty hand discards nothing, draws nothing.
 /// </summary>
 [Trait("Color", "R")]
-public class CatharticPyreFactoryTests
+public class CatharticPyreFactoryTests : IDisposable
 {
     private readonly Player _alice = new("Alice", 20);
+
+    public void Dispose() => Majik.Core.Players.Agents.AgentRegistry.Clear();
     private readonly Player _bob = new("Bob", 20);
 
     // -----------------------------------------------------------------------
@@ -135,6 +137,7 @@ public class CatharticPyreFactoryTests
     [Fact]
     public void Mode1_DiscardsTwo_ThenDrawsTwo()
     {
+        Majik.Core.Players.Agents.AgentRegistry.Set(_alice, new Majik.Core.Players.Agents.ScriptedAgent());
         // 5 cards in hand, 3 in library.
         for (var i = 0; i < 5; i++) AddToHand(_alice, $"Hand {i}");
         for (var i = 0; i < 3; i++) AddToLibrary(_alice, $"Lib {i}");

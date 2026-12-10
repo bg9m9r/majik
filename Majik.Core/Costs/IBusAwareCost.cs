@@ -10,7 +10,7 @@ namespace Majik.Core.Costs;
 /// signature carries no <see cref="IEventBus"/>, so a self-sacrifice cost paid
 /// through it (a "Sacrifice CARDNAME:" activated-ability cost) had no central
 /// seam to publish a <see cref="PermanentSacrificedEvent"/> on — only the
-/// effect-side <see cref="Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+/// effect-side <see cref="Primitives.Fx.Sacrifice(ICard)"/>
 /// overload could. This marker adds that seam.
 ///
 /// <para><see cref="Costs.CostPayment.PayCosts(Player, System.Collections.Generic.IEnumerable{ICost}, Mana.ManaSpendContext, IEventBus)"/>

@@ -141,30 +141,20 @@ public static class BanditsTalentFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each opponent discards two cards unless they discard a nonland",
-            ctx =>
+            async ctx =>
             {
                 var controller = ctx.You(card);
-                foreach (var opponent in ContextOpponents.Of(ctx, controller))
-                {
-                    // CR 701.8 — each opponent makes the choice. v1: the
-                    // opponent discards one nonland card if they have one
-                    // (strictly less loss than discarding two), otherwise two
-                    // cards. "Last in hand" pick mirrors the Talent family's
-                    // deterministic discard policy.
-                    var nonland = opponent.Zones.Hand.GetCards()
-                        .LastOrDefault(c => !c.HasType(CardType.Land));
-
-                    if (nonland != null)
+                // CR 701.9a, 101.4 — each opponent chooses, in APNAP order:
+                // two cards, or one nonland card instead. The chosen cards
+                // are discarded together.
+                await DiscardChoice.EachAsync(
+                    ctx,
+                    ContextOpponents.Of(ctx, controller),
+                    new DiscardRule(2)
                     {
-                        Fx.DiscardCard(opponent, nonland, wasCost: false);
-                    }
-                    else
-                    {
-                        Fx.Discard(opponent, 2);
-                    }
-                }
-
-                return ValueTask.CompletedTask;
+                        InsteadKind = static c => !CurrentTypes.HasType(c, CardType.Land),
+                        InsteadPrompt = "Discard a nonland card instead of two cards? (choose none to discard two)",
+                    }).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(

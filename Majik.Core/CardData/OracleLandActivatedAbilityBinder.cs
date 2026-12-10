@@ -201,7 +201,7 @@ public static class OracleLandActivatedAbilityBinder
             {
                 AdditionalCost.Tap(fetchLand),
                 AdditionalCost.PayLife(1),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
+                AdditionalCost.Sacrifice(fetchLand),
             },
             effects: new IEffect[]
             {
@@ -231,7 +231,7 @@ public static class OracleLandActivatedAbilityBinder
             {
                 AdditionalCost.Tap(fetchLand),
                 AdditionalCost.PayLife(1),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
+                AdditionalCost.Sacrifice(fetchLand),
             },
             effects: new IEffect[]
             {
@@ -328,7 +328,7 @@ public static class OracleLandActivatedAbilityBinder
         var costs = new List<ICost>();
         if (mana is not null) costs.Add(new ManaCostCost(mana));
         costs.Add(AdditionalCost.Tap(fetchLand));
-        costs.Add(AdditionalCost.Sacrifice(fetchLand, eventBus));
+        costs.Add(AdditionalCost.Sacrifice(fetchLand));
 
         fetchAbility = new ActivatedAbility(
             source: fetchLand,

@@ -113,24 +113,24 @@ public class SteamcoreScholarFactoryTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Etb_DrawsTwoCards()
+    public async Task Etb_DrawsTwoCards()
     {
         StockLibrary(4);
         // Hand starts empty → after draw two, only those two are in hand and
         // neither qualifies (vanilla creatures), so both get discarded.
-        SteamcoreScholarFactory.ResolveEtb(_alice);
+        await SteamcoreScholarFactory.ResolveEtbAsync(ResolutionContext.Legacy, _alice);
 
         _alice.Zones.Library.GetCards().Should().HaveCount(2, "two of four library cards were drawn");
     }
 
     [Fact]
-    public void Etb_NoQualifyingCard_DiscardsTwo()
+    public async Task Etb_NoQualifyingCard_DiscardsTwo()
     {
         StockLibrary(2);
         AddVanillaToHand(3); // pre-existing non-qualifying cards
 
         // Hand: 3 vanilla. Draw two more vanilla → 5 vanilla. None qualify.
-        SteamcoreScholarFactory.ResolveEtb(_alice);
+        await SteamcoreScholarFactory.ResolveEtbAsync(ResolutionContext.Legacy, _alice);
 
         // 3 + 2 drawn − 2 discarded = 3.
         HandCount().Should().Be(3, "no qualifying card → discard the full two (CR 701.8)");
@@ -138,7 +138,7 @@ public class SteamcoreScholarFactoryTests : IDisposable
     }
 
     [Fact]
-    public void Etb_QualifyingFlyingCreature_DiscardsOnlyOne()
+    public async Task Etb_QualifyingFlyingCreature_DiscardsOnlyOne()
     {
         StockLibrary(2);
         _alice.Zones.Hand.AddCard(FlyingCreature("SkyFlyer"));
@@ -146,7 +146,7 @@ public class SteamcoreScholarFactoryTests : IDisposable
 
         // Hand: 1 flyer + 1 vanilla. Draw two more vanilla → 4 cards, one of
         // which (the flyer) is a creature with flying → discard ONLY it.
-        SteamcoreScholarFactory.ResolveEtb(_alice);
+        await SteamcoreScholarFactory.ResolveEtbAsync(ResolutionContext.Legacy, _alice);
 
         // 2 + 2 drawn − 1 discarded = 3.
         HandCount().Should().Be(3,
@@ -156,14 +156,14 @@ public class SteamcoreScholarFactoryTests : IDisposable
     }
 
     [Fact]
-    public void Etb_QualifyingInstant_DiscardsOnlyOne()
+    public async Task Etb_QualifyingInstant_DiscardsOnlyOne()
     {
         StockLibrary(2);
         _alice.Zones.Hand.AddCard(new Instant("Counterspell", "{U}{U}"));
 
         // Hand: 1 instant. Draw two vanilla → 3 cards. The instant qualifies
         // → discard ONLY it.
-        SteamcoreScholarFactory.ResolveEtb(_alice);
+        await SteamcoreScholarFactory.ResolveEtbAsync(ResolutionContext.Legacy, _alice);
 
         HandCount().Should().Be(2,
             "discarding the instant satisfies the rider → only one discard (CR 701.8)");
@@ -172,12 +172,12 @@ public class SteamcoreScholarFactoryTests : IDisposable
     }
 
     [Fact]
-    public void Etb_QualifyingSorcery_DiscardsOnlyOne()
+    public async Task Etb_QualifyingSorcery_DiscardsOnlyOne()
     {
         StockLibrary(2);
         _alice.Zones.Hand.AddCard(new Sorcery("Divination", "{2}{U}"));
 
-        SteamcoreScholarFactory.ResolveEtb(_alice);
+        await SteamcoreScholarFactory.ResolveEtbAsync(ResolutionContext.Legacy, _alice);
 
         HandCount().Should().Be(2,
             "discarding the sorcery satisfies the rider → only one discard (CR 701.8)");

@@ -34,13 +34,14 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     // #4927: six two-sentence spells whose second sentence is "Amass [subtype] N."
     // are bound fully now that the sentence has its template (-6).
     // #4863: six spells whose other text is a hand keyword are bound fully (-6).
-    private const int UnimplementedCount = 2329;
+    // L5 (#4623): Buccaneer's Bravado is a definition now, bound by its own SpellDef, not by a template (-1).
+    private const int UnimplementedCount = 2328;
     // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
     // Scorching Dragonfire and Torch the Tower declare their definition (their
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).
     // #4195: Browbeat and Risk Factor move to their adapted builders, which
     // ask the "may" the template dropped (-2).
-    private const int ImplementedCount = 72;
+    private const int ImplementedCount = 71;
     private const int BuiltInDeckCount = 16;
     private const int KeptForTheBusCount = 39;
 
@@ -61,6 +62,8 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
             if (RefreshedCards.IsRefused(e)) continue;
             var types = TypeLineParser.Parse(e.TypeLine).Types;
             if (!types.Contains(CardType.Instant) && !types.Contains(CardType.Sorcery)) continue;
+            // A definition card's spell is its SpellDef: the lookup by name refuses it (DefinitionRoute).
+            if (NamedCardFactory.DefinitionOf(e.Name) is not null) continue;
             ScryfallCardFactory.SpellDefinitionSource source;
             try { source = factory.LookupSpellDefinitionWithSource(e.Name, caster, _ => null!, services.Stack, factory.Create(e.Name, caster)).Source; }
             catch (ArgumentNullException) { continue; } // a factory needing a live game service; covered in a game

@@ -20,7 +20,7 @@ public sealed class SagaSacrificedCheck : IStateBasedActionCheck
             if (perm.SagaState == null) continue;
             if (!perm.SagaState.ShouldBeSacrificed()) continue;
 
-            ctx.PutIntoGraveyard(perm, $"Saga {perm.Name} sacrificed — final chapter complete");
+            ctx.PutIntoGraveyard(perm, $"Saga {perm.Name} sacrificed — final chapter complete", sacrificed: true);
             anyExecuted = true;
         }
         return anyExecuted;

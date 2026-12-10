@@ -15,7 +15,7 @@ namespace Majik.Core.Tests.Events;
 /// CR 701.8 — tests for <see cref="DiscardedEvent"/> publication across the
 /// three real discard routes that all funnel through the central chokepoint
 /// <see cref="Fx.DiscardCard"/>:
-///   1. effect discards (<see cref="Fx.Discard(Player, int)"/>),
+///   1. effect discards (<see cref="DiscardChoice"/>),
 ///   2. cost discards (the discard-cost surface in <c>Majik.Core/Costs/</c>),
 ///   3. the cleanup-step max-hand-size trim (CR 514.1).
 /// Plus the <see cref="Triggers.OnDiscard(Player)"/> "you discard" gate.
@@ -39,7 +39,7 @@ public class DiscardedEventTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void FxDiscard_PublishesDiscardedEvent_OnRegisteredBus_NotACost()
+    public async Task DiscardChoice_PublishesDiscardedEvent_OnRegisteredBus_NotACost()
     {
         var bus = _game.Services.EventBus;
         var captured = new List<DiscardedEvent>();
@@ -50,7 +50,7 @@ public class DiscardedEventTests
         try
         {
             var card = NewCardInHand(_alice, "Effect Discarded");
-            var discarded = Fx.Discard(_alice, 1);
+            var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
 
             discarded.Should().ContainSingle().Which.Should().BeSameAs(card);
             captured.Should().ContainSingle();
@@ -66,13 +66,13 @@ public class DiscardedEventTests
     }
 
     [Fact]
-    public void FxDiscard_NoBusRegistered_DoesNotThrow_StillMoves()
+    public async Task DiscardChoice_NoBusRegistered_DoesNotThrow_StillMoves()
     {
         EventBusRegistry.Clear();
         var card = NewCardInHand(_alice, "X");
 
-        var act = () => Fx.Discard(_alice, 1);
-        act.Should().NotThrow();
+        var act = async () => await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
+        await act.Should().NotThrowAsync();
         card.Zone.Should().Be(ZoneType.Graveyard);
     }
 

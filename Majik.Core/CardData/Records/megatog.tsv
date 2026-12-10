@@ -1,4 +1,4 @@
 card	line	proved by	text
 Megatog	hash	2f1a84aa4dfc4dd5	
 Megatog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Atog 3/4
-Megatog	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	Sacrifice an artifact: This creature gets +3/+3 and gains trample until end of turn.
+Megatog	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn, PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	Sacrifice an artifact: This creature gets +3/+3 and gains trample until end of turn.

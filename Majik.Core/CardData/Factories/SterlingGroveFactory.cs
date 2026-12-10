@@ -150,7 +150,7 @@ public static class SterlingGroveFactory
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent;
                 // SacrificeToOwnersGraveyard is the bus-aware resolve-only
                 // fallback (no-ops once the cost already moved the card).
-                AdditionalCost.Sacrifice(card, continuousEffects?.EventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -177,7 +177,7 @@ public static class SterlingGroveFactory
         // moved the card, so this closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(self, self.Controller ?? ownerOfSelf, eventBus);
+            Fx.Sacrifice(self);
             return;
         }
 

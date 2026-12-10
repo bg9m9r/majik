@@ -41,9 +41,8 @@ namespace Majik.Core.CardData.Factories;
 ///   card" (CR 603.1 / CR 500.4).</b> Symmetric upkeep trigger (fires on EVERY
 ///   player's upkeep, like Sulfuric Vortex / Asylum Visitor). The active
 ///   upkeep player is captured off <see cref="StepStartedEvent.Player"/>; on
-///   resolution THAT player discards a card via <see cref="Fx.Discard"/> (the
-///   central discard funnel — v1 deterministic first-card pick, agent choice
-///   deferred, same posture as Liliana of the Veil).
+///   resolution THAT player discards a card via <see cref="DiscardChoice"/> (that
+///   player chooses the card, CR 701.9a).
 ///
 /// ## Madness (NOT wired here — intrinsic)
 /// Madness {1}{B}{B} works intrinsically for every catalogued card (CR 702.35)
@@ -89,16 +88,16 @@ public static class NecrogoyfFactory
 
         var upkeepEffect = new Effect(
             $"{CardName}: that player discards a card (each player's upkeep)",
-            () =>
+            async rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var target = upkeepPlayer;
                 upkeepPlayer = null;
                 if (target == null) return;
-                // CR 701.16 — "that player discards a card." Routes through
-                // Fx.Discard (the central funnel) so the discard publishes a
-                // DiscardedEvent and any madness/discard triggers observe it.
-                Fx.Discard(target, 1);
+                // CR 701.9a — "that player discards a card": that player
+                // chooses it. The discard publishes a DiscardedEvent and any
+                // madness/discard triggers observe it.
+                await DiscardChoice.DiscardAsync(rc, target, 1).ConfigureAwait(false);
             });
 
         var upkeepTrigger = new TriggeredAbility(

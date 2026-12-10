@@ -125,7 +125,7 @@ public sealed class SacrificeAnArtifactCost : ICost, IChoosePermanentToSacrifice
             throw new InvalidOperationException(
                 $"Cannot pay {Description}: no eligible artifact to sacrifice.");
 
-        SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+        SacrificeCostHelper.Sacrifice(player, pick);
         Target = pick;
     }
 }
