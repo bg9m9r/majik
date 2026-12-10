@@ -91,9 +91,9 @@ public static class CogworkWrestlerFactory
         //   "When this creature enters, target creature an opponent controls gets
         //    -2/-0 until end of turn."
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — target creature an opponent controls gets -2/-0 until end of turn",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -107,7 +107,7 @@ public static class CogworkWrestlerFactory
                 // "Creature an opponent controls" — re-validate the controller
                 // relationship at resolution (CR 608.2b). The target must be
                 // controlled by anyone OTHER than Cogwork Wrestler's controller.
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (target.Controller is null) return;
                 if (ReferenceEquals(target.Controller, myController)) return;
 

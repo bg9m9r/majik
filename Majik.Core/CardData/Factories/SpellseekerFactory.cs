@@ -90,7 +90,7 @@ public static class SpellseekerFactory
             $"{CardName}: tutor an instant/sorcery (mv ≤ 2) to hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Card>()

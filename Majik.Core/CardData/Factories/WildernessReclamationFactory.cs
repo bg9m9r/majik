@@ -79,16 +79,16 @@ public static class WildernessReclamationFactory
         // "At the beginning of your end step, untap all lands you
         // control." CR 603.2b — the controller's own end step only.
         // ----------------------------------------------------------------
-        var untapEffect = new Effect(
+        var untapEffect = Effect.WithContext(
             $"{CardName}: untap all lands the controller controls",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // CR 110.2 — read controller at resolve time so a control
                 // change (Confiscate / Threaten) routes the untap to the
                 // current controller, not the original caster.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 701.20 — untap each Land the controller controls.
                 // Permanent.Untap() throws on an already-untapped

@@ -199,7 +199,7 @@ public static class RestlessPrairieFactory
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 var others = controller.Zones.Battlefield.GetCards()
                     .Creatures()
                     .Where(c => !ReferenceEquals(c, land))

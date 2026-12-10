@@ -99,11 +99,11 @@ public static class FearOfMissingOutFactory
         // ----------------------------------------------------------------
         // ETB — "discard a card, then draw a card." (CR 603.2.)
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: discard a card, then draw a card (when this enters)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 701.16 — discard a card. v1 deterministic pick = last in
                 // hand; empty hand discards nothing (CR 608.2b — do as much as

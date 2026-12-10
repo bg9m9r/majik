@@ -129,7 +129,7 @@ public static class TirelessProvisionerFactory
             $"{CardName}: choose one — create a Treasure token; or create a Food token",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeFood)
                 {

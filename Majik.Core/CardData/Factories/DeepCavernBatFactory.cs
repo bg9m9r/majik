@@ -118,7 +118,7 @@ public static class DeepCavernBatFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                var looker = card.Controller ?? owner;
+                var looker = ctx.You(card);
                 if (ReferenceEquals(targetOpponent, looker)) return;
 
                 // "Look at target opponent's hand": the Bat's controller sees

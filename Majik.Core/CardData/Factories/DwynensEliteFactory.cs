@@ -115,7 +115,7 @@ public static class DwynensEliteFactory
             $"{CardName}: if you control another Elf, create a 1/1 green Elf Warrior token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 603.4 intervening-if — read at resolution: does the
                 // controller control ANOTHER Elf (one that isn't this card)?

@@ -122,7 +122,7 @@ public static class OutcasterGreenbladeFactory
             $"{CardName}: search a basic land or Desert -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorBasicOrDesertToHandAsync(controller, ctx);
             });
 

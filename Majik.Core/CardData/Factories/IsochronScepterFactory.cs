@@ -147,7 +147,7 @@ public static class IsochronScepterFactory
             $"{CardName}: you may exile an instant MV<=2 card from your hand",
             async ctx =>
             {
-                var controller = scepter.Controller ?? owner;
+                var controller = ctx.You(scepter);
 
                 // Eligible: instant cards (CR 205.2a) with mana value ≤ 2
                 // (CR 202.3 — printed-cost total value).

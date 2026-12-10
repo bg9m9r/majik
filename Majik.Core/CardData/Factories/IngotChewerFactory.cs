@@ -121,9 +121,9 @@ public static class IngotChewerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact",
-            () => ResolveDestroy(card.Controller ?? owner, etb));
+            rc => ResolveDestroy(rc.You(card), etb));
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);

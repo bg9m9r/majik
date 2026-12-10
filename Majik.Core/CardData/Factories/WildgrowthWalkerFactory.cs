@@ -79,11 +79,11 @@ public static class WildgrowthWalkerFactory
         var condition = new EventTriggerCondition<CreatureExploredEvent>(
             (e, _) => ReferenceEquals(e.Controller, card.Controller));
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName} — +1/+1 counter on this creature and gain {LifeGain} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 122 — +1/+1 counter on Wildgrowth Walker. Routed through
                 // CountersService so replacement effects + "counter is put on"

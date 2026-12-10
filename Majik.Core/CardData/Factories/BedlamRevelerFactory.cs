@@ -243,7 +243,7 @@ public static class BedlamRevelerFactory
             rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 603.6e — re-check the intervening-if at resolve
                 // time. Defensive: TriggeredAbility.CanBePutOnStack

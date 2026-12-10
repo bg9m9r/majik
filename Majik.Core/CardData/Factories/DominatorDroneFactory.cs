@@ -219,7 +219,7 @@ public static class DominatorDroneFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, LifeLossPerOpponent);

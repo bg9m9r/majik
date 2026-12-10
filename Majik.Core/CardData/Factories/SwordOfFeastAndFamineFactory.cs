@@ -149,9 +149,9 @@ public static class SwordOfFeastAndFamineFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: damaged player discards 1 + untap all your lands",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
@@ -175,7 +175,7 @@ public static class SwordOfFeastAndFamineFactory
                 // 2) Untap all lands the Sword's controller controls
                 //    (CR 701.20). Permanent.Untap() throws on an
                 //    already-untapped permanent, so each call is gated.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
                     Majik.Core.Primitives.Fx.Untap(land);

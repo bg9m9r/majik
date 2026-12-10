@@ -201,7 +201,7 @@ public static class DwarvenMineFactory
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dwarf creature token",
             rc =>
             {
-                var bfController = land.Controller ?? controller;
+                var bfController = rc.You(land);
 
                 // CR 111 — 1/1 red Dwarf creature token (no keywords).
                 var spec = new TokenFactory.TokenSpec(

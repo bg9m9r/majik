@@ -133,7 +133,7 @@ public static class CounterbalanceFactory
                 // CR 116.2b — "you may reveal": v1 auto-reveals (see class
                 // xmldoc). CR 701.16 — revealing only looks at the top card;
                 // it stays on top of the library.
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var revealed = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (revealed is not Card revealedCard)
                 {

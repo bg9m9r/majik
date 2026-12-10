@@ -112,7 +112,7 @@ public static class CrumblingVestigeFactory
             $"{CardName}: when this enters, add one mana of any color",
             rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
                 controller.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(land), Majik.Core.Mana.ManaDuration.Step);
             });

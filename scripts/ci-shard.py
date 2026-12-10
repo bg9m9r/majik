@@ -75,14 +75,15 @@ def self_test():
                 if not any((x + ".").startswith(f"{project}.{p}.") for x in namespaces):
                     errors.append(f"{project}: prefix '{p}' of shard '{n}' matches no namespace")
         print(f"{project}: " + ", ".join(f"{n}={c} namespaces" for n, c in used.items()))
-    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    for job, body in re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n)+)", ci, re.M):
-        limit = re.search(r"^    timeout-minutes: (\d+)", body, re.M)
-        env = re.search(r"^      JOB_LIMIT_MIN: (\d+)", body, re.M)
-        if env and (not limit or limit.group(1) != env.group(1)):
-            errors.append(f"ci.yml job {job}: JOB_LIMIT_MIN {env.group(1)} differs from timeout-minutes")
-        if limit and not env and job in ("core-tests", "api-tests", "bot-server-gate"):
-            errors.append(f"ci.yml job {job}: no JOB_LIMIT_MIN")
+    for name, required in (("ci.yml", ("core-tests", "api-tests", "bot-server-gate")), ("client-contract.yml", ("client-contract",))):
+        ci = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        for job, body in re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n)+)", ci, re.M):
+            limit = re.search(r"^    timeout-minutes: (\d+)", body, re.M)
+            env = re.search(r"^      JOB_LIMIT_MIN: (\d+)", body, re.M)
+            if env and (not limit or limit.group(1) != env.group(1)):
+                errors.append(f"{name} job {job}: JOB_LIMIT_MIN {env.group(1)} differs from timeout-minutes")
+            if limit and not env and job in required:
+                errors.append(f"{name} job {job}: no JOB_LIMIT_MIN")
     if errors:
         print("\n".join(errors))
         return 1

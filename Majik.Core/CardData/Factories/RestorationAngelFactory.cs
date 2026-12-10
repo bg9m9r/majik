@@ -143,7 +143,7 @@ public static class RestorationAngelFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target non-Angel creature you control, then return it",
-            rc => ResolveFlickerTrigger(etbTrigger, card, card.Controller ?? owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveFlickerTrigger(etbTrigger, card, rc.You(card), ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

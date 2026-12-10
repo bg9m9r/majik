@@ -99,7 +99,7 @@ public static class FaerieSeerFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ExecuteScryAsync(controller, ctx);
             });
 

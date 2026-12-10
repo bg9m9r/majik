@@ -160,7 +160,7 @@ public static class RoilingDragonstormFactory
                 {
                     // Raw fallback: direct zone manipulation (shape tests /
                     // dispatcher path with no ZoneService).
-                    var fromController = card.Controller ?? cardOwner;
+                    var fromController = rc.You(card);
                     fromController.Zones.Battlefield.RemoveCard(card);
                     cardOwner.Zones.Hand.AddCard(card);
                     card.SetZone(ZoneType.Hand);

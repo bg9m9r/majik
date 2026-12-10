@@ -108,11 +108,11 @@ public static class KhalniGardenFactory
         // controller tracking via land.Controller picks up control-change
         // effects at resolution time.
         // ----------------------------------------------------------------
-        var createTokenEffect = new Effect(
+        var createTokenEffect = Effect.WithContext(
             $"{CardName}: create a 0/1 green Plant creature token",
-            () =>
+            rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 CreatePlantToken(controller);
             });
 

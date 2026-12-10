@@ -118,7 +118,7 @@ public static class BirgiGodOfStorytellingFactory
                 Effect.WithContext($"{FrontName}: whenever you cast a spell, add {{R}}",
                     rc =>
                     {
-                        var c = birgi.Controller ?? owner;
+                        var c = rc.You(birgi);
                         // CR 500.4 — "Until end of turn, you don't lose this mana
                         // as steps and phases end."
                         c.AddManaToPool(

@@ -132,7 +132,7 @@ public static class WickerfolkThresherFactory
             $"{CardName}: look at top of library; land → you may battlefield, else → hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await LookTopThenLandToPlayOrHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
