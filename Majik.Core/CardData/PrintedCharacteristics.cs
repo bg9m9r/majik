@@ -84,20 +84,32 @@ public static class PrintedCharacteristics
             walker.SetPrintedLoyalty(loyalty);
         }
 
-        // Colour (CR 105.2, 202.2c, 702.114): the data's colours over the
-        // cost's pips. The indicator is unioned with the pips, so a card the
-        // data calls colourless despite coloured pips is devoid.
+        if (ApplyColours(concrete, entity)) changes.Add("colour -> colourless");
+        return changes;
+    }
+
+    /// <summary>
+    /// Colour (CR 105.2, 202.2c, 702.114): the data's colours over the cost's
+    /// pips. The data's colours are stamped as the colour indicator, which is
+    /// unioned with the pips; a card the data calls colourless despite coloured
+    /// pips (a devoid card, Ghostfire) is made colourless. The one place every
+    /// build route applies a card's printed colour: the deck shell
+    /// (<see cref="DeckCardShellBuilder"/>) and a factory's card (<see cref="Apply"/>).
+    /// </summary>
+    /// <returns>True when the card was coloured and is now colourless.</returns>
+    public static bool ApplyColours(Card card, CardEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(entity);
         var dataColors = CardColors.ParseScryfallColors(entity.Colors);
         if (dataColors.Count > 0)
         {
-            concrete.SetColorIndicator(dataColors);
+            card.SetColorIndicator(dataColors);
+            return false;
         }
-        else if (!concrete.IsDevoid && CardColors.GetColors(card).Count > 0)
-        {
-            concrete.SetDevoid(true);
-            changes.Add("colour -> colourless");
-        }
-        return changes;
+        if (card.IsDevoid || CardColors.GetColors(card).Count == 0) return false;
+        card.SetDevoid(true);
+        return true;
     }
 
     /// <summary>A composite row ("Front // Back") whose faces' characteristics
