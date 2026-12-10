@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fledgling Imp	hash	2ccaa6ce708ad7fb	
+Fledgling Imp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Imp 2/2
+Fledgling Imp	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{B}, Discard a card: This creature gains flying until end of turn.

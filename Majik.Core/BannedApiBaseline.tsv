@@ -717,8 +717,6 @@ non-static card lambda	CardData/Factories/DarkslickShoresFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DarksteelForgeFactory.cs	1
 non-static card lambda	CardData/Factories/DarksteelForgeFactory.cs	1
 non-static card lambda	CardData/Factories/DarksteelReactorFactory.cs	1
-AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/Factories/DauntlessBodyguardFactory.cs	1
-non-static card lambda	CardData/Factories/DauntlessBodyguardFactory.cs	1
 PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Factories/DauntlessVeteranFactory.cs	1
 non-static card lambda	CardData/Factories/DauntlessVeteranFactory.cs	1
 non-static card lambda	CardData/Factories/DauthiVoidwalkerFactory.cs	2
@@ -1115,9 +1113,6 @@ ICard.HasType(CardType)	CardData/Factories/FierceEmpathFactory.cs	1
 non-static card lambda	CardData/Factories/FierceEmpathFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/FieryCannonadeFactory.cs	1
 non-static card lambda	CardData/Factories/FieryCannonadeFactory.cs	1
-PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Factories/FieryHellhoundFactory.cs	1
-class test: Creature	CardData/Factories/FieryHellhoundFactory.cs	1
-non-static card lambda	CardData/Factories/FieryHellhoundFactory.cs	1
 CardDef.Instant(string, string)	CardData/Factories/FieryImpulseFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FieryImpulseFactory.cs	2
 non-static card lambda	CardData/Factories/FieryImpulseFactory.cs	2
@@ -1282,7 +1277,6 @@ class test: Creature	CardData/Factories/GhituLavarunnerFactory.cs	1
 non-static card lambda	CardData/Factories/GhituLavarunnerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GhostQuarterFactory.cs	2
 non-static card lambda	CardData/Factories/GhostQuarterFactory.cs	1
-CardDef.Creature(string, string, int, int)	CardData/Factories/GhostWardenFactory.cs	1
 non-static card lambda	CardData/Factories/GhostlyFlickerFactory.cs	2
 CardDef.Instant(string, string)	CardData/Factories/GiantGrowthFactory.cs	1
 non-static card lambda	CardData/Factories/GiantGrowthFactory.cs	2
@@ -3582,9 +3576,6 @@ PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Factories/WailOfWarFa
 non-static card lambda	CardData/Factories/WailOfWarFactory.cs	3
 non-static card lambda	CardData/Factories/WakerOfWavesFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfBlossomsFactory.cs	1
-PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Factories/WallOfFireFactory.cs	1
-class test: Creature	CardData/Factories/WallOfFireFactory.cs	1
-non-static card lambda	CardData/Factories/WallOfFireFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfFrostFactory.cs	3
 non-static card lambda	CardData/Factories/WallOfRootsFactory.cs	1
 class test: Creature	CardData/Factories/WanderingFumaroleFactory.cs	1
