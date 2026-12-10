@@ -12,7 +12,7 @@ namespace Majik.Core.Definitions;
 /// <see cref="AbilityDef.Static"/>) and gives every other ability to its frame, so a new
 /// frame never edits it.
 /// </summary>
-public abstract record FrameDef : AbilityDef
+public abstract record FrameDef : AbilityDef, IDefinitionData
 {
     private protected FrameDef() { }
 

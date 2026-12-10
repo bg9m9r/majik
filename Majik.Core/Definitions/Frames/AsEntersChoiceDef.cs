@@ -6,10 +6,9 @@ namespace Majik.Core.Definitions;
 /// CR 614.12 — "As this creature enters, choose another creature you control": a
 /// replacement effect that has the permanent make a choice as it enters, which a later
 /// ability of the same object reads (<see cref="LinkDef.Chosen"/>, CR 607.2d). "Another"
-/// is the filter's other-than-source term. The type is the setter half of the pair rule; its
-/// game (the decision, the slot written as the permanent enters) comes with the first card
-/// that plays one, and until then <see cref="DefinitionBuild.Build"/> refuses a card that has
-/// one.
+/// is the filter's other-than-source term. It is the setter half of the pair rule. The
+/// replacement it makes (<see cref="AsEntersChoiceReplacement"/>) asks the controller through the
+/// existing pick-one decision, and only a choice of a creature is built yet.
 /// </summary>
 public sealed record AsEntersChoiceDef : FrameDef
 {
@@ -30,7 +29,13 @@ public sealed record AsEntersChoiceDef : FrameDef
 
     internal override ChoiceSlot? Sets => Slot;
 
-    internal override void Materialize(FrameBuildContext context) =>
-        throw new NotSupportedException(
-            $"{context.Card.Name}: an as-enters choice has no game yet; the first card that plays one brings it.");
+    internal override void Materialize(FrameBuildContext context)
+    {
+        // Fail closed: only a choice of a creature is built; the other slots offer other
+        // candidates (types, names, colours) and come with the first card that needs one.
+        if (Slot != ChoiceSlot.Creature)
+            throw new NotSupportedException($"{context.Card.Name}: an as-enters choice of {Slot} is not built yet.");
+        context.Build.Services.Replacements.Register(
+            new AsEntersChoiceReplacement((Cards.Card)context.Card, this, context.Build.Services.Zones));
+    }
 }

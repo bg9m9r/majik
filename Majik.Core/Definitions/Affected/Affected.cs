@@ -5,7 +5,7 @@ namespace Majik.Core.Definitions;
 /// "target creature", "the chosen creature", "creatures you control". An effect
 /// holds one; it never reaches for the game itself.
 /// </summary>
-public abstract partial record Affected
+public abstract partial record Affected : IDefinitionData
 {
     private protected Affected() { }
 

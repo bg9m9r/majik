@@ -22,7 +22,7 @@ public sealed record PrintedFace(
     int? Power = null,
     int? Toughness = null,
     int? Loyalty = null,
-    Seq<ManaColor> ColorIndicator = default)
+    Seq<ManaColor> ColorIndicator = default) : IDefinitionData
 {
     private static readonly Regex Symbol = new(@"\{([^}]*)\}", RegexOptions.Compiled);
 

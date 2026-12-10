@@ -31,3 +31,12 @@ banned-api	production: IPlayerAgent.ChooseYesNoAsync(string, BotIntent, Cancella
 banned-api	production: IPlayerAgent.DeclareAttackersAsync(GameContext, IReadOnlyList<Permanent>, CancellationToken)	0	2	#4613: newly banned; the counts fall as the call sites move to the decisions channel
 banned-api	production: IPlayerAgent.DeclareBlockersAsync(GameContext, IReadOnlyList<Permanent>, IReadOnlyList<Permanent>, CancellationToken)	0	2	#4613: newly banned; the counts fall as the call sites move to the decisions channel
 banned-api	production: IPlayerAgent.OrderTriggersAsync(GameContext, IReadOnlyList<ITriggeredAbility>, CancellationToken)	0	2	#4613: newly banned; the counts fall as the call sites move to the decisions channel
+banned-api	production: AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	0	122	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Artifact(string, string)	0	3	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Creature(string, string, int, int)	0	9	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Enchantment(string, string)	0	1	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Instant(string, string)	0	155	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Land(string)	0	2	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Planeswalker(string, string, int)	0	2	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Sorcery(string, string)	0	56	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	0	161	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)

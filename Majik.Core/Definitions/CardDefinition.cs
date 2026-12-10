@@ -7,7 +7,7 @@ namespace Majik.Core.Definitions;
 /// record in it compares by value. <see cref="DefinitionBuild.Build"/> is the one path from
 /// it to a card.
 /// </summary>
-public sealed partial record CardDefinition
+public sealed partial record CardDefinition : IDefinitionData
 {
     public CardDefinition(string name, Layout layout, Seq<FaceDef> faces)
     {

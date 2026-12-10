@@ -14,7 +14,7 @@ namespace Majik.Core.Definitions;
 /// record on <see cref="FaceDef.Spell"/> and becomes the engine's
 /// <see cref="SpellDefinition"/>, so the cast goes through the one existing path.
 /// </summary>
-public sealed record SpellDef
+public sealed record SpellDef : IDefinitionData
 {
     public SpellDef(Seq<TargetSpec> targets, EffectDef effect)
     {
@@ -35,8 +35,17 @@ public sealed record SpellDef
     internal SpellDefinition ToSpellDefinition(ICard card, PrintedFace printed)
     {
         var effect = Effect;
-        IReadOnlyList<IEffect> Effects(ChosenSpellParams _) =>
-            [new Effect($"{card.Name}: spell", resolution => effect.Resolve(new EffectContext(resolution, card)))];
+        // What was chosen as the spell was cast (CR 601.2b-c, 700.2) is the cast's parameters: the
+        // effect reads them through its context, as a template's effect reads them.
+        IReadOnlyList<IEffect> Effects(ChosenSpellParams chosen) =>
+            [new Effect($"{card.Name}: spell", resolution => effect.Resolve(new EffectContext(
+                resolution with
+                {
+                    ChosenTargets = chosen.Targets,
+                    ChosenModes = chosen.ModeIndexes ?? (chosen.ModeIndex is { } mode ? [mode] : null),
+                    ChosenX = chosen.X,
+                },
+                card)))];
         var hasX = ManaCost.Parse(printed.ManaCost).HasX;
 
         if (effect is not EffectDef.Modal modal)

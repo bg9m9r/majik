@@ -10,7 +10,7 @@ namespace Majik.Core.Definitions;
 /// reads the game only through its <see cref="EffectContext"/> and changes it only
 /// through the action API (<c>Fx</c> and the effect constructors).
 /// </summary>
-public abstract partial record EffectDef
+public abstract partial record EffectDef : IDefinitionData
 {
     private protected EffectDef() { }
 

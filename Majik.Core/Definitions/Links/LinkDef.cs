@@ -10,7 +10,7 @@ namespace Majik.Core.Definitions;
 /// kinds ("that much", "if you do", "the exiled card") come with the slice that
 /// needs them.
 /// </summary>
-public abstract partial record LinkDef
+public abstract partial record LinkDef : IDefinitionData
 {
     private protected LinkDef() { }
 

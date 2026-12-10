@@ -10,7 +10,7 @@ namespace Majik.Core.Definitions;
 /// evaluated once at resolution, so this hierarchy has no second counting
 /// vocabulary.
 /// </summary>
-public abstract partial record QuantityDef
+public abstract partial record QuantityDef : IDefinitionData
 {
     private protected QuantityDef() { }
 

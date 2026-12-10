@@ -6,7 +6,7 @@ namespace Majik.Core.Definitions;
 /// link between abilities of the face is checked here: a reader (<see cref="LinkDef"/>) has
 /// exactly one setter of its slot on the same face (CR 607.1, 607.2d, 614.12).
 /// </summary>
-public sealed record FaceDef
+public sealed record FaceDef : IDefinitionData
 {
     public FaceDef(PrintedFace printed, Seq<Layers.AbilityDef> abilities, SpellDef? spell = null)
     {

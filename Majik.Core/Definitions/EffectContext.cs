@@ -16,16 +16,16 @@ namespace Majik.Core.Definitions;
 public sealed class EffectContext
 {
     private readonly ResolutionContext _resolution;
-    private readonly ICard _card;
+    private readonly ICard? _card;
 
-    internal EffectContext(ResolutionContext resolution, ICard card)
+    internal EffectContext(ResolutionContext resolution, ICard? card)
     {
         _resolution = resolution ?? throw new ArgumentNullException(nameof(resolution));
-        _card = card ?? throw new ArgumentNullException(nameof(card));
+        _card = card;
     }
 
     /// <summary>"You" (CR 109.5): the controller of the resolving spell or ability.</summary>
-    public Player Controller => _resolution.YouOf((_card.Controller ?? _card.Owner)!);
+    public Player Controller => _resolution.YouOf((_card?.Controller ?? _card?.Owner)!);
 
     /// <summary>The source permanent, read off the resolving context so a
     /// re-sourced ability (CR 707.2) acts on its new bearer; the card the
@@ -39,7 +39,9 @@ public sealed class EffectContext
 
     /// <summary>CR 113.7a — the source as it last existed on the battlefield
     /// once it has left (a permanent sacrificed as a cost).</summary>
-    internal IObjectView SourceView => _resolution.SourceView((Card)(Source ?? _card));
+    internal IObjectView SourceView =>
+        _resolution.SourceView((Card?)(Source ?? _card ?? _resolution.SourceCard)
+            ?? throw new InvalidOperationException("An effect with no source card has no last-known information."));
 
     /// <summary>The first object chosen for target slot <paramref name="slot"/>
     /// when the spell or ability was put on the stack, or null (CR 608.2b).</summary>
@@ -60,8 +62,6 @@ public sealed class EffectContext
     /// <summary>The permanents chosen targets are read against: the game the
     /// ability resolves in, as the live definition reads it.</summary>
     internal LiveScope Scope => new(Source, Controller, Source?.ActiveEffects);
-
-    internal ICard Card => _card;
 
     /// <summary>This context for the effect of one mode of a modal spell: a mode's
     /// targets are its own (CR 700.2c), so its slot 0 is the first of the

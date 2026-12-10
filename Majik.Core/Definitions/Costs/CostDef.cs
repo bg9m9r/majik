@@ -9,7 +9,7 @@ namespace Majik.Core.Definitions;
 /// from your hand), so a cost filters with an <see cref="Targeting.ObjectFilter"/>
 /// and never a selector.
 /// </summary>
-public abstract partial record CostDef
+public abstract partial record CostDef : IDefinitionData
 {
     private protected CostDef() { }
 

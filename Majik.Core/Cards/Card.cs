@@ -2646,6 +2646,7 @@ public partial class Card : ICard
         ColorIndicator = src.ColorIndicator;           // immutable list ref
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
+        Definition = src.Definition;                   // the shared immutable definition (L5)
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are
         // already present in the clone's ability list; this ledger must travel
