@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -31,20 +32,7 @@ public sealed class FilterManaLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("filter-mana", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^\{([WUBRG])/([WUBRG])\}, \{T\}: Add \{([WUBRG])\}\{([WUBRG])\}, \{([WUBRG])\}\{([WUBRG])\}, or \{([WUBRG])\}\{([WUBRG])\}\.$",
-        RegexOptions.CultureInvariant);
-
-    /// <summary>"W/U" for "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}."; null for any other line.</summary>
-    public static string? Read(string text)
-    {
-        if (Shape.Match(text) is not { Success: true } m) return null;
-        var (a, b) = (m.Groups[1].Value, m.Groups[2].Value);
-        var printed = string.Concat(Enumerable.Range(3, 6).Select(i => m.Groups[i].Value));
-        return a != b && printed == a + a + a + b + b + b ? $"{a}/{b}" : null;
-    }
+    public static readonly LineFamily Family = new(new FilterManaFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
