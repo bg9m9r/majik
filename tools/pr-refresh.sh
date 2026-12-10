@@ -53,6 +53,8 @@ set -uo pipefail
 FLAKY_TESTS=(
 )
 MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
+REFRESH_SLEEP=${REFRESH_SLEEP:-sleep}
+ENQUEUE_WAIT=${ENQUEUE_WAIT:-3}  # seconds before auto-merge is read back after setting it
 
 # The required checks of main, each with the workflow file that reports it.
 REQUIRED_CHECKS=(
@@ -458,19 +460,59 @@ queue_failure() {
     verdict=$(classify_run "$(tail -n 1 <<<"$ids")" </dev/null)
     if [[ $verdict == flaky* ]] && ((count >= MAX_ATTEMPTS)); then
         echo "real ${verdict#flaky } (failed $count times)"
+    elif [[ $verdict == real* ]] && only_drift "${verdict#real }"; then
+        # Green alone, red merged with main: a generated table drifted (#173).
+        # The tables are rebuilt from the merged tree; one that keeps failing
+        # after that is a real failure.
+        if ((count >= MAX_ATTEMPTS)); then
+            echo "real ${verdict#real } (generated tables still failing after $count regenerations)"
+        else
+            echo "drift ${verdict#real }"
+        fi
     else
         echo "$verdict"
     fi
 }
 
-# Adds a pull request to the queue (auto-merge until its checks pass).
+# auto_merge_state <PR> — "<node id> <set|unset>": whether the pull request has
+# auto-merge or a merge queue entry (GitHub clears the flag when it queues a
+# pull request, so either counts). Non-zero when GitHub could not be read.
+auto_merge_state() {
+    local info
+    info=$(gh api graphql -F owner="${SLUG%/*}" -F name="${SLUG#*/}" -F number="$1" -f query='
+        query autoMergeCheck($owner: String!, $name: String!, $number: Int!) {
+          repository(owner: $owner, name: $name) {
+            pullRequest(number: $number) { id autoMergeRequest { enabledAt } mergeQueueEntry { state } }
+          }
+        }' -q '.data.repository.pullRequest | [.id, (if .autoMergeRequest != null or .mergeQueueEntry != null then "set" else "unset" end)] | @tsv' \
+        2>>"$LOG" </dev/null) || return 1
+    echo "${info//$'\t'/ }"
+}
+
+# Adds a pull request to the queue (auto-merge until its checks pass) and checks
+# that it took (#173). "gh pr merge --auto" on a repository with a merge queue can
+# print that the queue sets the strategy and set nothing, so the result is read
+# back; while auto-merge is unset the GraphQL mutation is tried (twice). Says
+# "re-enqueued" only when auto-merge or a queue entry is there.
 enqueue() {
     [[ $DRY_RUN == 0 ]] || { echo "would re-enqueue"; return; }
-    if gh pr merge "$1" -R "$SLUG" --squash --auto </dev/null >>"$LOG" 2>&1; then
-        echo "re-enqueued"
-    else
-        echo "re-enqueue failed, see $LOG"
-    fi
+    local try id='' status=unread
+    gh pr merge "$1" -R "$SLUG" --auto </dev/null >>"$LOG" 2>&1 || true
+    for try in 1 2 3; do
+        $REFRESH_SLEEP "$ENQUEUE_WAIT"
+        id='' status=unread
+        read -r id status < <(auto_merge_state "$1") || true
+        if [[ $status == set ]]; then
+            echo "re-enqueued"
+            return
+        fi
+        [[ $try == 3 || -z $id ]] && break
+        gh api graphql -f id="$id" -f query='
+            mutation($id: ID!) {
+              enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { pullRequest { number } }
+            }' </dev/null >>"$LOG" 2>&1 || true
+    done
+    echo "re-enqueue failed, auto-merge is still $status, see $LOG"
 }
 
 # ---- the merge ---------------------------------------------------------------
@@ -796,8 +838,27 @@ refresh_pr() {
                         report NEEDS-AGENT "failed in the merge queue: ${verdict#real }"
                     elif [[ $verdict == flaky* ]]; then
                         report RERAN "(merge queue: ${verdict#flaky }; $(enqueue "$pr"))"
+                    elif [[ $verdict == drift* ]]; then
+                        # Only generated-table guards failed in the queue run: rebuild
+                        # every table from the tree (main's side is merged in when it
+                        # moved) and enqueue again.
+                        merge_main "$branch" force
+                        case $MERGE in
+                            refreshed | regenerated)
+                                note="($(enqueue "$pr"))"
+                                [[ $DRY_RUN == 0 ]] || note+="(dry run: nothing pushed)"
+                                [[ -z $MERGE_FILES ]] || note+="(rewrote $(some_files "$MERGE_FILES"))"
+                                report REGENERATED "$note"
+                                ;;
+                            current) report RERAN "(merge queue: generated tables ${verdict#drift }; nothing to rewrite, so the neighbours in the queue drifted them; $(enqueue "$pr"))" ;;
+                            conflict) report NEEDS-AGENT "${MERGE_WHAT:-regenerating the tables failed after the merge queue run failed on them}" ;;
+                            *) report SKIPPED "(${MERGE_WHAT:-could not regenerate the tables})" ;;
+                        esac
                     else
                         [[ $wanted == 0 ]] || note="; $(enqueue "$pr")"
+                        # With --regenerate the tables were rebuilt from the tree and
+                        # matched: say so rather than a bare "up to date".
+                        [[ $mode != force ]] || note="; tables regenerated from the tree, nothing to rewrite$note"
                         report SKIPPED "(up to date with main$note)"
                     fi
                     ;;

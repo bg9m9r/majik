@@ -80,7 +80,7 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         {
             var bare = Reminder.Replace(text, "").Trim();
             if (Reading.Of(bare) is { } ability) lines.Add(new Line(row.Name, number, bare, ability));
-            else if (CombatKeywordLinesInAGameTests.Read(row, text) is null && !EntersTappedLinesInAGameTests.Reads(text)
+            else if (CombatKeywordLinesInAGameTests.Family.Read(row, text) is null && !EntersTappedLinesInAGameTests.Reads(text)
                 && !ProvedBeside.Contains((row.Name, number))) return [];
         }
         return lines;

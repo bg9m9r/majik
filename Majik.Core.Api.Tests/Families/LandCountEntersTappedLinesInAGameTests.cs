@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Cards;
@@ -37,27 +38,11 @@ public sealed class LandCountEntersTappedLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily OrMoreOtherLands =
-        new("enters-tapped-unless-more-other-lands", (_, text) => Read(text, "or more other lands"), NotYet);
+    public static readonly LineFamily OrMoreOtherLands = new(new EntersTappedUnlessMoreOtherLandsFamily(), NotYet);
 
-    public static readonly LineFamily OrFewerOtherLands =
-        new("enters-tapped-unless-fewer-other-lands", (_, text) => Read(text, "or fewer other lands"), NotYet);
+    public static readonly LineFamily OrFewerOtherLands = new(new EntersTappedUnlessFewerOtherLandsFamily(), NotYet);
 
-    public static readonly LineFamily OrMoreBasicLands =
-        new("enters-tapped-unless-basic-lands", (_, text) => Read(text, "or more basic lands"), NotYet);
-
-    private static readonly string[] Words = ["zero", "one", "two", "three", "four", "five"];
-
-    private static readonly Regex Shape = new(
-        @"^This land enters tapped unless you control (two|three|four|five) (or more other lands|or fewer other lands|or more basic lands)\.$",
-        RegexOptions.CultureInvariant);
-
-    /// <summary>"2" for "This land enters tapped unless you control two
-    /// <paramref name="what"/>."; null for any other line.</summary>
-    public static string? Read(string text, string what) =>
-        Shape.Match(text) is { Success: true } m && m.Groups[2].Value == what
-            ? Array.IndexOf(Words, m.Groups[1].Value).ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : null;
+    public static readonly LineFamily OrMoreBasicLands = new(new EntersTappedUnlessBasicLandsFamily(), NotYet);
 
     public static TheoryData<string> SlowLands() => OrMoreOtherLands.Cards();
 

@@ -1,6 +1,4 @@
 card	line	proved by	text
 Pyroblast	hash	859e82ac3594647d	
 Pyroblast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
-Pyroblast	1	PoolWideningCardsInAGameTests.ABlast_CountersABlueSpell_OrDestroysABluePermanent	Choose one —
-Pyroblast	2	PoolWideningCardsInAGameTests.ABlast_CountersABlueSpell_OrDestroysABluePermanent	• Counter target spell if it's blue.
-Pyroblast	3	PoolWideningCardsInAGameTests.ABlast_CountersABlueSpell_OrDestroysABluePermanent, PoolWideningCardsInAGameTests.ABlast_LeavesWhatIsNotBlue	• Destroy target permanent if it's blue.
+Pyroblast	1	PoolWideningCardsInAGameTests.ABlast_CountersABlueSpell_OrDestroysABluePermanent, PoolWideningCardsInAGameTests.ABlast_LeavesWhatIsNotBlue	Choose one — • Counter target spell if it's blue. • Destroy target permanent if it's blue.

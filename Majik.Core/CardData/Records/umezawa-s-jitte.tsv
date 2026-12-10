@@ -2,8 +2,5 @@ card	line	proved by	text
 Umezawa's Jitte	hash	a601cd76c6e953bc	
 Umezawa's Jitte	0	-	{2} Legendary Artifact — Equipment
 Umezawa's Jitte	1	-	Whenever equipped creature deals combat damage, put two charge counters on Umezawa's Jitte.
-Umezawa's Jitte	2	-	Remove a charge counter from Umezawa's Jitte: Choose one —
-Umezawa's Jitte	3	-	• Equipped creature gets +2/+2 until end of turn.
-Umezawa's Jitte	4	-	• Target creature gets -1/-1 until end of turn.
-Umezawa's Jitte	5	-	• You gain 2 life.
-Umezawa's Jitte	6	-	Equip {2}
+Umezawa's Jitte	2	-	Remove a charge counter from Umezawa's Jitte: Choose one — • Equipped creature gets +2/+2 until end of turn. • Target creature gets -1/-1 until end of turn. • You gain 2 life.
+Umezawa's Jitte	3	-	Equip {2}

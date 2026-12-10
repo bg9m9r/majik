@@ -1,5 +1,5 @@
 card	line	proved by	text
 Fireblast	hash	24480c5aa52feb40	
-Fireblast	0	-	{4}{R}{R} Instant
+Fireblast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Instant
 Fireblast	1	PoolWideningCardsInAGameTests.Fireblast_SacrificesTwoMountains_ToDealFour	You may sacrifice two Mountains rather than pay this spell's mana cost.
 Fireblast	2	PoolWideningCardsInAGameTests.Fireblast_SacrificesTwoMountains_ToDealFour	Fireblast deals 4 damage to any target.

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -34,15 +35,7 @@ public sealed class IndestructibleLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("indestructible", Read, NotYet);
-
-    /// <summary>"this" for a line that is wholly "Indestructible" on a
-    /// permanent card with one face; else null.</summary>
-    public static string? Read(CardEntity row, string text) =>
-        KeywordLines.HasOneFace(row) && !KeywordLines.IsA(row, "Instant") && !KeywordLines.IsA(row, "Sorcery")
-        && KeywordLines.Bare(text) == "Indestructible"
-            ? "this"
-            : null;
+    public static readonly LineFamily Family = new(new IndestructibleFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

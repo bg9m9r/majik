@@ -1,4 +1,5 @@
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;

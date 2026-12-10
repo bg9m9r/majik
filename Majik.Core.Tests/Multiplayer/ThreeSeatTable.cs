@@ -65,7 +65,7 @@ public static class ThreeSeatTable
         foreach (var r in rows)
         {
             var proved = r.Tests.Count == 0 ? "-" : string.Join(", ", r.Tests);
-            sb.Append($"{r.Card}\t{r.Line}\t{OpponentWording.Name(r.Wording)}\t{proved}\t{r.Text.Replace('\t', ' ')}\n");
+            sb.Append($"{r.Card}\t{r.Line}\t{OpponentWording.Name(r.Wording)}\t{proved}\t{r.Text.Replace('\t', ' ').Replace('\n', ' ')}\n");
         }
         return sb.ToString();
     }

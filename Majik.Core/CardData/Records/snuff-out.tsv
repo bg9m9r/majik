@@ -1,5 +1,5 @@
 card	line	proved by	text
 Snuff Out	hash	8e1c5b3fab80f12c	
-Snuff Out	0	-	{3}{B} Instant
+Snuff Out	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Instant
 Snuff Out	1	PoolWideningCardsInAGameTests.SnuffOut_PaysFourLife_WithASwamp_ToDestroyANonblackCreature	If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.
 Snuff Out	2	CastOptionsInAGameTests.SnuffOut_DestroysACreatureWithARegenerationShield, PoolWideningCardsInAGameTests.SnuffOut_PaysFourLife_WithASwamp_ToDestroyANonblackCreature	Destroy target nonblack creature. It can't be regenerated.

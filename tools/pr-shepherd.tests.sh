@@ -91,7 +91,7 @@ for p in json.load(sys.stdin):
         'mergeStateStatus': p.get('mss', 'BLOCKED'), 'updatedAt': iso(p.get('updated', 100000)),
         'labels': {'nodes': [{'name': x} for x in p.get('labels', [])]},
         'autoMergeRequest': {'enabledAt': iso(0)} if p.get('auto') else None,
-        'mergeQueueEntry': {'state': 'QUEUED', 'position': 1} if p.get('queue') else None,
+        'mergeQueueEntry': {'state': p.get('queue_state', 'QUEUED'), 'position': 1} if p.get('queue') else None,
         'comments': {'nodes': [{'body': b} for b in p.get('comments', [])]},
         'timelineItems': {'nodes': events},
         'commits': {'nodes': [{'commit': {'oid': 'x', 'committedDate': iso(p.get('committed', 100000)), 'pushedDate': None,
@@ -251,6 +251,63 @@ check "labelled with one comment" test "$(count_calls issues/42/comments)" == 1
 check "pr-refresh is not run (auto-merge is a person's decision)" uncalled "refresh "
 shep --once
 check "once for each head commit" test "$(count_calls issues/42/comments)" == 1
+
+# A green pull request nobody queued (#173): no auto-merge, no label.
+fresh
+world '[{"n":50,"committed":1500,"updated":1500,"contexts":'"$CI_GREEN"'}]'
+shep --once
+check "green, auto-merge off, no label, 25 minutes: UNQUEUED" has "50 UNQUEUED green for 25 min, auto-merge off, not queued"
+check "labelled with one comment" called "issues/50/labels -f labels[]=needs-agent"
+check "and WAKE 50" test "${OUT##*$'\n'}" == "WAKE 50"
+check "the script never sets auto-merge or runs pr-refresh" uncalled "refresh "
+check "no merge call of any kind" uncalled "pr merge"
+shep --once
+check "reported once for each head commit" test "$(count_calls issues/50/comments)" == 1
+check "later passes say so, quietly" has "50 UNQUEUED (reported for"
+
+fresh
+world '[{"n":51,"committed":600,"updated":600,"contexts":'"$CI_GREEN"'},{"n":52,"labels":["hold"],"committed":3000,"updated":3000,"contexts":'"$CI_GREEN"'},{"n":53,"committed":3000,"updated":3000,"contexts":'"$CI_RED"'},{"n":54,"draft":true,"committed":3000,"updated":3000,"contexts":'"$CI_GREEN"'}]'
+shep --once
+check "green for 10 minutes only: not yet" lacks "51 "
+check "label hold opts out" lacks "52 "
+check "a red pull request nobody queued is not judged" lacks "53 "
+check "nor is a draft" lacks "54 "
+check "nothing written" test ! -s "$FAKE_GH/calls"
+fresh
+world '[{"n":55,"committed":3000,"updated":3000,"contexts":'"$CI_RUNNING"'}]'
+shep --once
+check "checks still running are not UNQUEUED" lacks "55 "
+
+# A queue entry the queue cannot build: UNMERGEABLE, reported once it has lasted.
+fresh
+world '[{"n":56,"queue":true,"queue_state":"UNMERGEABLE","contexts":'"$CI_GREEN"'}]'
+shep --once
+check "UNMERGEABLE is seen first, not labelled at once" has "56 UNMERGEABLE (queue entry UNMERGEABLE, first seen 0 s ago)"
+check "so no label yet" uncalled "labels"
+now_is $((NOW + 200))
+world '[{"n":56,"queue":true,"queue_state":"UNMERGEABLE","contexts":'"$CI_GREEN"'}]'
+shep --once
+check "after 3 minutes it is reported" has "56 UNMERGEABLE queue entry UNMERGEABLE for 200 s"
+check "labelled with one comment" test "$(count_calls issues/56/comments)" == 1
+check "WAKE 56" test "${OUT##*$'\n'}" == "WAKE 56"
+shep --once
+check "and only once" test "$(count_calls issues/56/comments)" == 1
+now_is "$NOW"
+
+# A drop whose merge_group run failed on a generated table: pr-refresh regenerates and enqueues.
+fresh
+world '[{"n":57,"committed":3000,"updated":3000,"event":["REMOVED","FAILED_CHECKS",300],"contexts":'"$CI_GREEN"'}]'
+echo "REGENERATED 57 (re-enqueued)(rewrote scripts/rules-map.tsv)" >"$FAKE_GH/refresh-57"
+shep --once
+check "a drop on generated tables is handed to pr-refresh" called "refresh --rerun-flaky 57"
+check "REFRESHED, no label" has "57 REFRESHED"
+check "no needs-agent" uncalled "labels"
+fresh
+world '[{"n":58,"committed":3000,"updated":3000,"event":["REMOVED","FAILED_CHECKS",300],"contexts":'"$CI_GREEN"'}]'
+echo "NEEDS-AGENT 58 failed in the merge queue: A.RealTests.Breaks" >"$FAKE_GH/refresh-58"
+shep --once
+check "a real merge_group failure is labelled" called "issues/58/labels -f labels[]=needs-agent"
+check "with the test names in the comment" called "A.RealTests.Breaks"
 
 # ---- RED ----------------------------------------------------------------------------
 

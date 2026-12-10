@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Zones;
@@ -33,23 +34,7 @@ public sealed class EntersDrawLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("enters-draw", Read, NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^When (this creature|this artifact|this enchantment|this Aura|this Equipment|this land|(?<name>.+)) enters, draw a card\.$",
-        RegexOptions.CultureInvariant);
-
-    /// <summary>"1" for a line that is wholly "When this permanent enters,
-    /// draw a card." on a permanent card with one face, naming the permanent
-    /// by its kind or by the card's own name (in full, or up to its comma);
-    /// else null.</summary>
-    public static string? Read(CardEntity row, string text)
-    {
-        if (!KeywordLines.HasOneFace(row) || KeywordLines.IsA(row, "Instant") || KeywordLines.IsA(row, "Sorcery")) return null;
-        if (Shape.Match(KeywordLines.Bare(text)) is not { Success: true } m) return null;
-        var named = m.Groups["name"];
-        return !named.Success || named.Value == row.Name || named.Value == row.Name.Split(',')[0] ? "1" : null;
-    }
+    public static readonly LineFamily Family = new(new EntersDrawFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

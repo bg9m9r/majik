@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
@@ -34,13 +35,6 @@ namespace Majik.Core.Api.Tests.Families;
 [Trait("Category", "Guard")]
 public sealed class CombatKeywordLinesInAGameTests
 {
-    /// <summary>The keywords the family reads, as a citation names them.</summary>
-    public static readonly IReadOnlyList<string> Keywords =
-    [
-        "flying", "reach", "vigilance", "haste", "lifelink", "trample",
-        "deathtouch", "first strike", "double strike", "menace", "defender",
-    ];
-
     /// <summary>Cards whose line does not hold yet in these games, sorted by
     /// name, each value starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -74,25 +68,9 @@ public sealed class CombatKeywordLinesInAGameTests
         ["Zealous Conscripts"] = "#4964 another line of the card asks for targets",
     };
 
-    public static readonly LineFamily Family = new("combat-keyword", Read, NotYet);
+    public static readonly LineFamily Family = new(new CombatKeywordFamily(), NotYet);
 
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);
-
-    /// <summary>The keywords of a line that is wholly a list of the family's
-    /// keywords on a creature card, joined by ';'; else null.</summary>
-    public static string? Read(CardEntity row, string text)
-    {
-        if (row.TypeLine.Contains("//", StringComparison.Ordinal)) return null;
-        if (!row.TypeLine.Split('—')[0].Contains("Creature", StringComparison.Ordinal)) return null;
-        var bare = Reminder.Replace(text, "").Trim();
-        if (bare.Length == 0) return null;
-        var parts = bare.Split(", ");
-        var read = parts.Select((p, i) => Keywords.FirstOrDefault(k =>
-            // A printed list capitalises its first keyword only (CR 702 templating).
-            p == (i == 0 ? char.ToUpperInvariant(k[0]) + k[1..] : k))).ToList();
-        if (read.Any(k => k is null) || read.Distinct().Count() != read.Count) return null;
-        return string.Join(";", read);
-    }
 
     public static IEnumerable<((string Card, int Line), string Citation)> Claims() => Family.Claims();
 

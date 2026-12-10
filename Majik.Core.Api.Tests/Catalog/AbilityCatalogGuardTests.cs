@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.CardText;
 using Majik.TestSupport;
 using Xunit;
 
@@ -41,7 +42,7 @@ public sealed class AbilityCatalogGuardTests
     [Fact]
     public void NormalisingARow_ChangesOnlyTheOwnNameNumbersAndManaCosts()
     {
-        string N(string line, params string[] names) => AbilityCatalog.Normalise(line, names);
+        string N(string line, params string[] names) => RowNormaliser.Normalise(line, names);
         N("Ward {1}").Should().Be("Ward {M}").And.Be(N("Ward {2}")).And.Be(N("Ward {X}"));
         N("Equip {3}").Should().Be(N("Equip {1}"));
         N("Equip Knight {1}").Should().NotBe(N("Equip {1}"));
@@ -60,11 +61,11 @@ public sealed class AbilityCatalogGuardTests
     [Fact]
     public void AKeywordList_IsOneAbilityPerKeyword()
     {
-        AbilityCatalog.Abilities("Flying, lifelink").Should().Equal("Flying", "Lifelink");
-        AbilityCatalog.Abilities("Flying").Should().Equal("Flying");
-        AbilityCatalog.Abilities("Flying, first strike, ward {2}").Should().Equal("Flying", "First strike", "Ward {2}");
-        AbilityCatalog.Abilities("Protection from red, from blue").Should().Equal("Protection from red, from blue");
-        AbilityCatalog.Abilities("Draw a card, then discard a card.").Should().Equal("Draw a card, then discard a card.");
+        RowNormaliser.Abilities("Flying, lifelink").Should().Equal("Flying", "Lifelink");
+        RowNormaliser.Abilities("Flying").Should().Equal("Flying");
+        RowNormaliser.Abilities("Flying, first strike, ward {2}").Should().Equal("Flying", "First strike", "Ward {2}");
+        RowNormaliser.Abilities("Protection from red, from blue").Should().Equal("Protection from red, from blue");
+        RowNormaliser.Abilities("Draw a card, then discard a card.").Should().Equal("Draw a card, then discard a card.");
     }
 
     [Fact]

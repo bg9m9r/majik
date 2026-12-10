@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Majik.Core.CardText;
 
 namespace Majik.Core.CardData;
 
@@ -26,8 +27,8 @@ public enum OpponentWordings
 }
 
 /// <summary>One printed line that names opponents, the defending player or each
-/// player. <paramref name="Number"/> counts the card's paragraphs from 1,
-/// faces in order, a paragraph that is only reminder text not counted.</summary>
+/// player. <paramref name="Number"/> is the line's number in the card's done
+/// record (<see cref="PrintedLines"/>).</summary>
 public sealed record OpponentLine(int Number, string Text, OpponentWordings Wordings);
 
 /// <summary>
@@ -79,19 +80,13 @@ public static partial class OpponentWording
     public static IReadOnlyList<OpponentLine> Lines(CardEntity card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        // A multi-faced card's text is on its faces; a row may carry both.
-        var texts = string.IsNullOrWhiteSpace(card.OracleText)
-            ? card.Faces.Select(f => f.OracleText)
-            : [card.OracleText];
+        // The lines are the done records': the one splitter numbers a card (a modal paragraph is one line, so its wordings are
+        // the header's and every mode's together).
         var lines = new List<OpponentLine>();
-        var number = 0;
-        foreach (var raw in texts.SelectMany(t => (t ?? "").Split('\n')))
+        foreach (var line in PrintedLines.Of(card).Where(l => l.Number > 0))
         {
-            var text = Reminder().Replace(raw, "").Trim();
-            if (text.Length == 0) continue;
-            number++;
-            var wordings = Of(text);
-            if (wordings != OpponentWordings.None) lines.Add(new OpponentLine(number, text, wordings));
+            var wordings = Of(line.Text);
+            if (wordings != OpponentWordings.None) lines.Add(new OpponentLine(line.Number, line.Text, wordings));
         }
         return lines;
     }

@@ -40,3 +40,4 @@ banned-api	production: CardDef.Land(string)	0	2	L5 #4623 (R8, R11): newly banned
 banned-api	production: CardDef.Planeswalker(string, string, int)	0	2	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
 banned-api	production: CardDef.Sorcery(string, string)	0	56	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
 banned-api	production: PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	0	161	L5 #4623 (R8, R11): newly banned; the counts fall as cards move to CardDefinition (L15, L16)
+banned-api	production: CardDef.Instant(string, string)	155	156	#5378: Pyrokinesis is an instant, not a sorcery: its banned CardDef.Sorcery site (one fewer) becomes this one

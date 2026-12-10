@@ -2408,7 +2408,7 @@ non-static card lambda	CardData/Factories/PyriteSpellbombFactory.cs	2
 non-static card lambda	CardData/Factories/PyroblastFactory.cs	3
 CardDef.Sorcery(string, string)	CardData/Factories/PyroclasmFactory.cs	1
 non-static card lambda	CardData/Factories/PyroclasmFactory.cs	1
-CardDef.Sorcery(string, string)	CardData/Factories/PyrokinesisFactory.cs	1
+CardDef.Instant(string, string)	CardData/Factories/PyrokinesisFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PyromancerAscensionFactory.cs	2
 non-static card lambda	CardData/Factories/PyromancerAscensionFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/PyromancersGogglesFactory.cs	2

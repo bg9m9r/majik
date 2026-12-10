@@ -1,26 +1,22 @@
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Xunit;
 using Records = Majik.Core.Api.Tests.DeckValidation.DeckValidation;
 
 namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
-/// majik.project#124 — one family of printed lines: a reader that takes a
-/// whole line or nothing, the lines it reads over every card with a
-/// definition, the cards not claimed yet, and the claims a done record cites
-/// (<c>family:name(parameters)</c>). The family's test class plays every card
-/// of <see cref="PlayedCards"/> in a real game; this type only finds the lines.
+/// majik.project#124 — the claims of one whole-line family of the engine
+/// (<see cref="WholeLineFamily"/>, which reads a line whole or not at all):
+/// the lines it reads over every card with a definition, the cards not
+/// claimed yet, and the claims a done record cites (<c>family:name(parameters)</c>).
+/// The family's test class plays every card of <see cref="PlayedCards"/> in a
+/// real game; this type only finds the lines. The reader is the engine's.
 /// </summary>
-/// <param name="name">The family's name in a citation.</param>
-/// <param name="read">The parameters of the citation when the line is wholly
-/// the family's, else null. They contain no comma (a record's proofs are
-/// separated by one).</param>
+/// <param name="family">The whole-line family that reads the line.</param>
 /// <param name="notYet">Cards whose line does not hold yet, each value
 /// starting with its open item (<c>"#1234 reason"</c>). They are not claimed.</param>
-public sealed class LineFamily(
-    string name,
-    Func<CardEntity, string, string?> read,
-    IReadOnlyDictionary<string, string> notYet)
+public sealed class LineFamily(WholeLineFamily family, IReadOnlyDictionary<string, string> notYet)
 {
     /// <summary>One line the family reads.</summary>
     public sealed record Found(string Card, int Line, string Text, string Parameters);
@@ -30,20 +26,23 @@ public sealed class LineFamily(
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row)
             .Where(l => l.Line > 0)
-            .Select(l => (l.Line, l.Text, Parameters: read(row, l.Text)))
+            .Select(l => (l.Line, l.Text, Parameters: family.ParametersOf(row, l.Text)))
             .Where(l => l.Parameters is not null)
             .Select(l => new Found(row.Name, l.Line, l.Text, l.Parameters!)))
         .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
         .ToList());
 
-    public string Name => name;
+    public string Name => family.Name;
+
+    /// <summary>The engine's family: the reader and the render.</summary>
+    public WholeLineFamily Engine => family;
 
     /// <summary>Whether the family reads this printed line of this card whole.</summary>
-    public bool Reads(CardEntity row, string text) => read(row, text) is not null;
+    public bool Reads(CardEntity row, string text) => family.ParametersOf(row, text) is not null;
 
     /// <summary>The parameters of the citation when <paramref name="line"/> of <paramref name="card"/> is
-    /// wholly the family's, else null.</summary>
-    public string? Read(CardEntity card, string line) => read(card, line);
+    /// wholly the family's, else null. A family that reads no card's kind takes no card.</summary>
+    public string? Read(CardEntity? card, string line) => family.ParametersOf(card, line);
 
     public IReadOnlyDictionary<string, string> NotYet => notYet;
 
@@ -51,7 +50,7 @@ public sealed class LineFamily(
     public IReadOnlyList<Found> All => _all.Value;
 
     /// <summary>What a done record's line says.</summary>
-    public string Citation(Found line) => $"{CardRecords.FamilyProofPrefix}{name}({line.Parameters})";
+    public string Citation(Found line) => family.Cite(new LineReading(family.Name, line.Parameters));
 
     /// <summary>The lines the family claims, as a done record cites them.</summary>
     public IEnumerable<((string Card, int Line), string Citation)> Claims() =>

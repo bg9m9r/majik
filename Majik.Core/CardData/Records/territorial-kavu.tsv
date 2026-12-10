@@ -2,6 +2,4 @@ card	line	proved by	text
 Territorial Kavu	hash	cc6d39218a6f2f04	
 Territorial Kavu	0	-	{R}{G} Creature — Kavu */*
 Territorial Kavu	1	-	Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control.
-Territorial Kavu	2	-	Whenever this creature attacks, choose one —
-Territorial Kavu	3	-	• Discard a card. If you do, draw a card.
-Territorial Kavu	4	-	• Exile up to one target card from a graveyard.
+Territorial Kavu	2	-	Whenever this creature attacks, choose one — • Discard a card. If you do, draw a card. • Exile up to one target card from a graveyard.
