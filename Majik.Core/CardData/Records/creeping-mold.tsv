@@ -1,0 +1,4 @@
+card	line	proved by	text
+Creeping Mold	hash	f39bb13ee055da95	
+Creeping Mold	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Sorcery
+Creeping Mold	1	family:destroy-target(artifact or enchantment or land)	Destroy target artifact, enchantment, or land.

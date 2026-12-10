@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ankle Biter	hash	0cdb01b36a4adbc4	
+Ankle Biter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Snake 1/1
+Ankle Biter	1	family:combat-keyword(deathtouch)	Deathtouch

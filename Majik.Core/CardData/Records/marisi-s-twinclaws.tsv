@@ -1,0 +1,4 @@
+card	line	proved by	text
+Marisi's Twinclaws	hash	4ad0f03a88186948	
+Marisi's Twinclaws	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R/W}{G} Creature — Cat Warrior 2/4
+Marisi's Twinclaws	1	family:combat-keyword(double strike)	Double strike

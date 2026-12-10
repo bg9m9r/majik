@@ -1,0 +1,4 @@
+card	line	proved by	text
+Diving Griffin	hash	023233694fdccbaf	
+Diving Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Griffin 2/2
+Diving Griffin	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

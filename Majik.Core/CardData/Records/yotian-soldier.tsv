@@ -1,0 +1,4 @@
+card	line	proved by	text
+Yotian Soldier	hash	36b9c36f3fbba50b	
+Yotian Soldier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Soldier 1/4
+Yotian Soldier	1	family:combat-keyword(vigilance)	Vigilance

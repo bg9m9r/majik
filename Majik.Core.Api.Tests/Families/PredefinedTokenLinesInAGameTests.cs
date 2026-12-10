@@ -27,6 +27,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:cursed-role(you;1;attached to it;this enters)</c>; what a Role
 /// is and does is <see cref="RoleTokenFamilyInAGameTests"/>.
 /// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PredefinedTokenLinesInAGameTests
 {
     /// <param name="When">"" for a spell's instruction, else the trigger:
@@ -74,12 +76,24 @@ public sealed class PredefinedTokenLinesInAGameTests
         + @") token attached to (?<host>it|target creature you control|another target creature you control|up to one target creature you control)[.]$",
         RegexOptions.Compiled);
 
+    /// <summary>Cards whose line does not hold yet, sorted by name, each value
+    /// starting with its open item. They are not claimed.</summary>
+    public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Canyon Crawler"] = "#5391 a game builds it with no \"When this creature enters, create a Food token.\" trigger",
+        ["Injector Crocodile"] = "#5391 a game builds it with no \"When this creature dies, incubate 3.\" trigger",
+        ["Orchard Strider"] = "#5391 a game builds it with no \"When this creature enters, create two Food tokens.\" trigger",
+    };
+
     private static readonly Lazy<IReadOnlyList<TokenLine>> All = new(() =>
         // A card another rule refuses cannot be cast: no game proves it.
-        CardRecords.CardsWithADefinition()
+        FamilyCards.Rows()
             .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
             .SelectMany(Of)
             .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line).ToList());
+
+    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
+    public static IEnumerable<int> LinesRead(CardEntity row) => Of(row).Select(l => l.Line);
 
     private static IEnumerable<TokenLine> Of(CardEntity row)
     {
@@ -110,7 +124,7 @@ public sealed class PredefinedTokenLinesInAGameTests
     }
 
     /// <summary>Every such line.</summary>
-    public static IReadOnlyList<TokenLine> Claims() => All.Value;
+    public static IReadOnlyList<TokenLine> Claims() => All.Value.Where(l => !NotYet.ContainsKey(l.Card)).ToList();
 
     public static TheoryData<string, int> Lines()
     {
@@ -142,7 +156,11 @@ public sealed class PredefinedTokenLinesInAGameTests
         var made = t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.IsToken).ToList();
         if (claim.IsSpell || claim.OnEntering)
         {
-            made.Should().HaveCount(claim.Count).And.OnlyContain(p => claim.Makes(p, t.Alice));
+            // A spell's other line may make a token of its own: "Amass Orcs 2" makes an Army (its family's proof).
+            var beside = made.Where(p => !claim.Makes(p, t.Alice)).ToList();
+            beside.Should().OnlyContain(p => row.OracleText!.Contains("Amass", StringComparison.Ordinal) && p.Name.EndsWith("Army", StringComparison.Ordinal),
+                "the only tokens besides these are an Army that another line of the card amasses");
+            made.Except(beside).Should().HaveCount(claim.Count).And.OnlyContain(p => claim.Makes(p, t.Alice));
         }
         else made.Should().BeEmpty("it does not create them when it enters");
         t.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();

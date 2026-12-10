@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tome Raider	hash	f450879dfde42b1c	
+Tome Raider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Faerie 1/1
+Tome Raider	1	family:combat-keyword(flying)	Flying
+Tome Raider	2	family:enters-draw(1)	When this creature enters, draw a card.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tar Snare	hash	e047c256cac2d0e6	
+Tar Snare	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Instant
+Tar Snare	1	family:target-creature-gets(-3/-2)	Target creature gets -3/-2 until end of turn.

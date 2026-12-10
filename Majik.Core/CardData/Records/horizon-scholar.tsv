@@ -1,0 +1,5 @@
+card	line	proved by	text
+Horizon Scholar	hash	696463a3cbf06746	
+Horizon Scholar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{U} Creature — Sphinx 4/4
+Horizon Scholar	1	family:combat-keyword(flying)	Flying
+Horizon Scholar	2	family:scry(you;2;this enters)	When this creature enters, scry 2.

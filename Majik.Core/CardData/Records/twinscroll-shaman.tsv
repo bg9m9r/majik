@@ -1,0 +1,4 @@
+card	line	proved by	text
+Twinscroll Shaman	hash	db3c8a9fd053c081	
+Twinscroll Shaman	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Dwarf Shaman 1/2
+Twinscroll Shaman	1	family:combat-keyword(double strike)	Double strike

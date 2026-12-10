@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sungrace Pegasus	hash	7861717188a1fa43	
+Sungrace Pegasus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Pegasus 1/2
+Sungrace Pegasus	1	family:combat-keyword(flying)	Flying
+Sungrace Pegasus	2	family:combat-keyword(lifelink)	Lifelink

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Plumeveil	hash	34a8576cefc634de	
+Plumeveil	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W/U}{W/U}{W/U} Creature — Elemental 4/4
+Plumeveil	1	family:flash(this)	Flash
+Plumeveil	2	family:combat-keyword(defender;flying)	Defender, flying

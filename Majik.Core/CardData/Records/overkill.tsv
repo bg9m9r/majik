@@ -1,0 +1,4 @@
+card	line	proved by	text
+Overkill	hash	2bd063698e022496	
+Overkill	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Instant
+Overkill	1	family:target-creature-gets(-0/-9999)	Target creature gets -0/-9999 until end of turn.

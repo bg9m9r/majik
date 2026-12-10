@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hired Poisoner	hash	476a5f6a4430931c	
+Hired Poisoner	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Human Assassin 1/1
+Hired Poisoner	1	family:combat-keyword(deathtouch)	Deathtouch

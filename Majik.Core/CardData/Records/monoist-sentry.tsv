@@ -1,0 +1,4 @@
+card	line	proved by	text
+Monoist Sentry	hash	54c12bbf590bda7b	
+Monoist Sentry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Artifact Creature — Robot 4/1
+Monoist Sentry	1	family:combat-keyword(defender)	Defender

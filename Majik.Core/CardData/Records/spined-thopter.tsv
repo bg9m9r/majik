@@ -1,0 +1,4 @@
+card	line	proved by	text
+Spined Thopter	hash	00ded9ffcc60af0f	
+Spined Thopter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U/P} Artifact Creature — Phyrexian Thopter 2/1
+Spined Thopter	1	family:combat-keyword(flying)	Flying

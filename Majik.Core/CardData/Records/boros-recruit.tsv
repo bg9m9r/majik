@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boros Recruit	hash	450cfe3a1d1ad9ed	
+Boros Recruit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R/W} Creature — Goblin Soldier 1/1
+Boros Recruit	1	family:combat-keyword(first strike)	First strike

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Two-Headed Cerberus	hash	baf8d3aaacbbd9a9	
+Two-Headed Cerberus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Dog 1/2
+Two-Headed Cerberus	1	family:combat-keyword(double strike)	Double strike

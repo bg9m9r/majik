@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cerodon Yearling	hash	296c82c6161a3897	
+Cerodon Yearling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Creature — Beast 2/2
+Cerodon Yearling	1	family:combat-keyword(vigilance;haste)	Vigilance, haste

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sewn-Eye Drake	hash	2ca0fbb0e0b5cbf6	
+Sewn-Eye Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U/R}{B} Creature — Zombie Drake 3/1
+Sewn-Eye Drake	1	family:combat-keyword(flying;haste)	Flying, haste

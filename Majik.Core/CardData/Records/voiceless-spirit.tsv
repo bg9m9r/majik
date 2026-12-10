@@ -1,0 +1,4 @@
+card	line	proved by	text
+Voiceless Spirit	hash	16ac633e1e318540	
+Voiceless Spirit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Spirit 2/1
+Voiceless Spirit	1	family:combat-keyword(flying;first strike)	Flying, first strike

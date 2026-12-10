@@ -1,5 +1,5 @@
 card	line	proved by	text
 Deceive the Messenger	hash	966609a0a0422211	
 Deceive the Messenger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
-Deceive the Messenger	1	LinesBesideArmyTokenAndExertInAGameTests.DeceiveTheMessenger_TargetCreatureGetsMinusThreeMinusZeroUntilEndOfTurn	Target creature gets -3/-0 until end of turn.
+Deceive the Messenger	1	LinesBesideArmyTokenAndExertInAGameTests.DeceiveTheMessenger_TargetCreatureGetsMinusThreeMinusZeroUntilEndOfTurn, family:target-creature-gets(-3/-0)	Target creature gets -3/-0 until end of turn.
 Deceive the Messenger	2	family:amass(you;1 Orcs)	Amass Orcs 1.

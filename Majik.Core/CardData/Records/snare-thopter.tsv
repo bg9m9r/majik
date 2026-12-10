@@ -1,0 +1,4 @@
+card	line	proved by	text
+Snare Thopter	hash	20494a7baa99db7c	
+Snare Thopter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Artifact Creature — Thopter 3/2
+Snare Thopter	1	family:combat-keyword(flying;haste)	Flying, haste

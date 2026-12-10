@@ -1,0 +1,4 @@
+card	line	proved by	text
+Darksteel Myr	hash	aaa13c2cc96146f0	
+Darksteel Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Myr 0/1
+Darksteel Myr	1	family:indestructible(this)	Indestructible

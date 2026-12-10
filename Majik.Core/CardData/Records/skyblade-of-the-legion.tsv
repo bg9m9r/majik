@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skyblade of the Legion	hash	05152aa7ba7a9e6d	
+Skyblade of the Legion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Vampire Soldier 1/3
+Skyblade of the Legion	1	family:combat-keyword(flying)	Flying

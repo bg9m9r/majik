@@ -1,3 +1,3 @@
 card	line	proved by	text
 Pillarfield Ox	hash	3f13eaee0ece0d10	
-Pillarfield Ox	0	-	{3}{W} Creature — Ox 2/4
+Pillarfield Ox	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Ox 2/4

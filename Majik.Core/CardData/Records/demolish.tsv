@@ -1,0 +1,4 @@
+card	line	proved by	text
+Demolish	hash	e0ce729648e8d819	
+Demolish	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Sorcery
+Demolish	1	family:destroy-target(artifact or land)	Destroy target artifact or land.

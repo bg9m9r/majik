@@ -1,0 +1,4 @@
+card	line	proved by	text
+Murmuring Phantasm	hash	53aa8ec37a8a64cd	
+Murmuring Phantasm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Spirit 0/5
+Murmuring Phantasm	1	family:combat-keyword(defender)	Defender

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kraul Stinger	hash	42115a609eecd45f	
+Kraul Stinger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Insect Assassin 2/2
+Kraul Stinger	1	family:combat-keyword(deathtouch)	Deathtouch

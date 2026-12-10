@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nephalia Seakite	hash	46239cf071f293af	
+Nephalia Seakite	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Bird 2/3
+Nephalia Seakite	1	family:flash(this)	Flash
+Nephalia Seakite	2	family:combat-keyword(flying)	Flying

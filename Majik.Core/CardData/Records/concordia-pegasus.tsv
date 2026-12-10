@@ -1,0 +1,4 @@
+card	line	proved by	text
+Concordia Pegasus	hash	d68fb8b0806d4361	
+Concordia Pegasus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Pegasus 1/3
+Concordia Pegasus	1	family:combat-keyword(flying)	Flying

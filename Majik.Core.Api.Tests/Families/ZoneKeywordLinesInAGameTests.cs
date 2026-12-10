@@ -81,16 +81,22 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
     private static IReadOnlyList<PrintedKeyword> ZoneKeywordsOf(CardEntity row) =>
         KeywordBinder.PrintedKeywords(row).Where(k => ZoneKeywords.Family(k.Name) is not null).ToList();
 
-    private static readonly Lazy<IReadOnlyList<ZoneLine>> Found = new(() => Pool()
-        .Where(row => row.Faces.Count == 0 && ZoneKeywordsOf(row).Count > 0 && ZoneKeywords.UnbuiltLine(row.OracleText) is null)
-        // A card another rule refuses cannot be played: it joins when it is implemented.
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
+    private static IEnumerable<ZoneLine> LinesOf(CardEntity row) => row.Faces.Count == 0 && ZoneKeywordsOf(row).Count > 0 && ZoneKeywords.UnbuiltLine(row.OracleText) is null
         // An Aura is refused, its abilities in hand too, until its record is whole (#4895).
-        .Where(row => !row.TypeLine.Contains("Aura", StringComparison.Ordinal) || UnimplementedCards.ProvedAuras.Contains(row.Name))
-        .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
+        && (!row.TypeLine.Contains("Aura", StringComparison.Ordinal) || UnimplementedCards.ProvedAuras.Contains(row.Name))
+        ? Records.Lines(row).Where(l => l.Line > 0)
             .Select(l => (l.Line, Keywords: PrintedKeywordLines.Parse(l.Text)))
             .Where(l => l.Keywords.Count > 0 && l.Keywords.All(k => ZoneKeywords.Family(k.Name) is not null && ZoneKeywords.Reads(k)))
-            .Select(l => new ZoneLine(row.Name, l.Line, l.Keywords)))
+            .Select(l => new ZoneLine(row.Name, l.Line, l.Keywords))
+        : [];
+
+    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
+    public static IEnumerable<int> LinesRead(CardEntity row) => LinesOf(row).Select(l => l.Line);
+
+    private static readonly Lazy<IReadOnlyList<ZoneLine>> Found = new(() => Pool()
+        // A card another rule refuses cannot be played: it joins when it is implemented.
+        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
+        .SelectMany(LinesOf)
         .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
         .ToList());
 

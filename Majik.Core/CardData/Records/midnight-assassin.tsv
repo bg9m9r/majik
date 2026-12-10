@@ -1,0 +1,5 @@
+card	line	proved by	text
+Midnight Assassin	hash	b4ce3edb53345a23	
+Midnight Assassin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Vampire Assassin 1/2
+Midnight Assassin	1	family:combat-keyword(flying)	Flying
+Midnight Assassin	2	family:combat-keyword(deathtouch)	Deathtouch

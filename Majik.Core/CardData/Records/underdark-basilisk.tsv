@@ -1,0 +1,4 @@
+card	line	proved by	text
+Underdark Basilisk	hash	bc2e089a49592fdb	
+Underdark Basilisk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Basilisk 1/2
+Underdark Basilisk	1	family:combat-keyword(deathtouch)	Deathtouch

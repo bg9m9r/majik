@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flatten	hash	6ad43d61b95d8b7a	
+Flatten	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Instant
+Flatten	1	family:target-creature-gets(-4/-4)	Target creature gets -4/-4 until end of turn.

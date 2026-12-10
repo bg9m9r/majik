@@ -1,0 +1,4 @@
+card	line	proved by	text
+Viashino Spearhunter	hash	ef37939707bd9db8	
+Viashino Spearhunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Lizard Warrior 2/1
+Viashino Spearhunter	1	family:combat-keyword(first strike)	First strike

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Merfolk of the Depths	hash	1cb66fe89d92621b	
+Merfolk of the Depths	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G/U}{G/U} Creature — Merfolk Soldier 4/2
+Merfolk of the Depths	1	family:flash(this)	Flash

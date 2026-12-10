@@ -1,0 +1,4 @@
+card	line	proved by	text
+Thundering Tanadon	hash	7608b14d3a066dc9	
+Thundering Tanadon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G/P}{G/P} Artifact Creature — Phyrexian Beast 5/4
+Thundering Tanadon	1	family:combat-keyword(trample)	Trample

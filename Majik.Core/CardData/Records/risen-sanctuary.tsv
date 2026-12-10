@@ -1,0 +1,4 @@
+card	line	proved by	text
+Risen Sanctuary	hash	fd602b04fc361d49	
+Risen Sanctuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{W} Creature — Elemental 8/8
+Risen Sanctuary	1	family:combat-keyword(vigilance)	Vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Druid of the Anima	hash	f5bfda7026b25c6e	
+Druid of the Anima	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elf Druid 1/1
+Druid of the Anima	1	family:tap-for-mana(R or G or W)	{T}: Add {R}, {G}, or {W}.

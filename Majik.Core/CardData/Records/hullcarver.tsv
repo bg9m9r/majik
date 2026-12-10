@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hullcarver	hash	a3bc1e7f1ed56080	
+Hullcarver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Artifact Creature — Robot Assassin 1/1
+Hullcarver	1	family:combat-keyword(deathtouch)	Deathtouch

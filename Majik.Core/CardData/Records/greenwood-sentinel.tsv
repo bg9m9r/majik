@@ -1,0 +1,4 @@
+card	line	proved by	text
+Greenwood Sentinel	hash	be6cef13fe3e8d59	
+Greenwood Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elf Scout 2/2
+Greenwood Sentinel	1	family:combat-keyword(vigilance)	Vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Satyr Rambler	hash	f0f56abb5bb8e60d	
+Satyr Rambler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Satyr 2/1
+Satyr Rambler	1	family:combat-keyword(trample)	Trample

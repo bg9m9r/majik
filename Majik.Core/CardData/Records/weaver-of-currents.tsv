@@ -1,0 +1,4 @@
+card	line	proved by	text
+Weaver of Currents	hash	c60b0d445ba01a2f	
+Weaver of Currents	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{U} Creature — Snake Druid 2/2
+Weaver of Currents	1	family:tap-for-mana(CC)	{T}: Add {C}{C}.

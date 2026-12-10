@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pull Under	hash	d18c4d8d4b240e9c	
+Pull Under	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{B} Instant — Arcane
+Pull Under	1	family:target-creature-gets(-5/-5)	Target creature gets -5/-5 until end of turn.

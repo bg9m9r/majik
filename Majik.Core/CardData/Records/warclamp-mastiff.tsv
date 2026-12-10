@@ -1,0 +1,4 @@
+card	line	proved by	text
+Warclamp Mastiff	hash	e09ac24591bb1115	
+Warclamp Mastiff	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Dog 1/1
+Warclamp Mastiff	1	family:combat-keyword(first strike)	First strike

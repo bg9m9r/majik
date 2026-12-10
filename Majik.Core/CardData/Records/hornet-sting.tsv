@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hornet Sting	hash	4f124b13dadb0009	
+Hornet Sting	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Hornet Sting	1	family:damage-to-any-target(1)	Hornet Sting deals 1 damage to any target.

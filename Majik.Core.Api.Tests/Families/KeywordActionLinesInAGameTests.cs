@@ -32,12 +32,27 @@ public sealed class KeywordActionLinesInAGameTests
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Archive Trap"] = "#4877 the engine refuses it: its alternative cost is never offered",
+        ["Brazen Buccaneers"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Core Prowler"] = "#5391 a game builds it with no \"When this creature dies, proliferate.\" trigger",
+        ["Crow of Dark Tidings"] = "#5391 a game builds it with no \"When this creature enters or dies, mill N cards.\" trigger",
+        ["Dire Fleet Interloper"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Emissary of Sunrise"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Excavation Mole"] = "#5391 a game builds it with no \"When this creature enters, mill N cards.\" trigger",
+        ["Huatli's Raptor"] = "#5391 a game builds it with no \"When this creature enters, proliferate.\" trigger",
+        ["Kinjalli's Dawnrunner"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Queen's Agent"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["River Herald Guide"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Scarblade Scout"] = "#5391 a game builds it with no \"When this creature enters, mill N cards.\" trigger",
+        ["Siren Lookout"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Sunrise Seeker"] = "#5391 a game builds it with no \"When this creature enters, it explores.\" trigger",
+        ["Venomized Cat"] = "#5391 a game builds it with no \"When this creature enters, mill N cards.\" trigger",
+        ["Venomous Hierophant"] = "#5391 a game builds it with no \"When this creature enters, mill N cards.\" trigger",
     };
 
     /// <summary>A line a family reads.</summary>
     public sealed record FamilyLine(string Card, int Line, KeywordActionLine Action);
 
-    private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => CardRecords.CardsWithADefinition()
+    private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => FamilyCards.Rows()
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
             // Amass, adapt, populate and exert are played by ArmyTokenAndExertLinesInAGameTests (#4927).

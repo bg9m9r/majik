@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shriek Raptor	hash	30f1de9e0cd45782	
+Shriek Raptor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Phyrexian Bird 2/3
+Shriek Raptor	1	family:combat-keyword(flying)	Flying
+Shriek Raptor	2	family:infect(this)	Infect

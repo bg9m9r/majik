@@ -1,3 +1,3 @@
 card	line	proved by	text
 Craw Wurm	hash	52714a7a0ef950ed	
-Craw Wurm	0	-	{4}{G}{G} Creature — Wurm 6/4
+Craw Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Wurm 6/4

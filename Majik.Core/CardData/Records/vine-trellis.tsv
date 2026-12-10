@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vine Trellis	hash	108790b2d4c34dff	
+Vine Trellis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Plant Wall 0/4
+Vine Trellis	1	family:combat-keyword(defender)	Defender
+Vine Trellis	2	family:tap-for-mana(G)	{T}: Add {G}.

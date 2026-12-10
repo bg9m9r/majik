@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tenement Crasher	hash	d67689ce717359c3	
+Tenement Crasher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R} Creature — Beast 5/4
+Tenement Crasher	1	family:combat-keyword(haste)	Haste

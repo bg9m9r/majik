@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kederekt Creeper	hash	59080d9262f6d41b	
+Kederekt Creeper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{B}{R} Creature — Horror 2/3
+Kederekt Creeper	1	family:combat-keyword(menace)	Menace
+Kederekt Creeper	2	family:combat-keyword(deathtouch)	Deathtouch

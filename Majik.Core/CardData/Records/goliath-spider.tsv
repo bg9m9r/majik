@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goliath Spider	hash	d492ffade4a59465	
+Goliath Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{G}{G} Creature — Spider 7/6
+Goliath Spider	1	family:combat-keyword(reach)	Reach

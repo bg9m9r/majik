@@ -1,0 +1,4 @@
+card	line	proved by	text
+Millennial Gargoyle	hash	cae9e391c32c1452	
+Millennial Gargoyle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Artifact Creature — Gargoyle 2/2
+Millennial Gargoyle	1	family:combat-keyword(flying)	Flying

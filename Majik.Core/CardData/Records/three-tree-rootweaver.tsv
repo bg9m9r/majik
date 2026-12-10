@@ -1,0 +1,4 @@
+card	line	proved by	text
+Three Tree Rootweaver	hash	bccd4b6368d0ee2b	
+Three Tree Rootweaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Mole Druid 1/3
+Three Tree Rootweaver	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

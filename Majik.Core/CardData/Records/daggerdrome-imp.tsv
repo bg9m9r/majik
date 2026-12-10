@@ -1,0 +1,5 @@
+card	line	proved by	text
+Daggerdrome Imp	hash	30a1196b30758825	
+Daggerdrome Imp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Imp 1/1
+Daggerdrome Imp	1	family:combat-keyword(flying)	Flying
+Daggerdrome Imp	2	family:combat-keyword(lifelink)	Lifelink

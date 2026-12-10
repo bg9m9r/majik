@@ -37,6 +37,10 @@ public sealed class TargetCreatureGetsLinesInAGameTests
     /// name, each value starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Agony Warp"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Bounty of Might"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Martial Glory"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Seeds of Strength"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
     };
 
     public static readonly LineFamily Family = new("target-creature-gets", Read, NotYet);
@@ -93,10 +97,19 @@ public sealed class TargetCreatureGetsLinesInAGameTests
             await game.RunTurnAsync(game.Alice);
 
             card.Zone.Should().Be(ZoneType.Graveyard, $"{name} was cast and resolved ({CardImplementation.RefusalOf(card)?.Reason})");
-            afterMain.Should().Be((7 + power, 6 + toughness), $"{name} gives the 7/6 {Big} {line.Parameters} (CR 613.4c)");
-            inEndStep.Should().Be((7 + power, 6 + toughness), "\"until end of turn\" lasts through the end step (CR 514.2)");
-            (wurm.GetEffectivePower(), wurm.GetEffectiveToughness()).Should().Be((7, 6), "the effect ends in the cleanup step (CR 514.2)");
-            wurm.Zone.Should().Be(ZoneType.Battlefield);
+            if (6 + toughness <= 0)
+            {
+                // No creature of this game outlasts it: the 7/6 is put into its owner's graveyard (CR 704.5f).
+                wurm.Zone.Should().Be(ZoneType.Graveyard, $"{name} gives the {Big} toughness {6 + toughness} (CR 704.5f)");
+            }
+            else
+            {
+                afterMain.Should().Be((7 + power, 6 + toughness), $"{name} gives the 7/6 {Big} {line.Parameters} (CR 613.4c)");
+                inEndStep.Should().Be((7 + power, 6 + toughness), "\"until end of turn\" lasts through the end step (CR 514.2)");
+                (wurm.GetEffectivePower(), wurm.GetEffectiveToughness()).Should().Be((7, 6), "the effect ends in the cleanup step (CR 514.2)");
+                wurm.Zone.Should().Be(ZoneType.Battlefield);
+            }
+            beside.Zone.Should().Be(ZoneType.Battlefield);
             (beside.GetEffectivePower(), beside.GetEffectiveToughness()).Should().Be((7, 6), "only the target changes");
             damage.Should().BeEmpty("a change of toughness is not damage");
             (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((20, 20));

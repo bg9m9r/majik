@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grey Havens Navigator	hash	02e4dca4246c78b0	
+Grey Havens Navigator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Elf Pilot 3/2
+Grey Havens Navigator	1	family:flash(this)	Flash
+Grey Havens Navigator	2	family:scry(you;1;this enters)	When this creature enters, scry 1.

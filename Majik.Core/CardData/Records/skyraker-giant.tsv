@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skyraker Giant	hash	f1eb0c55d2efa490	
+Skyraker Giant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R} Creature — Giant 4/3
+Skyraker Giant	1	family:combat-keyword(reach)	Reach

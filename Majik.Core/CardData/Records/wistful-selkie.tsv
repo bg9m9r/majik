@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wistful Selkie	hash	e220181d7398cf38	
+Wistful Selkie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G/U}{G/U}{G/U} Creature — Merfolk Wizard 2/2
+Wistful Selkie	1	family:enters-draw(1)	When this creature enters, draw a card.

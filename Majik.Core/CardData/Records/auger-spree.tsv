@@ -1,0 +1,4 @@
+card	line	proved by	text
+Auger Spree	hash	d841c7e688a55823	
+Auger Spree	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{R} Instant
+Auger Spree	1	family:target-creature-gets(+4/-4)	Target creature gets +4/-4 until end of turn.

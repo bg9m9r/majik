@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nimble Innovator	hash	48ab938fb8696275	
+Nimble Innovator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Vedalken Artificer 2/2
+Nimble Innovator	1	family:enters-draw(1)	When this creature enters, draw a card.

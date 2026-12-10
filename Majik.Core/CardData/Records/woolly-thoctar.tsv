@@ -1,3 +1,3 @@
 card	line	proved by	text
 Woolly Thoctar	hash	1f4842b948574d49	
-Woolly Thoctar	0	-	{R}{G}{W} Creature — Beast 5/4
+Woolly Thoctar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{G}{W} Creature — Beast 5/4

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cursed Minotaur	hash	ac9e56372804845d	
+Cursed Minotaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Zombie Minotaur 3/2
+Cursed Minotaur	1	family:combat-keyword(menace)	Menace

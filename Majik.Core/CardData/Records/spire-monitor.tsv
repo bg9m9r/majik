@@ -1,0 +1,5 @@
+card	line	proved by	text
+Spire Monitor	hash	ecbb8995afaf6362	
+Spire Monitor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Phyrexian Drake 3/3
+Spire Monitor	1	family:flash(this)	Flash
+Spire Monitor	2	family:combat-keyword(flying)	Flying

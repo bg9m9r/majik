@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lumengrid Gargoyle	hash	9b79e51290e21545	
+Lumengrid Gargoyle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Gargoyle 4/4
+Lumengrid Gargoyle	1	family:combat-keyword(flying)	Flying

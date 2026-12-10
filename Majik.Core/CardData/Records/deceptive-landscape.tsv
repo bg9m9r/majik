@@ -1,6 +1,6 @@
 card	line	proved by	text
 Deceptive Landscape	hash	c35481dd60b8e33c	
 Deceptive Landscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Deceptive Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}: Add {C}.
+Deceptive Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes, family:tap-for-mana(C)	{T}: Add {C}.
 Deceptive Landscape	2	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}, Sacrifice this land: Search your library for a basic Plains, Swamp, or Forest card, put it onto the battlefield tapped, then shuffle.
 Deceptive Landscape	3	family:cycling({W}{B}{G})	Cycling {W}{B}{G}

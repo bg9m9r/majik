@@ -1,5 +1,5 @@
 card	line	proved by	text
 Char-Rumbler	hash	309f52f8125f6f9f	
 Char-Rumbler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R} Creature — Elemental -1/3
-Char-Rumbler	1	PrintedSelfPumpInAGameTests.CharRumbler_DealsItsPumpedPowerTwice	Double strike
+Char-Rumbler	1	PrintedSelfPumpInAGameTests.CharRumbler_DealsItsPumpedPowerTwice, family:combat-keyword(double strike)	Double strike
 Char-Rumbler	2	PrintedSelfPumpInAGameTests.CharRumbler_GetsPlusOnePowerForEachRed_UntilEndOfTurn	{R}: This creature gets +1/+0 until end of turn.

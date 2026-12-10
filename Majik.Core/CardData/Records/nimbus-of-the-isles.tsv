@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nimbus of the Isles	hash	8be49c5527e39852	
+Nimbus of the Isles	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Elemental 3/3
+Nimbus of the Isles	1	family:combat-keyword(flying)	Flying

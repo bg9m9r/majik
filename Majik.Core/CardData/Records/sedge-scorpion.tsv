@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sedge Scorpion	hash	8cfc14a00e052d32	
+Sedge Scorpion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Scorpion 1/1
+Sedge Scorpion	1	family:combat-keyword(deathtouch)	Deathtouch

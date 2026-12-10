@@ -1,6 +1,6 @@
 card	line	proved by	text
 Foreboding Landscape	hash	e8e0d2cbe316bc14	
 Foreboding Landscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Foreboding Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}: Add {C}.
+Foreboding Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes, family:tap-for-mana(C)	{T}: Add {C}.
 Foreboding Landscape	2	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}, Sacrifice this land: Search your library for a basic Swamp, Forest, or Island card, put it onto the battlefield tapped, then shuffle.
 Foreboding Landscape	3	family:cycling({B}{G}{U})	Cycling {B}{G}{U}

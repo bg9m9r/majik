@@ -1,5 +1,5 @@
 card	line	proved by	text
 Savai Crystal	hash	3875d4dc7a1e7573	
-Savai Crystal	0	-	{3} Artifact
-Savai Crystal	1	-	{T}: Add {R}, {W}, or {B}.
+Savai Crystal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Savai Crystal	1	family:tap-for-mana(R or W or B)	{T}: Add {R}, {W}, or {B}.
 Savai Crystal	2	family:cycling({2})	Cycling {2}

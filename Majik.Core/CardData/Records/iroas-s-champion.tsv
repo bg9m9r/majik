@@ -1,0 +1,4 @@
+card	line	proved by	text
+Iroas's Champion	hash	af44d2ba34272b38	
+Iroas's Champion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{W} Creature — Human Soldier 2/2
+Iroas's Champion	1	family:combat-keyword(double strike)	Double strike

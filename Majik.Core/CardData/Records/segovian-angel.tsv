@@ -1,0 +1,4 @@
+card	line	proved by	text
+Segovian Angel	hash	ce645f0ef4512a1f	
+Segovian Angel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Angel 1/1
+Segovian Angel	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

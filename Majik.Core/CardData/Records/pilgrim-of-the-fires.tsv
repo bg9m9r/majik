@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pilgrim of the Fires	hash	7c8fdb0f09e25b9d	
+Pilgrim of the Fires	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7} Artifact Creature — Golem 6/4
+Pilgrim of the Fires	1	family:combat-keyword(first strike;trample)	First strike, trample
