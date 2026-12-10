@@ -193,9 +193,28 @@ public static class TokenFactory
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        if (count <= 0) return Array.Empty<Permanent>();
-        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        CreateCopies(source, controller, count, zones ?? controller.Game?.Services.Zones, except, entersTapped, auraEntry, created);
+        return created;
+    }
 
+    /// <summary>One instruction creates copies of several permanents simultaneously.
+    /// A later source's Aura copies choose against the same battlefield as the first one's.</summary>
+    internal static IReadOnlyList<Permanent> CreateCopiesOfEach(
+        IEnumerable<Permanent> sources, Player controller, int count, ZoneService? zones = null)
+    {
+        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        using var together = zones?.Simultaneously();
+        foreach (var source in sources)
+            CreateCopies(source, controller, count, zones, null, false, null, created);
+        return created;
+    }
+
+    private static void CreateCopies(Permanent source, Player controller, int count, ZoneService? zones,
+        CopyExceptions? except, bool entersTapped, AuraEntry? auraEntry, List<Permanent> created)
+    {
+        if (count <= 0) return;
         var copied = CopyEffects.CopiableValuesOf(source, except);
 
         // What a doubler sees; the tokens themselves are made below.
@@ -203,17 +222,15 @@ public static class TokenFactory
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
-            if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
+            if (bus.Apply(intent) is not { } replaced) return;
             intent = replaced;
         }
 
-        var minted = new List<Permanent>(intent.Count);
         using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, minted.Add);
+            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, created.Add);
         }
-        return minted;
     }
 
     /// <summary>The card named <paramref name="origin"/>, built for <paramref name="controller"/>; null when the

@@ -47,8 +47,9 @@ public sealed class ExileUntilSourceLeavesTests
         bears.SetController(_bob);
         Put(bears, _bob, ZoneType.Battlefield);
 
+        var pending = _triggers.PendingCount;
         _game.Enter(_alice, source);
-        _triggers.PendingCount.Should().Be(1, "the enters ability triggered");
+        _triggers.PendingCount.Should().Be(pending + 1, "the enters ability triggered");
         enters.SourceObject.Should().Be(source.Ref);
         return (source, enters, until, bears);
     }

@@ -32,9 +32,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Identity ({X}{X}{X}{G}{U} Sorcery, Simic).
 /// - Spell definition shape: variable X + one open-cardinality "X target
 ///   permanents" request gathering every permanent on every battlefield.
-/// - Resolve: X = chosen-target count; each chosen creature spawns X token
+/// - Resolve: X = chosen-target count; each chosen permanent spawns X token
 ///   copies under the caster's control (CR 706.2 / CR 707.2).
-/// - Non-creature target is a clean no-op (v1 copy-token lossiness, CR 608.2b).
+/// - A noncreature permanent can supply the copy (CR 707.2).
 /// </summary>
 [Trait("Color", "M")]
 public class DoppelgangFactoryTests
@@ -142,11 +142,8 @@ public class DoppelgangFactoryTests
     }
 
     [Fact]
-    public void Doppelgang_Resolve_NonCreatureTarget_NoOp()
+    public void Doppelgang_Resolve_CopiesALand()
     {
-        // CR 608.2b + v1 copy-token lossiness — a non-creature permanent target
-        // is a clean no-op (TokenFactory only mints creature tokens). Same
-        // posture as Cackling Counterpart / Esika's Chariot.
         var land = new Land("Forest");
         land.SetOwner(_alice);
         land.SetController(_alice);
@@ -155,6 +152,6 @@ public class DoppelgangFactoryTests
 
         var created = DoppelgangFactory.Resolve(_alice, new object[] { land }, zones: null);
 
-        created.Should().BeEmpty();
+        created.Should().ContainSingle().Which.HasType(CardType.Land).Should().BeTrue();
     }
 }

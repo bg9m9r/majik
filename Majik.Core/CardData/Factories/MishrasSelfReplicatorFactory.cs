@@ -210,7 +210,7 @@ public static class MishrasSelfReplicatorFactory
     /// re-attaches the cast-historic-spell trigger so each copy independently
     /// watches future historic casts (the printed self-replicating loop).
     /// </summary>
-    public static Permanent BuildSelfCopyToken(
+    public static Permanent? BuildSelfCopyToken(
         Permanent source,
         Player controller,
         TriggerManager? triggers = null,
@@ -222,8 +222,6 @@ public static class MishrasSelfReplicatorFactory
         // CR 707.2 — a token with every copiable value of the source: it is built as the card is, so it
         // carries the cast-historic-spell trigger too (the printed self-replicating loop), and its
         // card types are the source's.
-        var copy = TokenFactory.CreateCopies(source, controller, 1, zoneService)[0];
-
-        return copy;
+        return TokenFactory.CreateCopies(source, controller, 1, zoneService).FirstOrDefault();
     }
 }

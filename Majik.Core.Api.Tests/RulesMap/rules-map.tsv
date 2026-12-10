@@ -1200,11 +1200,11 @@ rule	status	mechanism	owner
 609.7c	not started		
 610.1	not started		
 610.2	not started		
-610.3	proved in a game	CardDefRuntime; ExileUntilSourceLeaves; TriggerManager; ...	
+610.3	proved in a game	CardDefRuntime; TriggerManager; ExileUntilSourceLeaves; ...	
 610.3a	not started		
 610.3b	cited elsewhere		
 610.3c	proved in a game	ExileUntilSourceLeaves; CardDefRuntime; ExileUntilLeavesEffectDef; ...	
-610.3d	not started		
+610.3d	implemented	TriggerManager	
 610.4	not started		
 610.4a	not started		
 610.4b	not started		
@@ -1979,7 +1979,7 @@ rule	status	mechanism	owner
 702.64b	not started		
 702.64c	not started		
 702.65	not started		
-702.65a	not started		
+702.65a	tested only		
 702.65b	not started		
 702.66	proved in a game	DelveAltCostProbe; DelveCost; DelveAlternativeCost; ...	
 702.66a	proved in a game	DelveAlternativeCost; DelveCost; ActivateManaAbilities; ...	
@@ -2539,14 +2539,14 @@ rule	status	mechanism	owner
 707.2c	not started		#5301; #5302; #5320
 707.3	proved in a game	TokenFactory; CopyEffects	
 707.4	proved in a game	ExileUntilSourceLeaves	
-707.5	proved in a game	CopySources; EntersAsCopyBinder; EntersAsCopyReplacement; ...	
+707.5	proved in a game	ZoneService; CopySources; EntersAsCopyBinder; ...	
 707.6	not started		
 707.7	proved in a game	ActivatedAbility; ExileLinks; Permanent; ...	
 707.8	not started		
 707.8a	not started		
 707.9	proved in a game	EntersAsCopyReplacement; TokenFactory; CopyEffects; ...	
 707.9a	proved in a game	CopyExceptions; CopySpec; LiveDefinition; ...	
-707.9b	proved in a game	CopySpec; Embalm; AbilityOrigin; ...	
+707.9b	proved in a game	CopySpec; Embalm; TokenFactory; ...	
 707.9c	not started		
 707.9d	implemented	CopyExceptions	
 707.9e	not started		

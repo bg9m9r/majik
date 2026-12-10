@@ -2874,7 +2874,8 @@ public static class OracleActivatedAbilityBinder
                 var zones = ZoneServiceRegistry.Get(liveController);
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
                 var token = TokenFactory.CreateCopies(
-                    original, liveController, 1, zones, new CopyExceptions(AddKeywords: ["Haste"]))[0];
+                    original, liveController, 1, zones, new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
+                if (token is null) return ValueTask.CompletedTask;
 
                 // CR 702.10b — haste lets the token act immediately.
                 token.HasSummoningSickness = false;

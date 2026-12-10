@@ -359,6 +359,40 @@ public sealed class AuraEntryInAGameTests
     }
 
     [Fact]
+    public void CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost()
+    {
+        using var game = new TestGame();
+        var original = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var other = (Permanent)game.Place(game.Bob, "Slippery Bogle");
+        var role = TokenFactory.CreatePredefined(PredefinedToken.RoyalRole, game.Alice, attachedTo: original).Single();
+        game.Script(game.Alice).QueueFromPile(other);
+
+        var copy = Majik.Core.CardData.Factories.EsikasChariotFactory.CreateCopyOfTargetToken(
+            game.Alice, trigger: null, picker: _ => role, zones: game.Services.Zones);
+
+        copy.Should().NotBeNull();
+        copy!.Enchanted.Should().BeSameAs(other);
+        role.Enchanted.Should().BeSameAs(original);
+    }
+
+    [Fact]
+    public void CopiesOfDifferentPermanentsChooseAgainstTheSameBattlefield()
+    {
+        using var game = new TestGame();
+        var bear = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var aura = (Permanent)game.Enter(game.Bob, "Cartouche of Solidarity");
+        aura.Enchanted.Should().BeSameAs(bear);
+
+        // The two new creatures enter alongside the two proposed Auras. Alice
+        // controlled no creature when the Cartouches had to choose their hosts.
+        var created = Majik.Core.CardData.Factories.DoppelgangFactory.Resolve(
+            game.Alice, [bear, aura], game.Services.Zones);
+
+        created.Should().HaveCount(2).And.OnlyContain(p => p.Name == "Grizzly Bears");
+        game.Alice.Zones.Battlefield.CardsView.Should().BeEquivalentTo(created);
+    }
+
+    [Fact]
     public void AnEarlierInstructionCanSupplyTheHostThatASimultaneousMoveCouldNot()
     {
         using var game = new TestGame();

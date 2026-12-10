@@ -187,6 +187,7 @@ public static class ReflectionOfKikiJikiFactory
         if (original == null) return ValueTask.CompletedTask;
 
         var token = SpawnHasteCopyToken(original, controller, zoneService);
+        if (token is null) return ValueTask.CompletedTask;
 
         // CR 603.7 — delayed end-step trigger sacrifices the spawned token.
         if (triggers != null)
@@ -224,14 +225,15 @@ public static class ReflectionOfKikiJikiFactory
         return original;
     }
 
-    private static Permanent SpawnHasteCopyToken(
+    private static Permanent? SpawnHasteCopyToken(
         Creature original,
         Player controller,
         ZoneService? zoneService)
     {
         // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
         var token = TokenFactory.CreateCopies(
-            original, controller, 1, zoneService, new CopyExceptions(AddKeywords: ["Haste"]))[0];
+            original, controller, 1, zoneService, new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
+        if (token is null) return null;
 
         // CR 702.10b — Haste lets the token attack immediately.
         token.HasSummoningSickness = false;

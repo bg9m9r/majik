@@ -83,7 +83,7 @@ public static class AnimateDeadFactory
         var reanimate = new TriggeredAbility(card, owner, Triggers.OnEnterBattlefieldSelf(card),
             effects: [new Effect("Return enchanted creature card and attach this Aura to it", async rc =>
             {
-                var source = rc.Source ?? card;
+                var source = rc.Source ?? abilitySource;
                 if (!rc.SourceIsStillThatPermanent(source) || source.Enchanted is not Permanent { Zone: ZoneType.Graveyard } host) return;
                 await ZoneService.PutOntoBattlefieldAsync(host, rc.You(source), rc, ResolvingGame.Zones(rc, zoneService));
                 if (host.Zone != ZoneType.Battlefield) return;
