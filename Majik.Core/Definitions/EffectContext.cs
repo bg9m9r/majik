@@ -18,6 +18,8 @@ public sealed class EffectContext
     private readonly ResolutionContext _resolution;
     private readonly ICard? _card;
 
+    internal ResolutionContext Resolution => _resolution;
+
     internal EffectContext(ResolutionContext resolution, ICard? card)
     {
         _resolution = resolution ?? throw new ArgumentNullException(nameof(resolution));
