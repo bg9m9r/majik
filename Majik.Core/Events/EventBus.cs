@@ -50,6 +50,27 @@ public class EventBus : IEventBus
         _syncHandlers.Values.Sum(l => l.Count) + _asyncHandlers.Values.Sum(l => l.Count)
         + _globalSyncHandlers.Count + _observers.Count;
 
+    /// <summary>Every handler subscribed to one kind of event, sync and async.</summary>
+    internal IReadOnlyList<(Type Event, Delegate Handler)> TypedHandlers() =>
+        _syncHandlers.Concat(_asyncHandlers)
+            .SelectMany(p => p.Value.Select(h => (p.Key, h)))
+            .ToList();
+
+    /// <summary>Subscribe a handler whose event type is known only at run time (one taken from <see cref="TypedHandlers"/>, or made from it).</summary>
+    internal void SubscribeTyped(Type eventType, Delegate handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        if (handler.Method.ReturnType == typeof(Task)) Add(ref _asyncHandlers, eventType, handler);
+        else Add(ref _syncHandlers, eventType, handler);
+    }
+
+    /// <summary>Undo <see cref="SubscribeTyped"/>.</summary>
+    internal void UnsubscribeTyped(Type eventType, Delegate handler)
+    {
+        if (handler.Method.ReturnType == typeof(Task)) Remove(ref _asyncHandlers, eventType, handler);
+        else Remove(ref _syncHandlers, eventType, handler);
+    }
+
     public void SubscribeObserver(Action<GameEvent> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
