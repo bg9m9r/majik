@@ -362,11 +362,11 @@ public class ThreeSeatEachOpponentTests
     }
 
     [Theory]
-    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 0, "Memnite")]
-    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 1, "Impact Tremors")]
-    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 2, "Storm Crow")]
-    [ThreeSeatCase("Sheoldred's Edict", 1, Each, "1B", 0, "Grizzly Bears")]
-    [ThreeSeatCase("Sheoldred's Edict", 1, Each, "1B", 2, "Chandra, Torch of Defiance")]
+    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 0, "Memnite", ModeArgument = 1)]
+    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 1, "Impact Tremors", ModeArgument = 1)]
+    [ThreeSeatCase("Pick Your Poison", 1, Each, "G", 2, "Storm Crow", ModeArgument = 1)]
+    [ThreeSeatCase("Sheoldred's Edict", 1, Each, "1B", 0, "Grizzly Bears", ModeArgument = 1)]
+    [ThreeSeatCase("Sheoldred's Edict", 1, Each, "1B", 2, "Chandra, Torch of Defiance", ModeArgument = 1)]
     public Task AModalEdict_EachOpponentSacrifices(string card, string mana, int mode, string permanent) =>
         EachOpponentSacrificesAsync(card, mana, mode, permanent);
 
@@ -705,7 +705,7 @@ public class ThreeSeatEachOpponentTests
     }
 
     [Fact]
-    [ThreeSeatProof("Sheoldred's Edict", 1, Each)]
+    [ThreeSeatProof("Sheoldred's Edict", 1, Each, 2)]
     public async Task SheoldredsEdict_EachOpponentSacrificesACreatureToken()
     {
         Card Token(Player p)

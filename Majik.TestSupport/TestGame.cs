@@ -76,6 +76,7 @@ public sealed class TestGame : IDisposable
         {
             SeatingSeed = seatingSeed,
         });
+        ModalProofReplay.Observe(Game);
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };

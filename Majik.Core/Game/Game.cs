@@ -54,6 +54,8 @@ public sealed partial class Game
     /// <summary>What was chosen for this game when it was built.</summary>
     public GameOptions Options { get; }
 
+    internal Action<ModalResolution>? ObserveModalResolution { get; set; }
+
     /// <summary>CR 903 — the game's commanders and what is counted for each.
     /// Empty in a game without commanders.</summary>
     public CommanderState Commanders { get; internal init; } = new();
