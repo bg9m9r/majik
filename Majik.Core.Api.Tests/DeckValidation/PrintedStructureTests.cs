@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace Majik.Core.Api.Tests.DeckValidation;
 
 /// <summary>
-/// #5378 â€” line 0, the structural comparison (section 7.5 of the line-shape
+/// #5378 — line 0, the structural comparison (section 7.5 of the line-shape
 /// proof design): every pool card, built the way a player's game builds it,
 /// has the printed characteristics of the card data on each face, with no game
 /// played. The cast-and-pass game of <see cref="CharacteristicsInAGameTests"/>
@@ -146,7 +146,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
             PrintedStructure.Results()[name].IsProved.Should().BeTrue($"{name} is built as the card data prints it");
     }
 
-    // â”€â”€ mutation: each field the comparison reads is read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── mutation: each field the comparison reads is read ──────────────────
 
     public static TheoryData<string, string> Mutants() => new()
     {
@@ -196,7 +196,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         PrintedStructure.Compare(row, other, owner: null).FacesNotBuilt.Should().Equal("Vindicate");
     }
 
-    // â”€â”€ the claim of line 0 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── the claim of line 0 ─────────────────────────────────────────────
 
     [Fact]
     public void ACardWhoseStructureIsNotProved_ClaimsNoLineZero()
