@@ -391,6 +391,10 @@ run 7
 check "auto-merge unset after gh pr merge: the mutation is tried" called '^mutation '
 check "and then it counts as re-enqueued" line "SKIPPED 7 (up to date with main; re-enqueued)"
 pr OPEN pr-auto MERGEABLE - true -
+echo mutation >"$FAKE_GH/automerge"
+run --regenerate 7
+check "--regenerate on an up to date branch says its tables were rebuilt and matched" line "SKIPPED 7 (up to date with main; tables regenerated from the tree, nothing to rewrite; re-enqueued)"
+pr OPEN pr-auto MERGEABLE - true -
 echo never >"$FAKE_GH/automerge"
 run 7
 check "auto-merge that stays unset is reported as a failure" line "SKIPPED 7 (up to date with main; re-enqueue failed, auto-merge is still unset*"

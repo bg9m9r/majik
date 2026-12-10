@@ -856,6 +856,9 @@ refresh_pr() {
                         esac
                     else
                         [[ $wanted == 0 ]] || note="; $(enqueue "$pr")"
+                        # With --regenerate the tables were rebuilt from the tree and
+                        # matched: say so rather than a bare "up to date".
+                        [[ $mode != force ]] || note="; tables regenerated from the tree, nothing to rewrite$note"
                         report SKIPPED "(up to date with main$note)"
                     fi
                     ;;
