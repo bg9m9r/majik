@@ -68,23 +68,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                 var sources = ResolveSources(pool, you, resolver, p);
                 foreach (var src in sources)
                 {
-                    var keywords = src.Abilities.OfType<KeywordAbility>()
-                        .Select(k => k.Keyword)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToArray();
-                    // CR 706.2 — copy effects snapshot the source's
-                    // colour identity alongside its other copiable values.
-                    var colours = CardColors.GetColors(src).ToList();
-                    var spec = new TokenFactory.TokenSpec(
-                        Name: src.Name,
-                        DefinedPowerToughness: src.CharacteristicPowerToughness,
-                        OwnModifier: src.PowerToughnessModifier,
-                        Power: src.BasePower,
-                        Toughness: src.BaseToughness,
-                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
-                        Keywords: keywords,
-                        Colors: colours);
-                    TokenFactory.CreateOnBattlefield(spec, you, zones: null);
+                    TokenFactory.CreateCopies(src, you);
                 }
             }) });
     }

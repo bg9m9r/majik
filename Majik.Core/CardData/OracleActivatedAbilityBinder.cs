@@ -2869,29 +2869,12 @@ public static class OracleActivatedAbilityBinder
                 if (original.HasSupertype(CardSupertype.Legendary)) return ValueTask.CompletedTask;     // "nonlegendary"
                 if (!ReferenceEquals(original.Controller, liveController)) return ValueTask.CompletedTask; // "you control"
 
-                // CR 706.2 — snapshot copiable values: name, base P/T, subtypes,
-                // keyword names, colour identity. v1 lossy (does not track later
-                // changes to the original — same posture as the bespoke factory).
-                var keywords = new List<string>(
-                    original.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword));
-                if (!keywords.Contains("Haste")) keywords.Add("Haste"); // CR 702.10
-
-                var colours = CardColors.GetColors(original).ToList();
-
-                var spec = new TokenFactory.TokenSpec(
-                    Name: original.Name,
-                    DefinedPowerToughness: original.CharacteristicPowerToughness,
-                    OwnModifier: original.PowerToughnessModifier,
-                    Power: original.PrintedPowerToughness?.Power ?? 0,
-                    Toughness: original.PrintedPowerToughness?.Toughness ?? 0,
-                    Subtypes: original.PrintedSubtypes.ToList(),
-                    Keywords: keywords,
-                    Colors: colours);
-
                 // CR 701.21 — prefer the ambient ZoneService (token-ETB triggers
                 // fire) when wired; else TokenFactory falls back to a raw zone add.
                 var zones = ZoneServiceRegistry.Get(liveController);
-                var token = TokenFactory.CreateOnBattlefield(spec, liveController, zones);
+                // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
+                var token = TokenFactory.CreateCopies(
+                    original, liveController, 1, zones, new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
                 // CR 702.10b — haste lets the token act immediately.
                 token.HasSummoningSickness = false;

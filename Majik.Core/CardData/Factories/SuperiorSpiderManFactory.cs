@@ -153,7 +153,6 @@ public static class SuperiorSpiderManFactory
             // Superior Spider-Man and he's a 4/4 Spider Human Hero in addition
             // to his other types". The entering permanent (CR 400.7).
             CopyEffects.RegisterCopy(_effects, _card, source,
-                abilityRebind: CopyEffects.DefaultAbilityRebind,
                 tracking: ObjectTracking.NextBattlefieldObject,
                 except: new CopyExceptions(
                     Name: _card.Name,

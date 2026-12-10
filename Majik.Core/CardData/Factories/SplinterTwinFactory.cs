@@ -176,37 +176,14 @@ public static class SplinterTwinFactory
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
-                // CR 706.2 — snapshot copiable values: name, P/T, subtypes,
-                // keyword names. v1 lossy: doesn't track later changes to
-                // the bearer's characteristics (see factory xmldoc).
                 if (bearer is not Creature original) return;
-
-                var keywords = new List<string>(
-                    original.Abilities.OfType<KeywordAbility>()
-                        .Select(k => k.Keyword));
-                if (!keywords.Contains("Haste")) keywords.Add("Haste");
-
-                // CR 706.2 — copy effects snapshot the source's colour
-                // identity. Read it through CardColors.GetColors so we
-                // get whatever the source reports (its mana-cost-derived
-                // colour for printed permanents, or an explicit token
-                // colour override if the source was itself a token).
-                var colours = CardColors.GetColors(original).ToList();
-
-                var spec = new TokenFactory.TokenSpec(
-                    Name: original.Name,
-                    DefinedPowerToughness: original.CharacteristicPowerToughness,
-                    OwnModifier: original.PowerToughnessModifier,
-                    Power: original.BasePower,
-                    Toughness: original.BaseToughness,
-                    Subtypes: original.Subtypes.ToList(),
-                    Keywords: keywords,
-                    Colors: colours);
 
                 // CR 109.5 — "you" is who activated it: the enchanted
                 // creature may have changed controller (#5204).
                 var you = rc.You(bearer);
-                var token = TokenFactory.CreateOnBattlefield(spec, you, ResolvingGame.Zones(rc, zones));
+                // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
+                var token = TokenFactory.CreateCopies(
+                    original, you, 1, ResolvingGame.Zones(rc, zones), new CopyExceptions(AddKeywords: ["Haste"]))[0];
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately

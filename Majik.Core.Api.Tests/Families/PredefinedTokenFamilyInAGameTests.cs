@@ -360,8 +360,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
                 Make(t, token);
                 original = On(t.Alice, token).Single();
                 copy = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Leyline of Sanctity");
-                CopyEffects.RegisterCopy(original.ActiveEffects!, copy, original,
-                    abilityRebind: CopyEffects.DefaultAbilityRebind);
+                CopyEffects.RegisterCopy(original.ActiveEffects!, copy, original);
                 return new ActivateManaAbilityCommand(
                     t.Alice.Zones.Battlefield.GetCards().First(c => c.Name == "Wastes").InstanceId, "C");
             },

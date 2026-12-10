@@ -343,7 +343,7 @@ public sealed class UncrewedVehicleInAGameTests
             {
                 CopyEffects.RegisterCopy(
                     skiff.ActiveEffects!, stone, skiff,
-                    abilityRebind: CopyEffects.DefaultAbilityRebind, expiresAtEndOfTurn: false);
+                    expiresAtEndOfTurn: false);
                 stone.ActiveEffects = skiff.ActiveEffects;
                 return null; // the copied abilities attach at the next priority
             },

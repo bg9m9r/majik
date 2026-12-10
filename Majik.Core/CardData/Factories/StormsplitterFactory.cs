@@ -160,7 +160,7 @@ public static class StormsplitterFactory
     /// Haste), and colour identity. The token clears summoning sickness because
     /// the copied Haste keyword (CR 702.10b) lets it attack immediately.
     /// </summary>
-    public static Creature CreateSelfCopyToken(
+    public static Permanent CreateSelfCopyToken(
         Creature self,
         Player controller,
         ZoneService? zoneService = null)
@@ -168,23 +168,8 @@ public static class StormsplitterFactory
         ArgumentNullException.ThrowIfNull(self);
         ArgumentNullException.ThrowIfNull(controller);
 
-        // CR 706.2 — snapshot copiable values: keyword names (Haste included),
-        // colours, subtypes, base P/T, name. v1 lossy w.r.t. later changes.
-        var keywords = self.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).ToList();
-        var colours = CardColors.GetColors(self).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: self.Name,
-            DefinedPowerToughness: self.CharacteristicPowerToughness,
-            OwnModifier: self.PowerToughnessModifier,
-            Power: self.BasePower,
-            Toughness: self.BaseToughness,
-            Subtypes: self.Subtypes.ToList(),
-            Keywords: keywords,
-            Colors: colours);
-
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+        // CR 707.2 — a token with every copiable value of the creature.
+        var token = TokenFactory.CreateCopies(self, controller, 1, zoneService)[0];
 
         // CR 702.10b — the copied Haste means the token can attack the turn it
         // enters; clear summoning sickness.
@@ -202,7 +187,7 @@ public static class StormsplitterFactory
     /// when <paramref name="triggers"/> is null (shape / dispatcher path).
     /// </summary>
     private static void RegisterEndStepExile(
-        Creature token,
+        Permanent token,
         Player controller,
         TriggerManager? triggers,
         ZoneService? zoneService)

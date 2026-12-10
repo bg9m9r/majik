@@ -181,6 +181,88 @@ public static class TokenFactory
     }
 
     /// <summary>
+    /// CR 707.2, 111.4 — "create a token that's a copy of <paramref name="source"/>", the one way
+    /// every such effect makes its token(s) (Cackling Counterpart, Splinter Twin, populate, ...).
+    /// The token has every copiable value of the source, abilities of every kind included: it is
+    /// built as the card it copies is built (a definition card through
+    /// <see cref="Majik.Core.Definitions.DefinitionBuild.Build(Majik.Core.Definitions.CardDefinition, Player)"/>,
+    /// any other pool card through <see cref="Game.Game.CreateCard"/>), so what the build registers
+    /// is its own and what it asks as it enters (CR 614.12) it asks. The effect's own "except ..."
+    /// (CR 707.9) and the copy effects on the source (CR 707.3, 707.9b) are copiable values over
+    /// that. A source that is no card of the pool (a token made from a spec, an object a test
+    /// builds) is copied by its characteristics, with its abilities re-created for the token.
+    /// Creating the tokens is a token creation like any other (CR 111.1, 614.1a).
+    /// </summary>
+    /// <param name="except">The effect's own exceptions (CR 707.9): "except it's 1/1", "except it has haste".</param>
+    public static IReadOnlyList<Permanent> CreateCopies(
+        Permanent source,
+        Player controller,
+        int count = 1,
+        ZoneService? zones = null,
+        CopyExceptions? except = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(controller);
+        if (count <= 0) return Array.Empty<Permanent>();
+        zones ??= controller.Game?.Services.Zones;
+
+        var copied = CopyEffects.CopiableValuesOf(source);
+        if (except is not null) copied = except.ApplyTo(copied);
+
+        // What a doubler sees; the tokens themselves are made below.
+        var asSpec = CopiableValuesOf(source);
+        if (except is not null) asSpec = except.ApplyTo(asSpec);
+        var intent = new TokenCreationIntent(controller, asSpec, count);
+        if ((controller.Replacements) is { } bus)
+        {
+            if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
+            intent = replaced;
+        }
+
+        var minted = new List<Permanent>(intent.Count);
+        for (var i = 0; i < intent.Count; i++)
+        {
+            var donor = BuildDonor(copied.Origin, controller);
+            minted.Add(donor is null
+                ? Mint(intent.Spec, intent.Controller, zones, entersTapped)
+                : MintCopy(donor, copied, source, intent.Controller, zones, entersTapped, needsValues: except is not null || CopyEffects.IsCopy(source)));
+        }
+        return minted;
+    }
+
+    /// <summary>The card named <paramref name="origin"/>, built for <paramref name="controller"/>; null when the
+    /// pool has no such card or the game has no card data to build it from.</summary>
+    private static Card? BuildDonor(string? origin, Player controller)
+    {
+        if (string.IsNullOrEmpty(origin) || controller.Game is not { } game) return null;
+        if (game.Services.Cards?.GetByName(origin) is not null) return game.CreateCard(controller, origin) as Card;
+        return Majik.Core.CardData.NamedCardFactory.DefinitionOf(origin) is { } definition
+            ? Majik.Core.Definitions.DefinitionBuild.Build(definition, controller) as Card
+            : null;
+    }
+
+    private static Permanent MintCopy(
+        Card donor, CopySpec copied, Permanent source, Player controller, ZoneService? zones, bool entersTapped, bool needsValues)
+    {
+        var token = (Permanent)donor;
+        token.IsToken = true;
+        token.HasSummoningSickness = true;
+        token.CopiedCardName = copied.Origin;
+        token.SetOwner(controller);
+        token.SetController(controller);
+        token.TokenDefinition = null;
+
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
+
+        // CR 707.9b — the exceptions and the source's own copy effect are copiable values of the token;
+        // its abilities are the ones it was built with.
+        if (needsValues && controller.Game?.Services.Effects is { } effects && token.Zone == ZoneType.Battlefield)
+            CopyEffects.RegisterValues(effects, token, copied, expiresAtEndOfTurn: false, ObjectTracking.ThisObject);
+        return token;
+    }
+
+    /// <summary>
     /// CR 111 / CR 614 — bus-aware "create one or more tokens" entry point.
     /// Publishes a <see cref="TokenCreationIntent"/> through
     /// <paramref name="replacements"/> (when supplied) so token-doubling

@@ -291,8 +291,7 @@ public class FableOfTheMirrorBreakerTests
         token.Name.Should().Be("Grizzly Bears");
         token.BasePower.Should().Be(2);
         token.BaseToughness.Should().Be(2);
-        token.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).Should().Contain("Haste");
+        token.HasEffectiveKeyword("Haste").Should().BeTrue("CR 707.9a");
         token.HasSummoningSickness.Should().BeFalse();
     }
 

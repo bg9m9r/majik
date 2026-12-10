@@ -27,6 +27,34 @@ public sealed record CopyExceptions(
     CardSupertype[]? RemoveSupertypes = null,
     string[]? AddKeywords = null)
 {
+    /// <summary>The same exceptions on the characteristics a token that's a copy is created with.</summary>
+    internal Majik.Core.Tokens.TokenFactory.TokenSpec ApplyTo(Majik.Core.Tokens.TokenFactory.TokenSpec spec)
+    {
+        var made = spec.Abilities;
+        var keywords = AddKeywords ?? [];
+        return spec with
+        {
+            Name = Name ?? spec.Name,
+            Power = PowerToughness?.Power ?? spec.Power,
+            Toughness = PowerToughness?.Toughness ?? spec.Toughness,
+            DefinedPowerToughness = PowerToughness is null ? spec.DefinedPowerToughness : null,
+            ExtraTypes = (spec.ExtraTypes ?? []).Union((AddTypes ?? []).Where(t => t != CardType.Creature)).ToList(),
+            Subtypes = (spec.Subtypes ?? []).Union(AddSubtypes ?? []).ToList(),
+            Supertypes = (spec.Supertypes ?? []).Except(RemoveSupertypes ?? []).ToList(),
+            Abilities = (copy, controller) =>
+            {
+                var all = made?.Invoke(copy, controller).ToList() ?? [];
+                // CR 707.9a — the ones the copied object does not have already.
+                foreach (var keyword in keywords)
+                {
+                    if (!all.OfType<KeywordAbility>().Any(k => k.Keyword == keyword))
+                        all.Add(new KeywordAbility(keyword, copy, controller));
+                }
+                return all;
+            },
+        };
+    }
+
     internal CopySpec ApplyTo(CopySpec copied)
     {
         var values = copied.Values;
@@ -57,9 +85,10 @@ public sealed record CopyExceptions(
 /// (#5158): the permanent takes the copiable values of another object, taken as
 /// the effect is made. Later layers apply on top (CR 613).
 ///
-/// <para>The activated and triggered abilities of the copied object are code
-/// until card definitions are data (structural step 9), so they are re-created
-/// bound to the copy by a rebind and granted in layer 6.</para>
+/// <para>The abilities of a card built from its definition are its definition's frames, which a
+/// copy materializes bound to itself (<see cref="Majik.Core.Definitions.CopiedFace"/>, the same
+/// call that builds the card). The activated and triggered abilities of any other object are
+/// code, so they are re-created bound to the copy by a rebind and granted in layer 6.</para>
 /// </summary>
 public static class CopyEffects
 {
@@ -67,9 +96,6 @@ public static class CopyEffects
     /// <paramref name="target"/> becomes a copy of <paramref name="source"/>
     /// (CR 707.2).
     /// </summary>
-    /// <param name="abilityRebind">Re-creates the source's activated and
-    /// triggered abilities bound to the target (<see cref="DefaultAbilityRebind"/>);
-    /// null copies no ability but keywords.</param>
     /// <param name="expiresAtEndOfTurn">"Until end of turn" (CR 514.2); else for
     /// as long as the object stays on the battlefield.</param>
     /// <param name="except">The effect's own "except …" (CR 707.9).</param>
@@ -78,7 +104,6 @@ public static class CopyEffects
         ContinuousEffectsService effects,
         Permanent target,
         Permanent source,
-        Func<Permanent, Permanent, IEnumerable<IAbility>>? abilityRebind = null,
         bool expiresAtEndOfTurn = false,
         ObjectTracking tracking = ObjectTracking.ThisObject,
         CopyExceptions? except = null)
@@ -90,13 +115,7 @@ public static class CopyEffects
         var copied = CopiableValuesOf(source);
         if (except is not null) copied = except.ApplyTo(copied);
 
-        var def = new ContinuousEffectDef(
-            Selector.Source,
-            [new LayerPart.Copy(OnCopier(copied, target))],
-            expiresAtEndOfTurn ? DurationDef.UntilEndOfTurn : DurationDef.Indefinite);
-        var copy = new DefinedEffect(def, Layer.Copy, target, tracking: tracking);
-        target.ActiveEffects ??= effects;
-        effects.Register(copy);
+        var copy = RegisterValues(effects, target, copied, expiresAtEndOfTurn, tracking);
 
         // CR 712.4, 306.5b — a copy of a transforming card with a planeswalker
         // back face up needs that face's loyalty body and loyalty abilities.
@@ -120,11 +139,17 @@ public static class CopyEffects
             }
         }
 
-        if (abilityRebind != null)
+        // CR 707.2 — the copied object's abilities are the copy's: a definition card's frames, bound to
+        // the copy, else the source's printed abilities re-created for it. (An object with no owner is
+        // in no game: there is nothing to bind an ability to.)
+        if ((target.Controller ?? target.Owner) is not null)
         {
-            foreach (var ability in abilityRebind(source, target))
+            if (Majik.Core.Definitions.CopiedFace.DefinitionOf(copied.Origin) is { } definition)
             {
-                if (ability == null) continue;
+                Majik.Core.Definitions.CopiedFace.Give(target, definition, effects, expiresAtEndOfTurn, tracking);
+            }
+            foreach (var ability in DefaultAbilityRebind(source, target))
+            {
                 // CR 707.2 — an ability of the copy, which lives as long as the copy does.
                 effects.Register(AbilityEffects.Copied(
                     target, GrantedAbility.Of(ability, "a copied ability"), expiresAtEndOfTurn, tracking));
@@ -133,6 +158,25 @@ public static class CopyEffects
 
         return copy;
     }
+
+    /// <summary>The layer 1 effect that gives <paramref name="target"/> the copiable values <paramref name="copied"/>.</summary>
+    internal static DefinedEffect RegisterValues(
+        ContinuousEffectsService effects, Permanent target, CopySpec copied, bool expiresAtEndOfTurn, ObjectTracking tracking)
+    {
+        var def = new ContinuousEffectDef(
+            Selector.Source,
+            [new LayerPart.Copy(OnCopier(copied, target))],
+            expiresAtEndOfTurn ? DurationDef.UntilEndOfTurn : DurationDef.Indefinite);
+        var copy = new DefinedEffect(def, Layer.Copy, target, tracking: tracking);
+        target.ActiveEffects ??= effects;
+        effects.Register(copy);
+        return copy;
+    }
+
+    /// <summary>Whether <paramref name="source"/> is itself a copy now (CR 707.3): a copy effect on it is live.</summary>
+    internal static bool IsCopy(Permanent source) =>
+        source.ActiveEffects?.RegisteredEffects.OfType<DefinedEffect>()
+            .Any(e => e.Layer == Layer.Copy && ReferenceEquals(e.Anchor, source) && e.IsLive()) ?? false;
 
     /// <summary>
     /// CR 707.2, 707.3 — the copiable values of <paramref name="source"/> now:
@@ -183,7 +227,21 @@ public static class CopyEffects
                 .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
+            Origin = OriginOf(source),
         };
+    }
+
+    /// <summary>
+    /// CR 707.2 — the card whose abilities a copy of <paramref name="source"/> has: the printed name
+    /// of the card its copiable values were taken from, which the game's card data and the factories
+    /// know. Null for an object that is no card of the pool (a token made from a spec, an object a
+    /// test builds), whose abilities are the ones on the object.
+    /// </summary>
+    internal static string? OriginOf(Permanent source)
+    {
+        if (source.IsFaceDown) return null;
+        if (source.IsToken) return source.CopiedCardName;
+        return source.Name;
     }
 
     /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
@@ -256,8 +314,11 @@ public static class CopyEffects
         var controller = target.Controller ?? target.Owner
             ?? throw new InvalidOperationException("Copy target has no controller/owner to rebind abilities to.");
 
+        var fromDefinition = Majik.Core.Definitions.CopiedFace.DefinitionOf(CopiableValuesOf(source).Origin) is not null;
         foreach (var ability in RebindablePrintedAbilities(source))
         {
+            // A frame of a definition is copied as the frame, by the face it came from.
+            if (ability is ActivatedAbility { Definition: Majik.Core.Definitions.FrameDef } && fromDefinition) continue;
             switch (ability)
             {
                 case ManaAbility { RebuildFor: { } rebuild }:

@@ -35,7 +35,7 @@ public class SplinterTwinTokenChainTests
     private IEventBus _bus => _game.Services.EventBus;
     private ZoneService _zones => _game.Services.Zones;
 
-    private Creature AttachedBearerOnBattlefield(string name = "Pestermite")
+    private Creature AttachedBearerOnBattlefield(string name = "Fixture Faerie")
     {
         // Pestermite-like fixture: 2/1 Faerie with Flash + Flying + an ETB
         // "tap/untap target permanent" trigger. The test only exercises

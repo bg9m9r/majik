@@ -60,27 +60,10 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
                 return new IEffect[] { Effect.WithContext("create copy token", rc =>
                 {
                     if (target is not Creature src) return;
-                    var keywords = src.Abilities
-                        .OfType<Majik.Core.Abilities.KeywordAbility>()
-                        .Select(k => k.Keyword)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToArray();
-                    // CR 706.2 — copy effects snapshot the source's
-                    // colour identity alongside its other copiable values.
-                    var colours = CardColors.GetColors(src).ToList();
-                    var spec = new TokenFactory.TokenSpec(
-                        Name: src.Name,
-                        DefinedPowerToughness: src.CharacteristicPowerToughness,
-                        OwnModifier: src.PowerToughnessModifier,
-                        Power: src.BasePower,
-                        Toughness: src.BaseToughness,
-                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
-                        Keywords: keywords,
-                        Colors: colours);
                     // Spawn under the spell's caster, not the source's owner —
                     // CR 707.2: a copy token's controller is the controller
                     // of the effect creating it.
-                    TokenFactory.CreateOnBattlefield(spec, rc.YouOf(caster), zones: null);
+                    TokenFactory.CreateCopies(src, rc.YouOf(caster));
                 }) };
             });
     }

@@ -248,7 +248,7 @@ public static class EsikasChariotFactory
     /// factories reuse the identical mechanic verbatim — e.g.
     /// <see cref="CaretakersTalentFactory"/>'s becomes-level-2 trigger.</para>
     /// </summary>
-    internal static Creature? CreateCopyOfTargetToken(
+    internal static Permanent? CreateCopyOfTargetToken(
         Player controller,
         TriggeredAbility? trigger,
         Func<Player, Creature?>? picker,
@@ -259,32 +259,8 @@ public static class EsikasChariotFactory
             ?? DefaultPickTokenCreature(controller);
         if (target == null) return null;
 
-        // CR 706.2 copiable values snapshot — name, base P/T, subtypes,
-        // keyword names. Lossy w.r.t. later characteristic changes; see
-        // class xmldoc.
-        var keywords = target.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).ToList();
-
-        // CR 706.2 — copy effects snapshot the source's colour identity
-        // alongside its other copiable values. Read it via the same
-        // <see cref="CardColors.GetColors"/> surface that powers
-        // protection / lord-style triggers so the snapshot matches the
-        // game-state observation surface (including any explicit token
-        // colour the source itself was stamped with).
-        var colours = CardColors.GetColors(target).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: target.Name,
-            DefinedPowerToughness: target.CharacteristicPowerToughness,
-            OwnModifier: target.PowerToughnessModifier,
-            Power: target.BasePower,
-            Toughness: target.BaseToughness,
-            Subtypes: target.Subtypes.ToList(),
-            Keywords: keywords,
-            Colors: colours);
-
-        var copy = TokenFactory.CreateOnBattlefield(spec, controller, zones);
-        return copy;
+        // CR 707.2 — a token with every copiable value of the target token.
+        return TokenFactory.CreateCopies(target, controller, 1, zones)[0];
     }
 
     /// <summary>

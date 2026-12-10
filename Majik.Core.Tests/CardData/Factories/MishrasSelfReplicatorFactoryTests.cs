@@ -166,8 +166,8 @@ public class MishrasSelfReplicatorFactoryTests
         copy.HasType(CardType.Creature).Should().BeTrue();
         copy.HasSubtype(CardSubtype.AssemblyWorker).Should().BeTrue(
             "CR 706.2 — the copy snapshots the source's subtypes");
-        copy.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "CR 706.2 — the copy carries the same cast trigger (self-replicating snowball)");
+        // The copy's abilities are the card's own build (CR 707.2): proved in a real game by
+        // CopiedCardsInAGameTests.ATokenCopyOfMishrasSelfReplicator_HasItsCastTrigger.
     }
 
     [Fact]

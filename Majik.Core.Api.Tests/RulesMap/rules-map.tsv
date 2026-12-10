@@ -1297,7 +1297,7 @@ rule	status	mechanism	owner
 614.11	not started		
 614.11a	not started		
 614.11b	not started		
-614.12	proved in a game	OracleManaBinder; AsEntersChoiceReplacement; ChooseColorReplacement; ...	
+614.12	proved in a game	AsEntersChoiceReplacement; OracleManaBinder; ChooseColorReplacement; ...	
 614.12a	not started		#5316; #5318
 614.12b	not started		#5316; #5318
 614.12c	not started		#5316; #5318
@@ -2517,7 +2517,7 @@ rule	status	mechanism	owner
 706.1	not started		
 706.1a	not started		
 706.1b	not started		
-706.2	proved in a game	OracleActivatedAbilityBinder; CreateCopyTokenTemplate; MultiTargetCopyTokenTemplate; ...	
+706.2	proved in a game	OffspringAbility; OracleActivatedAbilityBinder	
 706.2a	not started		
 706.2b	not started		
 706.3	cited elsewhere		
@@ -2533,20 +2533,20 @@ rule	status	mechanism	owner
 706.8b	not started		
 706.8c	not started		
 707.1	not started		
-707.2	proved in a game	OracleActivatedAbilityBinder; ContinuousEffectsService; CopyEffects; ...	
+707.2	proved in a game	OracleActivatedAbilityBinder; CopyEffects; ContinuousEffectsService; ...	
 707.2a	not started		#5301; #5302; #5320
 707.2b	not started		#5301; #5302; #5320
 707.2c	not started		#5301; #5302; #5320
-707.3	proved in a game	CopyEffects	
+707.3	proved in a game	CopyEffects; TokenFactory	
 707.4	not started		
 707.5	proved in a game	CopySources; EntersAsCopyBinder; EntersAsCopyReplacement	
 707.6	not started		
 707.7	not started		
 707.8	not started		
 707.8a	not started		
-707.9	proved in a game	EntersAsCopyReplacement; CopyEffects; CopyExceptions; ...	
-707.9a	implemented	CopyExceptions; CopySpec; LiveDefinition	
-707.9b	proved in a game	CopySpec; Embalm; AbilityOrigin; ...	
+707.9	proved in a game	EntersAsCopyReplacement; TokenFactory; CopyEffects; ...	
+707.9a	proved in a game	CopyExceptions; CopySpec; LiveDefinition; ...	
+707.9b	proved in a game	CopySpec; Embalm; TokenFactory; ...	
 707.9c	not started		
 707.9d	implemented	CopyExceptions	
 707.9e	not started		

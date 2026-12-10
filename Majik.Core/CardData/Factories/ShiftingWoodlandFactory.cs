@@ -211,7 +211,6 @@ public static class ShiftingWoodlandFactory
                     effectsInPlay,
                     land,
                     source,
-                    abilityRebind: CopyEffects.DefaultAbilityRebind,
                     expiresAtEndOfTurn: true);
             });
 

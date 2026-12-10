@@ -131,32 +131,10 @@ public static class RiteOfReplicationFactory
                         // clean no-op.
                         if (target is not Creature src) return;
 
-                        // CR 706.2 — copy effects snapshot the source's copiable
-                        // values: printed name, P/T, subtypes, keyword abilities,
-                        // and colour identity.
-                        var keywords = src.Abilities
-                            .OfType<KeywordAbility>()
-                            .Select(k => k.Keyword)
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .ToArray();
-                        var colours = CardColors.GetColors(src).ToList();
-
-                        var spec = new TokenFactory.TokenSpec(
-                            Name: src.Name,
-                            DefinedPowerToughness: src.CharacteristicPowerToughness,
-                            OwnModifier: src.PowerToughnessModifier,
-                            Power: src.BasePower,
-                            Toughness: src.BaseToughness,
-                            Subtypes: src.Subtypes.ToArray(),
-                            Keywords: keywords,
-                            Colors: colours);
-
-                        // CR 707.2 — the copy tokens' controller is the controller
-                        // of the effect creating them (the caster), not the
-                        // source's owner. Count-aware overload mints `count`
-                        // copies (1 un-kicked, 5 kicked; CR 702.33b).
-                        TokenFactory.CreateOnBattlefield(
-                            spec, caster, count, zones: null, replacements: null);
+                        // CR 707.2 — `count` tokens with every copiable value of the creature, under
+                        // the effect's controller (the caster), not the source's owner (1 un-kicked,
+                        // 5 kicked; CR 702.33b).
+                        TokenFactory.CreateCopies(src, caster, count);
                     }),
                 };
             });

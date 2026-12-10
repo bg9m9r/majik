@@ -118,7 +118,7 @@ public class DoppelgangFactoryTests
         created.Should().OnlyContain(c => ReferenceEquals(c.Controller, _alice),
             "CR 707.2 — copy token's controller is the effect's controller");
 
-        var bearCopies = created.Where(c => c.Name == "Grizzly Bears").ToList();
+        var bearCopies = created.Where(c => c.Name == "Grizzly Bears").Cast<Creature>().ToList();
         bearCopies.Should().HaveCount(2);
         bearCopies.Should().OnlyContain(c => c.BasePower == 2 && c.BaseToughness == 2);
         bearCopies.Should().OnlyContain(c =>
