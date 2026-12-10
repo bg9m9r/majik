@@ -31,7 +31,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 1, 1)]
     public async Task SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly()
     {
         var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
@@ -58,7 +58,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 1, 2)]
     public async Task SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard()
     {
         var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
@@ -75,7 +75,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 1, 3)]
     public async Task SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses()
     {
         var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
@@ -92,7 +92,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 1, 1)]
     public async Task PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses()
     {
         var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };
@@ -107,7 +107,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 1, 2)]
     public async Task PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses()
     {
         var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };
@@ -124,7 +124,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 1, 3)]
     public async Task PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses()
     {
         var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };

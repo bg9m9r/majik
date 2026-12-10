@@ -27,21 +27,12 @@ internal sealed class BattlefieldRegistrations
     internal int Count => _entries.Count;
 
     /// <summary>What was registered, as it was handed in: a copy effect makes the same registrations for the permanent that is the copy (CR 707.2).</summary>
-    internal IReadOnlyList<(Func<Action> Register, bool RestrictsCasting)> Made =>
-        _entries.Select(e => (e.Register, e.RestrictsCasting)).ToList();
+    internal IReadOnlyList<Entry> Made => _entries;
 
-    /// <summary>Undo and forget the registration made from <paramref name="register"/>, as a copy that ends takes its own away.</summary>
-    internal void Remove(Func<Action> register)
-    {
-        var entry = _entries.FirstOrDefault(e => ReferenceEquals(e.Register, register));
-        if (entry is null) return;
-        entry.Deactivate();
-        _entries.Remove(entry);
-    }
+    internal void Remove(Entry entry) => _entries.Remove(entry);
 
-    internal void Add(Func<Action> register, bool onBattlefield, bool restrictsCasting = false)
+    internal void Add(Entry entry, bool onBattlefield)
     {
-        var entry = new Entry(register, restrictsCasting);
         _entries.Add(entry);
         if (onBattlefield) entry.Activate();
     }
@@ -77,7 +68,7 @@ internal sealed class BattlefieldRegistrations
         }
     }
 
-    private sealed class Entry(Func<Action> register, bool restrictsCasting)
+    internal sealed class Entry(Func<Action> register, bool restrictsCasting)
     {
         private Action? _undo;
 
@@ -87,7 +78,9 @@ internal sealed class BattlefieldRegistrations
 
         public bool IsActive => _undo is not null;
 
-        public void Activate() => _undo ??= Register();
+        internal Effects.CopyGifts? FromCopy { get; set; }
+
+        public void Activate() => _undo ??= FromCopy is { } copy ? copy.RegisterOnBattlefield(Register) : Register();
 
         public void Deactivate()
         {

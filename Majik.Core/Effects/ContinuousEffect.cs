@@ -184,7 +184,8 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// <see cref="TimestampAuthority"/>.
     /// </summary>
     public Majik.Core.Layers.Timestamp Timestamp =>
-        StaticAbilityOf is { } bearer ? TimestampAuthority.OfAStaticAbility(bearer.Timestamp) : CreatedAt;
+        this is StaticAbilityEffect own && StaticAbilityOf is { } bearer
+            ? TimestampAuthority.OfAStaticAbility(bearer.Timestamp, own.GainedAt) : CreatedAt;
 
     /// <summary>
     /// CR 613.1g — the permanent generating this continuous effect, when one
