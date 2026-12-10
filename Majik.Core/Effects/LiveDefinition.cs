@@ -47,7 +47,7 @@ internal static class LiveDefinition
         ObjectFilter.DevotionBelow f => Devotion.To(scope.You, f.Colors.AsSpan()) < f.Threshold,
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
-        ObjectFilter.PowerCompared f => obj is Permanent strong
+        ObjectFilter.PowerCompared f => obj is Permanent strong && strong.IsEffectivelyCreature() // a noncreature has no power (CR 208.3)
             && (f.AtLeast ? strong.GetEffectivePower() >= f.Value : strong.GetEffectivePower() <= f.Value),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
         ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),

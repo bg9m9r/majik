@@ -48,6 +48,7 @@ public class DefinitionRecordsTests
         (typeof(Affected.Target), () => new Affected.Target(0)),
         (typeof(Affected.Linked), () => new Affected.Linked(new LinkDef.Chosen(ChoiceSlot.Creature))),
         (typeof(Affected.Each), () => new Affected.Each(Selector.Permanents(ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl))),
+        (typeof(Affected.AttachedHost), () => new Affected.AttachedHost(Attachment.Enchanted)),
         (typeof(QuantityDef.Fixed), () => new QuantityDef.Fixed(3)),
         (typeof(QuantityDef.X), () => new QuantityDef.X()),
         (typeof(QuantityDef.Negated), () => new QuantityDef.Negated(QuantityDef.AnnouncedX)),

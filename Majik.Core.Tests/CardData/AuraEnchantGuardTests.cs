@@ -107,7 +107,6 @@ public class AuraEnchantGuardTests
     [InlineData("Enchant snow land you control")]
     [InlineData("Enchant player")]
     [InlineData("Enchant creature card in a graveyard")]
-    [InlineData("Enchant creature with a +1/+1 counter on it")]
     [InlineData("Enchant enchanted creature")]
     public void AWordingNotReadWhole_GivesNoSpec_AndNoCastDefinition(string line)
     {
@@ -117,6 +116,7 @@ public class AuraEnchantGuardTests
 
     [Theory]
     [InlineData("Enchant creature\nEnchanted creature gets +1/+1.", "creature")]
+    [InlineData("Enchant creature with a +1/+1 counter on it\nEnchanted creature gets +1/+1.", "creature with a +1/+1 counter on it")]
     [InlineData("Enchant land (Target a land as you cast this. This card enters attached to that land.)\nEnchanted land is an Island.", "land")]
     [InlineData("Flash\nEnchant creature you control\nEnchanted creature has hexproof.", "creature you control")]
     [InlineData("Enchant Forest\nAs this Aura enters, choose a color.", "Forest")]

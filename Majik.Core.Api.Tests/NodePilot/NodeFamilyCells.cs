@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests.NodePilot;
 // Generated games: the readings are the pool's, so a new reading of the family is played without a new test.
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class ActivatedFrameCells
 {
     private const string F = "frame.activated";
@@ -45,6 +46,7 @@ public sealed class ActivatedFrameCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class ManaCostCells
 {
     private const string F = "cost.mana";
@@ -76,6 +78,7 @@ public sealed class ManaCostCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class TapCostCells
 {
     private const string F = "cost.tap";
@@ -107,6 +110,7 @@ public sealed class TapCostCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class SacrificeSelfCostCells
 {
     private const string F = "cost.sacrifice-self";
@@ -142,6 +146,7 @@ public sealed class SacrificeSelfCostCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class SacrificeCostCells
 {
     private const string F = "cost.sacrifice";
@@ -177,6 +182,7 @@ public sealed class SacrificeCostCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class DiscardCostCells
 {
     private const string F = "cost.discard";
@@ -212,6 +218,7 @@ public sealed class DiscardCostCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class TargetPhraseCells
 {
     private const string F = "filter.target";
@@ -243,6 +250,7 @@ public sealed class TargetPhraseCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class AffectedThisCells
 {
     private const string F = "affected.this";
@@ -274,6 +282,7 @@ public sealed class AffectedThisCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class AffectedAttachedCells
 {
     private const string F = "affected.attached";
@@ -301,6 +310,7 @@ public sealed class AffectedAttachedCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class AffectedTargetCells
 {
     private const string F = "affected.target";
@@ -332,6 +342,7 @@ public sealed class AffectedTargetCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class AffectedGroupCells
 {
     private const string F = "affected.group";
@@ -363,6 +374,7 @@ public sealed class AffectedGroupCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class PermanentNounCells
 {
     private const string F = "filter.permanent-noun";
@@ -394,6 +406,7 @@ public sealed class PermanentNounCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class PumpEffectCells
 {
     private const string F = "effect.pump";
@@ -425,6 +438,7 @@ public sealed class PumpEffectCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class GrantEffectCells
 {
     private const string F = "effect.grant";
@@ -456,6 +470,7 @@ public sealed class GrantEffectCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class PumpAndGrantEffectCells
 {
     private const string F = "effect.pump-and-grant";
@@ -487,6 +502,7 @@ public sealed class PumpAndGrantEffectCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class SignedQuantityCells
 {
     private const string F = "quantity.signed";
@@ -518,6 +534,7 @@ public sealed class SignedQuantityCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class UntilEndOfTurnCells
 {
     private const string F = "duration.until-end-of-turn";
@@ -549,6 +566,7 @@ public sealed class UntilEndOfTurnCells
 }
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class GrantedKeywordCells
 {
     private const string F = "keyword.granted";

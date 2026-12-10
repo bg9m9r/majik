@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests.NodePilot;
 /// not its owner (CR 109.5, 701.21a).
 /// </summary>
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class NodeRuleTests
 {
     [Fact]

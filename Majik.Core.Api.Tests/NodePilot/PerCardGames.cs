@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Core.CardText;
 using Majik.Core.Definitions;
@@ -15,6 +14,7 @@ namespace Majik.Core.Api.Tests.NodePilot;
 /// reported and is not claimed.
 /// </summary>
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class PerCardGames(ITestOutputHelper output)
 {
     public sealed record Game(string Card, int Number, string Line, ActivatedAbilityDef Tree, int Index);
@@ -91,7 +91,6 @@ public sealed class PerCardGames(ITestOutputHelper output)
     [Fact]
     public async Task EveryCard_PlainOnBothRoutes_Agreement()
     {
-        var clock = Stopwatch.StartNew();
         var agree = 0;
         var noOldRoute = new List<string>();
         var disagree = new List<string>();
@@ -113,7 +112,7 @@ public sealed class PerCardGames(ITestOutputHelper output)
             else disagree.Add($"{game.Card} line {game.Number} [{(old is null ? "old ok" : "old: " + Cut(old))} | {(def is null ? "definition ok" : "definition: " + Cut(def))}] {game.Line}");
         }
 
-        output.WriteLine($"{Games.Count} games, {agree} agree, {noOldRoute.Count} have no ability on the old route, {disagree.Count} disagree, {clock.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"{Games.Count} games, {agree} agree, {noOldRoute.Count} have no ability on the old route, {disagree.Count} disagree");
         foreach (var line in disagree) output.WriteLine(line);
 
         // The cards whose routes disagree are the ones the family lists, and the proof of their lines is not claimed.
@@ -132,11 +131,10 @@ public sealed class PerCardGames(ITestOutputHelper output)
     public async Task EveryCard_OnTheDefinitionRoute_UnderTheScenario(string scenario)
     {
         var variant = Enum.Parse<Variant>(scenario);
-        var clock = Stopwatch.StartNew();
         var failed = new List<string>();
         foreach (var game in Games.Where(g => variant != Variant.TargetLeaves || g.Tree.Targets.Count > 0))
             if (await Run(game, variant, byName: false) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"{scenario}: {Games.Count} games on the definition route, {failed.Count} failed, {clock.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"{scenario}: {Games.Count} games on the definition route, {failed.Count} failed");
         failed.Should().BeEmpty();
     }
 
@@ -146,22 +144,20 @@ public sealed class PerCardGames(ITestOutputHelper output)
     public async Task EveryCard_OnTheOldRoute_UnderTheScenario(string scenario)
     {
         var variant = Enum.Parse<Variant>(scenario);
-        var clock = Stopwatch.StartNew();
         var failed = new List<string>();
         foreach (var (game, index) in OnTheOldRoute.Where(o => variant != Variant.TargetLeaves || o.Game.Tree.Targets.Count > 0))
             if (await Run(game, variant, byName: true, index) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"{scenario}: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed, {clock.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"{scenario}: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed");
         failed.Should().BeEmpty();
     }
 
     [Fact]
     public async Task EveryCard_OnTheOldRoute_AsACopy()
     {
-        var clock = Stopwatch.StartNew();
         var failed = new List<string>();
         foreach (var (game, index) in OnTheOldRoute)
             if (await Run(game, Variant.Copy, byName: true, index) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"Copy: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed, {clock.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"Copy: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed");
         failed.Should().BeEmpty();
     }
 }
