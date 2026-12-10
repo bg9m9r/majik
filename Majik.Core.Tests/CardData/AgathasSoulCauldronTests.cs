@@ -7907,7 +7907,8 @@ public class AgathasSoulCauldronTests
         var effects = _game.Services.Effects;
 
         var hellhound = (Creature)_game.Game.CreateCard(alice, "Fiery Hellhound");
-        hellhound.ActiveEffects = effects;
+        // The source is in play: "this creature" is the same object on the battlefield (CR 400.7, 611.2c).
+        _game.Place(alice, hellhound);
         var pump = hellhound.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 

@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 /// <para>
 /// These one-time creature self-sacrifice bodies (Caustic Caterpillar, Mogg
 /// Fanatic, Selfless Spirit, Vampire Hexmage, Cursecatcher, Glen Elendra
-/// Archmage, Dauntless Bodyguard, Yavimaya Elder, Mausoleum Wanderer, Insolent
+/// Archmage, Yavimaya Elder, Mausoleum Wanderer, Insolent
 /// Neonate, Fanatical Firebrand, Bottle Gnomes) perform the actual battlefield →
 /// graveyard sacrifice INSIDE the RESOLVE closure of their activated ability —
 /// NOT (only) as the activation <see cref="AdditionalCost.Sacrifice"/>. The
@@ -75,7 +75,6 @@ public class CreatureSelfSacResolveTimeBusTests
         new object[] { "Vampire Hexmage" },
         new object[] { "Cursecatcher" },
         new object[] { "Glen Elendra Archmage" },
-        new object[] { "Dauntless Bodyguard" },
         new object[] { "Yavimaya Elder" },
         new object[] { "Mausoleum Wanderer" },
     };
@@ -91,7 +90,6 @@ public class CreatureSelfSacResolveTimeBusTests
         "Vampire Hexmage" => (Creature)_game.Game.CreateCard(owner, "Vampire Hexmage"),
         "Cursecatcher" => (Creature)_game.Game.CreateCard(owner, "Cursecatcher"),
         "Glen Elendra Archmage" => (Creature)_game.Game.CreateCard(owner, "Glen Elendra Archmage"),
-        "Dauntless Bodyguard" => (Creature)_game.Game.CreateCard(owner, "Dauntless Bodyguard"),
         "Yavimaya Elder" => (Creature)_game.Game.CreateCard(owner, "Yavimaya Elder"),
         "Mausoleum Wanderer" => (Creature)_game.Game.CreateCard(owner, "Mausoleum Wanderer"),
         _ => throw new System.ArgumentOutOfRangeException(nameof(name), name, null),

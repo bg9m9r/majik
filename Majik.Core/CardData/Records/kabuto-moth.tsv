@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kabuto Moth	hash	35f90fe2d1cbdfb0	
+Kabuto Moth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Spirit 1/2
+Kabuto Moth	1	family:combat-keyword(flying)	Flying
+Kabuto Moth	2	PilotDefinitionCardsInAGameTests.ATapAbility_IsRefusedTheSecondTime_ForTheCardIsTapped, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{T}: Target creature gets +1/+2 until end of turn.

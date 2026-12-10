@@ -784,24 +784,19 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.PumpUntilEndOfTurn:
+            {
+                // CR 514.2 — a ModifyPt node on the one chosen target: the same node code the
+                // JSON verbs and a definition card run. #4352 — a creature by its current types.
+                var pump = Majik.Core.Definitions.EffectDef.Pump(
+                    new Majik.Core.Definitions.Affected.Target(0),
+                    Majik.Core.Definitions.QuantityDef.Of(step.IntArg), Majik.Core.Definitions.QuantityDef.Of(step.IntArg2));
                 return new Effect(
                     $"{def.Name}: +{step.IntArg}/+{step.IntArg2} until EOT to {step.Target}",
-                    () =>
-                    {
-                        // CR 514.2 — register a +P/+T effect that expires at
-                        // end of turn. Layer 7c modify, registered on the
-                        // target's ActiveEffects. ActiveEffects null (shape
-                        // tests) → silently no-op; same posture as
-                        // DismemberFactory / MutagenicGrowthFactory.
-                        var live = targetResolver(chosenTarget);
-                        // #4352 — a creature by its current types: a land
-                        // animated into a creature is pumped (CR 613.4c).
-                        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
-                        if (creature.Zone != ZoneType.Battlefield) return;
-                        if (creature.ActiveEffects == null) return;
-                        creature.ActiveEffects.Register(
-                            PtEffects.PumpUntilEndOfTurn(creature, step.IntArg, step.IntArg2));
-                    });
+                    ctx => targetResolver(chosenTarget) is { } live
+                        ? pump.Resolve(new Majik.Core.Definitions.EffectContext(
+                            ctx with { ChosenTargets = new[] { new[] { live } } }, null))
+                        : ValueTask.CompletedTask);
+            }
 
             case ResolveEffectKind.DestroyTarget:
                 return new Effect(
@@ -2340,144 +2335,100 @@ public static class CardDefRuntime
             });
     }
 
+    /// <summary>The effect a card's ability does when an instruction of it is a definition node
+    /// (<see cref="Majik.Core.Definitions"/>): the same node code a definition card runs.</summary>
+    private static IEffect NodeEffect(string description, ICard card, Majik.Core.Definitions.EffectDef node) =>
+        new Effect(description, ctx => node.Resolve(new Majik.Core.Definitions.EffectContext(ctx, card)));
+
+    private static string SignedPt(int power, int toughness) =>
+        $"{(power < 0 ? "" : "+")}{power}/{(toughness < 0 ? "" : "+")}{toughness}";
+
     private static IEffect BuildPumpTargetEffect(
         PumpTargetEffectDef def, ICard card, int targetRequestIndex)
     {
-        // CR 611 / CR 514.2 — the targeted +X/+X (signed: also −X/−X) verb.
-        // Reads the chosen creature off ChosenTargets at the reserved index and
-        // registers a Layer-7c PumpUntilEndOfTurnEffect on the creature's OWN
-        // ActiveEffects, so it auto-expires at the cleanup step — the same
-        // posture the fluent PumpUntilEndOfTurn MaterializeStep uses. CR 608.2b
-        // — an illegal target at resolution (left the battlefield) fizzles
-        // cleanly: no modifier. ActiveEffects null (pure-shape test path) →
-        // silent no-op (mirrors GainControlEffectDef / DismemberFactory).
+        // CR 611 / CR 514.2 — the targeted +X/+X (signed: also -X/-X) verb: a ModifyPt node on the
+        // target slot. An illegal target at resolution does nothing (CR 608.2b); the JSON target
+        // filter is still checked here, as it was.
         var filter = def.TargetFilter;
-        var p = def.Power;
-        var t = def.Toughness;
+        var node = Majik.Core.Definitions.EffectDef.Pump(
+            new Majik.Core.Definitions.Affected.Target(targetRequestIndex),
+            Majik.Core.Definitions.QuantityDef.Of(def.Power), Majik.Core.Definitions.QuantityDef.Of(def.Toughness));
         return new Effect(
-            $"{card.Name}: target {filter} gets {(p < 0 ? "" : "+")}{p}/{(t < 0 ? "" : "+")}{t} until EOT",
-            ctx =>
-            {
-                var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Permanent creature && creature.IsEffectivelyCreature()
-                    && creature.Zone == ZoneType.Battlefield
-                    && TargetFilters.Matches(filter, creature)
-                    && creature.ActiveEffects != null)
-                {
-                    creature.ActiveEffects.Register(
-                        PtEffects.PumpUntilEndOfTurn(creature, p, t));
-                }
-                return ValueTask.CompletedTask;
-            });
+            $"{card.Name}: target {filter} gets {SignedPt(def.Power, def.Toughness)} until EOT",
+            ctx => ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && TargetFilters.Matches(filter, target)
+                ? node.Resolve(new Majik.Core.Definitions.EffectContext(ctx, card))
+                : ValueTask.CompletedTask);
     }
 
     internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card, PumpSelfRider? rider = null)
     {
-        // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also −X/−X) verb.
-        // Registers a Layer-7c PumpUntilEndOfTurnEffect on the SOURCE creature's
-        // OWN ActiveEffects (no target slot) — the same posture the fluent
-        // PumpUntilEndOfTurn MaterializeStep uses, so the modifier auto-expires
-        // at the cleanup step and stacks additively per activation (CR 611.2c).
-        // Source not a battlefield creature / ActiveEffects null (pure-shape
-        // test path) → silent no-op, mirroring BuildPumpTargetEffect.
-        //
-        // STAGE 3 (re-sourceable abilities) — "this creature" resolves off the
-        // live ResolutionContext.Source (CR 113.7) rather than the captured
-        // authoring card, so the SAME effect object pumps the BEARER when this
-        // ability is re-homed by Agatha's Soul Cauldron's RebindTo grant. On the
-        // normal battlefield path Source IS the card, so behaviour is unchanged;
-        // the legacy null-context path (Effect.Execute) falls back to the card.
+        // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also -X/-X) verb: a ModifyPt node on
+        // "this creature", which is the source read off the live ResolutionContext (CR 113.7), so
+        // the SAME effect pumps the BEARER when Agatha's Soul Cauldron re-homes the ability, and
+        // is nothing once the source has left (CR 400.7).
         var p = def.Power;
         var t = def.Toughness;
         var perP = rider?.PowerPerX ?? 0;
         var perT = rider?.ToughnessPerX ?? 0;
+        // A leg is a printed number or a multiple of X, never both: no printed line has both.
+        if ((p != 0 && perP != 0) || (t != 0 && perT != 0))
+            throw new NotSupportedException($"{card.Name}: a pump leg that is a number and a multiple of X has no printed form.");
         static string Leg(int number, int perX) =>
             perX != 0 ? (perX < 0 ? "-X" : "+X") : (number < 0 ? $"{number}" : $"+{number}");
         var gains = rider?.Keyword is { } named ? $" and gains {named}" : string.Empty;
-        return new Effect(
-            $"{card.Name}: gets {Leg(p, perP)}/{Leg(t, perT)}{gains} until EOT",
-            ctx =>
-            {
-                var subject = ctx.Source ?? (card as Permanent);
-                if (subject != null
-                    && subject.Zone == ZoneType.Battlefield
-                    && !ctx.SourceHasLeft(subject) // CR 400.7
-                    && subject.ActiveEffects != null)
-                {
-                    var x = rider?.ReadX(ctx, subject) ?? 0;
-                    subject.ActiveEffects.Register(
-                        PtEffects.PumpUntilEndOfTurn(subject, p + (perP * x), t + (perT * x)));
-                    if (rider?.Keyword is { } keyword)
-                    {
-                        subject.ActiveEffects.Register(
-                            AbilityEffects.GrantUntilEndOfTurn(subject, keyword));
-                    }
-                }
-                return ValueTask.CompletedTask;
-            });
+        var description = $"{card.Name}: gets {Leg(p, perP)}/{Leg(t, perT)}{gains} until EOT";
+        var thisObject = new Majik.Core.Definitions.Affected.ThisObject();
+        Majik.Core.Definitions.EffectDef Node(int x)
+        {
+            var pump = Majik.Core.Definitions.EffectDef.Pump(thisObject,
+                Majik.Core.Definitions.QuantityDef.Of(p + (perP * x)), Majik.Core.Definitions.QuantityDef.Of(t + (perT * x)));
+            return rider?.Keyword is { } keyword
+                ? new Majik.Core.Definitions.EffectDef.Sequence(
+                    Majik.Core.Definitions.Seq.Of(pump, Majik.Core.Definitions.EffectDef.Grant(thisObject, keyword)))
+                : pump;
+        }
+
+        if (rider is null || (perP == 0 && perT == 0))
+            return NodeEffect(description, card, Node(0));
+
+        // CR 608.2h — X is read once, as the ability resolves, and is a constant in the effect it makes.
+        return new Effect(description, ctx =>
+        {
+            var context = new Majik.Core.Definitions.EffectContext(ctx, card);
+            return thisObject.Resolve(context) is [Permanent subject]
+                ? Node(rider.ReadX(ctx, subject)).Resolve(context)
+                : ValueTask.CompletedTask;
+        });
     }
 
     private static IEffect BuildGrantKeywordUntilEotTargetEffect(
         GrantKeywordUntilEotTargetEffectDef def, ICard card, int targetRequestIndex)
     {
-        // CR 613.1c / CR 514.2 — the targeted "gains [keyword] until end of
-        // turn" verb. Reads the chosen creature off ChosenTargets at the
-        // reserved index and registers a Layer-6 AbilityEffects.GrantUntilEndOfTurn
-        // on the creature's OWN ActiveEffects (auto-expires at cleanup). The
-        // SAME until-EOT grant the GainControlEffectDef haste rider and the
-        // Temur Battle Rage / Berserk pump family use. CR 608.2b — an illegal
-        // target at resolution fizzles cleanly. ActiveEffects null (pure-shape
-        // test path) → silent no-op.
+        // CR 613.1f / CR 514.2 — the targeted "gains [keyword] until end of turn" verb: a
+        // GrantKeywords node on the target slot. CR 608.2b — an illegal target does nothing.
         var filter = def.TargetFilter;
-        var keyword = def.Keyword;
+        var node = Majik.Core.Definitions.EffectDef.Grant(
+            new Majik.Core.Definitions.Affected.Target(targetRequestIndex), def.Keyword);
         return new Effect(
-            $"{card.Name}: target {filter} gains {keyword} until EOT",
-            ctx =>
-            {
-                var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Permanent creature && creature.IsEffectivelyCreature()
-                    && creature.Zone == ZoneType.Battlefield
-                    && TargetFilters.Matches(filter, creature)
-                    && creature.ActiveEffects != null)
-                {
-                    creature.ActiveEffects.Register(
-                        AbilityEffects.GrantUntilEndOfTurn(creature, keyword));
-                }
-                return ValueTask.CompletedTask;
-            });
+            $"{card.Name}: target {filter} gains {def.Keyword} until EOT",
+            ctx => ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && TargetFilters.Matches(filter, target)
+                ? node.Resolve(new Majik.Core.Definitions.EffectContext(ctx, card))
+                : ValueTask.CompletedTask);
     }
 
     private static IEffect BuildGrantKeywordToCreaturesYouControlEffect(
         GrantKeywordToCreaturesYouControlEffectDef def, ICard card, Player controller)
     {
-        // CR 613.1c / CR 514.2 — the GROUP-apply "creatures you control gain
-        // [keyword(s)] until end of turn" verb (Vault of the Archangel). The
-        // declarative form of LandActivatedAbilityBinder
-        // .BindGrantKeywordsToCreaturesYouControl: at resolution it walks the
-        // activating player's battlefield (CR 611.2c — a one-shot, resolution-
-        // time snapshot; creatures that enter later this turn are not
-        // retroactively granted) and registers one Layer-6
-        // AbilityEffects.GrantUntilEndOfTurn per keyword on each creature's OWN
-        // ActiveEffects (auto-expires at cleanup). The controller's Battlefield
-        // zone already scopes "you control"; opponent creatures are untouched.
-        // ActiveEffects null (pure-shape test path) → that creature is skipped.
+        // CR 613.1f / CR 514.2 — "creatures you control gain [keyword(s)] until end of turn"
+        // (Vault of the Archangel): a GrantKeywords node on Each creature you control, locked as it
+        // resolves (CR 611.2c): a creature that enters later this turn is not affected.
         var keywords = def.Keywords.ToArray();
         var label = keywords.Length == 0 ? "(no keywords)" : string.Join(" and ", keywords).ToLowerInvariant();
-        return Effect.WithContext(
-            $"{card.Name}: creatures you control gain {label} until end of turn",
-            rc =>
-            {
-                foreach (var creature in YouOf(rc, card, controller).Zones.Battlefield.GetCards()
-                             .Creatures().ToList())
-                {
-                    if (creature.ActiveEffects is null) continue;
-                    foreach (var kw in keywords)
-                    {
-                        creature.ActiveEffects.Register(
-                            AbilityEffects.GrantUntilEndOfTurn(creature, kw));
-                    }
-                }
-            });
+        var node = Majik.Core.Definitions.EffectDef.Grant(
+            new Majik.Core.Definitions.Affected.Each(Selector.Permanents(
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl)),
+            keywords);
+        return NodeEffect($"{card.Name}: creatures you control gain {label} until end of turn", card, node);
     }
 
     private static IEffect BuildBecomesArtifactTargetEffect(
