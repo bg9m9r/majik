@@ -109,6 +109,31 @@ check "every generated table and switch is in the list" unlisted "$repo"
 check "the list, .gitattributes and the row merge agree" python3_or_python "$repo/scripts/merge-rows.py" --self-test
 check "every generator names tests, a switch and files that exist" generators_exist
 
+legacy_registry() (
+    source "$here/pr-refresh.sh"
+    mkdir -p "$T/legacy"
+    awk -F '\t' '!/^#/ {sub(/\t[^\t]*$/, ""); print}' "$repo/scripts/generated-tables.tsv" >"$T/legacy/generated-tables.tsv"
+    load_tables "$T/legacy" && [[ $(writers_at 1 ' records ') == records ]]
+)
+check "an unversioned registry can omit the end column" legacy_registry
+
+bad_registry() ( # bad_registry <message pattern> <registry contents>
+    source "$here/pr-refresh.sh"
+    mkdir -p "$T/malformed"
+    printf '%s\n' "$2" >"$T/malformed/generated-tables.tsv"
+    # The first argument supplies the diagnostic pattern.
+    # shellcheck disable=SC2053
+    ! load_tables "$T/malformed" && [[ $TABLES_PROBLEM == $1 ]]
+)
+registry_row=$(grep $'^records\t' "$repo/scripts/generated-tables.tsv")
+format_one=$'# format: 1\n'
+check "format 1 requires the end column" bad_registry '*unsupported column count*records*' "$format_one${registry_row%$'\t'*}"
+check "a pipe within a field is rejected" bad_registry '*malformed row*records*' "$format_one${registry_row/Records/Records|extra}"
+check "an empty field is rejected" bad_registry '*malformed row*records*' "$format_one${registry_row/MAJIK_UPDATE_CARD_RECORDS/}"
+check "an invalid stage is rejected" bad_registry '*invalid stage*records*' "$format_one${registry_row%$'\t1\t'*}"$'\t9\tpermanent'
+check "a repeated version line is rejected" bad_registry '*duplicate format line*' "$format_one$format_one$registry_row"
+check "a registry without any rows is rejected" bad_registry '*no rows*' "$format_one"
+
 # ---- stand-ins ----------------------------------------------------------------
 
 cat >"$T/bin/dotnet" <<'EOF'
@@ -236,6 +261,7 @@ branch pr-nomatch 'record theirs-pr'
 branch pr-no-writer 'sed -i "/^records\t/s/CardRecordGuardTests\.EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent/-/" scripts/generated-tables.tsv'
 branch pr-new-format 'sed -i "s/^# format: .*/# format: 99/" scripts/generated-tables.tsv'
 branch pr-extra-column 'sed -i "/^records\t/s/\$/\textra/" scripts/generated-tables.tsv'
+branch pr-no-registry 'git rm -q scripts/generated-tables.tsv'
 branch pr-dry 'record theirs-pr'
 branch pr-auto 'echo y >auto.txt'
 branch pr-broken 'echo z >broken.txt'
@@ -378,6 +404,11 @@ run --regenerate --branch pr-extra-column
 check "a registry with an extra column fails the refresh" test "$CODE" == 1
 check "the failure names the row with the wrong width" line "NEEDS-AGENT pr-extra-column *unsupported column count*records*"
 check "the branch is untouched" untouched pr-extra-column
+
+run --regenerate --branch pr-no-registry
+check "a missing registry fails without falling back to the calling tree" test "$CODE" == 1
+check "the failure names the missing registry" line "NEEDS-AGENT pr-no-registry *could not read scripts/generated-tables.tsv*"
+check "the branch is untouched" untouched pr-no-registry
 
 run --dry-run --branch pr-dry
 check "a dry run says what it would do" line "REGENERATED pr-dry (dry run*"

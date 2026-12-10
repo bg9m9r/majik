@@ -76,24 +76,38 @@ load_tables() {
     SCRIPTS=${1:-$SCRIPT_DIR/../scripts}
     LIST=$SCRIPTS/generated-tables.tsv
     ROWS=()
-    local line tabs row stage
+    local line tabs row stage name width=''
     TABLES_PROBLEM="could not read scripts/generated-tables.tsv"
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         case $line in
-            "# format: $TABLE_FORMAT" | '') continue ;;
-            '# format: '*)
-                TABLES_PROBLEM="scripts/generated-tables.tsv uses format ${line#\# format: }; this tools/pr-refresh.sh supports $TABLE_FORMAT. Use the script from the tree being refreshed."
+            '') continue ;;
+            "# format: $TABLE_FORMAT")
+                if [[ -n $width ]]; then
+                    TABLES_PROBLEM="misplaced or duplicate format line in scripts/generated-tables.tsv"
+                    return 1
+                fi
+                width=10
+                continue ;;
+            '# format:'*)
+                TABLES_PROBLEM="scripts/generated-tables.tsv uses format${line#\# format:}; this tools/pr-refresh.sh supports $TABLE_FORMAT. Use the script from the tree being refreshed."
                 return 1 ;;
             \#*) continue ;;
         esac
         tabs=${line//[^$'\t']/}
-        # Older, unversioned trees can lack the end column, which refresh does not read.
-        if [[ ${#tabs} != 9 && ${#tabs} != 10 ]]; then
-            TABLES_PROBLEM="unsupported column count in scripts/generated-tables.tsv for ${line%%$'\t'*}. Use the script from the tree being refreshed."
+        name=${line%%$'\t'*}
+        # Older, unversioned trees can lack the end column. All rows use the same width.
+        if [[ -z $width && ${#tabs} == 9 ]]; then width=9; fi
+        width=${width:-10}
+        if [[ ${#tabs} != "$width" ]]; then
+            TABLES_PROBLEM="unsupported column count in scripts/generated-tables.tsv for $name. Use the script from the tree being refreshed."
             return 1
         fi
         row=${line//$'\t'/|}
+        if [[ $line == *'|'* || $row == '|'* || $row == *'||'* || $row == *'|' ]]; then
+            TABLES_PROBLEM="malformed row in scripts/generated-tables.tsv for $name: empty field or literal pipe"
+            return 1
+        fi
         IFS='|' read -r _ _ _ _ _ _ _ _ _ stage _ <<<"$row"
         if [[ $stage != [12] ]]; then
             TABLES_PROBLEM="invalid stage '$stage' in scripts/generated-tables.tsv for ${row%%|*}. Use the script from the tree being refreshed."
@@ -101,10 +115,14 @@ load_tables() {
         fi
         ROWS+=("$row")
     done <"$LIST" || return 1
+    if ((${#ROWS[@]} == 0)); then
+        TABLES_PROBLEM="no rows in scripts/generated-tables.tsv"
+        return 1
+    fi
     TABLES_PROBLEM=''
     # Split once: classify_path runs for thousands of files.
     PATHS=() KINDS=()
-    local name path judge switch
+    local path judge switch
     for line in "${ROWS[@]}"; do
         IFS='|' read -r name path _ judge switch _ <<<"$line"
         [[ $judge != manual ]] || continue
@@ -622,11 +640,11 @@ merge_main() {
     fi
 
     # The merged tree's own list, so that a table this branch adds is known.
-    local table_dir=''
-    if [[ -f $wt/scripts/generated-tables.tsv && $'\n'$conflicted$'\n' != *$'\nscripts/generated-tables.tsv\n'* ]]; then
-        table_dir=$wt/scripts
+    if [[ $'\n'$conflicted$'\n' == *$'\nscripts/generated-tables.tsv\n'* ]]; then
+        MERGE=conflict MERGE_WHAT=$(paste -sd' ' - <<<"$conflicted")
+        return
     fi
-    if ! load_tables "$table_dir"; then
+    if ! load_tables "$wt/scripts"; then
         MERGE=conflict MERGE_WHAT=$TABLES_PROBLEM
         return
     fi
