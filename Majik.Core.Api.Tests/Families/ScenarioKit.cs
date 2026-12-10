@@ -59,17 +59,19 @@ public static class ScenarioKit
         return card;
     }
 
-    /// <summary>CR 707.10 — the spell is cast, copied with the same targets, and both resolve.</summary>
-    public static async Task CastAndCopy(TestGame game, string name, string mana, params object[] targets)
+    /// <summary>CR 707.10 — <paramref name="caster"/> casts the spell and <paramref name="copier"/> copies it with
+    /// the same targets; both resolve. A copier who is not the caster controls the copy, so "you" of the copy is
+    /// the copier: give another player to show that.</summary>
+    public static async Task CastAndCopy(TestGame game, Player caster, Player copier, string name, string mana, params object[] targets)
     {
-        await Cast(game, game.Alice, name, mana, targets);
+        await Cast(game, caster, name, mana, targets);
         var spell = game.Services.Stack.GetAll().Single();
-        var copier = game.Place(game.Alice, SpellCopier, ZoneType.Hand);
-        game.AddMana(game.Alice, "RR");
+        var reverberate = game.Place(copier, SpellCopier, ZoneType.Hand);
+        game.AddMana(copier, "RR");
         // The copier's target, then "you may choose new targets for the copy": the same ones.
-        game.Script(game.Alice).QueueTargets([spell]);
-        foreach (var target in targets) game.Script(game.Alice).QueueTargets([target]);
-        (await game.CastAsync(game.Alice, copier)).Should().BeTrue("the spell is copied");
+        game.Script(copier).QueueTargets([spell]);
+        foreach (var target in targets) game.Script(copier).QueueTargets([target]);
+        (await game.CastAsync(copier, reverberate)).Should().BeTrue("the spell is copied");
         await game.ResolveAsync();
     }
 

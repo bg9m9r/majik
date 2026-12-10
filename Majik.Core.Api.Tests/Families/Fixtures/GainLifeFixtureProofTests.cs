@@ -102,17 +102,18 @@ public sealed class GainLifeFixtureProofTests
         game.Alice.LifeTotal.Should().Be(before + 8, "4 life, twice");
     }
 
-    // CR 707.10 — a copy of the spell gains too, for the copy's controller.
+    // CR 707.10 — a copy of the spell gains for the copy's controller ("you" of the copy), not for the
+    // original's: Bob copies Alice's spell.
     [Fact]
     [ProvesFamily(F, Scenario.Copy)]
-    public async Task Copy_ACopiedSpellGainsToo()
+    public async Task Copy_ACopiedSpellGains_ForTheCopysController()
     {
         using var scene = new Scene();
         var game = scene.Game;
 
-        await ScenarioKit.CastAndCopy(game, "Sacred Nectar", "1W");
+        await ScenarioKit.CastAndCopy(game, caster: game.Alice, copier: game.Bob, "Sacred Nectar", "1W");
 
-        game.Alice.LifeTotal.Should().Be(28, "the spell and its copy, 4 each");
-        game.Bob.LifeTotal.Should().Be(20);
+        game.Alice.LifeTotal.Should().Be(24, "the spell gains 4 for its controller");
+        game.Bob.LifeTotal.Should().Be(24, "the copy gains 4 for its controller");
     }
 }
