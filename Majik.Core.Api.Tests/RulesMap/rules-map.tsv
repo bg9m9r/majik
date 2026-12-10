@@ -1,0 +1,3184 @@
+rule	status	mechanism	owner
+100.1	not started		
+100.1a	not started		
+100.1b	not started		
+100.2	implemented	DeckValidator; GameFormat	
+100.2a	proved in a game	DeckRules; DeckValidator	
+100.2b	not started		
+100.2c	not started		
+100.2d	not started		
+100.3	not started		
+100.4	proved in a game	Player; DeckValidator; GameBuilder; ...	
+100.4a	proved in a game	DeckRules; DeckValidator	
+100.4b	not started		
+100.4c	not started		
+100.4d	not started		
+100.5	not started		
+100.6	implemented	GameRandom	
+100.6a	not started		
+100.6b	not started		
+100.7	not started		
+101.1	cited elsewhere		
+101.2	tested only		#5311
+101.2a	not started		#5311
+101.3	cited elsewhere		
+101.4	proved in a game	EachPlayer; ApnapOrdering; ApnapDecisions; ...	
+101.4a	proved in a game	ApnapDecisions; EachPlayer	
+101.4b	implemented	ApnapDecisions	
+101.4c	not started		
+101.4d	proved in a game	ApnapDecisions; EachPlayer	
+101.4e	not started		
+102.1	proved in a game	ContextOpponents; GamePlayersRegistry; WardTriggerWiring; ...	
+102.2	proved in a game	TargetFilters; CardDefRuntime; AuthorityOfTheConsulsEntersTappedEffect; ...	
+102.3	proved in a game	OpponentWordings; ChooseCardNameReplacement; ClashAction; ...	
+102.4	proved in a game	OracleManaBinder; GameContext; GamePlayersRegistry; ...	
+103.1	proved in a game	GameDriver; GameFacade; GameSetup; ...	
+103.1a	not started		#5325
+103.1b	not started		#5325
+103.1c	not started		#5325
+103.2	proved in a game	GameDriver; GameFacade	
+103.2a	not started		
+103.2b	proved in a game	DeckValidator; DeckRules	
+103.2c	implemented	GameBuilder	
+103.2d	not started		
+103.2e	not started		
+103.3	cited elsewhere		
+103.3a	not started		
+103.4	proved in a game	MulliganController; GameDriver; FormatRules; ...	
+103.4a	not started		
+103.4b	not started		
+103.4c	not started		
+103.4d	implemented	IPlayerAgent	
+103.4e	not started		
+103.5	proved in a game	GameDriver; OpeningHandRevealLook4Trigger; DecisionReason; ...	
+103.5a	not started		
+103.5b	not started		
+103.5c	proved in a game	IPlayerAgent; MulliganController; StartRules; ...	
+103.5d	not started		
+103.6	proved in a game	OpeningHandRevealAddManaTrigger	
+103.6a	tested only		
+103.6b	not started		
+103.6c	not started		
+103.7	proved in a game	GameDriver; GameFacade	
+103.8	cited elsewhere		
+103.8a	proved in a game	StartRules; Game; GameDriver; ...	
+103.8b	not started		
+103.8c	proved in a game	StartRules; Game; GameDriver; ...	
+104.1	proved in a game	TurnDriver; PriorityLoop; Game; ...	
+104.2	implemented	CombatFlow	
+104.2a	proved in a game	TurnDriver; Game; PriorityLoop; ...	
+104.2b	not started		
+104.2c	not started		
+104.2d	not started		
+104.3	implemented	PlayerLostPayload; LeaveReason; Player; ...	#5304
+104.3a	proved in a game	RemoteAgent; Game; GameFacade; ...	
+104.3b	implemented	LeaveReason	#5304
+104.3c	proved in a game	CardDefRuntime; LeaveReason; MillSelfEffectDef	
+104.3d	implemented	LeaveReason	#5304
+104.3e	implemented	Game; LeaveReason	#5304
+104.3f	not started		#5304
+104.3g	not started		#5304
+104.3h	not started		#5304
+104.3i	not started		#5304
+104.3j	implemented	LeaveReason	#5304
+104.3k	not started		#5304
+104.4	implemented	LeaveReason; Game; PlayerLostPayload; ...	
+104.4a	proved in a game	Departure; Game; GameFacade; ...	
+104.4b	proved in a game	PriorityLoop; LoopSafetyNet; LoopSafetyNetTrippedEvent; ...	
+104.4c	not started		
+104.4d	not started		
+104.4e	not started		
+104.4f	not started		
+104.4g	not started		
+104.4h	not started		
+104.4i	not started		
+104.5	implemented	Game; Player; CommanderDamageCheck; ...	
+104.6	not started		
+105.1	proved in a game	ManlandBinder; ColorChoice; ChoiceSlots; ...	
+105.2	proved in a game	TargetCandidateService; PrintedCharacteristics; Card; ...	
+105.2a	proved in a game	SearchSpellFactory	
+105.2b	not started		
+105.2c	proved in a game	TokensSpellFactory; Card; CardSnapshotDto; ...	
+105.3	proved in a game	PreventAllDamageFromColoredSourcesToControlledCreaturesShield; ColorChange; ColorEffects; ...	
+105.4	proved in a game	ProtectionQuality; PrintedSpendRestriction	
+105.5	not started		
+106.1	proved in a game	ManaUnit; OracleManaBinder; SagaBinder	
+106.1a	not started		
+106.1b	proved in a game	ManaCost; ManaUnit; ManaCounts; ...	
+106.2	not started		
+106.3	proved in a game	ManaUnit; Player; Fx; ...	
+106.4	proved in a game	ManaPaymentResolver; OracleManaBinder; CostPayment; ...	
+106.4a	not started		
+106.4b	not started		
+106.5	proved in a game	OracleManaBinder; CommanderIdentityMana	
+106.6	proved in a game	ManaPaymentResolver; Payment; Player; ...	
+106.6a	not started		
+106.7	cited elsewhere		
+106.8	not started		
+106.9	not started		
+106.10	not started		
+106.11	not started		
+106.12	tested only		
+106.12a	not started		
+106.12b	not started		
+106.13	proved in a game	AlternativeCostProbeRegistry; CounterType; EnergyAltCostProbe; ...	
+107.1	cited elsewhere		
+107.1a	not started		
+107.1b	proved in a game	ManlandBinder; CounterAmountChange; Creature; ...	
+107.1c	not started		
+107.2	not started		
+107.3	proved in a game	ManaCost; CostReduction; VariableXCostExpansion; ...	
+107.3a	proved in a game	CostReduction; Reinforce; SpellManaValue; ...	
+107.3b	proved in a game	ExileGreenMVXAlternativeCost; SpellX; AnnounceChoices; ...	
+107.3c	cited elsewhere		
+107.3d	not started		
+107.3e	not started		
+107.3f	not started		
+107.3g	implemented	Transmute	
+107.3h	not started		
+107.3i	not started		
+107.3j	not started		
+107.3k	not started		
+107.3m	proved in a game	EntersWithCountersBinder; EntersWithCountersReplacement; ObjectState	
+107.3n	not started		
+107.3p	not started		
+107.4	proved in a game	Payment; CostSymbol; CostSymbolKind; ...	
+107.4a	tested only		
+107.4b	proved in a game	ManaCounts; CostSymbolKind; SearchSpellFactory	
+107.4c	proved in a game	ManaCost; ManaPaymentResolver; MadnessCatalog; ...	
+107.4d	not started		
+107.4e	proved in a game	ManaPaymentResolver; ManaCost; Payment; ...	
+107.4f	proved in a game	ManaPaymentResolver; ManaCost; Payment; ...	
+107.4g	implemented	ManaCost	
+107.4h	not started		
+107.5	proved in a game	Fx	
+107.6	not started		
+107.7	not started		
+107.8	implemented	CounterType	
+107.8a	not started		
+107.8b	not started		
+107.9	not started		
+107.10	not started		
+107.11	not started		
+107.12	not started		
+107.13	not started		
+107.14	proved in a game	CardDefRuntime; CounterType; GainEnergySelfEffectDef; ...	
+107.15	not started		
+107.15a	not started		
+107.15b	not started		
+107.16	proved in a game	Player; PlayerCounterAddIntent; PlayerCounterAddedEvent; ...	
+107.16a	not started		
+107.17	not started		
+107.17a	not started		
+107.18	not started		
+108.1	not started		
+108.2	implemented	GraveyardExileClause	
+108.2a	not started		
+108.2b	implemented	GraveyardExileClause	
+108.3	proved in a game	BoardObject; Card	
+108.3a	not started		
+108.3b	not started		
+108.4	proved in a game	CardBuildContext; TriggeredAbility; Triggers; ...	
+108.4a	proved in a game	BoardObject; CharacteristicContext; ObjectCharacteristics; ...	
+108.5	not started		
+108.6	not started		
+109.1	proved in a game	IPlayerAgent	
+109.2	proved in a game	OracleActivatedAbilityBinder; ConditionalEntersTappedBinder; EveryBattlefield; ...	
+109.2a	not started		
+109.2b	not started		
+109.2c	not started		
+109.2d	not started		
+109.3	proved in a game	CardSnapshotDto; KickerAbilityDetector; ObjectCharacteristics	
+109.4	proved in a game	PayManaIfThirteenCreaturesAlternativeCost; LandSearchRider	
+109.4a	not started		
+109.4b	not started		
+109.4c	not started		
+109.4d	not started		
+109.4e	not started		
+109.4f	not started		
+109.4g	not started		
+109.5	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; TargetFilters; ...	
+110.1	proved in a game	GrappleWithThePastPatternTemplate; EveryBattlefield; GraveyardExileClause; ...	
+110.2	proved in a game	ZoneService; Zone; BattlefieldGroupGatherer; ...	
+110.2a	cited elsewhere		
+110.2b	not started		
+110.3	not started		
+110.4	cited elsewhere		
+110.4a	proved in a game	MoveThisCardFromGraveyardEffect; SagaBinder; ZoneKeywords	
+110.4b	implemented	TargetCandidateService	
+110.4c	not started		
+110.5	proved in a game	PermanentState; SagaBinder; ObjectState; ...	
+110.5a	cited elsewhere		
+110.5b	proved in a game	ZoneService; CardDefRuntime; EarthbendAction; ...	
+110.5c	not started		
+110.5d	proved in a game	Fx	
+111.1	proved in a game	TokenFactory; LandActivatedAbilityBinder; AmassAction; ...	
+111.2	proved in a game	CardDefRuntime; OracleTriggeredAbilityBinder	
+111.3	tested only		
+111.4	proved in a game	TokenFactory; CardColors; TokensSpellFactory; ...	
+111.5	cited elsewhere		
+111.6	proved in a game	FinalityCounterReplacement; ZoneService; ZoneType	
+111.7	proved in a game	CardDefRuntime; PermanentSacrificedEvent; WheneverAPlayerSacrificesPermanentTriggerDef; ...	
+111.8	proved in a game	Costs; ExileUntilSourceLeaves; SacrificeAnArtifactCost; ...	
+111.9	not started		
+111.10	proved in a game	TokenFactory; ManlandBinder; CardDefRuntime; ...	
+111.10a	proved in a game	TokenFactory	
+111.10b	proved in a game	TokenFactory	
+111.10c	implemented	CardSubtype	
+111.10d	proved in a game	TokenFactory	
+111.10e	implemented	CardSubtype; TokenFactory	
+111.10f	implemented	TokenFactory	
+111.10g	proved in a game	TokenFactory	
+111.10h	proved in a game	TokenFactory	
+111.10i	proved in a game	TokenFactory; CardSubtype; ContinuousEffectsService; ...	
+111.10j	proved in a game	PredefinedToken; TokenFactory; AuraEnchant; ...	
+111.10k	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10m	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10n	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10p	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10q	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10r	proved in a game	TokenFactory; AuraEnchant; CardDefRuntime; ...	
+111.10s	implemented	TokenFactory	
+111.10t	proved in a game	CardSubtype; TokenFactory	
+111.10u	proved in a game	CardSubtype; TokenFactory	
+111.10v	not started		
+111.10w	not started		
+111.10x	not started		
+111.11	not started		
+111.12	not started		
+111.13	not started		
+112.1	proved in a game	WheneverYouCastSpellTriggerDef; CardDefRuntime; ManlandBinder; ...	
+112.1a	cited elsewhere		
+112.1b	not started		
+112.2	implemented	LegacyBoard	
+112.2a	not started		
+112.3	not started		
+112.4	not started		
+113.1	not started		
+113.1a	not started		
+113.1b	not started		
+113.1c	not started		
+113.2	proved in a game	StackObjectDto	
+113.2a	not started		
+113.2b	not started		
+113.2c	tested only		
+113.2d	not started		
+113.3	proved in a game	ChoiceRequest; OracleManaBinder; PickForAnother; ...	
+113.3a	not started		
+113.3b	proved in a game	OracleActivatedAbilityBinder	
+113.3c	implemented	FlashGrantRegistry	
+113.3d	cited elsewhere		
+113.4	not started		
+113.5	proved in a game	BecomeCast; Card; Spell; ...	
+113.6	proved in a game	ActivationZone; OracleActivatedAbilityBinder; ActionValidator; ...	
+113.6a	not started		
+113.6b	implemented	AbilityDef	
+113.6c	proved in a game	Card	
+113.6d	not started		
+113.6e	not started		
+113.6f	not started		
+113.6g	not started		
+113.6h	not started		
+113.6i	not started		
+113.6j	not started		
+113.6k	not started		
+113.6m	not started		
+113.6n	not started		
+113.6p	not started		
+113.7	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; AbilityGrant; ...	
+113.7a	proved in a game	TriggerManager; TriggeredAbility; AbilityGrant; ...	
+113.8	proved in a game	GrantedAbility; AbilityGrant; CardDefRuntime	
+113.9	not started		
+113.10	implemented	TriggerManager	
+113.10a	not started		
+113.10b	not started		
+113.10c	not started		
+113.11	not started		
+113.12	not started		
+114.1	tested only		
+114.2	not started		
+114.3	not started		
+114.4	cited elsewhere		
+114.5	not started		
+115.1	proved in a game	TargetCandidateService; TargetRequest; TargetSpec; ...	
+115.1a	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; SearchLibraryEffectDef	
+115.1b	proved in a game	ExileUntilLeavesEffectDef; ExileWithReturnEffectDef; PromptDto; ...	
+115.1c	cited elsewhere		
+115.1d	proved in a game	TargetSpec; StateSnapshotter; TargetRefDto	
+115.1e	not started		
+115.2	implemented	TargetCandidateService	
+115.3	proved in a game	CardDefRuntime; StaticDischargeTemplate; TargetFeasibility; ...	
+115.4	proved in a game	DamageTargeting; OracleTriggeredAbilityBinder; PrintedTargets; ...	
+115.5	proved in a game	TargetCandidateService; TargetChooser; TargetEvaluator; ...	
+115.6	tested only		
+115.7	proved in a game	Spell; ChooseTargets; OntoTheStack; ...	
+115.7a	tested only		
+115.7b	not started		
+115.7c	not started		
+115.7d	not started		
+115.7e	not started		
+115.7f	not started		
+115.8	not started		
+115.9	not started		
+115.9a	not started		
+115.9b	not started		
+115.9c	not started		
+115.10	implemented	ApnapDecisions; Proliferate	#5305
+115.10a	implemented	OntoTheStack; PopulateAction	#5305
+115.10b	not started		#5305
+116.1	not started		
+116.2	not started		#5309
+116.2a	proved in a game	LandPlay; PriorityLoop	
+116.2b	cited elsewhere		#5309
+116.2c	not started		#5309
+116.2d	not started		#5309
+116.2e	not started		#5309
+116.2f	proved in a game	CastOptions; TurnDriver; SuspendFromHand	
+116.2g	proved in a game	SpellCastFlow	
+116.2h	not started		#5309
+116.2i	not started		#5309
+116.2j	not started		#5309
+116.2k	not started		#5309
+116.2m	not started		#5309
+116.3	not started		#5309
+117.1	proved in a game	DiscardXCardsAdditionalCost; ProposeTheSpell; EchoFactory; ...	
+117.1a	proved in a game	ActionValidator; MechanicPrimitiveRegistry; ActivateAbilityAction; ...	
+117.1b	proved in a game	OfferDryRun	
+117.1c	cited elsewhere		
+117.1d	tested only		
+117.2	cited elsewhere		
+117.2a	not started		
+117.2b	not started		
+117.2c	not started		
+117.2d	not started		
+117.2e	not started		
+117.3	proved in a game	GameFacade; GameStateDto; SacrificeTwoArtifactsCost; ...	
+117.3a	implemented	PriorityManager	
+117.3b	tested only		
+117.3c	proved in a game	GameFacade; PriorityAction; PriorityLoop; ...	
+117.3d	proved in a game	ChoosePriorityAction; PriorityManager	
+117.4	proved in a game	PriorityLoop; PriorityManager; PriorityKinds; ...	
+117.5	proved in a game	PriorityLoop; GameFacade; PriorityManager; ...	
+117.6	proved in a game	ActionValidator; Card; ProposeTheSpell	
+117.7	proved in a game	CostReductionAbility; DomainCostReductionAbility; HeuristicBotAgent; ...	
+118.1	cited elsewhere		
+118.2	not started		
+118.3	proved in a game	AdditionalCost; ResolutionPayment; OracleActivatedAbilityBinder; ...	
+118.3a	not started		
+118.3b	not started		
+118.3c	not started		
+118.4	proved in a game	DazzlingDenialTemplate; PayUnlessCounterRider; CounterSpellFactory; ...	
+118.5	proved in a game	CounterSpellFactory; PayUnlessCounterRider	
+118.5a	not started		
+118.6	proved in a game	ProposeTheSpell; PlayPermissions	
+118.6a	not started		
+118.7	implemented	CostReductionAbility; EquipCostReductionAbility; TotalCost	
+118.7a	implemented	EquipCostModifiers	
+118.7b	implemented	CostReduction; CostReductionAbility	
+118.7c	implemented	CostReduction; CostReductionAbility	
+118.7d	not started		
+118.7e	not started		
+118.7f	not started		
+118.7g	not started		
+118.8	proved in a game	CastCosts; LifePaidEvent; GraveyardCastAlternativeCost; ...	
+118.8a	not started		
+118.8b	not started		
+118.8c	not started		
+118.8d	not started		
+118.9	proved in a game	Card; ProposeTheSpell; CastOptions; ...	
+118.9a	proved in a game	CastCosts; CastOptions; AdventureAlternativeCost; ...	
+118.9b	not started		
+118.9c	not started		
+118.9d	proved in a game	CastOptions; CostReduction; PrintedAlternativeCost	
+118.10	proved in a game	Card; Spell; BecomeCast; ...	
+118.11	not started		
+118.12	proved in a game	ConvokeAdditionalCost; CounterUnlessPayTemplate; ImproviseAdditionalCost; ...	
+118.12a	not started		
+118.12b	not started		
+118.13	not started		
+118.13a	not started		
+118.13b	not started		
+118.13c	not started		
+118.14	not started		
+119.1	proved in a game	DamageDealtEvent; DamageType	
+119.1a	not started		
+119.1b	not started		
+119.1c	cited elsewhere		
+119.1d	proved in a game	OracleTriggeredAbilityBinder	
+119.1e	not started		
+119.2	cited elsewhere		
+119.3	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; Player; ...	
+119.4	proved in a game	OracleManaBinder; ActivatedAbility; DamageDivisionDefaults; ...	
+119.4a	not started		
+119.4b	not started		
+119.5	cited elsewhere		
+119.6	proved in a game	CantGainLife	
+119.7	proved in a game	CantGainLife; DamageSpellFactory; Fx; ...	
+119.8	proved in a game	Fx; LifeLossIntent; LifePayment; ...	
+119.9	proved in a game	DamageFunnel; CombatFlow; Player; ...	
+119.10	not started		
+120.1	proved in a game	DamageFunnel; DamageSourceScope; DamageSpellFactory; ...	
+120.1a	cited elsewhere		
+120.2	proved in a game	DamageDealtPayload	
+120.2a	tested only		
+120.2b	not started		
+120.3	proved in a game	Permanent; DamageFunnel; Player; ...	
+120.3a	proved in a game	DamageFunnel; Fx; LifeLossIntent; ...	
+120.3b	proved in a game	InfectDamageReplacement; PlayerCounterAddIntent	
+120.3c	proved in a game	DamageFunnel; BattleState; CombatFlow; ...	
+120.3d	proved in a game	CounterAddIntent; CountersService	
+120.3e	proved in a game	DamageFunnel; DamageIntent; Planeswalker	
+120.3f	not started		
+120.3g	not started		
+120.3h	not started		
+120.4	tested only		
+120.4a	not started		
+120.4b	not started		
+120.4c	not started		
+120.4d	not started		
+120.5	not started		
+120.6	proved in a game	Card; CardDefRuntime; LookTopNOneToHandRestToGraveyardEffectDef; ...	
+120.7	not started		
+120.8	implemented	DamageIncreaseReplacement	
+120.9	not started		
+120.10	cited elsewhere		
+121.1	proved in a game	Fx; OracleActivatedAbilityBinder; CardDefRuntime; ...	
+121.2	proved in a game	Fx; PersistFactory; RevealAndChoose; ...	
+121.2a	not started		
+121.2b	not started		
+121.2c	tested only		
+121.2d	not started		
+121.3	cited elsewhere		
+121.3a	not started		
+121.4	tested only		
+121.5	proved in a game	LandActivatedAbilityBinder	
+121.6	cited elsewhere		
+121.6a	not started		
+121.6b	not started		
+121.6c	not started		
+121.7	not started		
+121.8	cited elsewhere		
+121.9	not started		
+122.1	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; CountersService; ...	
+122.1a	proved in a game	CounterRules	
+122.1b	proved in a game	CardDefRuntime; ContinuousEffectsService; CounterRules; ...	
+122.1c	proved in a game	CardDefRuntime; ExileWithReturnEffectDef	
+122.1d	proved in a game	Fx; PermanentUntappedEvent; TurnDriver	
+122.1e	not started		
+122.1f	not started		
+122.1g	proved in a game	ContinuousEffectsService; CounterType	
+122.1h	tested only		
+122.1i	not started		
+122.1j	not started		
+122.2	proved in a game	ExileStatus; StateSnapshotter	
+122.3	implemented	CardDefRuntime	
+122.4	cited elsewhere		
+122.5	implemented	AdditionalCost	
+122.6	proved in a game	ZoneService; CounterAddIntent; EntryCounters; ...	
+122.6a	not started		
+122.7	not started		
+122.8	not started		
+122.9	not started		
+123.1	not started		
+123.2	tested only		
+123.2a	not started		
+123.2b	not started		
+123.2c	not started		
+123.3	not started		
+123.3a	not started		
+123.3b	not started		
+123.3c	not started		
+123.3d	not started		
+123.4	not started		
+123.5	not started		
+123.5a	not started		
+123.5b	not started		
+123.5c	not started		
+123.6	not started		
+123.6a	not started		
+123.6b	not started		
+123.6c	not started		
+123.6d	not started		
+123.6e	not started		
+123.7	not started		
+123.7a	not started		
+123.8	not started		
+123.8a	not started		
+123.9	not started		
+200.1	not started		
+200.2	not started		
+200.3	not started		
+201.1	not started		
+201.2	proved in a game	CardDefRuntime; ExileUntilLeavesEffectDef; IntensifyHelper; ...	
+201.2a	proved in a game	CardNames; LegendRuleCheck	
+201.2b	not started		
+201.2c	not started		
+201.3	proved in a game	CardNameChoice; RemoteAgent; CardNameRequest; ...	
+201.3a	not started		
+201.3b	not started		
+201.3c	not started		
+201.4	proved in a game	CardNameChoice; IPlayerAgent; ChooseName	
+201.4a	not started		
+201.4b	not started		
+201.4c	not started		
+201.4d	not started		
+201.4e	not started		
+201.4f	not started		
+201.4g	not started		
+201.5	proved in a game	OracleActivatedAbilityBinder; GrantedActivatedAbilities; AbilityDto; ...	
+201.5a	not started		
+201.5b	not started		
+201.5c	implemented	OracleActivatedAbilityBinder	
+201.6	not started		
+202.1	proved in a game	PrintedCharacteristics; Card; DeckCardBuilder	
+202.1a	tested only		
+202.1b	proved in a game	WireMana	
+202.2	proved in a game	ConvergeColorsSpent; ConvergeExileTemplate; Card; ...	
+202.2a	cited elsewhere		
+202.2b	not started		
+202.2c	proved in a game	CardColors; CardDefinition; DeckCardBuilder; ...	
+202.2d	tested only		
+202.2e	not started		
+202.2f	cited elsewhere		
+202.3	proved in a game	TargetCandidateService; CardDefRuntime; CascadeAction; ...	
+202.3a	cited elsewhere		#5320
+202.3b	proved in a game	ActionValidator; Card; ClashAction; ...	
+202.3c	cited elsewhere		#5320
+202.3d	not started		#5320
+202.3e	proved in a game	CostReduction; OracleTriggeredAbilityBinder; SpellManaValue; ...	
+202.3f	proved in a game	ManaCost	
+202.3g	not started		#5320
+202.4	not started		
+203.1	not started		
+204.1	not started		
+204.2	not started		
+205.1	implemented	DeckValidator	#5321
+205.1a	proved in a game	TypeEffects; UnimplementedCards	
+205.1b	proved in a game	CurrentTypes; DeckCardShellBuilder; CardDefRuntime; ...	
+205.2	proved in a game	CardDefRuntime; WheneverAPlayerSacrificesPermanentTriggerDef; WheneverAnOpponentSacrificesPermanentTriggerDef; ...	
+205.2a	proved in a game	TargetCandidateService; PermanentBuilders; Card; ...	
+205.2b	cited elsewhere		
+205.2c	not started		
+205.3	proved in a game	TargetCandidateService; TurnState; Card; ...	
+205.3a	not started		
+205.3b	not started		
+205.3c	not started		
+205.3d	proved in a game	BoardState; CardTypeRules; ContinuousEffectsService; ...	
+205.3e	not started		
+205.3f	cited elsewhere		
+205.3g	proved in a game	CardSubtype; CreatureTypes	
+205.3h	proved in a game	CardSubtype; CreatureTypes	
+205.3i	proved in a game	CardSubtype; CardDefRuntime; LandSubtypes; ...	
+205.3j	implemented	CreatureTypes; PrintedActivationCondition	
+205.3k	proved in a game	CardSubtype; CreatureTypes	
+205.3m	proved in a game	CardSubtype; CreatureTypes; ManlandBinder; ...	
+205.3n	implemented	CreatureTypes	
+205.3p	implemented	CreatureTypes	
+205.3q	implemented	CreatureTypes	
+205.3r	not started		
+205.4	proved in a game	OracleActivatedAbilityBinder; Card; ContinuousEffectsService; ...	
+205.4a	proved in a game	OracleLandActivatedAbilityBinder; SearchLibraryEffectDef; CardDefRuntime	
+205.4b	implemented	DestroyArtifactEnchantmentTemplate; TargetCandidateService; TypeEffects	
+205.4c	proved in a game	BasicLand; LandSearchRider	
+205.4d	proved in a game	PrintedSpendRestriction	
+205.4e	not started		
+205.4f	not started		
+205.4g	not started		
+205.4h	not started		
+206.1	not started		
+206.2	not started		
+206.3	not started		
+206.3a	not started		
+206.3b	not started		
+206.3c	not started		
+206.4	not started		
+206.5	not started		
+207.1	not started		
+207.2	proved in a game	OracleActivatedAbilityBinder; DeckValidator; OpponentWording	
+207.2a	implemented	EntersAsCopyBinder	
+207.2b	not started		
+207.2c	proved in a game	LandActivatedAbilityBinder; CharacteristicContext; EntersAsCopyBinder; ...	
+207.2d	implemented	PrintedZoneAbilities	
+207.3	not started		
+207.4	not started		
+207.5	not started		
+208.1	proved in a game	Permanent; CardDefinition; DeckCardShellBuilder; ...	
+208.2	cited elsewhere		
+208.2a	proved in a game	CharacteristicPowerToughness	
+208.2b	not started		
+208.3	proved in a game	Permanent; LayerEngine; ObjectCharacteristics; ...	
+208.3a	not started		
+208.4	not started		
+208.4a	not started		
+208.4b	not started		
+208.5	not started		
+209.1	not started		
+209.2	not started		
+210.1	not started		
+211.1	not started		
+212.1	not started		
+213.1	not started		
+213.1a	not started		
+213.1b	not started		
+213.1c	not started		
+213.1d	not started		
+213.1e	not started		
+213.1f	not started		
+213.1g	not started		
+300.1	implemented	ManlandBinder	
+300.2	not started		
+300.2a	not started		
+300.2b	not started		
+301.1	proved in a game	DiscardACreatureCardCost; PermanentBuilders; TokenFactory	
+301.2	not started		
+301.3	not started		
+301.4	not started		
+301.5	proved in a game	PermanentState; BoardObject; ObjectFilter; ...	
+301.5a	not started		
+301.5b	not started		
+301.5c	proved in a game	EquipActivatedAbility; AttachmentLegalityCheck; Permanent	
+301.5d	proved in a game	OracleActivatedAbilityBinder	
+301.5e	cited elsewhere		
+301.5f	not started		
+301.6	not started		
+301.7	proved in a game	HeuristicBotAgent; Permanent; PrintedCharacteristics	
+301.7a	proved in a game	CardDefRuntime; CardDefinition; ContinuousEffectsService; ...	
+301.7b	tested only		
+302.1	proved in a game	ActionValidator; TurnState; DiscardACreatureCardCost; ...	
+302.2	not started		
+302.3	not started		
+302.4	not started		
+302.4a	not started		
+302.4b	not started		
+302.4c	not started		
+302.5	not started		
+302.6	proved in a game	PriorityKinds; SummoningSicknessTapGate; AdditionalCost; ...	
+302.7	not started		
+303.1	tested only		
+303.2	not started		
+303.3	not started		
+303.4	proved in a game	Permanent; PermanentState; ReturnAsAuraOnDeathEffect; ...	
+303.4a	proved in a game	AuraEnchant; AuraEnchantClauseParser; Permanent; ...	
+303.4b	not started		
+303.4c	proved in a game	AttachmentLegalityCheck; AuraEnchant; AuraEnchantClauseParser; ...	
+303.4d	tested only		
+303.4e	proved in a game	AttachmentLegalityCheck; AuraEnchant	
+303.4f	proved in a game	AuraSpellDefinitionBuilder; ReturnAsAuraOnDeathEffect; AttachmentLegalityCheck; ...	
+303.4g	proved in a game	ReturnAsAuraOnDeathEffect; ExileUntilSourceLeaves	
+303.4h	not started		
+303.4i	proved in a game	TokenFactory; CreatePredefinedTokenEffect	
+303.4j	not started		
+303.4k	not started		
+303.4m	not started		
+303.5	not started		
+303.6	not started		
+303.7	implemented	PredefinedToken; TokenFactory	
+303.7a	proved in a game	RoleCheck	
+304.1	tested only		
+304.2	not started		
+304.3	not started		
+304.4	not started		
+304.5	not started		
+305.1	proved in a game	LandPlay; RemoteAgent; CardImplementation; ...	
+305.2	proved in a game	Card; HeuristicBotAgent; PriorityLoop; ...	
+305.2a	not started		
+305.2b	not started		
+305.3	proved in a game	LandPlay	
+305.4	implemented	LandPlay	
+305.5	not started		
+305.6	proved in a game	EffectiveManaAbilities; HeuristicBotAgent; BasicLandManaColors; ...	
+305.7	proved in a game	AdditiveLandSubtypeBinder; EffectiveManaAbilities; TypeEffects; ...	
+305.8	proved in a game	BasicLand	
+305.9	proved in a game	ProposeTheSpell; Card	
+306.1	cited elsewhere		
+306.2	not started		
+306.3	not started		
+306.4	not started		
+306.5	implemented	Permanent	
+306.5a	proved in a game	Permanent; Planeswalker	
+306.5b	proved in a game	EntryCounters; Planeswalker; PrintedCharacteristics; ...	
+306.5c	proved in a game	Permanent; Planeswalker; StateSnapshotter	
+306.5d	not started		
+306.6	not started		
+306.7	proved in a game	BackFaceCharacteristics; CardDefRuntime; Fx; ...	
+306.8	implemented	Permanent	
+306.9	not started		
+307.1	proved in a game	ActivationLegality; ProposeTheSpell; RulesEngine; ...	
+307.2	not started		
+307.3	not started		
+307.4	not started		
+307.5	proved in a game	ActionValidator; ActivatedAbility; ActivatedAbilityDefinition; ...	
+307.5a	not started		
+308.1	not started		
+308.2	implemented	OracleActivatedAbilityBinder	
+308.3	cited elsewhere		
+309.1	not started		
+309.2	not started		
+309.2a	not started		
+309.2b	not started		
+309.2c	not started		
+309.2d	not started		
+309.3	not started		
+309.4	not started		
+309.4a	not started		
+309.4b	not started		
+309.4c	not started		
+309.5	cited elsewhere		
+309.5a	not started		
+309.5b	not started		
+309.6	not started		
+309.7	not started		
+310.1	not started		
+310.2	not started		
+310.3	not started		
+310.4	not started		
+310.4a	not started		
+310.4b	tested only		
+310.4c	not started		
+310.5	implemented	BattleState	
+310.6	not started		
+310.7	not started		
+310.8	cited elsewhere		
+310.9	not started		
+310.9a	not started		
+310.9b	not started		
+310.9c	not started		
+310.9d	not started		
+310.9e	not started		
+310.9f	not started		
+310.9g	not started		
+310.10	not started		
+310.11	not started		
+310.12	not started		
+310.12a	not started		
+310.12b	not started		
+311.1	not started		
+311.2	not started		
+311.3	not started		
+311.4	not started		
+311.5	not started		
+311.6	not started		
+311.7	not started		
+312.1	not started		
+312.2	not started		
+312.3	not started		
+312.4	not started		
+312.5	not started		
+312.6	not started		
+312.7	not started		
+313.1	not started		
+313.2	not started		
+313.3	not started		
+313.4	not started		
+313.5	not started		
+313.6	not started		
+313.7	not started		
+314.1	not started		
+314.2	not started		
+314.3	not started		
+314.4	not started		
+314.5	not started		
+314.6	not started		
+314.7	not started		
+315.1	not started		
+315.2	not started		
+315.3	not started		
+315.4	not started		
+315.5	not started		
+315.5a	not started		
+315.5b	not started		
+315.6	not started		
+315.7	not started		
+400.1	proved in a game	BoardState; LegacyBoard; SacrificeCostHelper	
+400.2	proved in a game	StateSnapshotter; CardNameChoice; CardSnapshotDto; ...	
+400.3	proved in a game	CastFrom; EarthbendAction; Fx; ...	
+400.4	not started		
+400.4a	not started		
+400.4b	not started		
+400.5	not started		
+400.6	not started		
+400.7	proved in a game	Card; OracleActivatedAbilityBinder; ZoneService; ...	
+400.7a	proved in a game	TrackedObject	
+400.7b	not started		#5301
+400.7c	not started		#5301
+400.7d	proved in a game	Card; ObjectState; CastStamps; ...	
+400.7e	proved in a game	CardMovedEvent; EarthbendAction; ResolutionContext	
+400.7f	not started		#5301
+400.7g	implemented	ObjectState	#5301
+400.7h	not started		#5301
+400.7i	not started		#5301
+400.7j	implemented	ResolutionContext	#5301
+400.7k	not started		#5301
+400.7m	not started		#5301
+400.8	not started		
+400.9	not started		
+400.10	not started		
+400.11	implemented	ZoneType	
+400.11a	proved in a game	Game	
+400.11b	proved in a game	WishTutorEffect	
+400.11c	not started		
+400.12	not started		
+401.1	cited elsewhere		
+401.2	proved in a game	EffectQuestions; RemoteAgent	
+401.3	not started		
+401.4	proved in a game	EffectQuestions; DecisionReason; OracleTriggeredAbilityBinder	
+401.5	proved in a game	LibraryTopPlayPermissions; ZonePlayPermission	
+401.6	not started		
+401.7	proved in a game	EffectQuestions; EventPayloadBuilder; LookAt; ...	
+402.1	not started		
+402.2	proved in a game	Player; DeckCardBuilder; MaximumHandSize; ...	
+402.3	not started		
+403.1	implemented	Zone; SacrificeChoice	
+403.2	not started		
+403.3	not started		
+403.4	not started		
+403.5	not started		
+404.1	implemented	TurnState	
+404.2	implemented	GraveyardExileReplacement	
+404.3	not started		
+405.1	implemented	TargetPoolDefaults	
+405.2	not started		
+405.3	not started		
+405.4	not started		
+405.5	tested only		
+405.6	not started		
+405.6a	not started		
+405.6b	not started		
+405.6c	not started		
+405.6d	not started		
+405.6e	not started		
+405.6f	not started		
+405.6g	not started		
+405.6h	not started		
+406.1	cited elsewhere		
+406.2	cited elsewhere		
+406.3	proved in a game	StateSnapshotter; Card; EventPayloadBuilder; ...	
+406.3a	not started		
+406.3b	not started		
+406.4	not started		
+406.5	not started		
+406.6	implemented	OracleTriggeredAbilityBinder	
+406.7	not started		
+406.8	not started		
+407.1	not started		
+407.2	not started		
+407.3	not started		
+407.4	not started		
+408.1	implemented	PlayerDto	
+408.2	not started		
+408.3	not started		
+500.1	proved in a game	ContinuousEffectsService; TurnDriver; AtBeginningOfYourUpkeepTriggerDef; ...	
+500.2	proved in a game	OpeningHandRevealAddManaTrigger; OpeningHandRevealLook4Trigger	
+500.3	not started		
+500.4	proved in a game	TurnDriver; Player; DressDownStaticEffect; ...	
+500.5	tested only		
+500.5a	not started		
+500.5b	not started		
+500.6	implemented	GameDriver; TurnDriver	
+500.7	proved in a game	ControlPlayerRegistry; GameDriver; ExtraTurnQueue; ...	
+500.8	tested only		#5323
+500.9	cited elsewhere		#5323
+500.10	not started		
+500.10a	not started		
+500.11	not started		#5324
+500.12	not started		
+501.1	not started		
+502.1	proved in a game	UntapStepRestrictions; ContinuousEffectsService; TurnDriver; ...	
+502.2	proved in a game	TurnDriver; DayNightState; DayNightChangedEvent	
+502.2a	not started		
+502.3	proved in a game	TurnDriver; UntapStepRestrictions	
+502.4	not started		
+503.1	cited elsewhere		
+503.1a	cited elsewhere		
+503.2	not started		
+504.1	proved in a game	TurnDriver	
+504.2	not started		
+505.1	tested only		
+505.1a	cited elsewhere		#5323
+505.1b	proved in a game	AdditionalCombatQueue; TurnDriver	
+505.2	not started		
+505.3	not started		
+505.4	implemented	TurnDriver	
+505.5	not started		
+505.6	cited elsewhere		
+505.6a	not started		
+505.6b	not started		
+506.1	proved in a game	TurnDriver; TurnState	
+506.2	proved in a game	CombatState; CreatureAttacksEvent; AnnihilatorFactory; ...	
+506.2a	not started		
+506.2b	not started		
+506.3	proved in a game	AnnihilatorFactory; CombatState	
+506.3a	implemented	EntersAttacking	
+506.3b	proved in a game	EntersAttacking	
+506.3c	not started		
+506.3d	proved in a game	EntersAttacking	
+506.3e	not started		
+506.3f	not started		
+506.3g	not started		
+506.4	proved in a game	CombatFlow; Permanent; AdditionalCombatQueue; ...	
+506.4a	tested only		
+506.4b	not started		
+506.4c	proved in a game	CombatState; CombatFlow; TriggeringAttack	
+506.4d	not started		
+506.4e	not started		
+506.5	proved in a game	CombatDeclarationRules; Exalted; PromptDto; ...	
+506.6	not started		
+506.7	not started		
+506.8	not started		
+506.8a	not started		
+506.8b	not started		
+506.8c	not started		
+506.8d	not started		
+506.8e	not started		
+506.8f	not started		
+506.8g	not started		
+507.1	not started		
+507.2	tested only		
+508.1	proved in a game	TurnState; RemoteAgent; TurnDriver; ...	
+508.1a	proved in a game	CombatDeclarationRules; CombatValidator; RemoteAgent; ...	
+508.1b	proved in a game	CombatDeclarationRules; AttackRequest; AttackProposal; ...	
+508.1c	proved in a game	CombatDeclarationRules; AttackRestriction; CombatValidator; ...	
+508.1d	proved in a game	CombatDeclarationRules; AttackRequest; AttackOptionDto; ...	
+508.1e	implemented	AttackRequest	
+508.1f	proved in a game	ManlandBinder; LandActivatedAbilityBinder; CombatFlow; ...	
+508.1g	proved in a game	PayPerAttackerRestriction; AttackProposal; AttackRequest; ...	
+508.1h	proved in a game	AttackRequest; AttackProposal; AttackRestriction	
+508.1i	proved in a game	ManaSpendContext; AttackRequest; DecisionReason; ...	
+508.1j	proved in a game	AttackDeclaring; AttackProposal; AttackRequest; ...	
+508.1k	proved in a game	AttackDeclaring; CombatState; Game; ...	
+508.1m	proved in a game	AttackDeclaring; AnnihilatorFactory; AttackersDeclaredEvent; ...	
+508.2	proved in a game	RemoteAgent; TurnDriver	
+508.2a	not started		
+508.2b	not started		
+508.3	proved in a game	AttackDeclaring; AttackersDeclaredEvent	
+508.3a	not started		
+508.3b	not started		
+508.3c	not started		
+508.3d	not started		
+508.3e	not started		
+508.3f	not started		
+508.4	proved in a game	CombatFlow; EntersAttacking; CombatState; ...	
+508.4a	implemented	EntersAttacking	
+508.4b	proved in a game	EntersAttacking	
+508.4c	implemented	EntersAttacking	
+508.4d	proved in a game	CreatureAttacksEvent	
+508.4e	not started		
+508.5	proved in a game	AttackTarget; CombatState; ManlandBinder; ...	
+508.5a	not started		
+508.6	not started		
+508.7	not started		
+508.7a	not started		
+508.7b	not started		
+508.7c	not started		
+508.7d	not started		
+508.7e	not started		
+508.8	proved in a game	CombatFlow; AttackersDeclaredEvent; AttackersDeclaredPayload	
+509.1	proved in a game	CombatFlow; RemoteAgent; BlockDeclaring; ...	
+509.1a	proved in a game	CombatDeclarationRules; RemoteAgent; CombatValidator; ...	
+509.1b	proved in a game	BlockLegality; CombatDeclarationRules; RuleChange; ...	
+509.1c	proved in a game	CombatValidator; CombatDeclarationRules; PromptDto; ...	
+509.1d	proved in a game	BlockRequest; AttackRestrictionRegistry; BlockCost; ...	
+509.1e	proved in a game	DecisionReason; DeclarationContext	
+509.1f	proved in a game	BlockProposal; BlockRequest; DeclarationContext	
+509.1g	proved in a game	CombatValidator; Block; BlockDeclaring; ...	
+509.1h	proved in a game	CombatState; CombatFlow; CombatStatus; ...	
+509.1i	implemented	BlockDeclaring	
+509.2	implemented	RemoteAgent	
+509.2a	not started		
+509.3	tested only		
+509.3a	cited elsewhere		
+509.3b	not started		
+509.3c	proved in a game	BlockDeclaring; BlockersDeclaredEvent	
+509.3d	not started		
+509.3e	not started		
+509.3f	not started		
+509.3g	not started		
+509.4	proved in a game	CombatFlow; Block; CombatState; ...	
+509.4a	not started		
+509.4b	not started		
+510.1	proved in a game	CombatDamageAssignment; CombatFlow; DamageIntent; ...	
+510.1a	proved in a game	CombatDamageAssignment; Permanent	
+510.1b	proved in a game	CombatDamageAssignment	
+510.1c	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatFlow; ...	
+510.1d	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatFlow; ...	
+510.1e	implemented	CombatDamageAssignment	
+510.2	proved in a game	CombatFlow; CombatState; CardDefRuntime; ...	
+510.3	not started		
+510.3a	not started		
+510.4	proved in a game	TurnDriver; CombatDamageAssignment; CombatFlow	
+511.1	implemented	TurnDriver	
+511.2	proved in a game	EntersAttacking; TurnDriver	
+511.3	proved in a game	CombatFlow; Game; TurnDriver; ...	
+512.1	not started		
+513.1	proved in a game	AtBeginningOfYourEndStepTriggerDef	
+513.1a	proved in a game	OracleTriggeredAbilityBinder	
+513.2	not started		
+514.1	proved in a game	TurnDriver; DiscardCostPolicy; Fx; ...	
+514.2	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; TurnDriver; ...	
+514.3	implemented	GameStateDto; TurnDriver	
+514.3a	proved in a game	TurnDriver; StateBasedActions	
+601.1	proved in a game	Card; ExilePlayPermission	
+601.1a	not started		
+601.2	proved in a game	CardDefRuntime; RemoteAgent; BecomeCast; ...	
+601.2a	proved in a game	ActionValidator; StackObjectDto; StateSnapshotter; ...	
+601.2b	proved in a game	RemoteAgent; TargetCandidateService; CastOptions; ...	
+601.2c	proved in a game	ChooseTargets; OracleActivatedAbilityBinder; TargetRequest; ...	
+601.2d	proved in a game	ActivatedAbility; RemoteAgent; TriggeredAbility; ...	
+601.2e	proved in a game	CostReduction; ActionValidator; ActivatedAbility; ...	
+601.2f	proved in a game	CostReduction; HeuristicBotAgent; ManaCost; ...	
+601.2g	proved in a game	ManaPaymentResolver; Payment; ImproviseAdditionalCost; ...	
+601.2h	proved in a game	Payment; AdditionalCostChooserPrompt; ActivateManaAbilities; ...	
+601.2i	proved in a game	Card; BecomeActivated; BecomeCast; ...	
+601.3	proved in a game	CastingRestrictions; ActionValidator; ProposeTheSpell; ...	
+601.3a	proved in a game	ActionValidator; AnnounceChoices; CostReduction; ...	
+601.3b	tested only		
+601.3c	not started		
+601.3d	not started		
+601.3e	proved in a game	GraveyardNonOwnerCastAlternativeCost; Card; HeuristicBotAgent; ...	
+601.3f	not started		
+601.4	not started		
+601.5	not started		
+601.6	not started		
+601.6a	not started		
+601.7	not started		
+601.7a	not started		
+601.7b	not started		
+601.8	not started		
+602.1	proved in a game	ManlandBinder; LandActivatedAbilityBinder; OracleActivatedAbilityBinder; ...	
+602.1a	implemented	Activatable; PriorityKinds; StateSnapshotter	#5338
+602.1b	proved in a game	ActionValidator; ActivateAbilityAction; RemoteAgent	
+602.1c	implemented	OracleActivatedAbilityBinder	#5338
+602.1d	cited elsewhere		#5338
+602.1e	not started		#5338
+602.2	proved in a game	AdditionalCost; ActivatedAbility; ActivationReversedEvent; ...	
+602.2a	proved in a game	Activatable; ActivatedAbility; ActivationProposal; ...	
+602.2b	proved in a game	Payment; ManaPaymentResolver; TargetCollection; ...	
+602.3	not started		
+602.3a	not started		
+602.3b	not started		
+602.4	implemented	ActivatedAbility	
+602.5	proved in a game	ActivatedAbilityRestrictions; Activatable; ActivationLegality; ...	
+602.5a	cited elsewhere		
+602.5b	proved in a game	LandActivatedAbilityBinder; ActivatedAbility; ActivationLegality; ...	
+602.5c	proved in a game	ActivatedAbility; ActionValidator; Activatable; ...	
+602.5d	proved in a game	Activatable; ActivationLegality; OracleActivatedAbilityBinder; ...	
+602.5e	proved in a game	SacrificeTwoFoodsCost	
+603.1	proved in a game	OracleTriggeredAbilityBinder; CardDefRuntime; ManlandBinder; ...	
+603.1a	not started		#5338
+603.1b	not started		#5338
+603.2	proved in a game	OracleTriggeredAbilityBinder; Triggers; KeywordActionBinder; ...	
+603.2a	cited elsewhere		#5319
+603.2b	cited elsewhere		#5319
+603.2c	proved in a game	StateBasedActions; TriggerManager; BatchedTriggerCondition; ...	
+603.2d	not started		#5310; #5319
+603.2e	proved in a game	ZoneService; Fx; OntoTheStack; ...	
+603.2f	not started		#5319
+603.2g	cited elsewhere		#5319
+603.2h	not started		#5319
+603.3	proved in a game	TriggeredAbility; CardDefRuntime; TriggerManager; ...	
+603.3a	proved in a game	ManlandBinder; OracleActivatedAbilityBinder; TriggeredAbility; ...	
+603.3b	proved in a game	TriggerManager; RemoteAgent; ApnapOrdering; ...	
+603.3c	proved in a game	TriggerManager; SpellCastFlow	
+603.3d	proved in a game	TargetCollection; TriggerManager; SacrificeTradePolicy; ...	
+603.4	proved in a game	OracleTriggeredAbilityBinder; TriggeredAbilityDefinition; CardDefTriggeredAbility; ...	
+603.5	proved in a game	TriggeredAbility; CardDefRuntime; DeckCardBuilder; ...	
+603.6	proved in a game	Player; ZoneService; CardBuildContext; ...	
+603.6a	proved in a game	OracleActivatedAbilityBinder; SagaBinder; ZoneService; ...	
+603.6b	proved in a game	OffspringAbility; OffspringAdditionalCost	
+603.6c	proved in a game	CardDefRuntime; CardMovedEvent; WheneverAnotherCreatureDiesTriggerDef; ...	
+603.6d	proved in a game	CardDefRuntime; CardDefTriggeredAbility; TriggerDefinition; ...	
+603.6e	proved in a game	CardDefRuntime; OracleTriggeredAbilityBinder; ExileUntilLeavesEffectDef; ...	
+603.7	proved in a game	LandActivatedAbilityBinder; CardDefRuntime; OracleActivatedAbilityBinder; ...	
+603.7a	proved in a game	EarthbendAction; LandActivatedAbilityBinder	
+603.7b	implemented	RepeatingDelayedTriggeredAbility	
+603.7c	proved in a game	About; DelayedTriggeredAbility; TriggeredAbility; ...	
+603.7d	proved in a game	ManlandBinder; OpeningHandRevealAddManaTrigger; OpeningHandRevealLook4Trigger; ...	
+603.7e	proved in a game	TriggerManager; RepeatingDelayedTriggeredAbility; TurnDriver	
+603.7f	not started		
+603.7g	not started		
+603.7h	not started		
+603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime	#5329
+603.9	implemented	Game; PlayerLostEvent	
+603.10	proved in a game	CardMovedEvent; ZoneService	
+603.10a	proved in a game	ZoneService; CardMovedEvent; TriggerManager; ...	
+603.10b	cited elsewhere		
+603.10c	cited elsewhere		
+603.10d	not started		
+603.10e	cited elsewhere		
+603.10f	not started		
+603.10g	not started		
+603.11	not started		
+603.12	proved in a game	ReflexiveTrigger; ChoiceRequest; ExertAsItAttacksAbility; ...	
+603.12a	not started		
+604.1	proved in a game	ManaColorSubstitutionPermission	
+604.2	implemented	TreasureManaModifierStaticAbility; StaticActivationRestriction	#5316
+604.3	proved in a game	Card; Permanent; AbilityDef; ...	
+604.3a	proved in a game	AbilityDef; PowerToughnessModifier	
+604.4	not started		
+604.5	not started		
+604.6	not started		
+604.7	not started		
+605.1	proved in a game	ManaAbility; OracleManaBinder; ConvokeAdditionalCost; ...	
+605.1a	proved in a game	OracleManaBinder; ActivatedAbilityRestrictions; ManaAbility; ...	
+605.1b	tested only		
+605.2	not started		
+605.3	proved in a game	OracleManaBinder; ManaAbility; ActivationPipeline; ...	
+605.3a	proved in a game	Payment; ManaPaymentResolver; ManaAbility; ...	
+605.3b	tested only		
+605.3c	not started		
+605.4	tested only		
+605.4a	not started		
+605.5	not started		
+605.5a	not started		
+605.5b	not started		
+606.1	proved in a game	Activatable	
+606.2	not started		
+606.3	proved in a game	LoyaltyAbility; Activatable; ActivateLoyaltyAbilityCommand; ...	
+606.4	proved in a game	ActivatedAbility; LoyaltyAbility; LoyaltyCost; ...	
+606.5	proved in a game	LoyaltyAbility; ActivateLoyaltyAbilityCommand; Permanent; ...	
+606.6	proved in a game	Activatable	
+607.1	not started		
+607.1a	not started		
+607.1b	not started		
+607.1c	not started		
+607.1d	not started		
+607.2	not started		
+607.2a	proved in a game	Card; CardDefRuntime; ExileLinks; ...	
+607.2b	not started		
+607.2c	not started		
+607.2d	not started		
+607.2e	not started		
+607.2f	not started		
+607.2g	not started		
+607.2h	proved in a game	AttackDeclaring; ExertAsItAttacksAbility	
+607.2i	not started		
+607.2j	not started		
+607.2k	not started		
+607.2m	not started		
+607.2n	not started		
+607.2p	not started		
+607.2q	not started		
+607.3	not started		
+607.4	not started		
+607.5	not started		
+607.5a	not started		
+608.1	implemented	StackResolver; Stack; StackObjectDto	
+608.2	proved in a game	OracleActivatedAbilityBinder; StackResolver; CardDefRuntime; ...	
+608.2a	not started		
+608.2b	proved in a game	CardDefRuntime; TargetFilters; OracleActivatedAbilityBinder; ...	
+608.2c	proved in a game	CardDefRuntime; LandActivatedAbilityBinder; ModalChooseOneTemplate; ...	
+608.2d	proved in a game	IPlayerAgent; AnnihilatorFactory; BrainstormTemplate; ...	
+608.2e	cited elsewhere		
+608.2f	cited elsewhere		
+608.2g	proved in a game	CardDefRuntime; ResolutionContext; RevealHandTopBottomChosenTemplate; ...	
+608.2h	proved in a game	OracleActivatedAbilityBinder; Game; PermanentState; ...	
+608.2i	not started		
+608.2j	cited elsewhere		
+608.2k	not started		
+608.2m	proved in a game	Card; StackResolver; SuspendAlternativeCost; ...	
+608.2n	proved in a game	StackResolver; Card; SearchSpellFactory; ...	
+608.2p	not started		
+608.3	proved in a game	AuraEnchant; Card; MdfcFace; ...	
+608.3a	not started		
+608.3b	proved in a game	ScryfallCardFactory	
+608.3c	implemented	AuraEnchant	
+608.3d	not started		
+608.3e	not started		
+608.3f	not started		#5306
+608.3g	not started		
+609.1	not started		
+609.2	cited elsewhere		
+609.3	proved in a game	CasterDiscardsEffect; DiscardChoice; ChooseSome; ...	
+609.4	not started		
+609.4a	not started		
+609.4b	proved in a game	ManaColorSubstitutionPermission; TotalCost; Card; ...	
+609.5	not started		
+609.6	not started		
+609.7	proved in a game	DamageSourceScope; DamageSpellFactory; ContinuousEffect; ...	
+609.7a	not started		
+609.7b	not started		
+609.7c	not started		
+610.1	not started		
+610.2	not started		
+610.3	proved in a game	CardDefRuntime; ExileUntilSourceLeaves; TriggerManager; ...	
+610.3a	not started		
+610.3b	not started		
+610.3c	proved in a game	ExileUntilSourceLeaves; CardDefRuntime; ExileUntilLeavesEffectDef; ...	
+610.3d	not started		
+610.4	not started		
+610.4a	not started		
+610.4b	not started		
+610.4c	not started		
+610.4d	not started		
+610.5	not started		
+611.1	not started		
+611.2	proved in a game	ContinuousEffect; RuleEffects; TrackedObject; ...	
+611.2a	proved in a game	DurationDef; AmassAction; ControlEffects; ...	
+611.2b	proved in a game	CardDefRuntime; CastingRestrictions; ContinuousEffect; ...	
+611.2c	proved in a game	BattlefieldGroupGatherer; ContinuousEffectsService; CardDefRuntime; ...	
+611.2d	not started		#5319
+611.2e	tested only		#5319
+611.2f	not started		#5319
+611.3	proved in a game	ContinuousEffect; AbilityEffects; ContinuousEffectsService; ...	
+611.3a	proved in a game	CardBuildContext; ContinuousEffectsService; DurationDef; ...	
+611.3b	tested only		#5321
+611.3c	not started		#5321
+611.3d	not started		#5321
+612.1	not started		#5334
+612.2	not started		#5334
+612.2a	not started		#5334
+612.3	not started		#5334
+612.4	not started		#5334
+612.5	not started		#5334
+612.6	not started		#5334
+612.7	not started		#5334
+612.8	not started		#5334
+612.9	not started		#5334
+612.10	not started		#5334
+613.1	proved in a game	ContinuousEffectsService; LayerEngine; CharacteristicSet; ...	
+613.1a	proved in a game	ContinuousEffectsService; PermanentCharacteristics	
+613.1b	proved in a game	ContinuousEffectsService; ControlEffects; DefinedEffects; ...	
+613.1c	proved in a game	ManlandBinder; LandActivatedAbilityBinder; ContinuousEffectsService; ...	
+613.1d	proved in a game	CurrentTypes; ContinuousEffectsService; TargetCandidateService; ...	
+613.1e	proved in a game	ManlandBinder; CharacteristicContext; ColorChange; ...	
+613.1f	proved in a game	OracleActivatedAbilityBinder; ContinuousEffectsService; ManlandBinder; ...	
+613.1g	proved in a game	OracleTriggeredAbilityBinder; CardDefRuntime; ContinuousEffect; ...	
+613.2	proved in a game	CardDefRuntime; ContinuousEffectsService; PermanentCharacteristics; ...	
+613.2a	implemented	CopyEffects; LayerPart; LiveDefinition	
+613.2b	proved in a game	Creature; BoardObject; ContinuousEffectsService; ...	
+613.2c	not started		
+613.3	proved in a game	LayerEngine; AbilityDef; EarthbendAction	
+613.4	proved in a game	LayerEngine; LayerPart; PtEffects; ...	
+613.4a	proved in a game	LegacyBoard; AbilityDef; ActiveEffect; ...	
+613.4b	proved in a game	ManlandBinder; CrewAndSaddle; LayerPart; ...	
+613.4c	proved in a game	Creature; LayerEngine; TokenFactory; ...	
+613.4d	proved in a game	ContinuousEffectsService; CreatureCharacteristics; LayerPart	
+613.5	not started		
+613.6	proved in a game	LayerEngine; ContinuousEffectsService; ContinuousEffectDef; ...	
+613.7	proved in a game	LayerEngine; ContinuousEffect; ContinuousEffectsService; ...	
+613.7a	proved in a game	AbilityInstance; AbilityChange; ContinuousEffect; ...	
+613.7b	proved in a game	ContinuousEffect; DressDownStaticEffect; LandActivatedAbilityBinder; ...	
+613.7c	proved in a game	CounterCollection; DeckCardBuilder; LayerEngine; ...	
+613.7d	proved in a game	Card; Game; ZoneService; ...	
+613.7e	proved in a game	Card; ContinuousEffect; LegacyBoard; ...	
+613.7f	proved in a game	Permanent; Card; ContinuousEffect; ...	
+613.7g	proved in a game	Card; ContinuousEffect; LegacyBoard; ...	
+613.7h	tested only		
+613.7i	tested only		
+613.7j	tested only		
+613.7k	tested only		
+613.7m	proved in a game	TimestampAuthority; ZoneService; Card; ...	
+613.7n	proved in a game	LayerEngine	
+613.8	proved in a game	ContinuousEffectsService; LayerEngine; ContinuousEffect; ...	
+613.8a	proved in a game	LayerPart; CharacteristicSet; CharacteristicsView; ...	
+613.8b	implemented	LayerEngine	#5302
+613.8c	implemented	LayerEngine	#5302
+613.9	not started		
+613.10	not started		
+613.11	proved in a game	DefinedEffect; DefinedEffects; DefinedStaticEffect; ...	
+614.1	proved in a game	AddCounterCost; CantGainLife; Game; ...	
+614.1a	proved in a game	TokenFactory; AddCounterCost; AmassAction; ...	
+614.1b	implemented	PlayerCountersService	#5313
+614.1c	proved in a game	ZoneService; ConditionalEntersTappedReplacement; ShockLandReplacement; ...	
+614.1d	proved in a game	MetallicMimicEntersWithCounterEffect; ModularFactory; ZoneService; ...	
+614.1e	implemented	Game	#5313
+614.2	not started		
+614.3	not started		
+614.4	not started		
+614.5	proved in a game	CommanderReturnReplacement; IReplacementEffect; ReplacementBus	
+614.6	proved in a game	MoxDiamondEntersReplacementEffect; DredgeFactory; Fx; ...	
+614.7	not started		
+614.7a	not started		
+614.8	not started		
+614.9	proved in a game	CombatFlow; DamageFunnel	
+614.10	proved in a game	RevealCardFromHandReplacement; RevealedFromHandFlag; ConditionalEntersTappedBinder; ...	
+614.10a	not started		#5324
+614.10b	not started		#5324
+614.11	not started		
+614.11a	not started		
+614.11b	not started		
+614.12	proved in a game	OracleManaBinder; ChooseColorReplacement; CounterAddIntent; ...	
+614.12a	not started		#5316; #5318
+614.12b	not started		#5316; #5318
+614.12c	not started		#5316; #5318
+614.13	implemented	Fx	
+614.13a	not started		
+614.13b	not started		
+614.14	not started		
+614.15	not started		
+614.16	proved in a game	AddCounterCost; CounterAddIntent; Permanent	
+614.17	proved in a game	ReplacementBus; CantGainLife; CounterAmountReplacement; ...	
+614.17a	not started		#5318
+614.17b	not started		#5318
+614.17c	not started		#5318
+614.17d	not started		#5318
+615.1	proved in a game	PreventAllDamageToCreatureShield; PreventNextNDamageToAnyTargetShield; PreventNextNDamageToCreatureShield; ...	
+615.1a	not started		
+615.2	not started		
+615.3	not started		
+615.4	not started		
+615.5	proved in a game	ProtectionDamagePrevention	
+615.6	implemented	PreventAllCombatDamageShield; PreventAllDamageToCreatureShield; PreventNextNDamageToCreatureShield	
+615.7	not started		
+615.8	implemented	DamageFunnel	
+615.9	not started		
+615.10	not started		
+615.11	not started		
+615.12	proved in a game	ReplacementBus; DamageFunnel; DamageIntent; ...	
+615.12a	not started		
+615.13	not started		
+616.1	proved in a game	ReplacementBus; SpelunkingLandsEnterUntappedEffect; ZoneService; ...	
+616.1a	not started		#5313; #5318
+616.1b	not started		#5313; #5318
+616.1c	proved in a game	DamageDoubleReplacement; DamageHalveRoundedUpReplacement; DamageIncreaseReplacement; ...	
+616.1d	not started		#5313; #5318
+616.1e	not started		#5313; #5318
+616.1f	implemented	ReplacementBus; CounterAmountReplacement	#5313; #5318
+616.1g	not started		#5313; #5318
+616.2	not started		
+700.1	cited elsewhere		
+700.2	proved in a game	AnnounceChoices; ChooseOption; ModalChooseOneTemplate; ...	
+700.2a	implemented	OracleTriggeredAbilityBinder; OracleActivatedAbilityBinder	#5331
+700.2b	not started		#5331
+700.2c	not started		#5331
+700.2d	proved in a game	TriggeredAbility; ChooseTargets; ModalChooseOneTemplate; ...	
+700.2e	proved in a game	PromptDto; BaselineAnswers; IPlayerAgent; ...	
+700.2f	not started		#5331
+700.2g	tested only		#5331
+700.2h	not started		#5331
+700.2i	not started		#5331
+700.3	proved in a game	CardDefRuntime	
+700.3a	not started		
+700.3b	not started		
+700.3c	not started		
+700.3d	not started		
+700.4	proved in a game	CardDefRuntime; WheneverAnotherPermanentDiesTriggerDef; BlitzFactory; ...	
+700.5	proved in a game	Devotion; CounterSpellFactory; CounterUnlessPayTemplate; ...	
+700.5a	not started		
+700.6	proved in a game	CardDefRuntime; IPlayerAgent; Triggers; ...	
+700.7	not started		
+700.8	not started		
+700.8a	not started		
+700.8b	not started		
+700.8c	not started		
+700.8d	not started		
+700.9	not started		
+700.10	not started		
+700.11	not started		
+700.12	not started		
+700.12a	not started		
+700.13	not started		
+700.14	not started		
+700.15	not started		
+700.16	not started		
+700.17	not started		
+701.1	not started		
+701.2	not started		
+701.2a	not started		
+701.3	implemented	EquipActivatedAbility; TokenFactory	
+701.3a	tested only		
+701.3b	proved in a game	Permanent	
+701.3c	not started		
+701.3d	cited elsewhere		
+701.4	cited elsewhere		
+701.4a	not started		
+701.4b	not started		
+701.5	proved in a game	CardDefRuntime; Fx; OracleSpellBinder; ...	
+701.5a	proved in a game	OracleSpellBinder; Stack; StackEntry	
+701.5b	proved in a game	BecomeCast; OracleManaBinder; OracleSpellBinder; ...	
+701.6	proved in a game	SpellCounteredPayload; TriggeredAbilityCounteredPayload	
+701.6a	proved in a game	Fx; OracleSpellBinder; SpellCounterReason; ...	
+701.6b	tested only		
+701.7	proved in a game	SagaBinder; DestroySpellFactory; OracleActivatedAbilityBinder; ...	
+701.7a	cited elsewhere		
+701.7b	cited elsewhere		
+701.7c	cited elsewhere		
+701.8	proved in a game	DiscardCardsAdditionalCost; AlternativeCostAction; ChosenDiscard; ...	
+701.8a	proved in a game	DiscardedEvent; Fx	
+701.8b	tested only		#5313
+701.8c	cited elsewhere		#5313
+701.9	proved in a game	DiscardChoice; RevealHandThenDiscardTemplate; DiscardRule; ...	
+701.9a	proved in a game	DiscardChoice; EachPlayer; CasterDiscardsEffect; ...	
+701.9b	proved in a game	DiscardChoice; CasterDiscardsEffect; DiscardRule; ...	
+701.9c	not started		
+701.10	tested only		
+701.10a	cited elsewhere		
+701.10b	not started		
+701.10c	not started		
+701.10d	not started		
+701.10e	not started		
+701.10f	not started		
+701.10g	not started		
+701.11	cited elsewhere		
+701.11a	not started		
+701.11b	not started		
+701.11c	not started		
+701.12	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; CardDefAbilityEffects; ...	
+701.12a	proved in a game	Fx; FightEffectDef	
+701.12b	tested only		
+701.12c	proved in a game	CardDefRuntime; FightEffectDef; FightTemplate	
+701.12d	not started		
+701.12e	not started		
+701.12f	not started		
+701.12g	not started		
+701.12h	not started		
+701.13	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; GrappleWithThePastPatternTemplate; ...	
+701.13a	proved in a game	ChooseAndFightTemplate; FightTemplate; MillAction	
+701.14	proved in a game	KeywordActionFamilies	
+701.14a	tested only		
+701.14b	proved in a game	Fx	
+701.14c	not started		
+701.14d	not started		
+701.15	proved in a game	RemoteAgent; CardDefRuntime; CreatureDeathCheck; ...	
+701.15a	proved in a game	OracleActivatedAbilityBinder; Permanent; RegenerationShieldEffect; ...	
+701.15b	proved in a game	AttackRequirement	
+701.15c	proved in a game	OracleSpellBinder; Permanent; AnnihilatorFactory; ...	
+701.15d	not started		
+701.16	proved in a game	LandActivatedAbilityBinder; SacrificeFilteredCost; OracleActivatedAbilityBinder; ...	
+701.16a	proved in a game	SacrificeCostHelper; SacrificeSelfCost; Edict; ...	
+701.17	proved in a game	OracleTriggeredAbilityBinder; KeywordActionFamilies	
+701.17a	cited elsewhere		
+701.17b	proved in a game	MillAction	
+701.17c	not started		
+701.17d	not started		
+701.18	proved in a game	OracleActivatedAbilityBinder; LibrarySearch; TypedCyclingFactory; ...	
+701.18a	proved in a game	LibrarySearch	
+701.18b	not started		
+701.18c	not started		
+701.18d	not started		
+701.18e	not started		
+701.19	proved in a game	CardDefRuntime; SearchLibraryEffectDef; LandActivatedAbilityBinder; ...	
+701.19a	proved in a game	OracleActivatedAbilityBinder; SagaBinder; SearchSpellFactory; ...	
+701.19b	proved in a game	ScriptedAgent	
+701.19c	proved in a game	OracleLandActivatedAbilityBinder; OracleTriggeredAbilityBinder; CombatState; ...	
+701.20	proved in a game	OracleActivatedAbilityBinder; Fx; OracleTriggeredAbilityBinder; ...	
+701.20a	proved in a game	SagaBinder; OracleActivatedAbilityBinder; SearchSpellFactory; ...	
+701.20b	not started		
+701.20c	not started		
+701.20d	not started		
+701.20e	proved in a game	DecisionReason; EffectQuestions; PromptDto; ...	
+701.21	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; Permanent; ...	
+701.21a	proved in a game	OracleActivatedAbilityBinder; ZoneService; SacrificeChoice; ...	
+701.22	proved in a game	EffectQuestions; OracleTriggeredAbilityBinder; ScryAction; ...	
+701.22a	tested only		
+701.22b	proved in a game	ScryAction; KeywordActionEvent	
+701.22c	not started		
+701.22d	proved in a game	ScryAction; KeywordActionEvent	
+701.23	proved in a game	LandActivatedAbilityBinder; LandSearchRider; TokenFactory	
+701.23a	proved in a game	PromptDto; CardDefRuntime; DecisionReason; ...	
+701.23b	proved in a game	EffectQuestions; IPlayerAgent; LandSearchRider; ...	
+701.23c	not started		
+701.23d	implemented	EffectQuestions	
+701.23e	not started		
+701.23f	not started		
+701.23g	not started		
+701.23h	not started		
+701.23i	not started		
+701.23j	not started		
+701.24	proved in a game	StackResolver; Card; LandSearchRider	
+701.24a	implemented	LandSearchRider	
+701.24b	not started		
+701.24c	not started		
+701.24d	not started		
+701.24e	not started		
+701.24f	not started		
+701.24g	not started		
+701.25	proved in a game	EffectQuestions; KeywordActionFamilies; SurveilAction	
+701.25a	tested only		
+701.25b	not started		
+701.25c	proved in a game	KeywordActionEvent; SurveilAction	
+701.25d	proved in a game	SurveilAction; KeywordActionEvent	
+701.26	proved in a game	Fx; UntapAllOtherCreaturesYouControlEffect	
+701.26a	proved in a game	Fx; ITapChoiceCost; PermanentTappedPayload; ...	
+701.26b	proved in a game	Fx; Permanent; PermanentUntappedEvent	
+701.27	proved in a game	MdfcState; TokenFactory; Transforming	
+701.27a	proved in a game	OracleActivatedAbilityBinder; MdfcState; ReturnTransformed	
+701.27b	not started		
+701.27c	proved in a game	Transforming	
+701.27d	not started		
+701.27e	not started		
+701.27f	proved in a game	Activatable; ActivatedAbility; MdfcState; ...	
+701.27g	not started		
+701.27h	not started		
+701.27i	not started		
+701.27j	not started		
+701.28	tested only		
+701.28a	not started		
+701.28b	not started		
+701.28c	not started		
+701.28d	not started		
+701.28e	not started		
+701.28f	not started		
+701.28g	not started		
+701.28h	not started		
+701.29	not started		
+701.29a	not started		
+701.30	implemented	ClashAction; TokensSpellFactory	
+701.30a	not started		
+701.30b	not started		
+701.30c	not started		
+701.30d	not started		
+701.31	proved in a game	ManifestEffect; CloakEffect; FaceDownActivatedAbility; ...	
+701.31a	cited elsewhere		
+701.31b	not started		
+701.31c	implemented	ManifestEffect	
+701.31d	not started		
+701.32	proved in a game	ClashAction; IPlayerAgent; ClashResult	
+701.32a	proved in a game	ClashAction; ClashResult; IPlayerAgent	
+701.32b	proved in a game	ClashAction; IPlayerAgent	
+701.32c	proved in a game	ClashAction; IPlayerAgent; ScriptedAgent	
+701.33	not started		
+701.33a	not started		
+701.33b	not started		
+701.34	proved in a game	BotIntent; ChoiceRequest; HeuristicBotAgent; ...	
+701.34a	proved in a game	Proliferate	
+701.34b	not started		
+701.35	not started		
+701.35a	not started		
+701.36	proved in a game	OracleActivatedAbilityBinder; PopulateTemplate; KeywordActionBinder; ...	
+701.36a	proved in a game	PopulateAction	
+701.36b	proved in a game	PopulateAction	
+701.37	not started		
+701.37a	not started		
+701.37b	not started		
+701.37c	not started		
+701.38	not started		
+701.38a	not started		
+701.38b	not started		
+701.38c	not started		
+701.38d	not started		
+701.39	proved in a game	KeywordActionFamilies	
+701.39a	not started		
+701.40	proved in a game	CardDefRuntime; ExploreAction; CardSubtype; ...	
+701.40a	implemented	CreatureExploredEvent; CardDefRuntime; ExploreAction; ...	
+701.40b	proved in a game	ExploreAction; CreatureExploredEvent; ExploreSelfEffectDef; ...	
+701.40c	proved in a game	ExploreAction; CardDefRuntime; CreatureExploredEvent; ...	
+701.40d	proved in a game	ExploreAction; CreatureExploredEvent; IPlayerAgent	
+701.40e	proved in a game	CardDefRuntime; CreatureExploredEvent; ExploreAction; ...	
+701.40f	not started		
+701.40g	not started		
+701.40h	not started		
+701.41	cited elsewhere		
+701.41a	not started		
+701.42	proved in a game	OracleActivatedAbilityBinder; RemoteAgent; Fx; ...	
+701.42a	proved in a game	ChooseSurveilCommand; EventPayloadBuilder; SurveilEvent	
+701.42b	implemented	ChooseSurveilCommand	
+701.42c	not started		
+701.43	proved in a game	ExertAction; KeywordActionFamilies; Permanent; ...	
+701.43a	proved in a game	ExertAction; UntapStepRestrictions	
+701.43b	proved in a game	ExertAction; UntapStepRestrictions	
+701.43c	proved in a game	ExertAction	
+701.43d	proved in a game	AttackDeclaring; AttackProposal; ExertAction; ...	
+701.44	proved in a game	KeywordActionFamilies; TokenFactory	
+701.44a	proved in a game	CardDefRuntime	
+701.44b	proved in a game	ExploreAction	
+701.44c	implemented	ExploreAction	
+701.44d	not started		
+701.45	not started		
+701.45a	not started		
+701.46	proved in a game	AdaptAction; KeywordActionFamilies	
+701.46a	proved in a game	AdaptFactory; OracleActivatedAbilityBinder; AdaptAction; ...	
+701.47	proved in a game	AmassAction; AmassEffect; AmassTemplate; ...	
+701.47a	proved in a game	AmassAction; AmassSelfEffectDef; CardDefRuntime; ...	
+701.47b	implemented	AmassAction	
+701.47c	implemented	AmassAction	
+701.47d	not started		
+701.48	not started		
+701.48a	not started		
+701.49	tested only		
+701.49a	not started		
+701.49b	tested only		
+701.49c	tested only		
+701.49d	not started		
+701.50	proved in a game	CardDefRuntime; ConniveAction; ConniveSelfEffectDef; ...	
+701.50a	proved in a game	ConniveAction; ConniveTargetEffectDef; CardDefRuntime	
+701.50b	proved in a game	ConniveAction	
+701.50c	implemented	ConniveAction	
+701.50d	not started		
+701.50e	not started		
+701.50f	not started		
+701.51	not started		
+701.51a	not started		
+701.51b	not started		
+701.51c	not started		
+701.52	not started		
+701.52a	not started		
+701.53	tested only		
+701.53a	proved in a game	CardDefRuntime; CreatePredefinedTokenEffect; CreatePredefinedTokenEffectDef; ...	
+701.53b	not started		
+701.54	proved in a game	RingState; Player	
+701.54a	proved in a game	RingState; Player	
+701.54b	proved in a game	RingState	
+701.54c	proved in a game	RingState; Player	
+701.54d	implemented	RingState	
+701.54e	proved in a game	RingState	
+701.55	not started		
+701.55a	not started		
+701.55b	not started		
+701.55c	not started		
+701.55d	not started		
+701.56	not started		
+701.56a	not started		
+701.57	implemented	KeywordActionFamilies	
+701.57a	not started		
+701.57b	not started		
+701.57c	not started		
+701.58	tested only		
+701.58a	proved in a game	ZoneService	
+701.58b	not started		
+701.58c	not started		
+701.58d	not started		
+701.58e	not started		
+701.58f	not started		
+701.58g	not started		
+701.58h	not started		
+701.59	proved in a game	LandActivatedAbilityBinder; EarthbendAction; AnnounceChoices; ...	
+701.59a	proved in a game	CurrentTypes; EarthbendAction; SacrificeChoice	
+701.59b	proved in a game	EarthbendAction	
+701.59c	proved in a game	ManifestedCreature; ManifestEffect	
+701.60	not started		
+701.60a	not started		
+701.60b	not started		
+701.60c	not started		
+701.60d	not started		
+701.61	not started		
+701.61a	not started		
+701.62	proved in a game	BeholdAdditionalCost	
+701.62a	not started		
+701.62b	not started		
+701.63	not started		
+701.63a	not started		
+701.63b	not started		
+701.64	not started		
+701.64a	not started		
+701.64b	not started		
+701.65	not started		
+701.65a	not started		
+701.65b	not started		
+701.66	not started		
+701.66a	not started		
+701.66b	not started		
+701.67	implemented	UnchargedAdditionalCosts	
+701.67a	cited elsewhere		
+701.67b	not started		
+701.67c	not started		
+701.68	not started		
+701.68a	not started		
+701.68b	not started		
+701.68c	not started		
+701.68d	not started		
+701.69	not started		
+701.69a	not started		
+701.70	not started		
+701.70a	not started		
+701.71	not started		
+701.71a	not started		
+701.72	not started		
+701.72a	not started		
+701.72b	not started		
+701.72c	not started		
+702.1	proved in a game	PrintedCastWays; PrintedKeywordLines; UnimplementedCards; ...	
+702.1a	not started		
+702.1b	not started		
+702.1c	not started		
+702.1d	not started		
+702.2	proved in a game	Fx; KeywordMarkers; KeywordNames	
+702.2a	not started		
+702.2b	proved in a game	DamageFunnel; Fx; Permanent; ...	
+702.2c	proved in a game	CombatDamageAssignment; CombatDamageRecipient	
+702.2d	not started		
+702.2e	not started		
+702.2f	not started		
+702.3	proved in a game	CardSubtype	
+702.3a	not started		
+702.3b	proved in a game	BlockLegality; CombatValidator; OpponentThreat; ...	
+702.3c	not started		
+702.4	tested only		#5322
+702.4a	not started		#5322
+702.4b	proved in a game	OpponentThreat	
+702.4c	not started		#5322
+702.4d	not started		#5322
+702.4e	not started		#5322
+702.5	implemented	PrintedKeywordLines	
+702.5a	implemented	AuraEnchant	
+702.5b	proved in a game	AuraEnchantClauseParser; AuraSpellDefinitionBuilder; BestowKeyword	
+702.5c	not started		
+702.5d	not started		
+702.6	proved in a game	EquipActivatedAbility; MechanicPrimitiveRegistry; EquipCostModifiers; ...	
+702.6a	tested only		#5337
+702.6b	implemented	EquipActivatedAbility	#5337
+702.6c	tested only		#5337
+702.6d	tested only		#5337
+702.6e	proved in a game	EquipActivatedAbility	
+702.7	proved in a game	ManlandBinder	
+702.7a	not started		#5322
+702.7b	tested only		#5322
+702.7c	implemented	CombatDamageDealtEvent	#5322
+702.7d	not started		#5322
+702.8	proved in a game	TimingRules; DressDownStaticEffect; FlashAlternativeCost; ...	
+702.8a	tested only		
+702.8b	not started		
+702.9	proved in a game	DamageAndTapEachFlyerOpponentsControlEffectDef; OracleTriggeredAbilityBinder; CardDefRuntime; ...	
+702.9a	not started		
+702.9b	proved in a game	CombatAbilities	
+702.9c	not started		
+702.10	proved in a game	OracleActivatedAbilityBinder; BlitzFactory; SummoningSicknessTapGate; ...	
+702.10a	cited elsewhere		
+702.10b	proved in a game	OracleActivatedAbilityBinder; BlitzFactory	
+702.10c	tested only		
+702.10d	not started		
+702.11	proved in a game	TargetCandidateService; ActionValidator; PlayerStaticAbilities; ...	
+702.11a	not started		
+702.11b	proved in a game	PlayerHexproofEffect; PlayerStaticAbilities; Targetability	
+702.11c	implemented	Targetability	
+702.11d	proved in a game	PlayerStaticAbilities; Targetability; ActionValidator; ...	
+702.11e	implemented	KeywordMarkers; TargetChooser	
+702.11f	not started		
+702.11g	not started		
+702.11h	not started		
+702.12	proved in a game	CardDefRuntime; CreatureDeathCheck; GleefulDemolitionTemplate; ...	
+702.12a	not started		
+702.12b	proved in a game	OracleSpellBinder; ZoneMoveReason; AnnihilatorFactory; ...	
+702.12c	not started		
+702.13	implemented	KeywordMarkers	
+702.13a	not started		
+702.13b	proved in a game	BlockLegality	
+702.13c	not started		
+702.14	implemented	KeywordMarkers	
+702.14a	not started		
+702.14b	cited elsewhere		
+702.14c	proved in a game	BlockLegality	
+702.14d	not started		
+702.14e	not started		
+702.15	tested only		
+702.15a	proved in a game	CardDefRuntime; FightEffectDef; FightTemplate; ...	
+702.15b	proved in a game	DamageFunnel; CombatFlow; DamageSourceInfo; ...	
+702.15c	not started		
+702.15d	not started		
+702.15e	not started		
+702.15f	not started		
+702.16	proved in a game	Protection; Domain; ActionValidator; ...	
+702.16a	proved in a game	ProtectionQuality; ProtectionAbility	
+702.16b	proved in a game	ActionValidator; TargetChooser; TargetFeasibility; ...	
+702.16c	proved in a game	AttachmentLegalityCheck; AuraEnchant; TokenFactory	
+702.16d	proved in a game	AttachmentLegalityCheck	
+702.16e	proved in a game	PreventDamageToPlayerFromCardTypeShield; CombatFlow; CombatValidator; ...	
+702.16f	proved in a game	BlockLegality; CombatValidator	
+702.16g	implemented	KeywordBinder	
+702.16h	not started		
+702.16i	not started		
+702.16j	proved in a game	Protection; ProtectionQuality	
+702.16k	implemented	ProtectionQuality	
+702.16m	not started		
+702.16n	not started		
+702.16p	not started		
+702.17	tested only		
+702.17a	not started		
+702.17b	tested only		
+702.17c	not started		
+702.18	proved in a game	TargetCandidateService; ActionValidator; PlayerStaticAbilities; ...	
+702.18a	proved in a game	Targetability; ActionValidator; Player; ...	
+702.18b	not started		
+702.19	proved in a game	CombatDamageAssignment; KeywordMarkers	
+702.19a	not started		
+702.19b	proved in a game	CombatDamageAssignment; CombatDamageRecipient; DamageDivisionTargetDto; ...	
+702.19c	tested only		
+702.19d	proved in a game	CombatDamageAssignment	
+702.19e	proved in a game	CombatDamageAssignment	
+702.19f	implemented	CombatDamageAssignment	
+702.19g	not started		
+702.20	tested only		
+702.20a	not started		
+702.20b	tested only		
+702.20c	not started		
+702.21	proved in a game	WardEffect; ManlandBinder; CreatureGrantPhrase; ...	
+702.21a	proved in a game	TokenFactory; GrantedAbility; OntoTheStack; ...	
+702.21b	implemented	GrantedAbility	#5337
+702.22	implemented	KeywordNames	
+702.22a	not started		
+702.22b	not started		
+702.22c	not started		
+702.22d	not started		
+702.22e	not started		
+702.22f	not started		
+702.22g	not started		
+702.22h	not started		
+702.22i	not started		
+702.22j	not started		
+702.22k	not started		
+702.22m	not started		
+702.23	not started		
+702.23a	not started		
+702.23b	not started		
+702.23c	not started		
+702.24	implemented	EchoFactory	
+702.24a	not started		
+702.24b	not started		
+702.25	not started		
+702.25a	not started		
+702.25b	not started		
+702.26	cited elsewhere		#5326
+702.26a	not started		#5326
+702.26b	not started		#5326
+702.26c	not started		#5326
+702.26d	implemented	CardBuildContext	#5326
+702.26e	not started		#5326
+702.26f	not started		#5326
+702.26g	not started		#5326
+702.26h	not started		#5326
+702.26i	not started		#5326
+702.26j	not started		#5326
+702.26k	not started		#5326
+702.26m	not started		#5326
+702.26n	not started		#5326
+702.26p	not started		#5326
+702.27	proved in a game	BuybackAdditionalCost; UnimplementedCards	
+702.27a	proved in a game	BuybackAdditionalCost; BecomeCast; Spell; ...	
+702.28	implemented	KeywordMarkers	
+702.28a	not started		
+702.28b	proved in a game	BlockLegality	
+702.28c	not started		
+702.29	proved in a game	TypedCyclingFactory; CardCycledPayload; KeywordEnforcement; ...	
+702.29a	proved in a game	LandActivatedAbilityBinder; ActivationZone; ZoneKeywords	
+702.29b	not started		#5337
+702.29c	proved in a game	TypedCyclingFactory; CyclingFactory; DiscardSelfCost	
+702.29d	proved in a game	CyclingFactory; DiscardedEvent	
+702.29e	proved in a game	ZoneKeywords; KeywordNames; TypedCyclingFactory	
+702.29f	not started		#5337
+702.30	not started		
+702.30a	tested only		
+702.30b	not started		
+702.31	implemented	CyclingAbility; KeywordMarkers	
+702.31a	not started		
+702.31b	proved in a game	BlockLegality	
+702.31c	not started		
+702.32	proved in a game	KickerAbilityDetector; MechanicPrimitiveRegistry; MultikickerAltCostProbe; ...	
+702.32a	proved in a game	CyclingFactory; Card; KickerAbilityDetector; ...	
+702.33	proved in a game	KickerAbilityDetector; BecomeCast; Card; ...	
+702.33a	proved in a game	Card; CastCosts; PrintedCastCostParser; ...	
+702.33b	proved in a game	KickerAdditionalCost; BecomeCast; Card; ...	
+702.33c	implemented	MultikickerAdditionalCost; CastCosts; UnimplementedCards	
+702.33d	tested only		
+702.33e	proved in a game	ObjectState	
+702.33f	not started		
+702.33g	not started		
+702.33h	not started		
+702.34	proved in a game	RuntimeFlashbackAltCostProbe; CastOptionDto; FlashbackAlternativeCost; ...	
+702.34a	proved in a game	CardImplementation; CastCosts; Card; ...	
+702.35	proved in a game	DiscardedEvent; MadnessAlternativeCost; MadnessCatalog; ...	
+702.35a	proved in a game	MadnessReplacement	
+702.35b	proved in a game	Fx; MadnessReplacement; MadnessHelper	
+702.35c	proved in a game	MadnessHelper; Card; Fx; ...	
+702.36	implemented	FaceDownActivatedAbility; KeywordMarkers; KnownPartialImplementations	
+702.36a	not started		
+702.36b	proved in a game	BlockLegality	
+702.36c	not started		
+702.37	implemented	MechanicPrimitiveRegistry; UnimplementedCards	#5309
+702.37a	not started		#5309
+702.37b	not started		#5309
+702.37c	not started		#5309
+702.37d	not started		#5309
+702.37e	not started		#5309
+702.37f	not started		#5309
+702.37g	not started		#5309
+702.38	not started		
+702.38a	not started		
+702.38b	not started		
+702.39	cited elsewhere		
+702.39a	tested only		
+702.39b	not started		
+702.40	proved in a game	StormHelper; AffinityBinder	
+702.40a	proved in a game	StormHelper	
+702.40b	not started		
+702.41	implemented	CostReductionAbility; KeywordEnforcement; PrintedKeywordLines	
+702.41a	tested only		
+702.41b	not started		
+702.42	not started		
+702.42a	not started		
+702.42b	not started		
+702.43	proved in a game	CombatAbilities; ModularFactory	
+702.43a	proved in a game	ModularFactory	
+702.43b	tested only		
+702.44	proved in a game	Card; SpellX; SunburstFactory	
+702.44a	proved in a game	EntersWithCountersBinder; EntersWithCountersReplacement; SunburstFactory	
+702.44b	proved in a game	Card; SunburstFactory; EntersWithCountersBinder; ...	
+702.44c	not started		
+702.44d	not started		
+702.45	not started		
+702.45a	not started		
+702.45b	not started		
+702.46	proved in a game	SpliceOntoArcaneCost; MechanicPrimitiveRegistry; BecomeCast; ...	
+702.46a	proved in a game	SpliceOntoArcaneCost	
+702.46b	implemented	SpliceOntoArcaneCost; BecomeCast	
+702.47	implemented	PrintedKeywordLines; UnimplementedCards	
+702.47a	proved in a game	Card; CastCosts; PrintedSplice; ...	
+702.47b	not started		
+702.47c	not started		
+702.47d	not started		
+702.47e	not started		
+702.48	not started		
+702.48a	not started		
+702.48b	not started		
+702.48c	not started		
+702.49	proved in a game	StateSnapshotter; UnimplementedCards; CardSnapshotDto; ...	
+702.49a	proved in a game	EchoFactory; ReturnUnblockedAttackerCost; KeywordBinder; ...	
+702.49b	tested only		
+702.49c	proved in a game	Ninjutsu; ActivatedAbility; EntersAttacking; ...	
+702.49d	proved in a game	Ninjutsu; EchoFactory; ActivatedAbility; ...	
+702.50	implemented	Triggers	
+702.50a	not started		
+702.50b	cited elsewhere		
+702.51	proved in a game	ConvokeAdditionalCost; ConvokeAltCostProbe; ConvokeAlternativeCost; ...	
+702.51a	proved in a game	ConvokeAdditionalCost; TotalCostPayments; ActivateManaAbilities; ...	
+702.51b	proved in a game	ConvokeAlternativeCost; ConvokeAdditionalCost; IPaysPartOfTotal; ...	
+702.51c	implemented	ConvokeAlternativeCost	
+702.51d	not started		
+702.52	proved in a game	DredgeFactory; Fx; DrawCardIntent; ...	
+702.52a	proved in a game	DredgeFactory; CardBuildContext; Fx; ...	
+702.52b	proved in a game	DredgeFactory	
+702.53	proved in a game	KeywordEnforcement; Transmute; UnimplementedCards	
+702.53a	proved in a game	Transmute; SpellTemplateCoverage	
+702.53b	not started		
+702.54	proved in a game	BloodthirstReplacement; Player	
+702.54a	tested only		
+702.54b	implemented	BloodthirstReplacement	
+702.54c	not started		
+702.55	not started		
+702.55a	not started		
+702.55b	not started		
+702.55c	not started		
+702.56	implemented	UnimplementedCards	
+702.56a	not started		
+702.56b	not started		
+702.57	proved in a game	PrintedZoneAbilities	
+702.57a	not started		
+702.57b	proved in a game	PrintedZoneAbilities; RevealSelfFromHandCost	
+702.58	not started		
+702.58a	tested only		
+702.58b	not started		
+702.59	not started		
+702.59a	tested only		
+702.60	not started		
+702.60a	tested only		
+702.60b	not started		
+702.61	proved in a game	MechanicPrimitiveRegistry	
+702.61a	not started		#5327
+702.61b	not started		#5327
+702.61c	not started		#5327
+702.62	proved in a game	CastOptionDto; CounterType; KeywordEnforcement; ...	
+702.62a	proved in a game	TurnDriver; SuspendFromHand; Card; ...	
+702.62b	proved in a game	SuspendAlternativeCost; Card; ExileStatus; ...	
+702.62c	proved in a game	SuspendedCardRegistry	
+702.62d	proved in a game	SuspendedCardRegistry; CastFromExileAlternativeCost; BecomeCast; ...	
+702.63	implemented	CounterType	
+702.63a	cited elsewhere		
+702.63b	cited elsewhere		
+702.63c	cited elsewhere		
+702.64	not started		
+702.64a	not started		
+702.64b	not started		
+702.64c	not started		
+702.65	not started		
+702.65a	not started		
+702.65b	not started		
+702.66	proved in a game	DelveAltCostProbe; DelveCost; DelveAlternativeCost; ...	
+702.66a	proved in a game	DelveAlternativeCost; DelveCost; ActivateManaAbilities; ...	
+702.66b	proved in a game	DelveCost; DelveAltCostProbe; DelveAlternativeCost; ...	
+702.66c	not started		
+702.67	not started		
+702.67a	cited elsewhere		
+702.67b	not started		
+702.67c	not started		
+702.68	not started		
+702.68a	not started		
+702.68b	not started		
+702.69	not started		
+702.69a	not started		
+702.69b	not started		
+702.70	not started		
+702.70a	not started		
+702.70b	not started		
+702.71	cited elsewhere		
+702.71a	cited elsewhere		
+702.72	implemented	PrintedKeywordLines	
+702.72a	not started		
+702.72b	not started		
+702.72c	not started		
+702.73	proved in a game	CardSubtype	
+702.73a	proved in a game	CreatureTypes; PrintedCharacteristics	
+702.74	proved in a game	EvokeAlternativeCost; CastOptionDto; CastOptions; ...	
+702.74a	proved in a game	DiscardSelfCost; Card; PrintedCastCostParser; ...	
+702.75	not started		
+702.75a	not started		
+702.75b	not started		
+702.76	not started		
+702.76a	not started		
+702.77	proved in a game	Reinforce; UnimplementedCards	
+702.77a	proved in a game	PrintedKeywordLines; Reinforce; SpellTemplateCoverage	
+702.77b	not started		
+702.78	tested only		
+702.78a	not started		
+702.78b	not started		
+702.79	proved in a game	PersistFactory	
+702.79a	proved in a game	CreatureSacrificeActivationPolicy	
+702.80	not started		
+702.80a	implemented	DamageFunnel	
+702.80b	tested only		
+702.80c	not started		
+702.80d	not started		
+702.81	implemented	SpellStackExit	
+702.81a	not started		
+702.82	not started		
+702.82a	not started		
+702.82b	not started		
+702.82c	not started		
+702.83	tested only		
+702.83a	proved in a game	Exalted; KeywordBinder	
+702.83b	proved in a game	Exalted	
+702.84	proved in a game	LandActivatedAbilityBinder; Unearth; UnimplementedCards	
+702.84a	proved in a game	Unearth; AbilityEffects; UnearthExileReplacement	
+702.85	proved in a game	CascadeAction; CascadeAltCostProbe; AlternativeCostProbeRegistry	
+702.85a	proved in a game	CascadeAction; ResolvingCasts; CascadeAltCostProbe; ...	
+702.85b	proved in a game	CascadeAction	
+702.85c	cited elsewhere		#5308
+702.86	proved in a game	AnnihilatorFactory; IPlayerAgent	
+702.86a	proved in a game	AnnihilatorFactory	
+702.86b	proved in a game	AnnihilatorFactory	
+702.87	implemented	CounterType	
+702.87a	tested only		
+702.87b	tested only		
+702.87c	not started		
+702.88	cited elsewhere		
+702.88a	proved in a game	SpellStackExit	
+702.88b	cited elsewhere		
+702.88c	not started		
+702.89	not started		
+702.89a	not started		
+702.89b	not started		
+702.90	proved in a game	InfectDamageReplacement; CardDefRuntime	
+702.90a	implemented	CombatAbilities	
+702.90b	proved in a game	DamageFunnel; CombatAbilities; InfectDamageReplacement; ...	
+702.90c	proved in a game	CombatAbilities; InfectDamageReplacement; CountersService; ...	
+702.90d	cited elsewhere		
+702.90e	not started		
+702.90f	not started		
+702.91	tested only		
+702.91a	proved in a game	BattleCry; KeywordBinder	
+702.91b	cited elsewhere		
+702.92	cited elsewhere		
+702.92a	tested only		
+702.93	proved in a game	UndyingFactory; KeywordBinder; PersistFactory	
+702.93a	proved in a game	CreatureSacrificeActivationPolicy	
+702.94	proved in a game	Card; MiracleAlternativeCost; Fx; ...	
+702.94a	proved in a game	MiracleAltCostProbe; CastCosts; MiracleAlternativeCost	
+702.94b	proved in a game	Card; MiracleAlternativeCost; MiracleAltCostProbe; ...	
+702.95	proved in a game	OpeningHandCheckEvent; BotIntent; GameDriver; ...	
+702.95a	tested only		
+702.95b	tested only		
+702.95c	not started		
+702.95d	not started		
+702.95e	not started		
+702.96	proved in a game	AlternativeCostProbeRegistry; OverloadAltCostProbe; OverloadAlternativeCost; ...	
+702.96a	implemented	CastCosts	
+702.96b	cited elsewhere		
+702.96c	not started		
+702.97	proved in a game	Scavenge; UnimplementedCards	
+702.97a	proved in a game	Scavenge	
+702.98	not started		
+702.98a	not started		
+702.99	implemented	MechanicPrimitiveRegistry	
+702.99a	not started		
+702.99b	not started		
+702.99c	not started		
+702.100	cited elsewhere		
+702.100a	not started		
+702.100b	cited elsewhere		
+702.100c	cited elsewhere		
+702.100d	not started		
+702.101	not started		
+702.101a	tested only		
+702.101b	not started		
+702.102	proved in a game	SplitCardCast; CastOptions; CastFaces; ...	
+702.102a	proved in a game	CastFrom; CastOptions; FuseAlternativeCost; ...	
+702.102b	proved in a game	SplitCardCast; FuseAlternativeCost; ManaCost	
+702.102c	proved in a game	SplitCardCast; SplitCardSpec; SpellFace; ...	
+702.102d	implemented	SplitCardCastCost	
+702.103	proved in a game	BestowKeyword	
+702.103a	implemented	BestowKeyword	
+702.103b	proved in a game	BestowKeyword; ObjectFilter	
+702.103c	not started		
+702.103d	not started		
+702.103e	proved in a game	BestowKeyword	
+702.103f	proved in a game	BestowKeyword; AttachmentLegalityCheck	
+702.103g	not started		
+702.104	implemented	TurnDriver; TurnState	
+702.104a	implemented	RevoltEntersWithCountersReplacement; TurnState	
+702.104b	implemented	ConniveTargetEffectDef; TurnState	
+702.105	tested only		
+702.105a	tested only		
+702.105b	cited elsewhere		
+702.106	not started		
+702.106a	not started		
+702.106b	not started		
+702.106c	not started		
+702.106d	not started		
+702.106e	not started		
+702.106f	not started		
+702.107	not started		
+702.107a	not started		
+702.108	proved in a game	MechanicPrimitiveRegistry; KeywordBinder; KeywordEnforcement; ...	
+702.108a	tested only		
+702.108b	tested only		
+702.109	implemented	UnimplementedCards	
+702.109a	not started		
+702.110	cited elsewhere		
+702.110a	proved in a game	BlockLegality; HeuristicBotAgent	
+702.110b	cited elsewhere		
+702.111	tested only		
+702.111a	not started		
+702.111b	tested only		
+702.111c	not started		
+702.112	not started		
+702.112a	not started		
+702.112b	not started		
+702.112c	not started		
+702.113	not started		
+702.113a	not started		
+702.113b	not started		
+702.114	proved in a game	CardDefinition; PrintedCharacteristics; Card; ...	
+702.114a	tested only		
+702.115	proved in a game	BecomeCast; Card; SurgeAlternativeCost	
+702.115a	proved in a game	ProposeTheSpell; SurgeAlternativeCost	
+702.115b	not started		
+702.116	tested only		
+702.116a	tested only		
+702.116b	tested only		
+702.117	cited elsewhere		
+702.117a	not started		
+702.118	proved in a game	SpectacleAlternativeCost; CastOptionDto; CastOptions; ...	
+702.118a	proved in a game	SpectacleAlternativeCost; Card; PrintedCastCosts; ...	
+702.118b	proved in a game	BlockLegality	
+702.118c	not started		
+702.119	not started		
+702.119a	not started		
+702.119b	not started		
+702.119c	not started		
+702.120	not started		
+702.120a	implemented	AnnounceChoices	
+702.121	proved in a game	ModalChooseOneTemplate; EscalateDiscardAdditionalCost; AnnounceChoices; ...	
+702.121a	proved in a game	EscalateSpec	
+702.121b	cited elsewhere		
+702.122	proved in a game	CrewAndSaddle; KeywordEnforcement	
+702.122a	proved in a game	CrewAndSaddle; ITapChoiceCost; KeywordBinder; ...	
+702.122b	not started		
+702.122c	not started		
+702.122d	not started		
+702.122e	cited elsewhere		
+702.123	not started		
+702.123a	not started		
+702.123b	not started		
+702.124	proved in a game	DeckValidator; StriveTemplate; CommanderState; ...	
+702.124a	proved in a game	DeckValidator	
+702.124b	tested only		
+702.124c	implemented	CommanderIdentityMana	
+702.124d	tested only		
+702.124e	not started		
+702.124f	proved in a game	DeckValidator	
+702.124g	implemented	GameBuilder; DeckValidator	
+702.124h	implemented	DeckValidator	
+702.124i	implemented	DeckValidator	
+702.124j	implemented	DeckValidator	
+702.124k	implemented	DeckValidator	
+702.124m	proved in a game	DeckValidator	
+702.124n	implemented	DeckValidator	
+702.125	not started		
+702.125a	not started		
+702.125b	not started		
+702.125c	not started		
+702.126	proved in a game	ImproviseAdditionalCost; ConvokeAdditionalCost; TotalCostPayments	
+702.126a	proved in a game	ImproviseAdditionalCost; TotalCostPayments; ActivateManaAbilities; ...	
+702.126b	implemented	IPaysPartOfTotal	
+702.126c	not started		
+702.127	proved in a game	ImproviseAltCostProbe; ImproviseAlternativeCost; AlternativeCostProbeRegistry; ...	
+702.127a	proved in a game	CostReduction; IPaysPartOfTotalCost; ImproviseAlternativeCost	
+702.128	proved in a game	Embalm; UnimplementedCards	
+702.128a	proved in a game	Embalm	
+702.128b	implemented	Embalm	
+702.129	proved in a game	UnimplementedCards	
+702.129a	proved in a game	Embalm	
+702.130	implemented	Fx	
+702.130a	not started		
+702.130b	not started		
+702.131	proved in a game	MechanicPrimitiveRegistry; Player; GainedCitysBlessingEvent	
+702.131a	not started		
+702.131b	not started		
+702.131c	proved in a game	Player	
+702.131d	not started		
+702.132	not started		
+702.132a	not started		
+702.133	cited elsewhere		
+702.133a	proved in a game	BecomeCast; Spell; SpellStackExit	
+702.134	tested only		
+702.134a	tested only		
+702.134b	not started		
+702.134c	not started		
+702.135	tested only		
+702.135a	not started		
+702.135b	not started		
+702.136	not started		
+702.136a	not started		
+702.136b	not started		
+702.137	tested only		
+702.137a	tested only		
+702.138	proved in a game	EscapeAlternativeCost; AlternativeCostProbeRegistry; CastOptions; ...	
+702.138a	proved in a game	EscapeAlternativeCost; Card; ActivateManaAbilities; ...	
+702.138b	proved in a game	BecomeCast; Card; EntersWithCountersBinder; ...	
+702.138c	proved in a game	EntersWithCountersBinder; Card; EntersWithCountersReplacement; ...	
+702.138d	implemented	UnimplementedCards	
+702.139	proved in a game	MechanicPrimitiveRegistry; CompanionValidator; ICompanionRestriction; ...	
+702.139a	proved in a game	ICompanionRestriction; ZoneType	
+702.139b	proved in a game	DeckValidator; DeckProblemKind	
+702.139c	proved in a game	SpellCastFlow; Player	
+702.139d	not started		
+702.140	not started		
+702.140a	not started		
+702.140b	not started		
+702.140c	not started		
+702.140d	not started		
+702.140e	not started		
+702.140f	not started		
+702.141	not started		
+702.141a	not started		
+702.142	proved in a game	BoastAbility; TurnDriver; TurnState	
+702.142a	proved in a game	BoastAbility	
+702.142b	not started		
+702.143	proved in a game	MechanicPrimitiveRegistry; Card; DeferralScanner; ...	
+702.143a	not started		
+702.143b	cited elsewhere		
+702.143c	cited elsewhere		
+702.143d	not started		
+702.143e	not started		
+702.143f	not started		
+702.144	cited elsewhere		
+702.144a	not started		
+702.145	proved in a game	TurnDriver; DayNightChangedEvent; DayNightState; ...	
+702.145a	not started		
+702.145b	proved in a game	DayboundNightbound	
+702.145c	proved in a game	DayboundNightbound; TurnDriver	
+702.145d	proved in a game	DayboundNightbound	
+702.145e	implemented	DayboundNightbound	
+702.145f	proved in a game	DayboundNightbound; TurnDriver	
+702.145g	proved in a game	DayboundNightbound	
+702.146	not started		
+702.146a	not started		
+702.146b	not started		
+702.147	not started		
+702.147a	not started		
+702.148	not started		
+702.148a	not started		
+702.148b	not started		
+702.149	cited elsewhere		
+702.149a	not started		
+702.149b	not started		
+702.149c	not started		
+702.150	cited elsewhere		
+702.150a	not started		
+702.151	cited elsewhere		
+702.151a	cited elsewhere		
+702.151b	not started		
+702.152	proved in a game	BlitzAlternativeCost; BlitzFactory	
+702.152a	proved in a game	BlitzAlternativeCost; ObjectState; PermanentState	
+702.152b	implemented	BlitzFactory; BlitzAlternativeCost; Permanent	
+702.153	cited elsewhere		
+702.153a	not started		
+702.153b	not started		
+702.154	not started		
+702.154a	not started		
+702.154b	not started		
+702.154c	not started		
+702.154d	not started		
+702.155	not started		
+702.155a	not started		
+702.155b	not started		
+702.155c	not started		
+702.156	cited elsewhere		
+702.156a	not started		
+702.157	not started		
+702.157a	not started		
+702.157b	not started		
+702.158	not started		
+702.158a	not started		
+702.158b	not started		
+702.158c	not started		
+702.158d	not started		
+702.158e	not started		
+702.159	not started		
+702.159a	not started		
+702.159b	not started		
+702.160	not started		
+702.160a	not started		
+702.161	not started		
+702.161a	not started		
+702.162	not started		
+702.162a	not started		
+702.163	not started		
+702.163a	not started		
+702.164	tested only		
+702.164a	implemented	CombatAbilities	
+702.164b	proved in a game	CombatAbilities; PermanentCharacteristics	
+702.164c	proved in a game	DamageFunnel; CombatAbilities; CombatFlow; ...	
+702.165	not started		
+702.165a	not started		
+702.165b	not started		
+702.165c	not started		
+702.165d	not started		
+702.166	proved in a game	MechanicPrimitiveRegistry; FaceDownActivatedAbility	
+702.166a	not started		
+702.166b	not started		
+702.166c	not started		
+702.166d	not started		
+702.167	implemented	FaceDownActivatedAbility; MechanicPrimitiveRegistry; PrintedKeywordLines	
+702.167a	not started		
+702.167b	not started		
+702.167c	not started		
+702.168	proved in a game	CloakEffect	
+702.168a	proved in a game	CloakEffect; Permanent; StateSnapshotter	
+702.168b	not started		
+702.168c	not started		
+702.168d	not started		
+702.168e	not started		
+702.168f	not started		
+702.169	proved in a game	Card; BargainAdditionalCost; OffspringAbility; ...	
+702.169a	proved in a game	OffspringAdditionalCost; BargainAdditionalCost; Card; ...	
+702.169b	proved in a game	OffspringAbility; BargainAdditionalCost; OffspringAdditionalCost; ...	
+702.169c	not started		
+702.169d	not started		
+702.170	proved in a game	UnimplementedCards	
+702.170a	not started		
+702.170b	not started		
+702.170c	not started		
+702.170d	not started		
+702.170e	not started		
+702.170f	not started		
+702.171	implemented	CrewAndSaddle	
+702.171a	proved in a game	CrewAndSaddle; ITapChoiceCost; KeywordBinder; ...	
+702.171b	proved in a game	CrewAndSaddle; RuleChange; RuleEffects	
+702.171c	not started		
+702.172	not started		
+702.172a	not started		
+702.172b	not started		
+702.173	not started		
+702.173a	not started		
+702.174	implemented	AnnounceChoices; CastProposal; ChooseTargets	
+702.174a	not started		
+702.174b	not started		
+702.174c	not started		
+702.174d	not started		
+702.174e	not started		
+702.174f	not started		
+702.174g	not started		
+702.174h	not started		
+702.174i	not started		
+702.174j	not started		
+702.174k	not started		
+702.174m	not started		
+702.175	implemented	UnimplementedCards	
+702.175a	not started		
+702.175b	not started		
+702.176	not started		
+702.176a	tested only		
+702.177	not started		
+702.177a	not started		
+702.177b	not started		
+702.178	not started		
+702.178a	not started		
+702.178b	not started		
+702.179	not started		
+702.179a	not started		
+702.179b	not started		
+702.179c	not started		
+702.179d	not started		
+702.179e	not started		
+702.179f	not started		
+702.180	proved in a game	LandActivatedAbilityBinder	
+702.180a	not started		
+702.180b	tested only		
+702.181	proved in a game	MobilizeHelper	
+702.181a	implemented	KeywordBinder	
+702.182	not started		
+702.182a	not started		
+702.183	not started		
+702.183a	not started		
+702.184	not started		
+702.184a	not started		
+702.184b	not started		
+702.184c	not started		
+702.185	not started		
+702.185a	not started		
+702.185b	not started		
+702.185c	not started		
+702.186	not started		
+702.186a	not started		
+702.186b	not started		
+702.187	not started		
+702.187a	not started		
+702.187b	not started		
+702.187c	not started		
+702.188	not started		
+702.188a	not started		
+702.189	not started		
+702.189a	not started		
+702.189b	not started		
+702.190	not started		
+702.190a	not started		
+702.190b	not started		
+702.191	not started		
+702.191a	not started		
+702.191b	not started		
+702.192	not started		
+702.192a	not started		
+702.193	not started		
+702.193a	not started		
+702.193b	not started		
+702.194	not started		
+702.194a	not started		
+702.194b	not started		
+702.194c	not started		
+702.195	not started		
+702.195a	not started		
+702.195b	not started		
+702.195c	not started		
+702.196	not started		
+702.196a	not started		
+702.196b	not started		
+703.1	not started		
+703.1a	not started		
+703.2	not started		
+703.3	not started		
+703.4	not started		
+703.4a	not started		#5326
+703.4b	not started		
+703.4c	not started		
+703.4d	not started		
+703.4e	not started		
+703.4f	not started		
+703.4g	not started		
+703.4h	not started		
+703.4i	not started		
+703.4j	not started		
+703.4k	not started		
+703.4m	not started		
+703.4n	not started		
+703.4p	not started		
+703.4q	not started		
+704.1	proved in a game	PriorityLoop; StackResolver; TurnDriver	
+704.1a	not started		
+704.2	not started		
+704.3	proved in a game	ZoneService; PriorityLoop; CommanderReturnCheck; ...	
+704.4	proved in a game	PriorityLoop; StateBasedActions; IStateBasedActionCheck; ...	
+704.5	proved in a game	StateBasedActions	
+704.5a	proved in a game	LifePayment; OpponentThreat; PlayerLifeCheck; ...	
+704.5b	proved in a game	BrainstormTemplate; CardDefRuntime; Fx; ...	
+704.5c	proved in a game	Player; InfectDamageReplacement; OpponentThreat; ...	
+704.5d	proved in a game	ExileUntilSourceLeaves; Permanent; AnnihilatorFactory; ...	
+704.5e	proved in a game	Card; CardCopies; SpellStackExit; ...	
+704.5f	proved in a game	CreatureDeathCheck; Permanent; ContinuousEffectsService; ...	
+704.5g	proved in a game	CreatureDeathCheck; DamageDealtEvent; DestroyIntent; ...	
+704.5h	proved in a game	CreatureDeathCheck; DamageFunnel; Permanent; ...	
+704.5i	proved in a game	CreatureDeathCheck; Permanent	
+704.5j	proved in a game	PlaneswalkerDeathCheck; BackFaceCharacteristics; Card; ...	
+704.5k	proved in a game	LegendRuleCheck; RingState	
+704.5m	proved in a game	AttachmentLegalityCheck; AuraEnchant; Permanent; ...	
+704.5n	proved in a game	AttachmentLegalityCheck; BattleState; Permanent; ...	
+704.5p	not started		#5303; #5333
+704.5q	proved in a game	InfectDamageReplacement; ContinuousEffectsService; CounterCancellationCheck; ...	
+704.5r	implemented	SagaBinder; SagaState; Permanent; ...	#5303; #5333
+704.5s	not started		#5303; #5333
+704.5t	not started		#5303; #5333
+704.5u	not started		#5303; #5333
+704.5v	not started		#5303; #5333
+704.5w	not started		#5303; #5333
+704.5x	not started		#5303; #5333
+704.5y	proved in a game	RoleCheck	
+704.5z	not started		#5303; #5333
+704.5aa	not started		#5303; #5333
+704.6	not started		#5333
+704.6a	not started		#5333
+704.6b	not started		#5333
+704.6c	proved in a game	CommanderDamageCheck; CommanderState; DamageFunnel; ...	
+704.6d	proved in a game	CommandZoneReturn; CommanderReturnCheck; CommanderState; ...	
+704.6e	not started		#5333
+704.6f	not started		#5333
+704.7	not started		
+704.8	not started		
+705.1	not started		
+705.2	not started		
+705.3	not started		
+706.1	not started		
+706.1a	not started		
+706.1b	not started		
+706.2	proved in a game	OracleActivatedAbilityBinder; CreateCopyTokenTemplate; MultiTargetCopyTokenTemplate; ...	
+706.2a	not started		
+706.2b	not started		
+706.3	cited elsewhere		
+706.3a	not started		
+706.3b	not started		
+706.3c	not started		
+706.4	not started		
+706.5	not started		
+706.6	not started		
+706.7	not started		
+706.8	not started		
+706.8a	not started		
+706.8b	not started		
+706.8c	not started		
+707.1	not started		
+707.2	proved in a game	OracleActivatedAbilityBinder; ContinuousEffectsService; CopyEffects; ...	
+707.2a	not started		#5301; #5302; #5320
+707.2b	not started		#5301; #5302; #5320
+707.2c	not started		#5301; #5302; #5320
+707.3	proved in a game	CopyEffects	
+707.4	not started		
+707.5	proved in a game	CopySources; EntersAsCopyBinder; EntersAsCopyReplacement	
+707.6	not started		
+707.7	not started		
+707.8	not started		
+707.8a	not started		
+707.9	proved in a game	EntersAsCopyReplacement; CopyEffects; CopyExceptions; ...	
+707.9a	implemented	CopyExceptions; CopySpec; LiveDefinition	
+707.9b	proved in a game	CopySpec; Embalm; AbilityOrigin; ...	
+707.9c	not started		
+707.9d	implemented	CopyExceptions	
+707.9e	not started		
+707.9f	not started		
+707.9g	not started		
+707.10	proved in a game	SpellCopier; Spell; CopySpellFactory; ...	
+707.10a	proved in a game	SpellCopier; CopySpellFactory; CopyTargetSpellTemplate; ...	
+707.10b	cited elsewhere		#5306; #5307; #5311
+707.10c	proved in a game	SpellCopier; Spell; NextSpellCopyTemplate; ...	
+707.10d	not started		#5306; #5307; #5311
+707.10e	not started		#5306; #5307; #5311
+707.10f	implemented	CardCopies	#5306; #5307; #5311
+707.10g	not started		#5306; #5307; #5311
+707.11	not started		
+707.12	proved in a game	Card; CardCopies; EffectCast; ...	
+707.12a	not started		
+707.13	not started		
+707.14	not started		
+708.1	not started		
+708.2	proved in a game	StateSnapshotter; EventPayloadBuilder; Permanent; ...	
+708.2a	proved in a game	Permanent; CopyEffects; Creature; ...	
+708.2b	not started		
+708.3	implemented	ObjectState	
+708.4	proved in a game	StateSnapshotter; ObjectState; Permanent	
+708.5	proved in a game	Card; EventPayloadBuilder; FaceDownDeparture; ...	
+708.6	proved in a game	CloakEffect; ManifestEffect; ManifestedCreature; ...	
+708.7	not started		
+708.8	proved in a game	Card; ManifestedCreature; HeldTarget; ...	
+708.9	proved in a game	ZoneService; CardMovedEvent; EventPayloadBuilder; ...	
+708.10	not started		
+708.11	not started		
+708.12	not started		
+709.1	proved in a game	SplitHalfSpec	
+709.2	not started		
+709.3	proved in a game	CastFaces; CastOptions; SplitCardCastCost; ...	
+709.3a	proved in a game	Card; ActionValidator; CardColors; ...	
+709.3b	tested only		
+709.3c	not started		
+709.4	tested only		
+709.4a	proved in a game	Card; CardNameChoice; ActionValidator; ...	
+709.4b	proved in a game	Card; CostReduction; DeckCardBuilder	
+709.4c	not started		
+709.4d	proved in a game	Card; CostReduction; IFaceCastCost; ...	
+709.5	not started		
+709.5a	not started		
+709.5b	not started		
+709.5c	not started		
+709.5d	not started		
+709.5e	not started		
+709.5f	not started		
+709.5g	not started		
+709.5h	not started		
+709.5i	not started		
+709.5j	not started		
+710.1	not started		
+710.1a	not started		
+710.1b	not started		
+710.1c	not started		
+710.2	not started		
+710.3	not started		
+710.4	not started		
+710.5	not started		
+711.1	implemented	MultiFaceCard	
+711.2	proved in a game	PtEffects; ObjectFilter; OracleActivatedAbilityBinder; ...	
+711.2a	tested only		
+711.2b	not started		
+711.3	implemented	TriggeredAbility	
+711.4	implemented	BackFaceCharacteristics	
+711.5	not started		
+711.6	not started		
+711.7	not started		
+712.1	not started		
+712.2	tested only		
+712.2a	not started		
+712.2b	not started		
+712.2c	not started		
+712.3	proved in a game	MdfcCastFlow; MdfcState; TurnDriver; ...	
+712.3a	not started		
+712.3b	not started		
+712.3c	not started		
+712.4	proved in a game	SagaBinder; MdfcState; MdfcCastFlow; ...	
+712.5	cited elsewhere		
+712.6	implemented	FuseAlternativeCost	
+712.6a	not started		
+712.6b	not started		
+712.6c	not started		
+712.6d	not started		
+712.6e	not started		
+712.7	not started		
+712.8	proved in a game	CastFaces; CostReduction; BoardObject; ...	
+712.8a	proved in a game	Card; ZoneService; CardMovedEvent; ...	
+712.8b	not started		
+712.8c	not started		
+712.8d	proved in a game	Card; TokenFactory	
+712.9	not started		
+712.10	cited elsewhere		
+712.11	tested only		
+712.11a	not started		
+712.11b	tested only		
+712.12	tested only		
+712.12a	not started		
+712.13	not started		
+712.14	not started		
+712.15	not started		
+712.16	not started		
+713.1	not started		
+713.1a	not started		
+713.1b	not started		
+713.1c	not started		
+713.2	not started		
+713.2a	not started		
+713.2b	not started		
+713.2c	not started		
+713.2d	not started		
+713.2e	not started		
+713.2f	not started		
+713.2g	not started		
+713.3	not started		
+713.4	not started		
+713.5	not started		
+713.5a	not started		
+713.5b	not started		
+713.5c	not started		
+713.6	not started		
+713.7	not started		
+713.8	not started		
+713.8a	not started		
+713.8b	not started		
+713.8c	not started		
+713.8d	not started		
+713.8e	not started		
+713.9	not started		
+714.1	not started		
+714.2	implemented	TurnDriver; SagaState	#5312
+714.2a	not started		#5312
+714.2b	proved in a game	SagaState; DeckCardBuilder; CountersService; ...	
+714.2c	not started		#5312
+714.3	not started		#5312
+714.4	proved in a game	SagaBinder; SbaContext	
+714.5	implemented	SagaState; SagaBinder	
+715.1	implemented	OracleTriggeredAbilityBinder	
+715.1a	not started		
+715.2	proved in a game	AdventureSpec	
+715.2a	not started		
+715.2b	implemented	AdventureSpec	
+715.2c	not started		
+715.2d	not started		
+715.2e	not started		
+715.3	proved in a game	AdventureAlternativeCost; CastOptions; CastFaces; ...	
+715.3a	proved in a game	ActionValidator; AdventureSpec	
+715.3b	proved in a game	Card; AdventureAlternativeCost; CostReduction; ...	
+715.3c	not started		
+715.4	proved in a game	AdventureState; AdventureAlternativeCost; CardNameChoice	
+716.1	implemented	ClassState	
+716.2	proved in a game	ClassLevelUpEvent; ClassState	
+716.2a	proved in a game	Permanent; ClassState	
+716.2b	not started		
+716.2c	cited elsewhere		
+716.3	proved in a game	ClassLevelUp	
+716.3a	not started		
+716.3b	not started		
+716.3c	not started		
+716.3d	not started		
+716.4	proved in a game	ClassState; ClassLevelUp; ClassLevelUpEvent	
+716.5	not started		
+717.1	implemented	CardSubtype; DeckValidator	
+717.2	proved in a game	DeckValidator	
+717.2a	not started		
+717.2b	not started		
+717.2c	not started		
+717.2d	not started		
+717.3	not started		
+717.4	not started		
+718.1	not started		
+718.2	cited elsewhere		
+718.2a	not started		
+718.2b	not started		
+718.3	not started		
+718.4	not started		
+718.5	not started		
+718.6	not started		
+718.6a	not started		
+719.1	not started		
+719.2	not started		
+719.2a	not started		
+719.3	not started		
+719.3a	not started		
+719.3b	not started		
+719.3c	not started		
+719.3d	not started		
+719.4	not started		
+719.5	not started		
+720.1	proved in a game	ControlPlayerRegistry; TurnDriver; ControlAwareAgentMap; ...	
+720.2	proved in a game	ControlAwareAgentMap; ControlPlayerRegistry; TurnDriver	
+720.3	proved in a game	ControlAwareAgentMap; ControlPlayerRegistry; TurnDriver	
+720.3a	not started		
+720.3b	not started		
+720.3c	not started		
+721.1	not started		
+721.2	not started		
+721.2a	not started		
+721.2b	not started		
+721.2c	not started		
+721.3	not started		
+721.3a	not started		
+721.3b	not started		
+721.3c	not started		
+721.3d	not started		
+721.4	not started		
+721.5	not started		
+722.1	not started		
+722.2	not started		
+722.2a	not started		
+722.2b	not started		
+722.2c	not started		
+722.3	not started		
+722.4	not started		
+723.1	not started		
+723.2	not started		
+723.2a	not started		
+723.2b	not started		
+723.2c	not started		
+723.3	not started		
+723.3a	not started		
+723.3b	not started		
+723.3c	not started		
+723.3d	not started		
+723.4	not started		
+723.5	not started		
+724.1	not started		
+724.1a	not started		
+724.1b	not started		
+724.2	not started		
+724.3	not started		
+724.4	not started		
+724.5	not started		
+724.5a	not started		
+724.5b	not started		
+724.6	not started		
+724.7	not started		
+724.8	not started		
+724.9	not started		
+725.1	not started		
+725.1a	not started		
+725.1b	not started		
+725.1c	not started		
+725.1d	not started		
+725.1e	not started		
+725.1f	not started		
+725.2	not started		
+725.2a	not started		
+725.2b	not started		
+725.2c	not started		
+725.2d	not started		
+725.2e	not started		
+725.2f	not started		
+725.2g	not started		
+726.1	not started		
+726.2	not started		
+726.3	not started		
+726.4	not started		
+726.5	not started		
+727.1	not started		
+727.2	not started		
+727.3	not started		
+727.4	not started		
+727.5	not started		
+728.1	not started		
+728.1a	not started		
+728.2	not started		
+728.3	not started		
+728.4	not started		
+728.5	not started		
+728.5a	not started		
+728.6	not started		
+728.7	not started		
+729.1	not started		
+729.1a	not started		
+730.1	proved in a game	DayNightState; DayNightDesignation; DayNightChangedEvent	
+730.1a	implemented	DayNightState	
+730.1b	not started		
+730.2	proved in a game	TurnDriver; DayNightState; DayNightChangedEvent	
+730.2a	implemented	DayNightState	
+730.2b	implemented	DayNightState	
+730.2c	proved in a game	DayNightState; DayboundNightbound; TurnDriver	
+730.3	not started		
+730.4	not started		
+730.4a	not started		
+730.4b	not started		
+730.5	not started		
+730.5a	not started		
+730.5b	not started		
+730.5c	not started		
+730.6	not started		
+731.1	proved in a game	AdditionalCostChooserPrompt	
+731.2	not started		
+731.2a	not started		
+731.2b	not started		
+731.2c	not started		
+731.2d	not started		
+731.2e	not started		
+731.2f	not started		
+731.2g	not started		
+731.2h	not started		
+731.2i	not started		
+731.2j	not started		
+731.3	not started		
+731.3a	not started		
+731.3b	not started		
+731.3c	not started		
+731.3d	not started		
+731.3e	not started		
+732.1	proved in a game	ProducedMana; Payment; TurnDriver; ...	
+732.1a	not started		
+732.2	tested only		
+732.2a	not started		
+732.2b	not started		
+732.2c	not started		
+733.1	not started		
+733.1a	not started		
+733.1b	not started		
+733.1c	not started		
+733.2	not started		
+733.2a	not started		
+733.2b	not started		
+733.2c	not started		
+733.3	not started		
+733.4	not started		
+733.5	not started		
+733.6	not started		
+734.1	not started		
+734.2	not started		
+800.1	proved in a game	StartRules; CardImplementation; Game; ...	
+800.2	not started		
+800.3	not started		
+800.4	proved in a game	GameFacade; Game; Player; ...	
+800.4a	proved in a game	Game; DamageSpellFactory; Player; ...	
+800.4b	proved in a game	ZoneService; ControlGrant; Card; ...	
+800.4c	proved in a game	ContinuousEffectsService; ControlGrant	
+800.4d	proved in a game	ZoneService; TriggerManager; Zone; ...	
+800.4e	proved in a game	CombatFlow	
+800.4f	not started		
+800.4g	implemented	ControlAwareAgentMap	
+800.4h	implemented	ControlAwareAgentMap; Game	
+800.4i	not started		
+800.4j	proved in a game	TurnDriver; Game; PriorityManager	
+800.4k	proved in a game	ControlPlayerRegistry; GameDriver; TurnDriver	
+800.4m	proved in a game	Game; GameDriver; TurnDriver	
+800.4n	not started		
+800.4p	not started		
+800.5	not started		
+800.6	not started		
+800.7	not started		
+801.1	not started		
+801.2	not started		
+801.2a	not started		
+801.2b	not started		
+801.2c	not started		
+801.2d	not started		
+801.3	not started		
+801.4	not started		
+801.5	not started		
+801.5a	not started		
+801.5b	not started		
+801.5c	not started		
+801.6	not started		
+801.7	not started		
+801.7a	not started		
+801.8	not started		
+801.9	not started		
+801.10	not started		
+801.11	not started		
+801.12	not started		
+801.13	not started		
+801.13a	not started		
+801.13b	not started		
+801.14	not started		
+801.15	not started		
+801.16	not started		
+801.17	not started		
+801.18	not started		
+802.1	not started		
+802.2	proved in a game	CombatState; EventPayloadBuilder; OpponentWordings	
+802.2a	proved in a game	TriggeredAbility; CombatState; EntersAttacking; ...	
+802.3	proved in a game	AttackOptionDto; AttackRequest; AttackTarget; ...	
+802.3a	proved in a game	CombatDeclarationRules; AttackOptionDto; AttackRequest; ...	
+802.3b	not started		
+802.4	proved in a game	CombatFlow; CombatState; BlockProposal; ...	
+802.4a	proved in a game	BlockRequest; CombatState	
+802.4b	implemented	BlockRequest	
+802.5	proved in a game	CombatDamageAssignment; CombatFlow	
+803.1	not started		
+803.1a	not started		
+803.1b	not started		
+804.1	not started		
+804.2	not started		
+805.1	not started		
+805.2	not started		
+805.3	not started		
+805.3a	not started		
+805.3b	not started		
+805.4	not started		
+805.4a	not started		
+805.4b	not started		
+805.4c	not started		
+805.4d	not started		
+805.5	not started		
+805.5a	not started		
+805.5b	not started		
+805.6	not started		
+805.6a	not started		
+805.7	not started		
+805.8	not started		
+805.9	not started		
+805.10	not started		
+805.10a	not started		
+805.10b	not started		
+805.10c	not started		
+805.10d	not started		
+805.10e	not started		
+805.10f	not started		
+806.1	not started		
+806.2	not started		
+806.2a	not started		
+806.2b	not started		
+806.2c	not started		
+806.3	proved in a game	GameBuilder; Game; GameFacade; ...	
+807.1	not started		
+807.2	not started		
+807.2a	not started		
+807.2b	not started		
+807.2c	not started		
+807.3	not started		
+807.4	not started		
+807.4a	not started		
+807.4b	not started		
+807.4c	not started		
+807.4d	not started		
+807.4e	not started		
+807.4f	not started		
+807.4g	not started		
+807.4h	not started		
+807.4i	not started		
+807.4j	not started		
+807.5	not started		
+807.5a	not started		
+807.5b	not started		
+808.1	not started		
+808.2	not started		
+808.3	not started		
+808.3a	not started		
+808.3b	not started		
+808.4	not started		
+808.5	not started		
+809.1	not started		
+809.2	not started		
+809.3	not started		
+809.3a	not started		
+809.3b	not started		
+809.3c	not started		
+809.4	not started		
+809.5	not started		
+809.5a	not started		
+809.5b	not started		
+809.5c	not started		
+809.6	not started		
+809.6a	not started		
+809.7	not started		
+810.1	not started		
+810.2	not started		
+810.3	not started		
+810.4	not started		
+810.5	not started		
+810.6	not started		
+810.7	not started		
+810.8	not started		
+810.8a	not started		
+810.8b	not started		
+810.8c	not started		
+810.8d	not started		
+810.9	not started		
+810.9a	not started		
+810.9b	not started		
+810.9c	not started		
+810.9d	not started		
+810.9e	not started		
+810.9f	not started		
+810.9g	not started		
+810.9h	not started		
+810.10	not started		
+810.10a	not started		
+810.10b	not started		
+810.10c	not started		
+810.10d	not started		
+810.11	not started		
+811.1	not started		
+811.2	not started		
+811.2a	not started		
+811.2b	not started		
+811.2c	not started		
+811.3	not started		
+811.4	not started		
+811.5	not started		
+900.1	not started		
+900.2	not started		
+901.1	not started		
+901.2	not started		
+901.3	not started		
+901.3a	not started		
+901.4	not started		
+901.5	not started		
+901.6	not started		
+901.7	not started		
+901.7a	not started		
+901.8	not started		
+901.9	not started		
+901.9a	not started		
+901.9b	not started		
+901.9c	not started		
+901.9d	not started		
+901.10	not started		
+901.10a	not started		
+901.10b	not started		
+901.11	not started		
+901.11a	not started		
+901.11b	not started		
+901.11c	not started		
+901.12	not started		
+901.12a	not started		
+901.12b	not started		
+901.12c	not started		
+901.12d	not started		
+901.13	not started		
+901.14	not started		
+901.14a	not started		
+901.14b	not started		
+901.15	not started		
+901.15a	not started		
+901.15b	not started		
+901.15c	not started		
+902.1	not started		
+902.2	not started		
+902.3	not started		
+902.4	not started		
+902.5	not started		
+902.5a	not started		
+902.5b	not started		
+902.6	not started		
+902.7	not started		
+903.1	not started		
+903.2	tested only		
+903.3	proved in a game	CommanderState; DeckValidator; GameBuilder; ...	
+903.3a	proved in a game	DeckValidator	
+903.3b	not started		
+903.3c	not started		
+903.3d	not started		
+903.3e	not started		
+903.4	proved in a game	OracleManaBinder; Card; CardColors; ...	
+903.4a	proved in a game	CommanderDto; CommanderInfo	
+903.4b	tested only		
+903.4c	tested only		
+903.4d	tested only		
+903.4e	cited elsewhere		
+903.4f	proved in a game	CommanderIdentityMana	
+903.5	proved in a game	DeckRules; DeckValidator; GameFormats	
+903.5a	proved in a game	DeckRules; DeckValidator	
+903.5b	proved in a game	DeckValidator; DeckRules	
+903.5c	proved in a game	DeckValidator; DeckProblemKind; DeckRules	
+903.5d	proved in a game	DeckValidator; DeckProblemKind	
+903.5e	proved in a game	DeckValidator; DeckProblemKind; DeckRules	
+903.5f	not started		
+903.6	proved in a game	CommanderDto; CommanderInfo; CommanderState; ...	
+903.7	proved in a game	GameFormats; SeatSetup	
+903.8	proved in a game	CommanderState; CastFrom; CommanderDto; ...	
+903.9	proved in a game	CommandZoneReturn; ZoneService	
+903.9a	proved in a game	CommanderState; CommandZoneReturn; CommanderReturnCheck; ...	
+903.9b	proved in a game	CommandZoneReturn; CommanderReturnReplacement; GameBuilder; ...	
+903.9c	not started		
+903.10	not started		
+903.10a	proved in a game	CommanderState; DamageFunnel; StateSnapshotter; ...	
+903.11	not started		
+903.11a	proved in a game	DeckValidator; DeckProblemKind	
+903.12	implemented	GameOptions	
+903.12a	not started		
+903.12b	not started		
+903.12c	not started		
+903.12d	not started		
+903.12e	not started		
+903.12f	not started		
+903.12g	not started		
+903.12h	not started		
+903.13	not started		
+903.13a	not started		
+903.13b	not started		
+903.13c	not started		
+903.13d	not started		
+903.13e	not started		
+903.13f	not started		
+903.13g	not started		
+904.1	not started		
+904.2	not started		
+904.2a	not started		
+904.2b	not started		
+904.3	not started		
+904.4	not started		
+904.5	not started		
+904.6	not started		
+904.7	not started		
+904.8	not started		
+904.9	not started		
+904.10	not started		
+904.11	not started		
+904.12	not started		
+904.12a	not started		
+904.12b	not started		
+904.12c	not started		
+904.13	not started		
+904.13a	not started		
+904.13b	not started		
+904.13c	not started		
+904.13d	not started		
+905.1	not started		
+905.1a	not started		
+905.1b	not started		
+905.1c	not started		
+905.1d	not started		
+905.2	not started		
+905.2a	not started		
+905.2b	not started		
+905.2c	not started		
+905.3	not started		
+905.4	not started		
+905.4a	not started		
+905.5	not started		
+905.6	not started		

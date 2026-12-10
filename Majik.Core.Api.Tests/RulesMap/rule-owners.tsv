@@ -1,0 +1,111 @@
+# Who owns the gap in a rule (#5370). Hand-kept: one row per rule or range and board item. Seeded
+# from the open items of the rules audit (#5298 to #5341); the closed ones (#5298, #5299, #5300, #5315) have no gap left.
+#   rules  a rule ("704.5": that rule and its lettered subrules), a section ("612": every rule 612.x)
+#          or a range of the list ("704.5a-704.5c")
+#   owner  the board item (#1234, or repo#1234)
+#   note   free words; no rules text
+# The guard fails on a rule that is not in rule-numbers.txt. rules-map.tsv shows an owner only for a
+# rule that no real game proves yet. Audit items that cite a number the rules text lacks (#5308: 112.7a) are seeded
+# without it; #5324 cites 500.10 for skipping a step, phase or turn, which is 500.11.
+rules	owner	note
+101.2	#5311	'Can't be countered' is stamped at cast time instead of asked when cou
+103.1	#5325	Extra turns: two queues, six holders of 'whose turn', no single active
+104.2a	#5304	No 'can't lose' or 'can't win'; winning and losing are per-card loops,
+104.3	#5304	No 'can't lose' or 'can't win'; winning and losing are per-card loops,
+104.4a	#5303	State-based actions are performed one check at a time, so losers leave
+111.7	#5317	Tokens that cease to exist can come back
+111.8	#5317	Tokens that cease to exist can come back
+113.7	#5307	A triggered ability firing is not its own stack object, so abilities c
+113.7a	#5301	One last-known-information record for characteristics, controller and 
+115.4	#5332	'Any target' is encoded three times and none includes battles
+115.10	#5305	Ward keeps one captured slot per permanent and uses the owner as the c
+116.2	#5309	Special actions (turning face up, suspend, companion, foretell, plot) 
+116.3	#5309	Special actions (turning face up, suspend, companion, foretell, plot) 
+202.3	#5320	The printed-read ban misses name, mana value, colour and keywords, and
+205.1	#5321	No continuous effect applies off the battlefield or on the stack
+207.2c	#5337	Keyword families live in five places; equip has no binder and ward fro
+400.7	#5301	One last-known-information record for characteristics, controller and 
+500.7	#5325	Extra turns: two queues, six holders of 'whose turn', no single active
+500.8	#5323	The turn is fixed code, not a list of phases and steps
+500.9	#5323	The turn is fixed code, not a list of phases and steps
+500.11	#5324	No general skip of a step, phase or turn, and 'next untap step' is not
+502.1	#5326	Phasing is not implemented
+505.1a	#5323	The turn is fixed code, not a list of phases and steps
+508.1g	#5335	Costs to attack or block are limited to generic mana
+508.1h	#5335	Costs to attack or block are limited to generic mana
+509.1d	#5335	Costs to attack or block are limited to generic mana
+509.1e	#5335	Costs to attack or block are limited to generic mana
+510.4	#5322	The second combat damage step reads first strike live
+601.2	#5306	Spell copies lose the cast decisions, and a copy of a permanent spell 
+601.2b	#5328	Division at cast (damage, counters, X) is a fixed integer
+601.2d	#5328	Division at cast (damage, counters, X) is a fixed integer
+602.1	#5338	Permanent-ability text binders read lines partially
+602.2	#5331	Modal activated abilities are hand-split into one ability per mode
+603.1	#5338	Permanent-ability text binders read lines partially
+603.2	#5319	Granted ability objects are attached only as a side effect of legacy c
+603.2d	#5310	Effects that change triggering (Torpor Orb, Hushbringer, Panharmonicon
+603.2e	#5310	Effects that change triggering (Torpor Orb, Hushbringer, Panharmonicon
+603.3	#5305	Ward keeps one captured slot per permanent and uses the owner as the c
+603.3	#5307	A triggered ability firing is not its own stack object, so abilities c
+603.3a	#5308	Triggers of a spell on the stack are controlled by its owner, not the 
+603.4	#5329	State triggers are one-shot rising edges and are lost if Stifled
+603.8	#5329	State triggers are one-shot rising edges and are lost if Stifled
+603.10a	#5301	One last-known-information record for characteristics, controller and 
+603.10a	#5303	State-based actions are performed one check at a time, so losers leave
+603.10a	#5339	Hand-written zone-change trigger conditions re-derive 'dies' and 'you 
+604.1	#5314	Rule-changing statics and grants live in registries outside the layers
+604.2	#5316	No CR 614.12 look-ahead: entry replacements and ability loss are judge
+604.3	#5321	No continuous effect applies off the battlefield or on the stack
+608.2h	#5301	One last-known-information record for characteristics, controller and 
+608.2h	#5339	Hand-written zone-change trigger conditions re-derive 'dies' and 'you 
+608.3f	#5306	Spell copies lose the cast decisions, and a copy of a permanent spell 
+611.2	#5319	Granted ability objects are attached only as a side effect of legacy c
+611.3	#5321	No continuous effect applies off the battlefield or on the stack
+611.3a	#5314	Rule-changing statics and grants live in registries outside the layers
+612	#5334	Layer 3 (text-changing effects) has no mechanism
+613.1	#5302	The layer shadow cannot vouch for the #4592 switch, and the live syste
+613.1	#5316	No CR 614.12 look-ahead: entry replacements and ability loss are judge
+613.1f	#5314	Rule-changing statics and grants live in registries outside the layers
+613.1f	#5319	Granted ability objects are attached only as a side effect of legacy c
+613.8	#5302	The layer shadow cannot vouch for the #4592 switch, and the live syste
+613.11	#5314	Rule-changing statics and grants live in registries outside the layers
+614.1	#5313	Destruction is not one replaceable event, and regeneration is two mech
+614.10	#5324	No general skip of a step, phase or turn, and 'next untap step' is not
+614.12	#5316	No CR 614.12 look-ahead: entry replacements and ability loss are judge
+614.12	#5318	A direct zone add ignores a cancelling replacement and skips choice re
+614.16	#5310	Effects that change triggering (Torpor Orb, Hushbringer, Panharmonicon
+614.17	#5318	A direct zone add ignores a cancelling replacement and skips choice re
+616.1	#5313	Destruction is not one replaceable event, and regeneration is two mech
+616.1	#5318	A direct zone add ignores a cancelling replacement and skips choice re
+700.2	#5331	Modal activated abilities are hand-split into one ability per mode
+700.4	#5339	Hand-written zone-change trigger conditions re-derive 'dies' and 'you 
+701.5b	#5311	'Can't be countered' is stamped at cast time instead of asked when cou
+701.8	#5313	Destruction is not one replaceable event, and regeneration is two mech
+701.19c	#5313	Destruction is not one replaceable event, and regeneration is two mech
+702.4	#5322	The second combat damage step reads first strike live
+702.6	#5337	Keyword families live in five places; equip has no binder and ward fro
+702.7	#5322	The second combat damage step reads first strike live
+702.21	#5337	Keyword families live in five places; equip has no binder and ward fro
+702.21a	#5305	Ward keeps one captured slot per permanent and uses the owner as the c
+702.26	#5326	Phasing is not implemented
+702.29	#5337	Keyword families live in five places; equip has no binder and ward fro
+702.37	#5309	Special actions (turning face up, suspend, companion, foretell, plot) 
+702.61	#5327	Split second is only a marker
+702.62	#5309	Special actions (turning face up, suspend, companion, foretell, plot) 
+702.85	#5308	Triggers of a spell on the stack are controlled by its owner, not the 
+703.4a	#5326	Phasing is not implemented
+704.3	#5303	State-based actions are performed one check at a time, so losers leave
+704.5	#5303	State-based actions are performed one check at a time, so losers leave
+704.5	#5333	State-based action checks are missing, and nothing maps CR 704 to chec
+704.5b	#5304	No 'can't lose' or 'can't win'; winning and losing are per-card loops,
+704.5d	#5317	Tokens that cease to exist can come back
+704.6	#5333	State-based action checks are missing, and nothing maps CR 704 to chec
+707.2	#5301	One last-known-information record for characteristics, controller and 
+707.2	#5302	The layer shadow cannot vouch for the #4592 switch, and the live syste
+707.2	#5320	The printed-read ban misses name, mana value, colour and keywords, and
+707.10	#5306	Spell copies lose the cast decisions, and a copy of a permanent spell 
+707.10	#5307	A triggered ability firing is not its own stack object, so abilities c
+707.10	#5311	'Can't be countered' is stamped at cast time instead of asked when cou
+708.2a	#5320	The printed-read ban misses name, mana value, colour and keywords, and
+714.2	#5312	Saga chapters are not triggered by lore counters
+714.3	#5312	Saga chapters are not triggered by lore counters
