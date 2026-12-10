@@ -958,7 +958,7 @@ public static class CardDefRuntime
             source: permanent,
             controller: controller,
             manaGenerated: produced,
-            canActivateCheck: () => !permanent.IsTapped && controller.ManaPool.CanPay(extra),
+            canActivateCheck: () => !permanent.IsTapped,
             additionalCostPayer: ManaAbilityCosts.PayMana(extra));
     }
 

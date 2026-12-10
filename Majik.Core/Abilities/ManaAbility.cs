@@ -365,7 +365,7 @@ public class ManaAbility : IManaAbility
         // that may be spent on this ability (Cavern of Souls' coloured mana,
         // restricted to a creature spell, cannot pay a Signet's {1}).
         if (ExtraCost?.Mana is { IsZero: false } manaCost
-            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost))
+            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost.ForPaymentBy(Controller)))
         {
             return false;
         }

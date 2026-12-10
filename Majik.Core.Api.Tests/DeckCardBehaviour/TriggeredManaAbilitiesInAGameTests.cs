@@ -27,6 +27,26 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "Guard")]
 public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    [Fact]
+    public async Task FalseDawnWhitePaysTwilightMiresActivation()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var mire = (Permanent)game.Place(payer, "Twilight Mire");
+        var spell = game.Place(payer, "White Knight", ZoneType.Hand);
+        game.Services.Replacements.Register(new ReplaceColoredMana(payer, ManaColor.White));
+        game.AddMana(payer, "W");
+        var context = new PaymentContext(payer, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.ForCast(spell, payer, game.Game.Players);
+        var request = new PaymentRequest(cost, context, spell);
+        request.Proposal.Should().NotBeNull();
+        mire.IsTapped.Should().BeFalse();
+        payer.ManaPool.White.Should().Be(1);
+        (await Payment.ExecuteAsync(cost, request.Proposal!, context, game.Context())).Paid.Should().BeTrue();
+        mire.IsTapped.Should().BeTrue();
+        payer.ManaPool.IsEmpty.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("Utopia Sprawl")]
     [InlineData("Fertile Ground")]
