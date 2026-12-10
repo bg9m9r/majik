@@ -348,52 +348,95 @@ public sealed class LiveTable
         Func<PromptDto, GameCommand?>? bob = null,
         int maxTurns = 1)
     {
-        using var sub = Facade.SubscribePrompts(p =>
+        using var stop = new CancellationTokenSource();
+        var unanswered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var sub = Facade.SubscribePrompts(p => _ = ReplyAsync(p));
+
+        try
         {
-            lock (Prompts) Prompts.Add(p);
-            Observe?.Invoke(p);
-            GameCommand? answer;
-            try { answer = Answer(p, alice, bob); }
-            catch (Exception ex) { lock (Problems) Problems.Add($"script threw: {ex.Message}"); answer = new PassPriorityCommand(); }
-            if (answer is null) return;
-            var sent = answer with { PlayerId = p.PlayerId };
-            var task = Facade.SubmitAsync(sent);
-            _ = task.ContinueWith(r =>
+            await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, ct: stop.Token, rng: new GameRandom(Seed));
+            var game = Facade.FullGameTask!;
+            var finished = await Task.WhenAny(game, unanswered.Task, Task.Delay(HangGuard.Bound, stop.Token));
+            if (finished == unanswered.Task)
+                StopGame();
+            else if (finished != game)
             {
-                lock (Problems) Problems.Add($"{sent.GetType().Name} rejected: {r.Exception!.GetBaseException().Message}");
-                // A refused command leaves the prompt open: pass it.
-                if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
-                    _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                // A refused attack leaves the prompt open: attack with nothing.
-                else if (sent is DeclareAttackersCommand { Attackers.Count: > 0 })
-                    _ = Facade.SubmitAsync(new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                // A refused mana answer leaves the mana prompt open: answer it
-                // with ManaAnswerAfterRefusal when set, else auto-pay it.
-                else if (sent is ChooseManaCommand && ManaAnswerAfterRefusal?.Invoke(p) is { } again)
-                    _ = Facade.SubmitAsync(again with { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
-                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(r2 =>
-                    {
-                        // Auto-pay refused too (#3916: only a source it does not use can pay): back out.
-                        if (r2.IsFaulted) _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                    });
-                // A refused auto-pay answer (#3916): back out of the payment.
-                else if (sent is ChooseManaCommand)
-                    _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-            }, TaskContinuationOptions.OnlyOnFaulted);
-        });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(Seed));
-        var game = Facade.FullGameTask!;
-        if (await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) != game)
-        {
-            lock (Problems) Problems.Add("the game did not finish: it hung");
-            return;
+                lock (Problems) Problems.Add("the game did not finish: it hung");
+                StopGame();
+                return;
+            }
+            await game;
         }
-        try { await game; }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch (Exception ex) { lock (Problems) Problems.Add($"game faulted: {ex.GetBaseException().Message}"); }
+        finally { stop.Cancel(); }
+
+        void StopGame()
+        {
+            stop.Cancel();
+            // Opening-hand and other event-driven decisions can have no run token.
+            RemoteAgent.CloseAll(Facade.Seats.Select(seat => Facade.RemoteAgentOf(seat.Id)).ToList(), () => { });
+        }
+
+        async Task ReplyAsync(PromptDto p)
+        {
+            try
+            {
+                lock (Prompts) Prompts.Add(p);
+                Observe?.Invoke(p);
+                var answer = Answer(p, alice, bob);
+                if (answer is not null && await TrySubmitAsync(p, answer)) return;
+                if (answer is not null)
+                {
+                    foreach (var retry in RecoveryAnswers(p, answer))
+                        if (await TrySubmitAsync(p, retry)) return;
+                }
+            }
+            catch (Exception ex)
+            {
+                lock (Problems) Problems.Add($"script threw: {ex.GetBaseException().Message}");
+            }
+            // The rejected answer is already visible in Problems. A script with
+            // no accepted answer must end here instead of waiting on its own prompt.
+            unanswered.TrySetResult();
+        }
+
+        async Task<bool> TrySubmitAsync(PromptDto p, GameCommand answer)
+        {
+            try
+            {
+                await Facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
+                return true;
+            }
+            catch (Exception ex) when (Facade.FullGameTask is not { IsCompleted: true })
+            {
+                lock (Problems) Problems.Add($"{answer.GetType().Name} rejected: {ex.GetBaseException().Message}");
+                return false;
+            }
+        }
     }
 
-    private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?> alice, Func<PromptDto, GameCommand?>? bob)
+    private IEnumerable<GameCommand> RecoveryAnswers(PromptDto p, GameCommand rejected)
+    {
+        // A refusal leaves the same prompt open (CR 508.1 and 509.1 for combat).
+        // Try the un-scripted answer on it, then back out if the prompt permits it.
+        var scripted = rejected is ChooseManaCommand ? ManaAnswerAfterRefusal?.Invoke(p) : null;
+        if (scripted is not null) yield return scripted;
+
+        if (rejected is not (ChooseManaCommand { SourceInstanceIds.Count: 0, PhyrexianLifePips: null, Plan: null }
+                or DeclareAttackersCommand { Attackers.Count: 0 }
+                or DeclareBlockersCommand { Blockers.Count: 0 })
+            && Answer(p, null, null, useScript: false) is { } plain
+            && plain != rejected && plain != scripted)
+            yield return plain;
+
+        if (rejected is not CancelCastCommand && scripted is not CancelCastCommand
+            && p.ExpectedKinds.Contains(nameof(CancelCastCommand)))
+            yield return new CancelCastCommand();
+    }
+
+    private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?>? alice,
+        Func<PromptDto, GameCommand?>? bob, bool useScript = true)
     {
         var isAlice = p.PlayerId == Alice.Id;
         var me = Facade.Seats.First(s => s.Id == p.PlayerId);
@@ -401,25 +444,25 @@ public sealed class LiveTable
         bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
 
         StepsSeen.Add(Facade.CurrentPhase);
-        if (Expects(nameof(CancelCastCommand)) && CancelAt?.Invoke(p) == true) return new CancelCastCommand();
+        if (useScript && Expects(nameof(CancelCastCommand)) && CancelAt?.Invoke(p) == true) return new CancelCastCommand();
         if (Facade.ActivePlayerId == Bob.Id) BobHadATurn = true;
         if (Expects(nameof(MulliganCommand))) return new MulliganCommand(Keep: true);
         if (Expects(nameof(PassPriorityCommand)))
         {
-            Tidy(me);
-            var scripted = (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
+            if (useScript) Tidy(me);
+            var scripted = (isAlice ? alice?.Invoke(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
             // The X a test gave to Cast(..., x:) answers the cast's ChooseX prompt.
             if (scripted is CastSpellCommand cast) CastX = cast.XValue;
             return scripted;
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
-            if (TargetAnswer?.Invoke(p) is { } targeted) return targeted;
-            if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
+            if (useScript && TargetAnswer?.Invoke(p) is { } targeted) return targeted;
+            if (useScript && DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
-            if (TargetOrder.TryPeek(out var next) && ids.Contains(next))
+            if (useScript && TargetOrder.TryPeek(out var next) && ids.Contains(next))
                 return new ChooseTargetsCommand(new[] { TargetOrder.Dequeue() });
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
@@ -430,22 +473,25 @@ public sealed class LiveTable
                     .Take(Math.Max(0, (p.TargetsView?.MinTargets ?? 1) - 1)).Prepend(id).ToArray()
                 : Array.Empty<Guid>());
         }
-        if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
+        if (Expects(nameof(ChooseManaCommand)))
+            return (useScript ? ManaAnswer?.Invoke(p) : null) ?? new ChooseManaCommand(Array.Empty<Guid>());
         if (Expects(nameof(ChooseXCommand)))
         {
+            var defaultX = Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1);
+            if (!useScript) return new ChooseXCommand(defaultX);
             // The X the test passed to Cast(..., x:) is the X chosen; a different
             // XAnswer is a test that says two things, so it fails loudly. Neither
             // given: 1, within the prompt's range.
             if (CastX is { } castX && XAnswer is { } answer && castX != answer)
                 lock (Problems) Problems.Add($"test gave X={castX} to Cast and XAnswer={answer}: they disagree");
-            return new ChooseXCommand(CastX ?? XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+            return new ChooseXCommand(CastX ?? XAnswer ?? defaultX);
         }
         if (Expects(nameof(ChooseModeCommand)))
-            return new ChooseModeCommand(ModeAnswer ?? p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
+            return new ChooseModeCommand((useScript ? ModeAnswer : null) ?? p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
-            if (ChoiceAnswer?.Invoke(p) is { } scripted) return scripted;
+            if (useScript && ChoiceAnswer?.Invoke(p) is { } scripted) return scripted;
             var view = p.ChoiceView!;
             if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
@@ -468,7 +514,7 @@ public sealed class LiveTable
                 PreferNames.FirstOrDefault(n => Majik.Core.CardData.CardNameChoice.IsNameable(n, view.NonlandOnly))
                 ?? view.Suggested.FirstOrDefault() ?? "Lightning Bolt");
         }
-        if (Expects(nameof(ChooseFromRevealedCommand)) && RevealAnswer?.Invoke(p) is { } revealAnswer) return revealAnswer;
+        if (useScript && Expects(nameof(ChooseFromRevealedCommand)) && RevealAnswer?.Invoke(p) is { } revealAnswer) return revealAnswer;
         if (Expects(nameof(ChooseFromRevealedCommand)))
             return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);
         if (Expects(nameof(ChooseScryCommand)))
@@ -484,27 +530,30 @@ public sealed class LiveTable
             return new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseDamageDivisionCommand)))
         {
-            if (DivisionAnswer?.Invoke(p) is { } divided) return divided;
+            if (useScript && DivisionAnswer?.Invoke(p) is { } divided) return divided;
             var view = p.DamageDivisionView!;
             // #4125 — a combat division: take the engine's suggested default.
             if (view.Combat)
             {
-                lock (Problems) CombatDivisions.Add(p);
+                if (useScript) lock (Problems) CombatDivisions.Add(p);
                 return new ChooseDamageDivisionCommand(view.Targets
                     .Select(t => new DamageDivisionAllocationDto(t.TargetId, t.SuggestedAmount ?? 0)).ToList());
             }
             return new ChooseDamageDivisionCommand(view.Targets.Select((t, i) =>
                 new DamageDivisionAllocationDto(t.TargetId, i == 0 ? view.TotalDamage - (view.Targets.Count - 1) : 1)).ToList());
         }
-        if (Expects(nameof(OrderTriggersCommand)) && OrderAnswer?.Invoke(p) is { } ordering) return ordering;
+        if (useScript && Expects(nameof(OrderTriggersCommand)) && OrderAnswer?.Invoke(p) is { } ordering) return ordering;
         if (Expects(nameof(OrderTriggersCommand)))
             return new OrderTriggersCommand(p.TriggerOptions!.Select(t => t.TriggerId).ToList());
         if (Expects(nameof(DeclareAttackersCommand)))
+        {
+            if (!useScript) return new DeclareAttackersCommand([]);
             return new DeclareAttackersCommand(isAlice
                 ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
                 : BobAttacks.Select(a => new AttackerDeclarationDto(a.Attacker, a.Defender())).ToList());
+        }
         if (Expects(nameof(DeclareBlockersCommand)))
-            return new DeclareBlockersCommand(Blocks
+            return new DeclareBlockersCommand(!useScript ? [] : Blocks
                 .Where(b => me.Zones.Battlefield.GetCards().Any(c => c.InstanceId == b.Blocker))
                 .Select(b => new BlockerDeclarationDto(b.Blocker, b.Attacker)).ToList());
         lock (Problems) Problems.Add("a prompt the table cannot answer: " + string.Join("/", p.ExpectedKinds));
