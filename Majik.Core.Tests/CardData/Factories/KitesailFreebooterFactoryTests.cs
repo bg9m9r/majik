@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -18,7 +19,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   wired) loaded from the embedded JSON definition.
 /// - Flying keyword marker.
 /// - NamedCardFactory dispatch.
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One entry ability creates the exile duration (CR 610.3).
 /// - ETB exiles a noncreature, nonland card from a target opponent's hand.
 /// - ETB skips lands AND creatures (oracle "noncreature, nonland").
 /// - ETB with empty target hand no-ops cleanly.
@@ -26,10 +27,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB without an exiled card no-ops.
 /// </summary>
 [Trait("Color", "B")]
-public class KitesailFreebooterFactoryTests
+public class KitesailFreebooterFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     [Fact]
     public void KitesailFreebooter_Identity()
@@ -50,8 +53,7 @@ public class KitesailFreebooterFactoryTests
             .Should().Contain(k => k.Keyword == "Flying",
                 "Kitesail Freebooter has Flying (CR 702.9)");
 
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void KitesailFreebooter_Etb_ExilesNoncreatureNonlandFromOpponentHand()
@@ -167,9 +169,7 @@ public class KitesailFreebooterFactoryTests
         spell.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Freebooter leaves the battlefield.
-        var ltb = pirate.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(pirate, ZoneType.Battlefield, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand");
@@ -184,9 +184,7 @@ public class KitesailFreebooterFactoryTests
         pirate.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(pirate);
 
-        var ltb = pirate.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(pirate, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
     }

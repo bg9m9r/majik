@@ -122,6 +122,7 @@ public sealed class MutableFieldTripwireTests
         [typeof(PermanentState)] = new HashSet<string>
         {
             "Counters",                 // COPIED (deep-copied per type)
+            "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)

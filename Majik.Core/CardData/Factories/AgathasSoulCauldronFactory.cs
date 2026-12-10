@@ -428,7 +428,7 @@ public static class AgathasSoulCauldronFactory
     /// exile, linked to it.
     /// </summary>
     private static IReadOnlyList<ICard> LinkedCreatureCards(Artifact cauldron) =>
-        cauldron.CardsExiledWithThis.Where(c => c.HasType(CardType.Creature)).ToList();
+        cauldron.ExiledWithActiveAbilities().Where(c => c.HasType(CardType.Creature)).ToList();
 
     // Lazily-constructed embedded card pool: building it loads ~22k rows, so do
     // it once and only when a real (non-injected) lookup is actually needed.

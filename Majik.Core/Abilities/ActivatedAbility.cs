@@ -121,6 +121,9 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     }
 
     public Player Controller { get; }
+    // CR 707.7: the copy effect that supplied this set of linked abilities.
+    internal Layers.Timestamp CopyEffect { get; set; }
+
     public DateTime Timestamp { get; private set; }
     internal void StartAsCopiedAbility()
     {
@@ -615,6 +618,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 DamageDivision = _chosenDamageDivision,
                 SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
+                CopyEffect = CopyEffect,
                 CostSacrifice = CostSacrifice,
                 CostReturn = CostReturn,
             };

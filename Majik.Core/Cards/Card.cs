@@ -98,21 +98,22 @@ public partial class Card : ICard
 
     /// <summary>The cards exiled with <paramref name="self"/>, an object of
     /// this card, that are still there.</summary>
-    internal IReadOnlyList<ICard> ExiledBy(ObjectRef self, bool imprintedOnly = false) =>
-        Links?.Of(self, imprintedOnly) ?? System.Array.Empty<ICard>();
+    internal IReadOnlyList<ICard> ExiledBy(ObjectRef self, bool imprintedOnly = false, Layers.Timestamp? copyEffect = null) =>
+        Links?.Of(self, imprintedOnly, copyEffect) ?? System.Array.Empty<ICard>();
 
     /// <summary>CR 607.2a — <paramref name="self"/>, an object of this card,
     /// exiled <paramref name="exiled"/>.</summary>
-    internal void RecordExiledBy(ObjectRef self, ICard exiled, bool imprinted = false)
+    internal void RecordExiledBy(ObjectRef self, ICard exiled, bool imprinted = false, Layers.Timestamp copyEffect = default)
     {
         var links = Links ?? throw new System.InvalidOperationException(
             $"{Name} has no owner, so it is in no game that could remember what it exiled.");
-        links.Add(self, exiled, imprinted);
+        links.Add(self, exiled, imprinted, copyEffect);
     }
 
     /// <summary>Take <paramref name="exiled"/> off what <paramref name="self"/>
     /// has exiled.</summary>
-    internal void ForgetExiledBy(ObjectRef self, ICard exiled) => Links?.Remove(self, exiled);
+    internal void ForgetExiledBy(ObjectRef self, ICard exiled, Layers.Timestamp copyEffect = default) =>
+        Links?.Remove(self, exiled, copyEffect);
 
     private void BecomeNewObject(ZoneType from, ZoneType to)
     {

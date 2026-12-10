@@ -122,7 +122,7 @@ public static class UginsLabyrinthFactory
         // game and the bot read as the land's output before tapping it
         // (without one, ManaGenerated read {0}: #3981 found EldraziRamp
         // under-counting its mana).
-        ManaCost Output() => land.ImprintedCards.Count > 0
+        ManaCost Output() => land.ExiledWithActiveAbilities(imprintedOnly: true).Count > 0
             ? ManaCost.Parse("CC")
             : ManaCost.Parse("C");
         land.AddAbility(new ManaAbility(
@@ -167,7 +167,7 @@ public static class UginsLabyrinthFactory
             effects: new IEffect[] { returnEffect })
         {
             // With nothing exiled with this land there is nothing to return.
-            WouldChangeSomething = _ => land.ImprintedCards.Count > 0,
+            WouldChangeSomething = _ => land.ExiledWithActiveAbilities(imprintedOnly: true).Count > 0,
         });
 
         // ----------------------------------------------------------------

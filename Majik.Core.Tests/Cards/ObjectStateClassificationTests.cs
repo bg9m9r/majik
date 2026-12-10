@@ -151,6 +151,7 @@ public class ObjectStateClassificationTests
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
                 : type == typeof(int) ? 3
+                : type == typeof(Action) ? (Action)(() => { })
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(IReadOnlyList<Majik.Core.Effects.GrantedTrigger>) ? new Majik.Core.Effects.GrantedTrigger[1]

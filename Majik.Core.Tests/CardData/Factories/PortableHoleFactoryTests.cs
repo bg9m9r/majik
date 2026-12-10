@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -24,7 +25,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// permanent with mana value 2 or less, on a {W} Artifact.
 ///
 /// Covers:
-/// - Identity (Artifact {W}, owner / controller wired, two triggered abilities).
+/// - Identity (Artifact {W}, owner / controller wired, one entry ability).
 /// - NamedCardFactory dispatch.
 /// - ETB exiles a target nonland permanent (mv ≤ 2) an opponent controls.
 /// - ETB rejects lands at resolution time.
@@ -34,16 +35,15 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB no-ops cleanly when nothing was exiled.
 /// </summary>
 [Trait("Color", "W")]
-public class PortableHoleFactoryTests
+public class PortableHoleFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     private static TriggeredAbility Etb(Permanent card) =>
         card.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
-
-    private static TriggeredAbility Ltb(Permanent card) =>
-        card.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 0);
 
     [Fact]
     public void PortableHole_Identity()
@@ -55,8 +55,7 @@ public class PortableHoleFactoryTests
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void PortableHole_Etb_ExilesOpponentLowMvPermanent()
@@ -164,8 +163,7 @@ public class PortableHoleFactoryTests
         foreach (var e in etb.Effects) e.Execute();
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
-        var ltb = Ltb(hole);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(hole, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -182,8 +180,7 @@ public class PortableHoleFactoryTests
         hole.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(hole);
 
-        var ltb = Ltb(hole);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(hole, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

@@ -32,7 +32,7 @@
       ]
     },
     "triggered": {
-      "count": 2,
+      "count": 1,
       "list": [
         "trig:CardMovedEvent=\u003EEffect"
       ]
