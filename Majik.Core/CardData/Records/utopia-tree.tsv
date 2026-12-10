@@ -1,0 +1,4 @@
+card	line	proved by	text
+Utopia Tree	hash	65e275bd040ffefb	
+Utopia Tree	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Plant 0/2
+Utopia Tree	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

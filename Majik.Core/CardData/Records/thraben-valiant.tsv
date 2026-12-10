@@ -1,0 +1,4 @@
+card	line	proved by	text
+Thraben Valiant	hash	02984c91abcebc9d	
+Thraben Valiant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Soldier 2/1
+Thraben Valiant	1	family:combat-keyword(vigilance)	Vigilance

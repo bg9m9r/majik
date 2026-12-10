@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dazzling Lights	hash	549097b48c46192b	
+Dazzling Lights	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Dazzling Lights	1	family:target-creature-gets(-3/-0)	Target creature gets -3/-0 until end of turn.
+Dazzling Lights	2	family:surveil(you;2)	Surveil 2.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stomper Cub	hash	494b327f092c001e	
+Stomper Cub	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Beast 5/3
+Stomper Cub	1	family:combat-keyword(trample)	Trample

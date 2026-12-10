@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wall of Runes	hash	424024624355945a	
+Wall of Runes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Wall 0/4
+Wall of Runes	1	family:combat-keyword(defender)	Defender
+Wall of Runes	2	family:scry(you;1;this enters)	When this creature enters, scry 1.

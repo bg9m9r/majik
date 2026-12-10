@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nightguard Patrol	hash	345805d52a1e2852	
+Nightguard Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Soldier 2/1
+Nightguard Patrol	1	family:combat-keyword(first strike;vigilance)	First strike, vigilance

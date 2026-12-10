@@ -1,0 +1,4 @@
+card	line	proved by	text
+Great Forest Druid	hash	53d69a75e53b176f	
+Great Forest Druid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Treefolk Druid 0/4
+Great Forest Druid	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

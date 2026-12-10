@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ajani's Sunstriker	hash	2c72480f2f754e00	
+Ajani's Sunstriker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Cat Cleric 2/2
+Ajani's Sunstriker	1	family:combat-keyword(lifelink)	Lifelink

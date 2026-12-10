@@ -1,0 +1,4 @@
+card	line	proved by	text
+Exultant Skymarcher	hash	0e811f1dfaf33b2f	
+Exultant Skymarcher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Vampire Soldier 2/3
+Exultant Skymarcher	1	family:combat-keyword(flying)	Flying

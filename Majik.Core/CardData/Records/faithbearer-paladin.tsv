@@ -1,0 +1,4 @@
+card	line	proved by	text
+Faithbearer Paladin	hash	ea8752bab4c17fe4	
+Faithbearer Paladin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Human Knight 3/4
+Faithbearer Paladin	1	family:combat-keyword(lifelink)	Lifelink

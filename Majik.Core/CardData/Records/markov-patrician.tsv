@@ -1,0 +1,4 @@
+card	line	proved by	text
+Markov Patrician	hash	e0b897a33a934a71	
+Markov Patrician	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Vampire 3/1
+Markov Patrician	1	family:combat-keyword(lifelink)	Lifelink

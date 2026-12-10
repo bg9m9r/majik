@@ -1,0 +1,4 @@
+card	line	proved by	text
+Molten Tributary	hash	976ab608df5d7230	
+Molten Tributary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Island Mountain
+Molten Tributary	1	family:enters-tapped(this)	This land enters tapped.

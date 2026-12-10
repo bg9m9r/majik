@@ -1,0 +1,5 @@
+card	line	proved by	text
+Seraph of the Suns	hash	0171a5f6c62a419d	
+Seraph of the Suns	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{W}{W} Creature — Angel 4/4
+Seraph of the Suns	1	family:combat-keyword(flying)	Flying
+Seraph of the Suns	2	family:indestructible(this)	Indestructible

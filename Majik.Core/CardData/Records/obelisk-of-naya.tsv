@@ -1,0 +1,4 @@
+card	line	proved by	text
+Obelisk of Naya	hash	3666d05bc8e45f8e	
+Obelisk of Naya	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Obelisk of Naya	1	family:tap-for-mana(R or G or W)	{T}: Add {R}, {G}, or {W}.

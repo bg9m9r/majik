@@ -1,5 +1,5 @@
 card	line	proved by	text
 Saber-Tooth Moose-Lion	hash	70d340a78cde9bd2	
-Saber-Tooth Moose-Lion	0	-	{4}{G}{G} Creature — Elk Cat 7/7
-Saber-Tooth Moose-Lion	1	-	Reach
+Saber-Tooth Moose-Lion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Elk Cat 7/7
+Saber-Tooth Moose-Lion	1	family:combat-keyword(reach)	Reach
 Saber-Tooth Moose-Lion	2	family:typecycling(Forestcycling;{2})	Forestcycling {2}

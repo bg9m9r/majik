@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ardent Militia	hash	ff148a8983fcdf21	
+Ardent Militia	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Human Soldier 2/5
+Ardent Militia	1	family:combat-keyword(vigilance)	Vigilance

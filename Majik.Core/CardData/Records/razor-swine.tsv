@@ -1,0 +1,5 @@
+card	line	proved by	text
+Razor Swine	hash	bb9012800cbaae3e	
+Razor Swine	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Phyrexian Boar 2/1
+Razor Swine	1	family:combat-keyword(first strike)	First strike
+Razor Swine	2	family:infect(this)	Infect

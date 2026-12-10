@@ -1,0 +1,4 @@
+card	line	proved by	text
+Chapel Geist	hash	4d40b832cc7fff2f	
+Chapel Geist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Spirit 2/3
+Chapel Geist	1	family:combat-keyword(flying)	Flying

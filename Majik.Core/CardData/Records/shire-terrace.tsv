@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shire Terrace	hash	f61d43adb8aeb2e2	
+Shire Terrace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Shire Terrace	1	family:tap-for-mana(C)	{T}: Add {C}.
+Shire Terrace	2	family:sacrifice-for-a-basic-land(1;tapped)	{1}, {T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

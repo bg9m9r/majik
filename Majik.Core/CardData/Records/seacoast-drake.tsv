@@ -1,0 +1,4 @@
+card	line	proved by	text
+Seacoast Drake	hash	cd4544d9db604f18	
+Seacoast Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Drake 1/3
+Seacoast Drake	1	family:combat-keyword(flying)	Flying

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Barrier of Bones	hash	459915fea67323f2	
+Barrier of Bones	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Skeleton Wall 0/3
+Barrier of Bones	1	family:combat-keyword(defender)	Defender
+Barrier of Bones	2	family:surveil(you;1;this enters)	When this creature enters, surveil 1.

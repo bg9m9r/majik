@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rearing Embermare	hash	9b4401fbaa8a25eb	
+Rearing Embermare	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Horse Beast 4/5
+Rearing Embermare	1	family:combat-keyword(reach;haste)	Reach, haste

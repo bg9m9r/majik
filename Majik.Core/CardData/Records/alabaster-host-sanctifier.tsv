@@ -1,0 +1,4 @@
+card	line	proved by	text
+Alabaster Host Sanctifier	hash	e600558eace3224b	
+Alabaster Host Sanctifier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Phyrexian Cleric 2/2
+Alabaster Host Sanctifier	1	family:combat-keyword(lifelink)	Lifelink

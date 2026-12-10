@@ -1,0 +1,4 @@
+card	line	proved by	text
+Explosive Impact	hash	b0e805d6454b7ee1	
+Explosive Impact	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R} Instant
+Explosive Impact	1	family:damage-to-any-target(5)	Explosive Impact deals 5 damage to any target.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Priests of Norn	hash	0fb58049f9099a39	
+Priests of Norn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Phyrexian Cleric 1/4
+Priests of Norn	1	family:combat-keyword(vigilance)	Vigilance
+Priests of Norn	2	family:infect(this)	Infect

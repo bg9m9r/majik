@@ -1,0 +1,4 @@
+card	line	proved by	text
+Champion of Arashin	hash	2038afe0bdeabbde	
+Champion of Arashin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Dog Warrior 3/2
+Champion of Arashin	1	family:combat-keyword(lifelink)	Lifelink

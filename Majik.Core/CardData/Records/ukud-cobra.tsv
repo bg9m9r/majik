@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ukud Cobra	hash	8b1a91999cbaa699	
+Ukud Cobra	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Snake 2/5
+Ukud Cobra	1	family:combat-keyword(deathtouch)	Deathtouch

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Crystacean	hash	83f45f30dff594f7	
+Crystacean	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Crab 1/6
+Crystacean	1	family:flash(this)	Flash

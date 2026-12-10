@@ -1,0 +1,5 @@
+card	line	proved by	text
+Carven Caryatid	hash	3f533a33e02dbab6	
+Carven Caryatid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Spirit 2/5
+Carven Caryatid	1	family:combat-keyword(defender)	Defender
+Carven Caryatid	2	family:enters-draw(1)	When this creature enters, draw a card.

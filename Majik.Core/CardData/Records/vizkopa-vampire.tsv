@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vizkopa Vampire	hash	735362cac240ae16	
+Vizkopa Vampire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W/B} Creature — Vampire 3/1
+Vizkopa Vampire	1	family:combat-keyword(lifelink)	Lifelink

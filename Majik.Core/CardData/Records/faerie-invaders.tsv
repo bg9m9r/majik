@@ -1,0 +1,5 @@
+card	line	proved by	text
+Faerie Invaders	hash	86f405c93d9a3b1d	
+Faerie Invaders	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Faerie Rogue 3/3
+Faerie Invaders	1	family:flash(this)	Flash
+Faerie Invaders	2	family:combat-keyword(flying)	Flying

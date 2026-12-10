@@ -1,5 +1,5 @@
 card	line	proved by	text
 Graverobber Spider	hash	68ef71c0cb91e801	
 Graverobber Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Spider 2/4
-Graverobber Spider	1	PrintedSelfPumpRiderInAGameTests.GraverobberSpider_ReachesAFlyer	Reach
+Graverobber Spider	1	PrintedSelfPumpRiderInAGameTests.GraverobberSpider_ReachesAFlyer, family:combat-keyword(reach)	Reach
 Graverobber Spider	2	PrintedSelfPumpRiderInAGameTests.AOnceEachTurnAbility_IsRefusedTheSecondTime, PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{3}{B}: This creature gets +X/+X until end of turn, where X is the number of creature cards in your graveyard. Activate only once each turn.

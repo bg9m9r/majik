@@ -1,0 +1,4 @@
+card	line	proved by	text
+Naga Oracle	hash	c86756d6fe87ad8f	
+Naga Oracle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Snake Cleric 2/4
+Naga Oracle	1	family:surveil(you;3;this enters)	When this creature enters, surveil 3.

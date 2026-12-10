@@ -1,0 +1,5 @@
+card	line	proved by	text
+Skyspear Cavalry	hash	c0f6c7d4a9be099e	
+Skyspear Cavalry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Human Soldier 2/2
+Skyspear Cavalry	1	family:combat-keyword(flying)	Flying
+Skyspear Cavalry	2	family:combat-keyword(double strike)	Double strike

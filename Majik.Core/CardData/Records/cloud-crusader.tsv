@@ -1,0 +1,5 @@
+card	line	proved by	text
+Cloud Crusader	hash	be250a995eb4aa46	
+Cloud Crusader	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{W} Creature — Human Knight 2/3
+Cloud Crusader	1	family:combat-keyword(flying)	Flying
+Cloud Crusader	2	family:combat-keyword(first strike)	First strike

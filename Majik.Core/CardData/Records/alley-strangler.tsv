@@ -1,0 +1,4 @@
+card	line	proved by	text
+Alley Strangler	hash	26d755c4aa715e2d	
+Alley Strangler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Aetherborn Rogue 2/3
+Alley Strangler	1	family:combat-keyword(menace)	Menace

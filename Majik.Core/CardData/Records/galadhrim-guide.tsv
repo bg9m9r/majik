@@ -1,0 +1,4 @@
+card	line	proved by	text
+Galadhrim Guide	hash	f6b7aea9c7a8b01d	
+Galadhrim Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Elf Scout 3/4
+Galadhrim Guide	1	family:scry(you;2;this enters)	When this creature enters, scry 2.

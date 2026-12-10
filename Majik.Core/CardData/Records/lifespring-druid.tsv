@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lifespring Druid	hash	da6a9d32520c6048	
+Lifespring Druid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Druid 2/1
+Lifespring Druid	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Cloudreader Sphinx	hash	6df9ff932b72a10d	
+Cloudreader Sphinx	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Sphinx 3/4
+Cloudreader Sphinx	1	family:combat-keyword(flying)	Flying
+Cloudreader Sphinx	2	family:scry(you;2;this enters)	When this creature enters, scry 2.

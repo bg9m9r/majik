@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eviscerate	hash	2e88f556fab7d323	
+Eviscerate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Sorcery
+Eviscerate	1	family:destroy-target(creature)	Destroy target creature.

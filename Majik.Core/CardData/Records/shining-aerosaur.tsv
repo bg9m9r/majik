@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shining Aerosaur	hash	ad1aed07e6307c7e	
+Shining Aerosaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Dinosaur 3/4
+Shining Aerosaur	1	family:combat-keyword(flying)	Flying

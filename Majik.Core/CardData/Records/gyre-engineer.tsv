@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gyre Engineer	hash	e34d7a96e865b6c5	
+Gyre Engineer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{U} Creature — Vedalken Wizard 1/1
+Gyre Engineer	1	family:tap-for-mana(GU)	{T}: Add {G}{U}.

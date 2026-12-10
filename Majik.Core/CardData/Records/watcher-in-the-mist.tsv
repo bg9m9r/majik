@@ -1,0 +1,5 @@
+card	line	proved by	text
+Watcher in the Mist	hash	df689856a34be50a	
+Watcher in the Mist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Creature — Spirit 3/4
+Watcher in the Mist	1	family:combat-keyword(flying)	Flying
+Watcher in the Mist	2	family:surveil(you;2;this enters)	When this creature enters, surveil 2.

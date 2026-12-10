@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rootbreaker Wurm	hash	faf65a0b1bfe951a	
+Rootbreaker Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Wurm 6/6
+Rootbreaker Wurm	1	family:combat-keyword(trample)	Trample

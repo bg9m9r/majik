@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eagle of the Watch	hash	66e7ca1c0dfe93a3	
+Eagle of the Watch	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Bird 2/1
+Eagle of the Watch	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

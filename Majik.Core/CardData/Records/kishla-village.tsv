@@ -1,0 +1,6 @@
+card	line	proved by	text
+Kishla Village	hash	d1b75cc415494320	
+Kishla Village	0	-	(no mana cost) Land
+Kishla Village	1	family:enters-tapped-unless-you-control(Island or Swamp)	This land enters tapped unless you control an Island or a Swamp.
+Kishla Village	2	family:tap-for-mana(G)	{T}: Add {G}.
+Kishla Village	3	-	{3}{G}, {T}: Surveil 2.

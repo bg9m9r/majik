@@ -1,0 +1,4 @@
+card	line	proved by	text
+Courier Hawk	hash	ed8996e6a9c193a1	
+Courier Hawk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Bird 1/2
+Courier Hawk	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

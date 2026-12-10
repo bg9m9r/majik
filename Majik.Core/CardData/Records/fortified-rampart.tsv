@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fortified Rampart	hash	23a21d60cd7caa76	
+Fortified Rampart	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Wall 0/6
+Fortified Rampart	1	family:combat-keyword(defender)	Defender

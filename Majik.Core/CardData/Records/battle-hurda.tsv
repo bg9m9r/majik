@@ -1,0 +1,4 @@
+card	line	proved by	text
+Battle Hurda	hash	3fb14bec8314d9f8	
+Battle Hurda	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Giant 3/3
+Battle Hurda	1	family:combat-keyword(first strike)	First strike

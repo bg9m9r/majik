@@ -1,0 +1,4 @@
+card	line	proved by	text
+Guardians of Meletis	hash	35204fda565d8869	
+Guardians of Meletis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Golem 0/6
+Guardians of Meletis	1	family:combat-keyword(defender)	Defender

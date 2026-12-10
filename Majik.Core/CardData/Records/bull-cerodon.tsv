@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bull Cerodon	hash	3186d26007f47b4c	
+Bull Cerodon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{W} Creature — Beast 5/5
+Bull Cerodon	1	family:combat-keyword(vigilance;haste)	Vigilance, haste

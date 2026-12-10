@@ -1,0 +1,4 @@
+card	line	proved by	text
+Havoc Devils	hash	e4af84d97d37d69f	
+Havoc Devils	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R} Creature — Devil 4/3
+Havoc Devils	1	family:combat-keyword(trample)	Trample

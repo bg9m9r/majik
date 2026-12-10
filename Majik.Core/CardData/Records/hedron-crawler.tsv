@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hedron Crawler	hash	a76caaac66bea83f	
+Hedron Crawler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Construct 0/1
+Hedron Crawler	1	family:tap-for-mana(C)	{T}: Add {C}.

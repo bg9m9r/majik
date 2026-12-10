@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tajuru Pathwarden	hash	d8ac4e5ee54e153b	
+Tajuru Pathwarden	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Elf Warrior Ally 5/4
+Tajuru Pathwarden	1	family:combat-keyword(vigilance)	Vigilance
+Tajuru Pathwarden	2	family:combat-keyword(trample)	Trample

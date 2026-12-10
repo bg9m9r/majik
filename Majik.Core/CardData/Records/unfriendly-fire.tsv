@@ -1,0 +1,4 @@
+card	line	proved by	text
+Unfriendly Fire	hash	dbedbd7f4e51b02a	
+Unfriendly Fire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Instant
+Unfriendly Fire	1	family:damage-to-any-target(4)	Unfriendly Fire deals 4 damage to any target.

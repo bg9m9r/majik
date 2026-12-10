@@ -1,3 +1,3 @@
 card	line	proved by	text
 Primordial Wurm	hash	63c5182098e60528	
-Primordial Wurm	0	-	{4}{G}{G} Creature — Wurm 7/6
+Primordial Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Wurm 7/6

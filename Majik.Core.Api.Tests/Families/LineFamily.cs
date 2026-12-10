@@ -38,6 +38,9 @@ public sealed class LineFamily(
 
     public string Name => name;
 
+    /// <summary>Whether the family reads this printed line of this card whole.</summary>
+    public bool Reads(CardEntity row, string text) => read(row, text) is not null;
+
     /// <summary>The parameters of the citation when <paramref name="line"/> of <paramref name="card"/> is
     /// wholly the family's, else null.</summary>
     public string? Read(CardEntity card, string line) => read(card, line);

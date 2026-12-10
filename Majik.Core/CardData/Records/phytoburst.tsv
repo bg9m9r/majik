@@ -1,0 +1,4 @@
+card	line	proved by	text
+Phytoburst	hash	a6f1d8e564bafae2	
+Phytoburst	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
+Phytoburst	1	family:target-creature-gets(+5/+5)	Target creature gets +5/+5 until end of turn.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wilt-Leaf Cavaliers	hash	3f2e994e70ca9d6f	
+Wilt-Leaf Cavaliers	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G/W}{G/W}{G/W} Creature — Elf Knight 3/4
+Wilt-Leaf Cavaliers	1	family:combat-keyword(vigilance)	Vigilance

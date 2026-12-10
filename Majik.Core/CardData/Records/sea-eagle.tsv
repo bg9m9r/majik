@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sea Eagle	hash	c2a9d9855f517134	
+Sea Eagle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Bird 1/1
+Sea Eagle	1	family:combat-keyword(flying)	Flying

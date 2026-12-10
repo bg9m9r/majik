@@ -1,0 +1,5 @@
+card	line	proved by	text
+Riptide Turtle	hash	61937c775609f425	
+Riptide Turtle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Turtle 0/5
+Riptide Turtle	1	family:flash(this)	Flash
+Riptide Turtle	2	family:combat-keyword(defender)	Defender

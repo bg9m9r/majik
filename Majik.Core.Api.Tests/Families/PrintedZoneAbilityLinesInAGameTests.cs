@@ -58,6 +58,11 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         public string Citation => $"{CardRecords.FamilyProofPrefix}{FamilyName}({Ability.Zone.ToString().ToLowerInvariant()};{Ability.Cost.Replace(", ", ";", StringComparison.Ordinal)})";
     }
 
+    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
+    public static IEnumerable<int> LinesRead(CardEntity row) =>
+        row.Faces.Count == 0 && PrintedZoneAbilities.LinesOf(row.OracleText).Count > 0 && !row.TypeLine.Contains("Aura", StringComparison.Ordinal)
+            ? Covered(row).Select(l => l.Number) : [];
+
     private static readonly Lazy<IReadOnlyList<Line>> Found = new(() => EmbeddedCardRepository.Shared
         .Search(q: null, implementedOnly: false, limit: int.MaxValue)
         .Where(row => row.Faces.Count == 0 && PrintedZoneAbilities.LinesOf(row.OracleText).Count > 0)

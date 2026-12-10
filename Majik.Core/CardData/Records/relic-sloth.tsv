@@ -1,0 +1,5 @@
+card	line	proved by	text
+Relic Sloth	hash	95a76c9a80b8222a	
+Relic Sloth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{W} Creature — Sloth Beast 4/4
+Relic Sloth	1	family:combat-keyword(vigilance)	Vigilance
+Relic Sloth	2	family:combat-keyword(menace)	Menace

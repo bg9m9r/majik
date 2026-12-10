@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goblin Sky Raider	hash	871313f646bf37e7	
+Goblin Sky Raider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Warrior 1/2
+Goblin Sky Raider	1	family:combat-keyword(flying)	Flying

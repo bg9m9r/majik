@@ -1,0 +1,4 @@
+card	line	proved by	text
+Caravan Hurda	hash	ceef506be282ab46	
+Caravan Hurda	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Giant 1/5
+Caravan Hurda	1	family:combat-keyword(lifelink)	Lifelink

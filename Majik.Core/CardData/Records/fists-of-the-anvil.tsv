@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fists of the Anvil	hash	a4d5fb9000d2cf98	
+Fists of the Anvil	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Fists of the Anvil	1	family:target-creature-gets(+4/+0)	Target creature gets +4/+0 until end of turn.

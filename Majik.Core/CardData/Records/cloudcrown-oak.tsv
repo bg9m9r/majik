@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cloudcrown Oak	hash	457bd171da3b131b	
+Cloudcrown Oak	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Treefolk Warrior 3/4
+Cloudcrown Oak	1	family:combat-keyword(reach)	Reach

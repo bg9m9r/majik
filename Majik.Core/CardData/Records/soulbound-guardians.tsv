@@ -1,0 +1,4 @@
+card	line	proved by	text
+Soulbound Guardians	hash	28a15da6fb318291	
+Soulbound Guardians	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Kor Spirit 4/5
+Soulbound Guardians	1	family:combat-keyword(defender;flying)	Defender, flying

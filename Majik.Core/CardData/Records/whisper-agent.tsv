@@ -1,0 +1,5 @@
+card	line	proved by	text
+Whisper Agent	hash	ab81d9cb8b57a2af	
+Whisper Agent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U/B}{U/B} Creature — Human Rogue 3/2
+Whisper Agent	1	family:flash(this)	Flash
+Whisper Agent	2	family:surveil(you;1;this enters)	When this creature enters, surveil 1.

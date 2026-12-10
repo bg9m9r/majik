@@ -1,0 +1,4 @@
+card	line	proved by	text
+Zephyr Sprite	hash	2d957b180769c13b	
+Zephyr Sprite	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Faerie 1/1
+Zephyr Sprite	1	family:combat-keyword(flying)	Flying

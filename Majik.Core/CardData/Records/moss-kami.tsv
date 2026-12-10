@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moss Kami	hash	317644e84171157f	
+Moss Kami	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G} Creature — Spirit 5/5
+Moss Kami	1	family:combat-keyword(trample)	Trample

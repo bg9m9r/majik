@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nip Gwyllion	hash	66beabfd4d311828	
+Nip Gwyllion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W/B} Creature — Hag 1/1
+Nip Gwyllion	1	family:combat-keyword(lifelink)	Lifelink

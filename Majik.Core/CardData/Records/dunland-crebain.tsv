@@ -1,5 +1,5 @@
 card	line	proved by	text
 Dunland Crebain	hash	0f186144864ecd74	
 Dunland Crebain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Bird Horror 1/1
-Dunland Crebain	1	LinesBesideArmyTokenAndExertInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout	Flying
+Dunland Crebain	1	LinesBesideArmyTokenAndExertInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout, family:combat-keyword(flying)	Flying
 Dunland Crebain	2	family:amass(you;2 Orcs;this enters)	When this creature enters, amass Orcs 2.

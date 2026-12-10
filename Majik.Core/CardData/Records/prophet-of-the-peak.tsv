@@ -1,0 +1,4 @@
+card	line	proved by	text
+Prophet of the Peak	hash	f5c2aed2eafae124	
+Prophet of the Peak	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Cat 5/5
+Prophet of the Peak	1	family:scry(you;2;this enters)	When this creature enters, scry 2.
