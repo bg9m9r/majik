@@ -155,7 +155,7 @@ public static class GameBuilder
         if (source is not null) game.TurnNumber = source.TurnNumber;
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
-            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
+            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap, state.Rebinder);
         // CR 607.2a — and what each object has exiled.
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
@@ -190,9 +190,8 @@ public static class GameBuilder
     /// take what that build registers (CR 707.2). It has its own services and ids, so the build touches
     /// nothing of the game the copy is in; its registrations are made again for the copy.
     /// </summary>
-    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat, GameOptions options)
+    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository? cards, string seat, GameOptions options)
     {
-        ArgumentNullException.ThrowIfNull(cards);
         var player = new Player(seat);
         var players = new[] { player };
         var buildOptions = new GameOptions

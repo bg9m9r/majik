@@ -31,7 +31,7 @@ public class ObjectStateClassificationTests
     /// and controller, abilities, zone bookkeeping.</summary>
     private static readonly string[] TheCard =
     [
-        "Card.InstanceId", "Card.PrintedDefinition", "Card.BuiltFromDefinition", "Card.BuiltFromCardData", "Card.Owner", "Card._controller", "Card.PrintedName",
+        "Card.InstanceId", "Card.PrintedBuild", "Card._legacyPrint", "Card.Owner", "Card._controller", "Card.PrintedName",
         "Card._abilities", "Card._abilitiesView", "Card._frontFaceAbilities", "Card._backFaceAbilities",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
@@ -51,7 +51,7 @@ public class ObjectStateClassificationTests
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
         "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
-        "Permanent.IsToken", "Permanent.CopiedCardName", "Permanent.TokenDefinition", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
+        "Permanent.IsToken", "Permanent.TokenDefinition", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",
     ];
 

@@ -191,11 +191,6 @@ public class Permanent : Card
     /// Null for a card and for a token made another way.</summary>
     public Majik.Core.Tokens.TokenFactory.TokenSpec? TokenDefinition { get; internal set; }
 
-    /// <summary>CR 707.2 — for a token that is a copy of a card, the printed name of that card, whose
-    /// abilities it has (<see cref="Majik.Core.Effects.CopyEffects.OriginOf"/>). Null for a card and
-    /// for a token made from a spec.</summary>
-    internal string? CopiedCardName { get; set; }
-
     /// <summary>Optional Battle-card tracker. SBA 704.5n consults this.
     /// Set via <see cref="AttachBattleState"/>.</summary>
     public Majik.Core.CardData.Battles.BattleState? BattleState { get; internal set; }
@@ -474,7 +469,6 @@ public class Permanent : Card
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
-        CopiedCardName = src.CopiedCardName;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
@@ -675,28 +669,25 @@ public class Permanent : Card
         foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
-    /// <summary>CR 603.10a — the power and toughness to record as it leaves;
-    /// read while it is still on the battlefield.</summary>
-    // #5293 — read before a simultaneous move made any of its moves.
-    private ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted)? _heldAsItLeaves;
+    /// <summary>Characteristics and granted triggers measured on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
+    internal readonly record struct Departure(
+        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable);
 
-    /// <summary>CR 603.10a — read now what it is as it leaves (its body and the
-    /// triggers granted to it), for a move made later in the same event: a
-    /// lord leaving with it must not change it first (#5293).</summary>
-    internal void HoldAsItLeaves() => _heldAsItLeaves = (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
+    private Departure? _heldAsItLeaves;
 
-    /// <summary>Forget a <see cref="HoldAsItLeaves"/> whose move was not made.</summary>
+    private Departure ReadDeparture() =>
+        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this));
+
+    // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
+    internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();
+
     internal void ReleaseAsItLeaves() => _heldAsItLeaves = null;
 
-    /// <summary>What it is as it leaves: the held reading, else now.</summary>
-    internal ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted) TakeAsItLeaves()
+    internal Departure TakeAsItLeaves()
     {
-        if (_heldAsItLeaves is { } held)
-        {
-            _heldAsItLeaves = null;
-            return held;
-        }
-        return (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
+        var departure = _heldAsItLeaves ?? ReadDeparture();
+        _heldAsItLeaves = null;
+        return departure;
     }
 
     internal (int? Power, int? Toughness) CurrentCreatureBody() =>

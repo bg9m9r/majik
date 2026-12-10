@@ -76,10 +76,10 @@ public sealed class CopiedRegistrationsGuardTests
         return (card.GetType().Name, card, game);
     }
 
-    private static CopiedRegistrations.Outcome Give(TestGame game, Permanent host, string origin, bool untilEndOfTurn = false)
+    private static CopiedRegistrations.Outcome Give(TestGame game, Permanent host, Card donor, bool untilEndOfTurn = false)
     {
         var gifts = new CopyGifts(host, ObjectTracking.ThisObject);
-        var result = CopiedRegistrations.Give(host, origin, gifts);
+        var result = CopiedRegistrations.Build(host, donor.PrintedBuild!)!.Give(gifts);
         if (result.Made > 0)
         {
             CopyEffects.RegisterValues(game.Services.Effects, host, CopyEffects.CopiableValuesOf(host),
@@ -103,7 +103,7 @@ public sealed class CopiedRegistrationsGuardTests
             {
                 if (!Hosts.TryGetValue(kind, out var hostName)) continue;
                 var host = (Permanent)game.Place(game.Alice, hostName);
-                var outcome = Give(game, host, name);
+                var outcome = Give(game, host, card);
 
                 if (outcome.NotCarried.Count > 0) failures.Add($"{name}: not made for a {kind}: {string.Join("; ", outcome.NotCarried)}");
                 if (outcome.Made != outcome.Found) failures.Add($"{name}: {outcome.Found} registrations in its build, {outcome.Made} made for the copy");
@@ -162,7 +162,7 @@ public sealed class CopiedRegistrationsGuardTests
             {
                 if (!Hosts.TryGetValue(kind, out var hostName)) continue;
                 var host = (Permanent)game.Place(game.Alice, hostName);
-                var outcome = Give(game, host, name, untilEndOfTurn: true);
+                var outcome = Give(game, host, card, untilEndOfTurn: true);
                 if (outcome.Made == 0) continue;
                 checkedCards++;
                 // The turn ends: "until end of turn" copies end (CR 514.2) and the permanent stays.
@@ -190,7 +190,8 @@ public sealed class CopiedRegistrationsGuardTests
     {
         using var game = new TestGame();
         var host = (Permanent)game.Place(game.Alice, "Mind Stone");
-        var build = CopiedRegistrations.Build(host, "Grizzly Bears")!;
+        var donor = (Permanent)game.Game.CreateCard(game.Alice, "Grizzly Bears");
+        var build = CopiedRegistrations.Build(host, donor.PrintedBuild!)!;
         var creature = (Creature)build.Printed;
         creature.AddBattlefieldRegistration(() => () => creature.Tap());
         var before = Counts(game);
@@ -213,7 +214,7 @@ public sealed class CopiedRegistrationsGuardTests
                 if (card.GetType().Name == hostKind || !Hosts.ContainsKey(card.GetType().Name)) continue;
                 game.Place(game.Alice, card);
                 var host = (Permanent)game.Place(game.Alice, hostName);
-                var outcome = Give(game, host, name);
+                var outcome = Give(game, host, card);
                 if (outcome.NotCarried.Count > 0)
                     found.Add($"{name}\t{card.GetType().Name}\t{hostKind}");
             }

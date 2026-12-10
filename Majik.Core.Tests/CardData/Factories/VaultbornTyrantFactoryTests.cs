@@ -187,7 +187,7 @@ public class VaultbornTyrantFactoryTests
     }
 
     [Fact]
-    public void VaultbornTyrant_DeathCopyToken_HasNoDiesTrigger()
+    public void VaultbornTyrant_DeathCopyToken_HasTheAbilityButDoesNotTriggerIt()
     {
         var (zones, stack, triggers) = BuildEngine();
         StackLibrary(_alice, 5);
@@ -204,12 +204,10 @@ public class VaultbornTyrantFactoryTests
         var copy = _alice.Zones.Battlefield.GetCards()
             .OfType<Creature>().Single(c => c.IsToken);
 
-        // "if it's not a token" — the copy IS a token, so it must NOT carry a
-        // dies trigger (no infinite token chain). It still carries the power-4+
-        // ETB trigger (CR 706.2 copies abilities).
-        var triggerConditions = copy.Abilities.OfType<TriggeredAbility>().ToList();
-        triggerConditions.Should().ContainSingle(
-            "the death-copy token keeps the power-4+ ETB trigger but NOT the dies trigger");
+        copy.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
+        DrainPending(triggers, stack, _alice);
+        zones.MoveCard(copy, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
+        triggers.PendingCount.Should().Be(0, "the intervening condition excludes a token");
     }
 
     // ------------------------------------------------------------------

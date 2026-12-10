@@ -1,3 +1,8 @@
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Game;
+using Majik.Core.Players;
+
 namespace Majik.Core.Definitions;
 
 /// <summary>
@@ -7,7 +12,7 @@ namespace Majik.Core.Definitions;
 /// record in it compares by value. <see cref="DefinitionBuild.Build"/> is the one path from
 /// it to a card.
 /// </summary>
-public sealed partial record CardDefinition : IDefinitionData
+public sealed partial record CardDefinition : IDefinitionData, IPrintedCardBuild
 {
     public CardDefinition(string name, Layout layout, Seq<FaceDef> faces, string? definitionKey = null)
     {
@@ -18,6 +23,9 @@ public sealed partial record CardDefinition : IDefinitionData
         Faces = faces;
         DefinitionKey = definitionKey ?? $"definition:{name}";
     }
+
+    ICard IPrintedCardBuild.Build(Player owner, GameServices services) =>
+        DefinitionBuild.Build(this, new CardBuildContext(owner, null, services));
 
     public string Name { get; }
 
