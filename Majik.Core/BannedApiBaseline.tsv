@@ -116,8 +116,7 @@ non-static card lambda	CardData/Factories/AnguishedUnmakingFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/AnimPakalThousandthMoonFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/AnimPakalThousandthMoonFactory.cs	1
 non-static card lambda	CardData/Factories/AnimPakalThousandthMoonFactory.cs	2
-class test: Creature	CardData/Factories/AnimateDeadFactory.cs	1
-non-static card lambda	CardData/Factories/AnimateDeadFactory.cs	4
+non-static card lambda	CardData/Factories/AnimateDeadFactory.cs	3
 non-static card lambda	CardData/Factories/AnimationModuleFactory.cs	2
 CardDef.Instant(string, string)	CardData/Factories/AnnulFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AnnulFactory.cs	2
@@ -2189,8 +2188,6 @@ non-static card lambda	CardData/Factories/OfOneMindFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/OkoThiefOfCrownsFactory.cs	2
 class test: Creature	CardData/Factories/OkoThiefOfCrownsFactory.cs	1
 non-static card lambda	CardData/Factories/OkoThiefOfCrownsFactory.cs	3
-Card.HasSubtype(CardSubtype)	CardData/Factories/OldGrowthTrollFactory.cs	1
-Card.HasType(CardType)	CardData/Factories/OldGrowthTrollFactory.cs	1
 non-static card lambda	CardData/Factories/OldGrowthTrollFactory.cs	3
 AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/Factories/OliphantFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/OliphantFactory.cs	1

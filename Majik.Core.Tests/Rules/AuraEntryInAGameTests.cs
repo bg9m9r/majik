@@ -284,6 +284,36 @@ public sealed class AuraEntryInAGameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AuraSwapCanReturnAnOwnedTokenToHandIfTheIncomingCardCanEnchantItsHost(bool legal)
+    {
+        using var game = new TestGame();
+        var forest = (Permanent)game.Place(game.Alice, "Forest");
+        var original = (Permanent)game.Enter(game.Alice, "Wild Growth");
+        var token = TokenFactory.CreateCopies(original, game.Alice).Single();
+        var incoming = (Permanent)game.Place(game.Alice, legal ? "Fertile Ground" : "Pacifism", ZoneType.Hand);
+        var moves = game.Record<CardMovedEvent>();
+
+        game.Services.Zones.SwapAura(token, incoming, game.Alice);
+
+        if (legal)
+        {
+            // Rules 702.65a and 111.7. The outgoing permanent can be a token.
+            moves.Should().Contain(e => e.Card == token && e.FromZone == ZoneType.Battlefield && e.ToZone == ZoneType.Hand);
+            incoming.Enchanted.Should().BeSameAs(forest);
+            game.CheckStateBasedActions();
+            game.Alice.Zones.Hand.ContainsCard(token).Should().BeFalse();
+        }
+        else
+        {
+            moves.Should().BeEmpty();
+            token.Enchanted.Should().BeSameAs(forest);
+            incoming.Zone.Should().Be(ZoneType.Hand);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void AnEffectPuttingAnAuraFromTheStackOntoTheBattlefieldUsesItsInstruction(bool specified)
     {
         using var game = new TestGame();

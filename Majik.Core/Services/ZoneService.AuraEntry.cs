@@ -88,7 +88,7 @@ public partial class ZoneService
     public void SwapAura(Permanent outgoing, Permanent incoming, Player you)
     {
         if (outgoing.Zone != ZoneType.Battlefield || outgoing.Controller != you || outgoing.Owner != you
-            || incoming.Zone != ZoneType.Hand || incoming.Owner != you || outgoing.IsToken
+            || incoming.Zone != ZoneType.Hand || incoming.Owner != you || incoming.IsToken
             || !CurrentTypes.HasSubtype(outgoing, CardSubtype.Aura) || !CurrentTypes.HasSubtype(incoming, CardSubtype.Aura)) return;
         using var together = Simultaneously();
         _simultaneous!.RequireExchange(outgoing, incoming);
