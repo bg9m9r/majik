@@ -52,12 +52,21 @@ public class CounterAddedEvent : GameEvent
     /// battlefield permanents but defended against).</summary>
     public Players.Player? Controller { get; }
 
+    internal ObjectRef Object { get; }
+    internal int Before { get; }
+    internal int After => Before + Amount;
+
     public CounterAddedEvent(Permanent target, CounterType type, int amount)
+        : this(target, type, amount, target.Counters.Count(type) - amount) { }
+
+    internal CounterAddedEvent(Permanent target, CounterType type, int amount, int before)
         : base()
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
         CounterType = type ?? throw new ArgumentNullException(nameof(type));
         Amount = amount;
+        Object = target.Ref;
+        Before = before;
         Controller = target.Controller;
     }
 }

@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.CardData.Sagas;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
@@ -59,7 +61,10 @@ public static class EntryCounters
         var controller = EnteringController(intent, permanent);
         bus ??= controller?.Replacements;
         var placed = new List<(CounterType Type, int Amount)>();
-        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent)))
+        var lore = IntrinsicLore(intent, permanent);
+        if (lore > 0 && ReadAhead.FinalChapter(intent, permanent, controller) > 0)
+            throw new NotSupportedException("A read-ahead Saga needs an asynchronous battlefield entry.");
+        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent, lore)))
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
@@ -80,7 +85,10 @@ public static class EntryCounters
         var controller = EnteringController(intent, permanent);
         bus ??= controller?.Replacements;
         var placed = new List<(CounterType Type, int Amount)>();
-        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent)))
+        var lore = IntrinsicLore(intent, permanent);
+        if (lore > 0 && controller is not null && ReadAhead.FinalChapter(intent, permanent, controller) is > 0 and var final)
+            lore = await ReadAhead.ChooseAsync(permanent, final, controller, ctx).ConfigureAwait(false);
+        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent, lore)))
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
@@ -113,7 +121,7 @@ public static class EntryCounters
         if (intent.Card is not Permanent p) return false;
         permanent = p;
         return intent.PlusOneCountersOnEnter > 0 || intent.CountersOnEnter.Values.Any(n => n > 0)
-            || IntrinsicLoyalty(intent, permanent) > 0;
+            || IntrinsicLoyalty(intent, permanent) > 0 || IntrinsicLore(intent, permanent) > 0;
     }
 
     /// <summary>CR 306.5b — the loyalty counters the permanent's own printed
@@ -121,8 +129,18 @@ public static class EntryCounters
     private static int IntrinsicLoyalty(ZoneMoveIntent intent, Permanent permanent) =>
         intent.FromZone == ZoneType.Battlefield ? 0 : permanent.PrintedLoyalty ?? 0;
 
-    private static ZoneMoveIntent WithIntrinsic(ZoneMoveIntent intent, Permanent permanent) =>
-        intent.WithExtraCounter(CounterType.Loyalty, IntrinsicLoyalty(intent, permanent));
+    // CR 714.3a. Consult the face that is entering, after zone replacements.
+    private static int IntrinsicLore(ZoneMoveIntent intent, Permanent permanent)
+    {
+        if (intent.FromZone == ZoneType.Battlefield || permanent.IsFaceDown) return 0;
+        return (intent.EnteringFaceOrdinal != permanent.UpFaceOrdinal && permanent.PrintedDefinition is { } print
+            ? print.Faces[intent.EnteringFaceOrdinal].Printed.Subtypes.Contains(CardSubtype.Saga)
+            : CurrentTypes.HasSubtype(permanent, CardSubtype.Saga)) ? 1 : 0;
+    }
+
+    private static ZoneMoveIntent WithIntrinsic(ZoneMoveIntent intent, Permanent permanent, int lore) =>
+        intent.WithExtraCounter(CounterType.Loyalty, IntrinsicLoyalty(intent, permanent))
+            .WithExtraCounter(CounterType.Lore, lore);
 
     /// <summary>
     /// A permanent put on a battlefield that is being set up, not moved onto it

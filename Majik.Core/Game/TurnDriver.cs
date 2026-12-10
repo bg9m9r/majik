@@ -582,7 +582,7 @@ public sealed class TurnDriver
         SetTurnState(PhaseStateType.PreCombatMain);
         SetPhase(StepStateType.PreCombatMain);
         // CR 714.2 — Saga lore-counter tick fires at the precombat main.
-        await AdvanceSagasAsync(activePlayer).ConfigureAwait(false);
+        AdvanceSagas(activePlayer);
         await PriorityRound(activePlayer, ct);
     }
 
@@ -890,22 +890,13 @@ public sealed class TurnDriver
         }
     }
 
-    private async Task AdvanceSagasAsync(Player active)
+    private static void AdvanceSagas(Player active)
     {
-        // CR 714.2 / 714.2b — at the precombat main, each Saga its controller
-        // controls adds a lore counter and triggers the matching chapter
-        // ability. When the Saga was bound with a live TriggerManager (the
-        // production path), AdvanceAndChapterAsync ENQUEUES the chapter ability as a
-        // triggered ability rather than resolving it in-line; the PreCombatMain
-        // PriorityRound that runs immediately after this call drains it onto the
-        // stack (CR 603.3), so an opponent gets a priority window to respond
-        // before the chapter resolves (e.g. before a transforming Saga's
-        // chapter III flips). Sagas bound without a TriggerManager resolve the
-        // chapter in-line.
-        foreach (var perm in active.Zones.Battlefield.GetCards()
-                     .OfType<Permanent>().ToList())
+        // CR 714.3b. All of these placements precede priority and trigger ordering.
+        foreach (var permanent in active.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
         {
-            if (perm.SagaState is { } saga) await saga.AdvanceAndChapterAsync().ConfigureAwait(false);
+            if (permanent.SagaState?.FinalChapter > 0 && CurrentTypes.HasSubtype(permanent, CardSubtype.Saga))
+                CountersService.Add(permanent, Counters.CounterType.Lore, byEffect: false, putBy: active);
         }
     }
 

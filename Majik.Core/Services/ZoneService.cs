@@ -921,7 +921,7 @@ public partial class ZoneService
         // abilities are bound (CR 603.6a).
         foreach (var (type, amount) in announcement.EntryCounters)
         {
-            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount));
+            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount, before: 0));
         }
     }
 

@@ -21,6 +21,7 @@ public sealed record CounterType(string Name)
     /// </summary>
     public static readonly CounterType MinusZeroMinusOne = new("-0/-1");
     public static readonly CounterType Loyalty = new("Loyalty");
+    public static readonly CounterType Lore = new("Lore");
     public static readonly CounterType Charge = new("Charge");
     public static readonly CounterType Defense = new("Defense");
     public static readonly CounterType Poison = new("Poison");

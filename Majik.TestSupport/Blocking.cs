@@ -58,10 +58,20 @@ public static class BlockingCalls
         }
     }
 
-    public static int AdvanceAndChapter([NotNull] this SagaState? saga, bool byEffect = false)
+    public static int PutLoreAndResolve([NotNull] this SagaState? saga) =>
+        saga.PutLoreAndResolveAsync().Sync();
+
+    public static async ValueTask<int> PutLoreAndResolveAsync([NotNull] this SagaState? saga)
     {
         ArgumentNullException.ThrowIfNull(saga);
-        return saga.AdvanceAndChapterAsync(byEffect).Sync();
+        var source = saga.Source;
+        var controller = source.Controller ?? throw new InvalidOperationException("A Saga needs a controller.");
+        var services = (controller.Game ?? throw new InvalidOperationException("Put lore in a TestGame.")).Services;
+        services.Triggers.BindCard(source);
+        CountersService.Add(source, Majik.Core.Counters.CounterType.Lore, byEffect: false);
+        services.Triggers.PutPendingTriggersOnStack(controller);
+        await services.Resolver.ResolveAllAsync(services.Stack).ConfigureAwait(false);
+        return saga.LoreCounters;
     }
 
     public static ICard? Resolve(this WishTutorEffect wish, Player caster) =>

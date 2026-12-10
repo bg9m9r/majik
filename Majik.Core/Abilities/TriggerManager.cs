@@ -94,6 +94,14 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
+    // CR 714.4. Pending firings count before they are placed on the stack.
+    internal bool HasUnresolvedChapter(ObjectRef source)
+    {
+        bool IsChapter(Majik.Core.Stack.IStackObject item) => item is TriggeredAbility
+            { Condition: CardData.Sagas.SagaChapter, SourceObject: { } origin } && origin == source;
+        return _pending.Any(IsChapter) || _stack.GetAll().Any(IsChapter);
+    }
+
     /// <summary>The abilities that triggered since <see cref="PendingCount"/>
     /// was <paramref name="mark"/> and wait for the stack.</summary>
     internal IReadOnlyList<ITriggeredAbility> QueuedSince(int mark) => _pending.Skip(mark).ToList();

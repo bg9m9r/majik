@@ -100,6 +100,12 @@ public static class CardImplementation
                 $"{card.Name} is not implemented: the engine does not run its rules text.",
                 "Its rules text is not supported yet.");
         }
+        if (card is Card concrete && concrete.AbilitiesOfEveryFace.OfType<Sagas.UnreadSagaChapter>().FirstOrDefault() is { } chapter
+            && card.Owner?.Game?.Options.UnprovedCardsArePlayable != true)
+        {
+            return new($"{card.Name} has an unread Saga chapter: {chapter.Text} (#3845).",
+                "Its Saga chapters are not supported yet.");
+        }
         // CR 702.34a — a printed flashback cost with a part the engine cannot
         // pay: the cast from the graveyard is never offered (#4825).
         if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
