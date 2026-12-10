@@ -133,9 +133,9 @@ public static class SplashLasherFactory
     {
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — tap up to one target creature and put a stun counter on it",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -152,7 +152,7 @@ public static class SplashLasherFactory
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it. The
                 // stun counter is honoured by the untap-step replacement
                 // (CR 122.1g).
-                Fx.Tap(target, card.Controller ?? owner);
+                Fx.Tap(target, rc.You(card));
                 CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 

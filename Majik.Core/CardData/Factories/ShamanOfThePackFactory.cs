@@ -117,14 +117,14 @@ public static class ShamanOfThePackFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: target opponent loses life equal to Elves you control (CR 119.3 / 109.5)",
-            () =>
+            rc =>
             {
                 var opponent = ResolveTargetOpponent(etbTrigger);
                 if (opponent is null) return; // CR 608.2b — no target → no-op.
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 608.2h — count determined as the effect resolves.
                 // CR 109.5 — "you control" = controller's battlefield only.

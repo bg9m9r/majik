@@ -140,7 +140,7 @@ public static class DisturbingMirthFactory
             $"{CardName}: you may sacrifice another enchantment or creature; if you do, draw two cards",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 109.2 — "another" excludes this card. Filter to
                 // creatures-or-enchantments only.

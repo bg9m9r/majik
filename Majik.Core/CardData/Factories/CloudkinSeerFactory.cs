@@ -109,11 +109,11 @@ public static class CloudkinSeerFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw {DrawAmount} card (when this creature enters)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.DrawCards(controller, DrawAmount);
             });
 

@@ -199,7 +199,7 @@ public static class DenOfTheBugbearFactory
             $"{CardName}: create a tapped and attacking 1/1 red Goblin token",
             async ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 await EntersAttacking.CreateTokensAsync(ctx, controller, GoblinSpec).ConfigureAwait(false);
             });
 

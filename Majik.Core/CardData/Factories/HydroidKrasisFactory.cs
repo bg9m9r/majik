@@ -150,7 +150,7 @@ public static class HydroidKrasisFactory
             {
                 var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
                 var half = x / 2; // floor(X / 2)
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (half > 0)
                 {
                     Fx.GainLife(controller, half);

@@ -150,7 +150,7 @@ public static class SamwiseGamgeeFactory
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 111.10 — Food token.
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
             });

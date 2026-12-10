@@ -115,7 +115,7 @@ public static class SatyrWayfinderFactory
             "rest into graveyard",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await RevealAndChoose.RevealTopAndChooseAsync(
                     ctx: ctx,
                     caster: controller,

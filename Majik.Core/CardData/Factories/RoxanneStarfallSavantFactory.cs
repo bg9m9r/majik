@@ -148,7 +148,7 @@ public static class RoxanneStarfallSavantFactory
             $"{CardName}: create a tapped colorless Meteorite artifact token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateMeteorite(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers));
             });
 

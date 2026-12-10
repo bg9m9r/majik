@@ -155,7 +155,7 @@ public static class StormbreathDragonFactory
             $"{CardName}: deal each opponent damage equal to that opponent's hand size (becomes monstrous)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 603.1 — read opponents from the live game at resolution.
                 // No game context (shape-only Resolve/Execute) ⇒ no opponents

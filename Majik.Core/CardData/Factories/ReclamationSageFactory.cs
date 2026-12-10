@@ -109,9 +109,9 @@ public static class ReclamationSageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment",
-            () => ResolveDestroy(card, card.Controller ?? owner, etb));
+            rc => ResolveDestroy(card, rc.You(card), etb));
 
         etb = new TriggeredAbility(
             source: card,

@@ -128,7 +128,7 @@ public static class TidehollowScullerFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, card.Controller ?? owner)) return;
+                if (ReferenceEquals(targetOpponent, ctx.You(card))) return;
 
                 // CR 701.16 — "reveals their hand" is a public state
                 // transition. The engine's hand state is already observable;
@@ -139,7 +139,7 @@ public static class TidehollowScullerFactory
                 // through the shared hand choice.
                 using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
                     .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
-                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(card), targetOpponent,
                     c => !c.HasType(CardType.Land), optional: false, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // declined, or an empty / land-only hand → no exile.

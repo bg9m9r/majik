@@ -141,7 +141,7 @@ public static class OmnathLocusOfCreationFactory
             {
                 landfallResolutionsThisTurn[0]++;
                 var n = landfallResolutionsThisTurn[0];
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 if (n == 1)
                 {

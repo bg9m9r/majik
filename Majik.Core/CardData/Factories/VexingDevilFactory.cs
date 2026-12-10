@@ -163,7 +163,7 @@ public static class VexingDevilFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the ETB body INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // "any opponent may have it deal 4 damage to them" — each
                 // opponent says in APNAP order (CR 101.4), knowing what the
                 // opponents before said; once one does, the others have

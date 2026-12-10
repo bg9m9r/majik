@@ -113,7 +113,7 @@ public static class GuttersnipeFactory
                 // was null on the routed prod build and made the damage INERT in
                 // real games (resolver-null bug class; mirrors Stormbreath
                 // #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, Damage);

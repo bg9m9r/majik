@@ -142,11 +142,11 @@ public static class CrypticCoatFactory
         // Equipment to it." CR 603.1 self-ETB trigger.
         // --------------------------------------------------------------
         var capturedZones = zones;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: cloak top card, then attach (CR 702.168 / 301.5)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 702.168 — cloak the top card of the controller's
                 // library. Empty library → clean no-op; nothing to attach.

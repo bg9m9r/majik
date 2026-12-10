@@ -112,7 +112,7 @@ public static class ThundertrapTrainerFactory
             $"{CardName}: look at the top four, may reveal a noncreature/nonland card to hand, rest to the bottom in a random order",
             async ctx =>
             {
-                var controller = otter.Controller ?? owner;
+                var controller = ctx.You(otter);
                 var lib = controller.Zones.Library;
                 var peeked = lib.GetCards().Take(4).ToList();
                 if (peeked.Count == 0) return;

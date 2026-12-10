@@ -96,7 +96,7 @@ public static class ImperialRecruiterFactory
             $"{CardName}: tutor a creature (power ≤ 2) to hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Creature>()

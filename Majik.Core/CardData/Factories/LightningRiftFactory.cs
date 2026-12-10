@@ -116,7 +116,7 @@ public static class LightningRiftFactory
                 // falls back to "auto-pay if able" (Daze / Mana Leak
                 // posture) when no agent is registered.
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                var rifController = card.Controller ?? owner;
+                var rifController = ctx.You(card);
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(

@@ -124,9 +124,9 @@ public static class FloodpitsDrownerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Floodpits Drowner — tap target opponent creature and put a stun counter on it",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -138,7 +138,7 @@ public static class FloodpitsDrownerFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it.
-                Fx.Tap(target, card.Controller ?? owner);
+                Fx.Tap(target, rc.You(card));
                 CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 

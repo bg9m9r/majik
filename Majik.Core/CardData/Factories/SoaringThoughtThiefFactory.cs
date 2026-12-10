@@ -150,7 +150,7 @@ public static class SoaringThoughtThiefFactory
             $"{CardName}: each opponent mills {MillCount}",
             ctx =>
             {
-                foreach (var opponent in ContextOpponents.Of(ctx, card.Controller ?? owner))
+                foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(card)))
                 {
                     // CR 701.13b — a short library mills what it has.
                     MillAction.Apply(opponent, MillCount);

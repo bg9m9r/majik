@@ -169,7 +169,7 @@ public static class ItThatBetraysFactory
             async rc =>
             {
                 if (rc.TriggeringObject?.Card is not { } sacrificed) return;
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 701.20 — the sacrificed card is in its owner's
                 // graveyard (CR 701.16a); pull it onto the controller's
                 // battlefield under their control. Guard: only steal a card

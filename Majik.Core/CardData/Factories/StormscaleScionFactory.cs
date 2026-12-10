@@ -215,13 +215,13 @@ public static class StormscaleScionFactory
             return true;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             "Storm — copy this spell for each other spell cast this turn; copies become tokens (CR 702.40 / 707.10b)",
-            () =>
+            rc =>
             {
                 if (capturedStormCount <= 0) return;
 
-                var bfController = card.Controller ?? controller;
+                var bfController = rc.You(card);
 
                 // CR 707.2 — reproduce the Scion's copiable values. The
                 // Scion has no CDA / quirks, so a fixed spec reproduces

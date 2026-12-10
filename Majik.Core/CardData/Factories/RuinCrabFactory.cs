@@ -107,7 +107,7 @@ public static class RuinCrabFactory
             $"{CardName}: each opponent mills {MillCount} cards (landfall)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "Each OPPONENT" — read from the LIVE resolution context
                 // (ContextOpponents.Of filters to live non-controller players,

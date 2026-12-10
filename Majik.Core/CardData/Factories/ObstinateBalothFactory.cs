@@ -87,11 +87,11 @@ public static class ObstinateBalothFactory
         // Fires on every ETB of this Baloth. Controller resolved live so a
         // control-change effect routes the gain to the current controller.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: you gain {LifeGainAmount} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

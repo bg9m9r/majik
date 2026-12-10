@@ -127,7 +127,7 @@ public static class RuptureSpireFactory
             {
                 if (!ctx.SourceIsStillThatPermanent(land)) return;
 
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 var cost = ManaCost.Parse(SacrificeTax);
 
                 // Asked through the one resolution payment (#3952, CR 605.3a).
