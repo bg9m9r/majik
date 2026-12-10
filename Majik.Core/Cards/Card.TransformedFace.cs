@@ -74,6 +74,12 @@ public partial class Card
         face.Add(ability);
     }
 
+    internal IEnumerable<IAbility> PrintedAbilitiesOnFace(int ordinal)
+    {
+        var printed = ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities;
+        return AbilitiesOfEveryFace.Where(ability => printed?.Contains(ability) == true);
+    }
+
     internal bool HasAbilitiesOnFace(int ordinal) =>
         (ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities) is { Count: > 0 };
 

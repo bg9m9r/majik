@@ -234,7 +234,7 @@ public static class SagaBinder
                 await FableRummageAsync(controller, rummageChoice).ConfigureAwait(false);
                 break;
             case 3:
-                FableTransform(perm, controller, zones, triggers);
+                ReturnTransformed(perm, controller, zones, "Reflection of Kiki-Jiki");
                 break;
         }
     };
@@ -372,43 +372,6 @@ public static class SagaBinder
     /// replacements apply and an empty library flags the player (CR 704.5b).</summary>
     private static void DrawCards(Player player, int count) => Fx.DrawCards(player, count);
 
-    /// <summary>
-    /// Fable chapter III — CR 714.4 / 712.4. "Exile this Saga, then return
-    /// it to the battlefield transformed." Modelled as: exile the Fable
-    /// Enchantment, then mint the Reflection-of-Kiki-Jiki Enchantment
-    /// Creature (back face) on the battlefield under the same controller.
-    /// The Fable's <see cref="SagaState"/> is cleared so
-    /// <c>SagaSacrificedCheck</c> (CR 704.5r) does not subsequently try to
-    /// sacrifice it.
-    /// </summary>
-    private static void FableTransform(
-        Permanent perm,
-        Player controller,
-        ZoneService? zones,
-        Majik.Core.Abilities.TriggerManager? triggers)
-    {
-        // CR 714.4 — clear the Saga state first so the SBA can't sacrifice
-        // the permanent we're about to exile + transform.
-        perm.SagaState = null;
-
-        // Exile the Fable face.
-        if (zones != null)
-        {
-            zones.MoveCardTo(perm, ZoneType.Exile, controller);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            controller.Zones.Exile.AddCard(perm);
-            perm.SetZone(ZoneType.Exile);
-        }
-
-        // Return it transformed — Reflection of Kiki-Jiki (back face) onto
-        // the battlefield under the same controller.
-        var reflection = BackFace("Reflection of Kiki-Jiki", controller);
-
-        ZoneService.PutNewObjectOntoBattlefield(reflection, controller, zones);
-    }
 
     /// <summary>
     /// The Legend of Roku (TLA, {2}{R}{R}) // Avatar Roku.
@@ -444,7 +407,7 @@ public static class SagaBinder
                 controller.AddManaToPool(ManaCost.Parse(ManaLetterFor(color)), perm.Ref, Majik.Core.Mana.ManaDuration.Step);
                 break;
             case 3:
-                RokuTransform(perm, controller, zones, eventBus, triggers);
+                ReturnTransformed(perm, controller, zones, "Avatar Roku");
                 break;
         }
     };
@@ -495,41 +458,6 @@ public static class SagaBinder
         return stamped;
     }
 
-    /// <summary>Roku chapter III — CR 714.4 / 712.4. "Exile this Saga, then
-    /// return it transformed." Exile the Roku Saga front face, flip the
-    /// <see cref="MdfcState"/>, and mint Avatar Roku (back face) on the
-    /// battlefield under the same controller via
-    /// the name registry (Avatar Roku). Mirrors
-    /// <see cref="FableTransform"/>.</summary>
-    private static void RokuTransform(
-        Permanent perm,
-        Player controller,
-        ZoneService? zones,
-        IEventBus? eventBus,
-        Majik.Core.Abilities.TriggerManager? triggers)
-    {
-        // CR 714.4 — clear the Saga state first so the SBA can't sacrifice the
-        // permanent we're about to exile + transform.
-        perm.SagaState = null;
-
-        // Exile the Roku front face.
-        if (zones != null)
-        {
-            zones.MoveCardTo(perm, ZoneType.Exile, controller);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            controller.Zones.Exile.AddCard(perm);
-            perm.SetZone(ZoneType.Exile);
-        }
-
-        // Return it transformed — Avatar Roku (back face) onto the battlefield
-        // under the same controller.
-        var avatar = BackFace("Avatar Roku", controller);
-
-        ZoneService.PutNewObjectOntoBattlefield(avatar, controller, zones);
-    }
 
     /// <summary>
     /// The Restoration of Eiganjo (NEO, {2}{W}) // Architect of Restoration.
@@ -562,7 +490,7 @@ public static class SagaBinder
                 await EiganjoDiscardThenReanimateAsync(controller, zones).ConfigureAwait(false);
                 break;
             case 3:
-                EiganjoTransform(perm, controller, zones, eventBus, triggers);
+                ReturnTransformed(perm, controller, zones, "Architect of Restoration");
                 break;
         }
     };
@@ -660,41 +588,6 @@ public static class SagaBinder
         Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, controller, zones);
     }
 
-    /// <summary>Eiganjo chapter III — CR 714.4 / 712.4. "Exile this Saga, then
-    /// return it transformed." Exile the Restoration front face, flip the
-    /// <see cref="MdfcState"/>, and mint Architect of Restoration (back face)
-    /// on the battlefield under the same controller via
-    /// the name registry (Architect of Restoration). Mirrors
-    /// <see cref="RokuTransform"/>.</summary>
-    private static void EiganjoTransform(
-        Permanent perm,
-        Player controller,
-        ZoneService? zones,
-        IEventBus? eventBus,
-        Majik.Core.Abilities.TriggerManager? triggers)
-    {
-        // CR 714.4 — clear the Saga state first so the SBA can't sacrifice the
-        // permanent we're about to exile + transform.
-        perm.SagaState = null;
-
-        // Exile the Restoration front face.
-        if (zones != null)
-        {
-            zones.MoveCardTo(perm, ZoneType.Exile, controller);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            controller.Zones.Exile.AddCard(perm);
-            perm.SetZone(ZoneType.Exile);
-        }
-
-        // Return it transformed — Architect of Restoration (back face) onto the
-        // battlefield under the same controller.
-        var architect = BackFace("Architect of Restoration", controller);
-
-        ZoneService.PutNewObjectOntoBattlefield(architect, controller, zones);
-    }
 
     /// <summary>
     /// The Huntsman's Redemption (Tarkir: Dragonstorm, {2}{G}). A
@@ -854,14 +747,35 @@ public static class SagaBinder
         }
     }
 
-    /// <summary>
-    /// CR 712.8 / 714.4 — the other face of a Saga that returns transformed,
-    /// built by name through the card registry. The face wires itself to its
-    /// owner's game (zones, events, triggers), as it does for any other
-    /// effect that puts it onto the battlefield.
-    /// </summary>
-    private static Card BackFace(string name, Player controller)
-        => (Card)NamedCardFactory.Create(name, controller);
+    /// <summary>CR 712.14a and 714.4. Exile the Saga and return it transformed.</summary>
+    private static void ReturnTransformed(Permanent saga, Player controller, ZoneService? zones, string backName)
+    {
+        var moves = zones ?? controller.Game?.Services.Zones ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        moves.MoveCardTo(saga, ZoneType.Exile, controller);
+        if (saga.Zone != ZoneType.Exile) return;
+
+        if (saga.PrintedDefinition is { Layout: Majik.Core.Definitions.Layout.Transform }
+            && saga.MdfcState is { } faces && saga.HasAbilitiesOnFace(1))
+        {
+            // CR 712.14a. Return the exiled card with its other face up. Its next
+            // blink returns the same printing front-up with the original chapters.
+            faces.TurnBackFaceUpToEnter();
+            try
+            {
+                moves.MoveCardTo(saga, ZoneType.Battlefield, controller);
+            }
+            finally
+            {
+                if (saga.Zone != ZoneType.Battlefield) faces.ReturnToFrontFace();
+            }
+            return;
+        }
+
+        // A standalone factory can supply only the front template.
+        saga.SagaState = null;
+        var back = (Card)NamedCardFactory.Create(backName, controller);
+        ZoneService.PutNewObjectOntoBattlefield(back, controller, zones);
+    }
 
     /// <summary>Single-pip mana letter for <paramref name="color"/>
     /// (CR 106.1b) — used by Roku chapter II's "add one mana of any

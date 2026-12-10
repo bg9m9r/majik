@@ -188,6 +188,7 @@ public static class DeckCardBuilder
         internal ICard Materialize(ICard? shell, Player owner, ReplacementBus replacements, ContinuousEffectsService effects,
             TriggerManager? triggers, ZoneService? zones, IEventBus? eventBus, GameServices? services)
         {
+            int firstReplacement = replacements.Count;
             var built = Route switch
             {
                 Route.ContextFactory => BuildFromContext(Name, Entity, owner, services!),
@@ -204,7 +205,7 @@ public static class DeckCardBuilder
             if (built is Card card) card.PrintedDefinition = Print;
             LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
-            ModalLandFaces.Bind(built);
+            LegacyPermanentFaces.Bind(built, replacements, firstReplacement);
             return FinishSplitCard(built);
         }
     }

@@ -133,9 +133,11 @@ public static class MdfcCastFlow
 
         if (LandPlay.WhyNot(frontCard, game, backFace: true) is not null) return false;
 
-        // Build the live back-face land instance, wiring its ETB replacement.
         var player = game.Self;
+        int firstReplacement = replacements?.Count ?? 0;
         var land = backFace.BuildCard(player, replacements);
+        if (frontCard is Permanent front && land is Permanent back)
+            CardData.LegacyPermanentFaces.BindLandPlay(front, back, player, replacements, firstReplacement);
         land.SetOwner(player);
         if (land is Permanent perm && effects != null)
         {

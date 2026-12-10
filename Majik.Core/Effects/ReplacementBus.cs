@@ -64,6 +64,15 @@ public sealed class ReplacementBus
     public IReadOnlyList<IReplacementEffect<TIntent>> Registered<TIntent>() where TIntent : class =>
         _effects.OfType<IReplacementEffect<TIntent>>().ToList();
 
+    // CR 614.12. The legacy front factory and its binders have finished. Keep the
+    // registration order and let the same face wrapper judge every intent type.
+    internal void BindToPrintedFace(int start, Cards.Card card, int ordinal)
+    {
+        for (int i = start; i < _effects.Count; i++)
+            if (_effects[i] is IReplacementEffect effect and not Definitions.IFaceReplacement)
+                _effects[i] = effect.OnPrintedFace(card, ordinal);
+    }
+
     public void Register<TIntent>(IReplacementEffect<TIntent> effect) where TIntent : class
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));

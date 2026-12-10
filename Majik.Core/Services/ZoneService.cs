@@ -252,7 +252,6 @@ public partial class ZoneService
     {
         face.BackFaceOf = card;
         face.PrintedDefinition = card.PrintedDefinition;
-        CardData.ModalLandFaces.Bind(face);
         face.ContinueIncarnation(card);
         card.Owner?.Game?.ReplayInstances.Share(card, face);
         var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;

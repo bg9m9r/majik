@@ -2641,7 +2641,7 @@ rule	status	mechanism	owner
 712.8b	not started		
 712.8c	not started		
 712.8d	proved in a game	ActivatedAbilityRestrictions; Card; FaceReplacement; ...	
-712.9	implemented	ModalLandFaces	
+712.9	implemented	LegacyPermanentFaces	
 712.10	cited elsewhere		
 712.11	tested only		
 712.11a	not started		

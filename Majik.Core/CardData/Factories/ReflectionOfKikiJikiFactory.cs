@@ -112,9 +112,13 @@ public static class ReflectionOfKikiJikiFactory
         card.MdfcState = new MdfcState(FrontName, CardName);
         if (!card.MdfcState.IsBackFace) card.MdfcState.TurnBackFaceUpToEnter();
 
-        AddCopyAbility(card, owner, zoneService, triggers);
-
+        BindPrintedAbilities(card, owner, zoneService, triggers);
         return card;
+    }
+
+    internal static void BindPrintedAbilities(Permanent card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
+    {
+        AddCopyAbility(card, owner, zoneService, triggers);
     }
 
     /// <summary>

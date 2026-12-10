@@ -1,4 +1,5 @@
 using System.Reflection;
+using Majik.Core.Abilities;
 using System.Reflection.Emit;
 using FluentAssertions;
 using Majik.Core.CardData;
@@ -36,12 +37,53 @@ public sealed class TransformingGuardTests
         var offenders = typeof(FrameDef).Assembly.GetTypes()
             .Where(IsFrameOrNestedInFrame)
             .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
-            .Where(method => Calls(method).Any(IsUnscopedRegistration))
-            .Select(method => $"{method.DeclaringType}.{method.Name}");
+            .Select(method => (Method: method, Bypass: RegistrationBypass(method)))
+            .Where(pair => pair.Bypass is not null)
+            .Select(pair => $"{pair.Method.DeclaringType}.{pair.Method.Name} -> {pair.Bypass}");
 
         offenders.Should().BeEmpty("a printed frame registers through its face context");
         typeof(FrameBuildContext).GetConstructors(Declared).Should().OnlyContain(ctor =>
             ctor.GetParameters().Any(p => p.Name == "faceOrdinal" && p.ParameterType == typeof(int) && !p.IsOptional));
+    }
+
+    [Theory]
+    [InlineData(nameof(DirectAbility))]
+    [InlineData(nameof(EntryThroughHelper))]
+    [InlineData(nameof(EntryThroughTwoHelpers))]
+    public void GuardFollowsUnscopedRegistrations(string mutation) =>
+        RegistrationBypass(GetType().GetMethod(mutation, Declared)!).Should().NotBeNull();
+
+    private static void DirectAbility(FrameBuildContext context, IAbility ability) =>
+        context.Card.AddAbility(ability);
+
+    private static void EntryThroughTwoHelpers(FrameBuildContext context, IReplacementEffect<ZoneMoveIntent> effect) =>
+        EntryThroughHelper(context, effect);
+
+    private static void EntryThroughHelper(FrameBuildContext context, IReplacementEffect<ZoneMoveIntent> effect) =>
+        RegisterEntry(context.Build.Services.Replacements, effect);
+
+    private static void RegisterEntry(ReplacementBus bus, IReplacementEffect<ZoneMoveIntent> effect) =>
+        bus.Register(effect);
+
+    private static MethodBase? RegistrationBypass(MethodBase root)
+    {
+        var pending = new Stack<MethodBase>();
+        var visited = new HashSet<(Module, int)>();
+        pending.Push(root);
+        while (pending.TryPop(out var method))
+        {
+            if (!visited.Add((method.Module, method.MetadataToken))) continue;
+            foreach (var target in Calls(method, constructors: true))
+            {
+                if (IsUnscopedRegistration(target)) return target;
+                if (target.DeclaringType == typeof(FrameBuildContext)
+                    && target.Name is nameof(FrameBuildContext.Add) or nameof(FrameBuildContext.Replace)
+                        or nameof(FrameBuildContext.WhileOnBattlefield)) continue;
+                if (target.Module == typeof(FrameDef).Module || target.Module == root.Module)
+                    pending.Push(target);
+            }
+        }
+        return null;
     }
 
     private static bool IsFrameOrNestedInFrame(Type? type) => type is not null &&
@@ -73,11 +115,12 @@ public sealed class TransformingGuardTests
         Calls(method).Any(target => target.DeclaringType == typeof(MdfcState)
             && target.Name is "Transform" or "Turn" or "set_OnTransformed");
 
-    private static IEnumerable<MethodBase> Calls(MethodBase method)
+    private static IEnumerable<MethodBase> Calls(MethodBase method, bool constructors = false)
     {
         foreach (var (op, token) in CompiledCode.Instructions(method))
         {
-            if (op != OpCodes.Call && op != OpCodes.Callvirt && op != OpCodes.Ldftn && op != OpCodes.Ldvirtftn) continue;
+            if (op != OpCodes.Call && op != OpCodes.Callvirt && op != OpCodes.Ldftn && op != OpCodes.Ldvirtftn
+                && !(constructors && op == OpCodes.Newobj)) continue;
             var target = method.Module.ResolveMethod(token, method.DeclaringType?.GetGenericArguments(),
                 method is MethodInfo info ? info.GetGenericArguments() : null);
             if (target is not null) yield return target;

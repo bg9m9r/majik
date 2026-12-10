@@ -103,13 +103,17 @@ public static class AvatarRokuFactory
         card.MdfcState = new MdfcState(FrontName, CardName);
         if (!card.MdfcState.IsBackFace) card.MdfcState.TurnBackFaceUpToEnter();
 
+        BindPrintedAbilities(card, owner, zoneService, triggers);
+        return card;
+    }
+
+    internal static void BindPrintedAbilities(Permanent card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
+    {
         // Firebending 4 — attack trigger adding {R}{R}{R}{R} until end of combat.
         AttachFirebending(card, owner, FirebendingAmount, triggers);
 
         // {8}: create a 4/4 red Dragon token with flying + firebending 4.
         AddDragonTokenAbility(card, owner, zoneService, triggers);
-
-        return card;
     }
 
     /// <summary>

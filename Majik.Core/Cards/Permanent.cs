@@ -197,7 +197,12 @@ public class Permanent : Card
 
     /// <summary>Optional Saga-card tracker. SBA 704.5r consults this.
     /// Set via <see cref="AttachSagaState"/>.</summary>
-    public Majik.Core.CardData.Sagas.SagaState? SagaState { get; internal set; }
+    public Majik.Core.CardData.Sagas.SagaState? SagaState
+    {
+        get => UpFaceOrdinal == 1 && PrintedDefinition is { Faces.Count: 2 } print
+            && !print.Faces[1].Printed.Subtypes.Contains(CardSubtype.Saga) ? null : field;
+        internal set;
+    }
 
     /// <summary>Optional Class-enchantment leveling tracker (CR 716).
     /// Set via <see cref="AttachClassState"/>; consulted by per-level
@@ -673,8 +678,8 @@ public class Permanent : Card
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
-        if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
+        if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         // CR 506.4 — a permanent that leaves the battlefield is removed from
         // combat. Nothing to do here: the game's combat names the object that
         // was attacking or blocking (CombatState, by ObjectRef), and this is no
