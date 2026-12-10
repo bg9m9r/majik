@@ -264,22 +264,7 @@ public static class MirrorpoolFactory
         var controller = source.Controller ?? owner;
         if (!ReferenceEquals(original.Controller, controller)) return; // "you control"
 
-        // CR 706.2 — snapshot copiable values.
-        var keywords = original.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .ToList();
-        var colours = CardColors.GetColors(original).ToList();
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: original.Name,
-            DefinedPowerToughness: original.CharacteristicPowerToughness,
-            OwnModifier: original.PowerToughnessModifier,
-            Power: original.BasePower,
-            Toughness: original.BaseToughness,
-            Subtypes: original.Subtypes.ToList(),
-            Keywords: keywords,
-            Colors: colours);
-
-        TokenFactory.CreateOnBattlefield(spec, controller, zones);
+        // CR 707.2 — a token with every copiable value of the creature.
+        TokenFactory.CreateCopies(original, controller, 1, zones);
     }
 }

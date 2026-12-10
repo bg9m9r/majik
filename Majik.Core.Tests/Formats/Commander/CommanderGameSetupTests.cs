@@ -394,7 +394,8 @@ public class CommanderGameSetupTests
         (await game.CastAsync(game.Alice, counterpart, commander)).Should().BeTrue();
         await game.ResolveAsync();
 
-        var token = entered.Select(m => m.Card).OfType<Permanent>().Should()
+        // A copy of a legendary creature is legendary too (CR 707.2): the legend rule may take it as it enters.
+        var token = entered.Where(m => m.ToZone == ZoneType.Battlefield).Select(m => m.Card).OfType<Permanent>().Should()
             .ContainSingle(p => p.IsToken, "the spell made a token copy").Subject;
         game.Game.Commanders.IsCommander(token).Should().BeFalse("CR 903.3: a copy of a commander is not a commander");
         game.Game.Commanders.IsCommander(commander).Should().BeTrue();

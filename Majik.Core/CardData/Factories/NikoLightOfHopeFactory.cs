@@ -261,7 +261,6 @@ public static class NikoLightOfHopeFactory
                     effects,
                     shard,
                     target,
-                    abilityRebind: CopyEffects.DefaultAbilityRebind,
                     expiresAtEndOfTurn: true);
             }
         }

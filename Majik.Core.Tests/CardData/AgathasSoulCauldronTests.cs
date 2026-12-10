@@ -3513,8 +3513,7 @@ public class AgathasSoulCauldronTests
         minted.Should().HaveCount(1, "a single token copy of the chosen creature is minted under the bearer's controller");
         var token = minted[0];
         token.Controller.Should().BeSameAs(alice, "the token enters under the BEARER's controller, not the exiled card's");
-        token.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
-            .Should().Contain("Haste", "the copy has haste (CR 702.10) even when the original lacks it");
+        token.HasEffectiveKeyword("Haste").Should().BeTrue("the copy has haste (CR 702.10, 707.9a) even when the original lacks it");
         token.HasSummoningSickness.Should().BeFalse("haste clears summoning sickness on the token (CR 702.10b)");
         alice.Zones.Battlefield.GetCards().Count().Should().Be(bfBefore + 1,
             "exactly one token entered");

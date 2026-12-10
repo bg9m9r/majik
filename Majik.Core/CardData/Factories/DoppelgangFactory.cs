@@ -158,7 +158,7 @@ public static class DoppelgangFactory
     /// X is this list's cardinality.</param>
     /// <param name="zones">Optional <see cref="ZoneService"/> so each minted
     /// token publishes <c>CardMovedEvent</c> on battlefield entry.</param>
-    public static IReadOnlyList<Creature> Resolve(
+    public static IReadOnlyList<Permanent> Resolve(
         Player caster,
         IReadOnlyList<object> chosenTargets,
         ZoneService? zones)
@@ -170,7 +170,7 @@ public static class DoppelgangFactory
         // number of copies each target makes.
         var x = chosenTargets.Count;
 
-        var created = new List<Creature>();
+        var created = new List<Permanent>();
         foreach (var raw in chosenTargets)
         {
             // CR 608.2b — resolution-time legality re-check: the target must
@@ -185,43 +185,12 @@ public static class DoppelgangFactory
             // Chariot / CreateCopyTokenTemplate.
             if (perm is not Creature src) continue;
 
-            var spec = BuildCopySpec(src);
-
-            // CR 107.3 — create X copies of this target.
-            for (var i = 0; i < x; i++)
-            {
-                // CR 707.2 — the copy token's controller is the controller of
-                // the effect (the caster), not the source's owner.
-                created.Add(TokenFactory.CreateOnBattlefield(spec, caster, zones));
-            }
+            
+            // CR 107.3, 707.2 — X copies of this target, under the effect's controller
+            // (the caster), not the source's owner.
+            created.AddRange(TokenFactory.CreateCopies(src, caster, x, zones));
         }
 
         return created;
-    }
-
-    /// <summary>
-    /// CR 706.2 — snapshot the source creature's copiable values (printed name,
-    /// base P/T, subtypes, keyword abilities, colour identity) into a
-    /// <see cref="TokenFactory.TokenSpec"/>. Lossy w.r.t. later characteristic
-    /// changes, matching the existing v1 copy-token implementations.
-    /// </summary>
-    private static TokenFactory.TokenSpec BuildCopySpec(Creature src)
-    {
-        var keywords = src.Abilities
-            .OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var colours = CardColors.GetColors(src).ToList();
-
-        return new TokenFactory.TokenSpec(
-            Name: src.Name,
-            DefinedPowerToughness: src.CharacteristicPowerToughness,
-            OwnModifier: src.PowerToughnessModifier,
-            Power: src.BasePower,
-            Toughness: src.BaseToughness,
-            Subtypes: src.Subtypes.ToArray(),
-            Keywords: keywords,
-            Colors: colours);
     }
 }
