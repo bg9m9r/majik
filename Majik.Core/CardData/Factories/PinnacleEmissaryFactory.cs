@@ -114,6 +114,7 @@ public static class PinnacleEmissaryFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Robot });
+        Permanent abilitySource = card;
 
         // CR 301.1 + CR 302.1 — Artifact Creature: declare Creature via
         // the concrete <see cref="Creature"/> subclass, then add the
@@ -156,7 +157,7 @@ public static class PinnacleEmissaryFactory
             $"{CardName}: create 1/1 colourless Drone artifact creature token with flying (whenever you cast an artifact spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateDroneToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -168,9 +168,9 @@ public static class SerraAscendantFactory
     /// </summary>
     public sealed class LifeThresholdPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public LifeThresholdPumpStaticEffect(Creature source)
+        public LifeThresholdPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -185,7 +185,9 @@ public static class SerraAscendantFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Serra Ascendant itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -207,14 +209,12 @@ public static class SerraAscendantFactory
         /// Sim-only: reconstruct an identical <see cref="LifeThresholdPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The life-threshold check reads clonedSource.Controller live (correctly remapped).
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new LifeThresholdPumpStaticEffect(clonedCreature)
-                : null;
+            => new LifeThresholdPumpStaticEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -238,9 +238,9 @@ public static class SerraAscendantFactory
     /// </summary>
     public sealed class LifeThresholdFlyingStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public LifeThresholdFlyingStaticEffect(Creature source)
+        public LifeThresholdFlyingStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -255,7 +255,9 @@ public static class SerraAscendantFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Serra Ascendant itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -263,7 +265,9 @@ public static class SerraAscendantFactory
         /// contribution. Reads <see cref="Permanent.Controller"/> live (CR
         /// 109.5).
         /// </summary>
-        public override void Apply(CreatureCharacteristics chars)
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+        public override void Apply(PermanentCharacteristics chars)
         {
             var controller = _source.Controller;
             if (controller == null) return;
@@ -285,7 +289,7 @@ public static class SerraAscendantFactory
     /// </summary>
     private sealed class LifeThresholdBuffLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -294,7 +298,7 @@ public static class SerraAscendantFactory
         private bool _attached;
 
         public LifeThresholdBuffLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

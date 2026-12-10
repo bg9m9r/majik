@@ -113,6 +113,7 @@ public static class OkoThiefOfCrownsFactory
             startingLoyalty: 4,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Oko });
+        Permanent abilitySource = oko;
 
         oko.SetOwner(owner);
         oko.SetController(owner);
@@ -124,7 +125,7 @@ public static class OkoThiefOfCrownsFactory
             // gain-3-life activated ability). TokenFactory.CreateFood
             // handles ETB zone routing. Use the current controller (falling
             // back to owner if controller has been cleared post-LTB).
-            var controller = oko.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             TokenFactory.CreateFood(controller);
         }));
 
@@ -137,7 +138,7 @@ public static class OkoThiefOfCrownsFactory
             if (effectsInPlay == null) return; // shape-only path
 
             // Layer 4 — add Creature type + set creature subtype to Elk.
-            effectsInPlay.Register(new OkoBecomesElkTypeEffect(source: oko, target: target));
+            effectsInPlay.Register(new OkoBecomesElkTypeEffect(source: abilitySource, target: target));
 
             // Layer 6 — strip all abilities (CR 613.1f) from the single target.
             if (target is Creature targetCreature)

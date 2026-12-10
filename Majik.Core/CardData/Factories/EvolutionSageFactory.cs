@@ -68,6 +68,7 @@ public static class EvolutionSageFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -80,7 +81,7 @@ public static class EvolutionSageFactory
         // ----------------------------------------------------------------
         var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
             $"{CardName}: landfall — proliferate (CR 701.34)",
-            () => card.Controller ?? owner);
+            () => abilitySource.Controller ?? owner);
 
         var landfallTrigger = new TriggeredAbility(
             source: card,

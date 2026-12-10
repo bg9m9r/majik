@@ -107,6 +107,7 @@ public static class DaringWaveriderFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // CR 603.6a — ETB triggered ability. Declares an optional (0..1) target
         // request for an instant or sorcery card with MV ≤ 4 in the controller's
@@ -115,7 +116,7 @@ public static class DaringWaveriderFactory
         // chosen card.
         TriggeredAbility? etb = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Daring Waverider — you may cast target instant or sorcery with mana value 4 or less from your graveyard without paying its mana cost; exile it instead of putting it in the graveyard",

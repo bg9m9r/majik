@@ -117,6 +117,7 @@ public static class MaulOfTheSkyclavesFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,14 +155,14 @@ public static class MaulOfTheSkyclavesFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
-            return ReferenceEquals(e.Card, card);
+            return ReferenceEquals(e.Card, abilitySource);
         });
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: this Equipment entered — attach to target creature you control",
             rc =>
             {
-                var ctrl = rc.You(card);
+                var ctrl = rc.You(abilitySource);
 
                 // Honour any agent-supplied target; else deterministic
                 // first-creature pick (same posture as the rest of the
@@ -181,7 +182,7 @@ public static class MaulOfTheSkyclavesFactory
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, ctrl));
 
                 if (bearer == null) return; // CR 608.2b — no legal target → no-op.
-                card.AttachTo(bearer);
+                abilitySource.AttachTo(bearer);
             });
 
         etbTrigger = new TriggeredAbility(

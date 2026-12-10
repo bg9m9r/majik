@@ -107,6 +107,7 @@ public static class EnduringCuriosityFactory
         // carries no abilities — Flash + the two triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.8 — Flash. Marker keyword read by the cast-timing path.
         card.AddAbility(new KeywordAbility("Flash", card, owner));
@@ -125,14 +126,14 @@ public static class EnduringCuriosityFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 return ReferenceEquals(e.Source.Controller, controller);
             }),
             effects: new IEffect[]
             {
                 Fx.Inline(
                     $"{CardName}: a creature you control hit a player — draw {DrawCount}",
-                    () => { Fx.DrawCards(card.Controller ?? owner, DrawCount); }),
+                    () => { Fx.DrawCards(abilitySource.Controller ?? owner, DrawCount); }),
             },
             activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(drawTrigger);
@@ -154,8 +155,8 @@ public static class EnduringCuriosityFactory
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
                     rc =>
                     {
-                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
-                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
+                        if (rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
+                            ReturnAsEnchantment(abilitySource, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
@@ -180,7 +181,7 @@ public static class EnduringCuriosityFactory
     /// <param name="zoneService">Optional ZoneService for ETB-trigger-firing
     /// returns (CR 603.6a).</param>
     public static void ReturnAsEnchantment(
-        Creature card,
+        Permanent card,
         ZoneService? zoneService,
         ContinuousEffectsService? effects)
     {

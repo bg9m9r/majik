@@ -50,6 +50,10 @@ public static class EntersAsCopyBinder
         @"^(?:it's|he's|she's|is) (?:an? )?(?:(?<power>\d+)/(?<toughness>\d+))?(?: ?(?<types>[A-Za-z ]+?) in addition to (?:its|his|her) other (?:creature )?types)?$",
         Options);
 
+    // Rule 205.1a: "an artifact" sets its types; "in addition to" below keeps them.
+    private static readonly Regex SetArtifact = new(
+        @"^it's (?:a|an) (?:(?<subtype>[a-z]+) )?artifact(?: with (?<ability>.+))?$", Options);
+
     // Only the keywords that work as the bare keyword ability.
     private static readonly Regex HasKeyword = new(
         @"^(?:it )?has (?<keyword>flying|haste|menace|defender)$", Options);
@@ -180,6 +184,20 @@ public static class EntersAsCopyBinder
             else if (clause.Equals(LoyaltyIfPlaneswalker, StringComparison.OrdinalIgnoreCase)) loyalty = true;
             else if (HasKeyword.Match(clause) is { Success: true } has)
                 keywords.Add(char.ToUpperInvariant(has.Groups["keyword"].Value[0]) + has.Groups["keyword"].Value[1..].ToLowerInvariant());
+            else if (SetArtifact.Match(clause) is { Success: true } artifact
+                && (!artifact.Groups["subtype"].Success
+                    || Word<CardSubtype>(artifact.Groups["subtype"].Value) is { } subtype && ArtifactSubtypes.All.Contains(subtype)))
+            {
+                if (artifact.Groups["subtype"].Success)
+                {
+                    subtypes.Add(Word<CardSubtype>(artifact.Groups["subtype"].Value)!.Value);
+                    copied = copied with { SetTypeLine = new([CardType.Artifact], []) };
+                }
+                else copied = copied with { SetTypeLine = new([CardType.Artifact], ArtifactSubtypes.All) };
+                if (artifact.Groups["ability"].Success) unread.Add(artifact.Groups["ability"].Value);
+            }
+            else if (copied.SetTypeLine is not null && clause.Equals("it loses all other card types", StringComparison.OrdinalIgnoreCase))
+                continue; // Already expressed by the type-setting clause.
             else if (!ReadIs(clause, ref copied, types, subtypes)) unread.Add(clause);
         }
 

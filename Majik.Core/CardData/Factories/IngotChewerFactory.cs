@@ -96,6 +96,7 @@ public static class IngotChewerFactory
         // Evoke + the ETB destroy trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Evoke {R} — CR 702.74. The NamedCardFactory / direct-test path
@@ -123,10 +124,10 @@ public static class IngotChewerFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact",
-            rc => ResolveDestroy(rc.You(card), etb));
+            rc => ResolveDestroy(rc.You(abilitySource), etb));
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         etb = new TriggeredAbility(
             source: card,

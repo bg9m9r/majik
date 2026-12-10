@@ -90,6 +90,7 @@ public static class MistbindCliqueFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Faerie, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -134,7 +135,7 @@ public static class MistbindCliqueFactory
                     .ToList();
                 foreach (var land in lands)
                 {
-                    Majik.Core.Primitives.Fx.Tap(land, rc.You(card));
+                    Majik.Core.Primitives.Fx.Tap(land, rc.You(abilitySource));
                 }
             });
 

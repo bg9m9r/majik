@@ -80,6 +80,7 @@ public static class GeistOfSaintTraftFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -98,10 +99,10 @@ public static class GeistOfSaintTraftFactory
             $"{CardName}: create a tapped and attacking 4/4 white Angel, exiled at end of combat",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var angels = await EntersAttacking.CreateTokensAsync(ctx, controller, AngelSpec)
                     .ConfigureAwait(false);
-                EntersAttacking.ExileAtEndOfCombat(ctx, card, controller, angels, ResolvingGame.Triggers(ctx, triggers));
+                EntersAttacking.ExileAtEndOfCombat(ctx, abilitySource, controller, angels, ResolvingGame.Triggers(ctx, triggers));
             });
 
         var attackTrigger = new TriggeredAbility(

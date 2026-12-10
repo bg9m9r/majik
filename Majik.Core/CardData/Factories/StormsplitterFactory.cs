@@ -117,6 +117,7 @@ public static class StormsplitterFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -135,8 +136,8 @@ public static class StormsplitterFactory
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
-                var token = CreateSelfCopyToken(card, controller, ResolvingGame.Zones(rc, zoneService));
+                var controller = rc.You(abilitySource);
+                var token = CreateSelfCopyToken(abilitySource, controller, ResolvingGame.Zones(rc, zoneService));
                 RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -161,7 +162,7 @@ public static class StormsplitterFactory
     /// the copied Haste keyword (CR 702.10b) lets it attack immediately.
     /// </summary>
     public static Permanent CreateSelfCopyToken(
-        Creature self,
+        Permanent self,
         Player controller,
         ZoneService? zoneService = null)
     {

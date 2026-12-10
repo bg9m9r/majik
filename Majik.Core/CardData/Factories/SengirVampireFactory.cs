@@ -120,6 +120,7 @@ public static class SengirVampireFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -158,7 +159,7 @@ public static class SengirVampireFactory
                 Effect.WithContext(
                     $"{CardName}: put a +1/+1 counter on it (a creature it damaged died)",
                     rc => CountersService.Add(
-                        card, CounterType.PlusOnePlusOne, CountersPerDeath, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
+                        abilitySource, CounterType.PlusOnePlusOne, CountersPerDeath, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
             },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -179,7 +180,7 @@ public static class SengirVampireFactory
             // combat damage").
             void RecordVictim(DamageDealtEvent e)
             {
-                if (!ReferenceEquals(e.SourceCard, card)) return;
+                if (!ReferenceEquals(e.SourceCard, abilitySource)) return;
                 if (e.TargetCard is not Creature victim) return;
                 damagedThisTurn.Add(victim.InstanceId);
             }
@@ -201,7 +202,7 @@ public static class SengirVampireFactory
                 // (Hardened Scales / Doubling Season — CR 614) and publishes
                 // CounterAddedEvent so downstream payoffs chain.
                 CountersService.Add(
-                    card, CounterType.PlusOnePlusOne, CountersPerDeath, replacements, eventBus);
+                    abilitySource, CounterType.PlusOnePlusOne, CountersPerDeath, replacements, eventBus);
             });
 
             // CR 514.x — "this turn" scope. Clear the victim set at the

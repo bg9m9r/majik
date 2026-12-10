@@ -79,6 +79,7 @@ public static class CastleLocthwainFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class CastleLocthwainFactory
             $"{CardName}: draw a card, then lose life equal to cards in hand",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 // Step 1: draw 1 (per "then", this happens first).
                 Fx.DrawCards(controller, 1);
                 // Step 2: life loss equals hand size AFTER the draw

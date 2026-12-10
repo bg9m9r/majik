@@ -90,6 +90,7 @@ public static class PromptoArgentumFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -107,7 +108,7 @@ public static class PromptoArgentumFactory
         // noncreature predicate (CR 110.4).
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Spell.Controller, card.Controller ?? owner))
+            if (!ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner))
                 return false;
             if (e.Spell.Card.HasType(CardType.Creature)) return false;
             // CR 118.10 — read the total mana spent off the watched spell.
@@ -119,7 +120,7 @@ public static class PromptoArgentumFactory
             $"{CardName}: create a Treasure token (≥{ManaSpentThreshold} mana spent on a noncreature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

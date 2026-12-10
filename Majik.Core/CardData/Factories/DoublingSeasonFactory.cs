@@ -73,6 +73,7 @@ public static class DoublingSeasonFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -80,8 +81,8 @@ public static class DoublingSeasonFactory
         {
             // Token half — CR 111.10 / "creates twice that many".
             replacements.Register<TokenCreationIntent>(new TokenDoublerReplacement(
-                intent => card.Zone == ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, card.Controller ?? owner), source: card));
+                intent => abilitySource.Zone == ZoneType.Battlefield
+                          && ReferenceEquals(intent.Controller, abilitySource.Controller ?? owner), source: card));
 
             // Counter half — CR 121.2 / "puts twice that many of those
             // counters on that permanent instead". Gated on the target's
@@ -93,7 +94,7 @@ public static class DoublingSeasonFactory
                 // CR 122.6 / 614.12 — also the counters a permanent enters with.
                 intent => intent.ByEffect
                           && intent.TargetOnBattlefield
-                          && ReferenceEquals(intent.TargetController, card.Controller ?? owner)));
+                          && ReferenceEquals(intent.TargetController, abilitySource.Controller ?? owner)));
         }
 
         return card;

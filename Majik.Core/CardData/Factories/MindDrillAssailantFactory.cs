@@ -130,10 +130,10 @@ public static class MindDrillAssailantFactory
     /// </summary>
     private sealed class ThresholdPumpEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
 
-        public ThresholdPumpEffect(Creature source, Player controller)
+        public ThresholdPumpEffect(Permanent source, Player controller)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -147,7 +147,9 @@ public static class MindDrillAssailantFactory
             _source.Zone == ZoneType.Battlefield
             && IsThresholdActive(_controller);
 
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _source);
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+
+        public override bool AppliesTo(Permanent c) => ReferenceEquals(c, _source);
 
         public override void Apply(CreatureCharacteristics chars)
         {
@@ -159,16 +161,15 @@ public static class MindDrillAssailantFactory
         /// Sim-only: reconstruct an identical <see cref="ThresholdPumpEffect"/> bound to
         /// <paramref name="clonedSource"/> for the search-sandbox clone. The controller is
         /// obtained from clonedSource.Controller (remapped by RelinkReferences).
-        /// preserves: nothing scalar beyond source/controller; source → clonedSource (as Creature).
+        /// preserves: nothing scalar beyond source/controller; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
         {
-            if (clonedSource is not Majik.Core.Cards.Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new ThresholdPumpEffect(clonedCreature, clonedController);
+            return new ThresholdPumpEffect(clonedSource, clonedController);
         }
     }
 
@@ -180,7 +181,7 @@ public static class MindDrillAssailantFactory
     /// </summary>
     private sealed class ThresholdLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -189,7 +190,7 @@ public static class MindDrillAssailantFactory
         private bool _attached;
 
         public ThresholdLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

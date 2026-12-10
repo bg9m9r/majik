@@ -139,6 +139,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -157,7 +158,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
             $"{CardName}: tutor {TutorTargetName} -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorCookbookToHandAsync(controller, ctx);
             });
 

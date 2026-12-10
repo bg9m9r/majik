@@ -80,6 +80,7 @@ public static class EnergyRefractorFactory
         // Card identity + "When this artifact enters, draw a card" come from
         // the embedded JSON definition (etb_self -> draw_card).
         var refractor = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = refractor;
 
         // ----------------------------------------------------------------
         // {2}: Add one mana of any color. (CR 605.1 — mana ability;
@@ -101,7 +102,7 @@ public static class EnergyRefractorFactory
                 source: refractor,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => refractor.Zone == ZoneType.Battlefield
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(ActivationCost),
                 additionalCostPayer: ManaAbilityCosts.PayMana(ActivationCost),
                 tapsAsCost: false));

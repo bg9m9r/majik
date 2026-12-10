@@ -126,6 +126,7 @@ public static class DwynenGiltLeafDaenFactory
         // abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Other Elf creatures you control get +1/+1." — CR 613.7c (Layer 7c
@@ -160,7 +161,7 @@ public static class DwynenGiltLeafDaenFactory
             {
                 if (attackingCreaturesSource == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
                 int attackingElves = attackers.Count(a =>

@@ -132,6 +132,7 @@ public static class MirariWakeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -161,7 +162,7 @@ public static class MirariWakeFactory
         var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
         {
             // "you tap" — the activator must be the Wake's current controller.
-            var you = card.Controller ?? owner;
+            var you = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Player, you)) return false;
             // "a land for mana" — the tapped source must be a Land.
             if (e.Source is not Land) return false;
@@ -182,7 +183,7 @@ public static class MirariWakeFactory
                 pendingBonus = null;
                 if (controller != null && bonus != null)
                 {
-                    controller.AddManaToPool(bonus, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                    controller.AddManaToPool(bonus, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 

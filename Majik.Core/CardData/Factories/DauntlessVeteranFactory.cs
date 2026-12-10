@@ -92,6 +92,7 @@ public static class DauntlessVeteranFactory
         // AbilityDefinition schema does not express a one-shot attack anthem.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever this creature attacks, creatures you control get +1/+1
@@ -112,7 +113,7 @@ public static class DauntlessVeteranFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var creatures = controller.Zones.Battlefield.GetCards()
                     .Creatures()
                     .ToList();

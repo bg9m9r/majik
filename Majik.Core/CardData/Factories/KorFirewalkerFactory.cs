@@ -93,6 +93,7 @@ public static class KorFirewalkerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Kor, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -119,7 +120,7 @@ public static class KorFirewalkerFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 if (you.HasLost) return;
 
                 // CR 119.3 — life gain through Player.GainLife so

@@ -98,6 +98,7 @@ public static class SakuraTribeScoutFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Snake, CardSubtype.Shaman, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -119,7 +120,7 @@ public static class SakuraTribeScoutFactory
             async ctx =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // Candidate set: every land card in the controller's hand.
                 var candidates = controller.Zones.Hand.GetCards()

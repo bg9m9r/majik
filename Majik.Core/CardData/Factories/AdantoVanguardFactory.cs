@@ -68,9 +68,10 @@ public static class AdantoVanguardFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent abilitySource = card;
         // "As long as this creature is attacking, it gets +2/+0." CR 611.3a, 613.4c.
         ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.WhileAttacking(
-            source: card,
+            source: abilitySource,
             power: AttackingPowerBonus,
             toughness: AttackingToughnessBonus));
         return card;
@@ -87,6 +88,7 @@ public static class AdantoVanguardFactory
         // abilities — both printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Pay 4 life: This creature gains indestructible until end of turn."
@@ -100,7 +102,7 @@ public static class AdantoVanguardFactory
             rc =>
             {
                 ResolvingGame.Effects(rc, null)?.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, "Indestructible"));
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, "Indestructible"));
             });
 
         var indestructibleAbility = new ActivatedAbility(

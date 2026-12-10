@@ -117,6 +117,7 @@ public static class EldraziMimicFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -140,8 +141,8 @@ public static class EldraziMimicFactory
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
-            if (ReferenceEquals(e.Card, card)) return false; // "another"
-            if (!ReferenceEquals(e.Card.Controller, card.Controller)) return false;
+            if (ReferenceEquals(e.Card, abilitySource)) return false; // "another"
+            if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller)) return false;
 
             // CR 105 — colourless: no coloured pips. CardColors.GetColors
             // honours TokenColorsOverride for explicit-colourless tokens.
@@ -176,7 +177,7 @@ public static class EldraziMimicFactory
                 // the battlefield to receive the rider; if the source has
                 // left between trigger queue and resolve the snapshot is
                 // moot too.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 if (src.Zone != ZoneType.Battlefield) return;
 
                 // Read the source's CURRENT P/T (printed reads "power and
@@ -185,7 +186,7 @@ public static class EldraziMimicFactory
                 var p = src.Power;
                 var t = src.Toughness;
 
-                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(card, p, t));
+                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(abilitySource, p, t));
             });
 
         var etbTrigger = new TriggeredAbility(

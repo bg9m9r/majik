@@ -244,6 +244,7 @@ public static class AgathasSoulCauldronFactory
         var cauldron = new Artifact(
             "Agatha's Soul Cauldron", "{2}",
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = cauldron;
         cauldron.SetOwner(owner);
         cauldron.SetController(owner);
 
@@ -271,7 +272,7 @@ public static class AgathasSoulCauldronFactory
             var membership = players != null
                 ? BattlefieldGroupGatherer.WholeBattlefield(players)
                 : (System.Func<System.Collections.Generic.IEnumerable<Permanent>>)(
-                    () => ControllerBattlefield(cauldron));
+                    () => ControllerBattlefield(abilitySource));
 
             grantLifecycle = new GrantAbilityToGroupLifecycle(
                 cauldron,
@@ -281,9 +282,9 @@ public static class AgathasSoulCauldronFactory
                     & ObjectFilter.HasCounters(Majik.Core.Counters.CounterType.PlusOnePlusOne),
                 GrantedAbility.ActivatedSet(
                     "All activated abilities of all creature cards exiled with Agatha's Soul Cauldron.",
-                    bearer => BuildGrantedAbilities(cauldron, bearer, lookup)),
+                    bearer => BuildGrantedAbilities(abilitySource, bearer, lookup)),
                 membership,
-                grantedFrom: () => LinkedCreatureCards(cauldron).Cast<object>().ToList());
+                grantedFrom: () => LinkedCreatureCards(abilitySource).Cast<object>().ToList());
             grantLifecycle.Attach();
         }
 
@@ -325,7 +326,7 @@ public static class AgathasSoulCauldronFactory
                     // CR 607.2a — the card is exiled with this Cauldron: the
                     // ability-grant static copies from it, and a client shows it
                     // under the Cauldron.
-                    rc.RecordExiledWith(cauldron, target, imprinted: true);
+                    rc.RecordExiledWith(abilitySource, target, imprinted: true);
 
                     // CR 611.2c — the set of granted abilities just changed
                     // (a new imprinted creature) although no member entered /
@@ -336,7 +337,7 @@ public static class AgathasSoulCauldronFactory
                     // CR 603.12 — a creature card was exiled this way: fire the
                     // reflexive "put a +1/+1 counter on target creature you
                     // control".
-                    var controller = cauldron.Controller ?? owner;
+                    var controller = abilitySource.Controller ?? owner;
                     // No-game direct-resolution path only: a recipient the
                     // caller pre-set in the {T} ability's second slot stands
                     // in for the reflexive trigger's target (no targets are
@@ -344,7 +345,7 @@ public static class AgathasSoulCauldronFactory
                     var legacyRecipient = chosen.Count > 1 && chosen[1].Count > 0
                         ? chosen[1][0] as Creature
                         : null;
-                    await ReflexiveTrigger.FireAsync(ReflexiveTrigger.Create(cauldron, controller,
+                    await ReflexiveTrigger.FireAsync(ReflexiveTrigger.Create(abilitySource, controller,
                         "Put a +1/+1 counter on target creature you control",
                         new IEffect[]
                         {
@@ -412,7 +413,7 @@ public static class AgathasSoulCauldronFactory
     /// card's own name in its text means the bearer (CR 201.5).
     /// </summary>
     private static IReadOnlyList<IAbility> BuildGrantedAbilities(
-        Artifact cauldron,
+        Permanent cauldron,
         Permanent bearer,
         System.Func<string, CardEntity?> oracleLookup)
     {
@@ -427,8 +428,8 @@ public static class AgathasSoulCauldronFactory
     /// <paramref name="cauldron"/> now: recorded by its {T} ability and still in
     /// exile, linked to it.
     /// </summary>
-    private static IReadOnlyList<ICard> LinkedCreatureCards(Artifact cauldron) =>
-        cauldron.CardsExiledWithThis.Where(c => c.HasType(CardType.Creature)).ToList();
+    private static IReadOnlyList<ICard> LinkedCreatureCards(Permanent cauldron) =>
+        cauldron.ExiledWithActiveAbilities().Where(c => c.HasType(CardType.Creature)).ToList();
 
     // Lazily-constructed embedded card pool: building it loads ~22k rows, so do
     // it once and only when a real (non-injected) lookup is actually needed.
@@ -444,7 +445,7 @@ public static class AgathasSoulCauldronFactory
     /// stolen creature you control but an opponent owns needs every player's
     /// battlefield — supplied by the whole-battlefield gatherer.)
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Artifact cauldron)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent cauldron)
     {
         var controller = cauldron.Controller;
         if (controller == null) return Array.Empty<Permanent>();

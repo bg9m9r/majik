@@ -121,6 +121,7 @@ public static class SparkElementalFactory
         // keywords + end-step trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.19 — Trample; CR 702.10 — Haste. KeywordAbility markers so
         // CombatAbilities surfaces excess-damage assignment + the
@@ -142,7 +143,7 @@ public static class SparkElementalFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Only sacrifice while still on the battlefield (it may have
                 // already left — e.g. died in combat earlier the same turn).
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.16 — sacrifice (battlefield → graveyard, Sacrifice
                 // reason so Indestructible / regeneration gates don't apply).
@@ -152,16 +153,16 @@ public static class SparkElementalFactory
                 // controller as the sacrificing player.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
+                        abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(abilitySource));
                 }
                 else
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
             });
 

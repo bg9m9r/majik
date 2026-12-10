@@ -108,6 +108,7 @@ public static class LilianaTheLastHopeFactory
             startingLoyalty: StartingLoyalty,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Liliana });
+        Permanent abilitySource = liliana;
 
         liliana.SetOwner(owner);
         liliana.SetController(owner);
@@ -138,7 +139,7 @@ public static class LilianaTheLastHopeFactory
             // CR 514.2 — printed duration is "until your next turn": the
             // controller-keyed expiry primitive (drops at Liliana's controller's
             // next untap step, NOT this turn's cleanup).
-            var controller = liliana.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             layers.Register(PtEffects.PumpUntilNextTurnOf(
                 target, Plus1PowerDelta, Plus1ToughnessDelta, controller));
         },
@@ -150,7 +151,7 @@ public static class LilianaTheLastHopeFactory
         // first-N-creatures-in-graveyard pick. "Up to two" auto-accepted.
         liliana.AddAbility(new LoyaltyAbility(liliana, -2, () =>
         {
-            var controller = liliana.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             var picks = controller.Zones.Graveyard.GetCards()
                 .Where(c => c.HasType(CardType.Creature))
                 .Take(Minus2ReturnLimit)
@@ -173,7 +174,7 @@ public static class LilianaTheLastHopeFactory
         liliana.AddAbility(new LoyaltyAbility(liliana, -7, rc =>
         {
             var endStepTriggerInPlay = ResolvingGame.Triggers(rc, endStepTrigger);
-            var controller = liliana.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // Mint the emblem first so we can use it as the trigger's
             // source — emblems live in the command zone (CR 114) and

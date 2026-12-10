@@ -77,6 +77,7 @@ public static class HedronArchiveFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var archive = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = archive;
         archive.SetOwner(owner);
         archive.SetController(owner);
 
@@ -97,7 +98,7 @@ public static class HedronArchiveFactory
             "Hedron Archive: draw two cards + sac self",
             rc =>
             {
-                SacrificeSelf(archive, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 2);
             });
 
@@ -131,7 +132,7 @@ public static class HedronArchiveFactory
     /// closure no-ops (single publish either way). Mirrors Traveler's Amulet /
     /// Wayfarer's Bauble / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Artifact archive, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent archive, Player owner, IEventBus? eventBus)
     {
         if (archive.Zone != ZoneType.Battlefield) return;
 

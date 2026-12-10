@@ -103,6 +103,7 @@ public static class RatchetBombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var bomb = new Artifact(CardName, ManaCost, supertypes: null, subtypes: null);
+        Permanent abilitySource = bomb;
         bomb.SetOwner(owner);
         bomb.SetController(owner);
 
@@ -116,8 +117,8 @@ public static class RatchetBombFactory
             $"{CardName}: put a charge counter ({{T}})",
             () =>
             {
-                if (bomb.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(bomb, CounterType.Charge, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge, 1);
             });
 
         bomb.AddAbility(new ActivatedAbility(
@@ -149,7 +150,7 @@ public static class RatchetBombFactory
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot before the sacrifice — once Ratchet Bomb is in
                 // the graveyard its Counters bag is gone (CR 121.2).
-                var target = ctx.SourceView(bomb).Status.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Ratchet Bomb to its owner's graveyard here so SBAs +
@@ -159,17 +160,17 @@ public static class RatchetBombFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (bomb.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(bomb))
+                if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(bomb);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(bomb);
-                        owner.Zones.Graveyard.AddCard(bomb);
-                        bomb.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

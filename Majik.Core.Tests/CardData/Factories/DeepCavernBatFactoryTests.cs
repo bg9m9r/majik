@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -22,10 +23,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB without an exiled card no-ops.
 /// </summary>
 [Trait("Color", "B")]
-public class DeepCavernBatFactoryTests
+public class DeepCavernBatFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     [Fact]
     public void DeepCavernBat_Identity()
@@ -46,8 +49,7 @@ public class DeepCavernBatFactoryTests
             .Should().Contain(new[] { "Flying", "Lifelink" },
                 "Deep-Cavern Bat has Flying + Lifelink (CR 702.9 / CR 702.15)");
 
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
 
     [Fact]
@@ -129,9 +131,7 @@ public class DeepCavernBatFactoryTests
         foreach (var e in etb.Effects) e.Execute();
         spell.Zone.Should().Be(ZoneType.Exile);
 
-        var ltb = bat.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(bat, ZoneType.Battlefield, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand (CR 603.6c)");
@@ -146,9 +146,7 @@ public class DeepCavernBatFactoryTests
         bat.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(bat);
 
-        var ltb = bat.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(bat, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
     }

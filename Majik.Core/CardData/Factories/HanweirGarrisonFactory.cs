@@ -77,6 +77,7 @@ public static class HanweirGarrisonFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -85,7 +86,7 @@ public static class HanweirGarrisonFactory
         // Human creature tokens that are tapped and attacking."
         var tokenEffect = new Effect(
             $"{CardName}: create {TokenCount} tapped & attacking 1/1 red Humans",
-            ctx => ResolveTokenRiderAsync(ctx, card, owner));
+            ctx => ResolveTokenRiderAsync(ctx, abilitySource, owner));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,
@@ -102,7 +103,7 @@ public static class HanweirGarrisonFactory
 
     /// <summary>"Create two 1/1 red Human creature tokens that are tapped and
     /// attacking" (CR 508.4, through <see cref="EntersAttacking"/>).</summary>
-    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Creature source, Player owner)
+    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Permanent source, Player owner)
     {
         // CR 111.4 — two 1/1 red Human creature tokens.
         var spec = new TokenFactory.TokenSpec(

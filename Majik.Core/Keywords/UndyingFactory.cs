@@ -45,7 +45,7 @@ public static class UndyingFactory
     /// (CR 614). When <paramref name="replacements"/> is null the counter
     /// is placed directly — same behaviour as today's untouched callers.
     /// </summary>
-    public static TriggeredAbility Build(Creature source, ReplacementBus? replacements)
+    public static TriggeredAbility Build(Permanent source, ReplacementBus? replacements)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 

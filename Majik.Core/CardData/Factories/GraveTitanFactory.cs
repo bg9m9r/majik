@@ -104,6 +104,7 @@ public static class GraveTitanFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.2 — Deathtouch marker. CombatAbilities.HasDeathtouch consumes
         // this for lethal-damage determination.
@@ -122,7 +123,7 @@ public static class GraveTitanFactory
         // battlefield (Hangarback / Bitterblossom-style).
         var etbEffect = Effect.WithContext(
             $"{CardName}: on enter, create two 2/2 black Zombie creature tokens",
-            rc => CreateZombieTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateZombieTokens(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -137,7 +138,7 @@ public static class GraveTitanFactory
         // Attack half — CR 508.1f self-match.
         var attackEffect = Effect.WithContext(
             $"{CardName}: on attack, create two 2/2 black Zombie creature tokens",
-            ctx => CreateZombieTokens(ctx.You(card), ResolvingGame.Zones(ctx, zoneService)));
+            ctx => CreateZombieTokens(ctx.You(abilitySource), ResolvingGame.Zones(ctx, zoneService)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,

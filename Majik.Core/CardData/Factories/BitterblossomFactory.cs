@@ -111,6 +111,7 @@ public static class BitterblossomFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Faerie });
+        Permanent abilitySource = card;
         card.AddCardType(CardType.Kindred);
         card.SetOwner(owner);
         card.SetController(owner);
@@ -127,7 +128,7 @@ public static class BitterblossomFactory
             rc =>
             {
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 119.6 — life loss is mandatory and not prevented by
                 // already being at low life; SBA resolves any resulting

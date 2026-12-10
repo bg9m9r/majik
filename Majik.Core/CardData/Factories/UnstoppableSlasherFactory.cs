@@ -114,7 +114,7 @@ public static class UnstoppableSlasherFactory
 
     // --- Combat damage to a player → lose half life, rounded up -------------
 
-    private static TriggeredAbility BuildCombatDamageTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildCombatDamageTrigger(Permanent card, Player owner)
     {
         // Resolution reads the LIVE life total of the damaged player (CR 608.2b
         // — half is computed at resolution, not at trigger time). The triggering
@@ -154,7 +154,7 @@ public static class UnstoppableSlasherFactory
 
     // --- Dies → if no counters, return tapped with two stun counters --------
 
-    private static TriggeredAbility BuildDiesTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildDiesTrigger(Permanent card, Player owner)
     {
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             ReferenceEquals(e.DepartedCard, card)

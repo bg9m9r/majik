@@ -122,6 +122,7 @@ public static class FblthpTheLostFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Homunculus });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -147,13 +148,13 @@ public static class FblthpTheLostFactory
             $"{CardName}: draw a card (2 if entered/cast from library)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 603.7c — if Fblthp is no longer on the battlefield
                 // (was destroyed/bounced before the trigger resolved) the
                 // draw still fires — ETB triggers use the stack-object's
                 // last-known zone (Battlefield at trigger time). The draw
                 // is correct regardless of current zone.
-                var cast = rc.SourceView(card).Cast;
+                var cast = rc.SourceView(abilitySource).Cast;
                 var fromLibrary = cast.WasCastFromLibrary || cast.WasPlacedFromLibrary;
                 Fx.DrawCards(controller, fromLibrary ? 2 : 1);
             });
@@ -195,7 +196,7 @@ public static class FblthpTheLostFactory
             return e.Targets.Any(t =>
                 (t.TargetType == TargetType.Permanent || t.TargetType == TargetType.Card)
                 && t is Target concrete
-                && ReferenceEquals(concrete.TargetObject, card));
+                && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
         var shuffleEffect = Effect.WithContext(
@@ -207,12 +208,12 @@ public static class FblthpTheLostFactory
                 // it before this trigger resolved, or another trigger moved
                 // it), the shuffle is still performed on its current zone
                 // but the zone-move is skipped.
-                var ownerPlayer = card.Owner ?? owner;
+                var ownerPlayer = abilitySource.Owner ?? owner;
 
-                if (ctx.SourceIsStillThatPermanent(card))
+                if (ctx.SourceIsStillThatPermanent(abilitySource))
                 {
-                    ownerPlayer.Zones.Battlefield.RemoveCard(card);
-                    ownerPlayer.Zones.Library.AddCard(card);
+                    ownerPlayer.Zones.Battlefield.RemoveCard(abilitySource);
+                    ownerPlayer.Zones.Library.AddCard(abilitySource);
                 }
 
                 // CR 701.20a — "shuffle Fblthp into its owner's library"

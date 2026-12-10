@@ -87,6 +87,7 @@ public static class ExpeditionMapFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var map = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = map;
         map.SetOwner(owner);
         map.SetController(owner);
 
@@ -101,7 +102,7 @@ public static class ExpeditionMapFactory
             "Expedition Map: tutor a land -> hand + sac self",
             async ctx =>
             {
-                SacrificeSelf(map, owner, ResolvingGame.EventBus(ctx, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => c.HasType(CardType.Land))
@@ -153,7 +154,7 @@ public static class ExpeditionMapFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the map, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact map, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent map, Player owner, IEventBus? eventBus)
     {
         if (map.Zone != ZoneType.Battlefield) return;
 

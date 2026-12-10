@@ -135,7 +135,7 @@ public static class MishrasSelfReplicatorFactory
     /// abilities) — wire it onto themselves through the same closure.
     /// </summary>
     private static void AttachCastTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers,
         ZoneService? zoneService)
@@ -211,7 +211,7 @@ public static class MishrasSelfReplicatorFactory
     /// watches future historic casts (the printed self-replicating loop).
     /// </summary>
     public static Permanent BuildSelfCopyToken(
-        Creature source,
+        Permanent source,
         Player controller,
         TriggerManager? triggers = null,
         ZoneService? zoneService = null)

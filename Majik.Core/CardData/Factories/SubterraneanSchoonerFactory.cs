@@ -96,6 +96,7 @@ public static class SubterraneanSchoonerFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Vehicle });
+        Permanent abilitySource = card;
         card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
@@ -112,9 +113,9 @@ public static class SubterraneanSchoonerFactory
             $"{CardName}: target creature that crewed it this turn explores",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var explorer = explorerPicker?.Invoke(controller)
-                    ?? DefaultPickCrewmate(controller, vehicle: card);
+                    ?? DefaultPickCrewmate(controller, vehicle: abilitySource);
                 if (explorer is null) return;
 
                 await ExploreAction.ExploreAsync(

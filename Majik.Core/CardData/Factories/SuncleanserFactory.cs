@@ -131,6 +131,7 @@ public static class SuncleanserFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,14 +155,14 @@ public static class SuncleanserFactory
                 var bus = ResolvingGame.Replacements(rc, replacements);
                 var played = mode == ModeCreature ? ModeCreature : ModePlayer;
                 var executed = played == ModeCreature
-                    ? ExecuteCreatureMode(etbTrigger, card, bus)
-                    : ExecutePlayerMode(etbTrigger, card, bus);
+                    ? ExecuteCreatureMode(etbTrigger, abilitySource, bus)
+                    : ExecutePlayerMode(etbTrigger, abilitySource, bus);
 
                 // #4959: this legacy trigger uses a fixed mode. Report the branch it
                 // executed until it chooses through the shared modal trigger path.
                 if (executed && rc.Controller is { Game.ObserveModalResolution: not null } controller)
                     ModalResolutionTrace.Resolved(controller,
-                        ModalResolutionTrace.Capture(card, controller, Modes.Count, [played]));
+                        ModalResolutionTrace.Capture(abilitySource, controller, Modes.Count, [played]));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -197,7 +198,7 @@ public static class SuncleanserFactory
     /// </summary>
     private static bool ExecuteCreatureMode(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
@@ -221,7 +222,7 @@ public static class SuncleanserFactory
     /// </summary>
     private static bool ExecutePlayerMode(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
@@ -252,7 +253,7 @@ public sealed class SuncleanserPlayerLockReplacement : CounterAmountReplacement<
 {
     private readonly Player _lockedPlayer;
 
-    public SuncleanserPlayerLockReplacement(Creature source, Player lockedPlayer)
+    public SuncleanserPlayerLockReplacement(Permanent source, Player lockedPlayer)
         : base(source, CounterAmountChange.None)
     {
         _lockedPlayer = lockedPlayer ?? throw new ArgumentNullException(nameof(lockedPlayer));
@@ -273,7 +274,7 @@ public sealed class SuncleanserCreatureLockReplacement : CounterAmountReplacemen
 {
     private readonly Permanent _lockedCreature;
 
-    public SuncleanserCreatureLockReplacement(Creature source, Permanent lockedCreature)
+    public SuncleanserCreatureLockReplacement(Permanent source, Permanent lockedCreature)
         : base(source, CounterAmountChange.None)
     {
         _lockedCreature = lockedCreature ?? throw new ArgumentNullException(nameof(lockedCreature));

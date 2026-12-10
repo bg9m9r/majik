@@ -149,6 +149,7 @@ public static class HazoretTheFerventFactory
         // abilities — the printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.12 / 702.10 — Indestructible + Haste keyword markers.
         card.AddAbility(new KeywordAbility("Indestructible", card, owner));
@@ -173,8 +174,8 @@ public static class HazoretTheFerventFactory
         {
             bool LockedForCombat(Permanent queried)
             {
-                if (!ReferenceEquals(queried, card)) return false; // self-scoped
-                var ctrl = card.Controller;
+                if (!ReferenceEquals(queried, abilitySource)) return false; // self-scoped
+                var ctrl = abilitySource.Controller;
                 if (ctrl == null) return false;
                 return ctrl.Zones.Hand.GetCards().Count() >= HandSizeLockThreshold;
             }
@@ -209,7 +210,7 @@ public static class HazoretTheFerventFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, ActivatedDamage);

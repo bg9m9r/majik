@@ -85,6 +85,7 @@ public static class GrimLavamancerFactory
         // the ping ability is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {R}, {T}, Exile two cards from your graveyard:
@@ -103,7 +104,7 @@ public static class GrimLavamancerFactory
             {
                 if (ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0)
                 {
-                    Fx.DealDamageAny(ctx.ChosenTargets[0][0], PingDamage, (ctx.Source as Creature) ?? card);
+                    Fx.DealDamageAny(ctx.ChosenTargets[0][0], PingDamage, (ctx.Source as Creature) ?? abilitySource);
                 }
                 return ValueTask.CompletedTask;
             });

@@ -103,6 +103,7 @@ public static class UrzasBaubleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var bauble = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = bauble;
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
@@ -121,7 +122,7 @@ public static class UrzasBaubleFactory
                 // CR 401.7 — the controller alone is told the card (#4391).
                 var looked = owner.Zones.Hand.GetCards().FirstOrDefault();
                 if (looked != null)
-                    LookAt.Publish(ResolvingGame.EventBus(rc, eventBus), bauble.Controller ?? owner,
+                    LookAt.Publish(ResolvingGame.EventBus(rc, eventBus), abilitySource.Controller ?? owner,
                         owner, ZoneType.Hand, new[] { looked }, CardName);
 
                 // ----------------------------------------------------------
@@ -130,11 +131,11 @@ public static class UrzasBaubleFactory
                 // the visible state matches the rules. When the engine's
                 // sacrifice plumbing is real, remove this block.
                 // ----------------------------------------------------------
-                if (bauble.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(bauble);
-                    owner.Zones.Graveyard.AddCard(bauble);
-                    bauble.SetZone(ZoneType.Graveyard);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    owner.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
 
                 // ----------------------------------------------------------
@@ -156,7 +157,7 @@ public static class UrzasBaubleFactory
                     });
 
                 var delayed = new DelayedTriggeredAbility(
-                    source: bauble,
+                    source: abilitySource,
                     controller: owner,
                     about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(

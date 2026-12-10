@@ -79,6 +79,7 @@ public static class ImperialRecruiterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Advisor });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -96,7 +97,7 @@ public static class ImperialRecruiterFactory
             $"{CardName}: tutor a creature (power ≤ 2) to hand",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Creature>()

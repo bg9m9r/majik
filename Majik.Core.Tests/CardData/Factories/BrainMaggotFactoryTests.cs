@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -18,7 +19,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   controller wired).
 /// - Multi-type stamping: both Creature and Enchantment types.
 /// - NamedCardFactory dispatch.
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One entry ability creates the exile duration (CR 610.3).
 /// - ETB exiles a nonland card from a target opponent's hand.
 /// - ETB skips lands (oracle "nonland").
 /// - ETB with empty target hand no-ops cleanly.
@@ -26,10 +27,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB without an exiled card no-ops.
 /// </summary>
 [Trait("Color", "B")]
-public class BrainMaggotFactoryTests
+public class BrainMaggotFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     [Fact]
     public void BrainMaggot_Identity()
@@ -47,8 +50,7 @@ public class BrainMaggotFactoryTests
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
 
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void BrainMaggot_Etb_ExilesNonlandFromOpponentHand()
@@ -153,9 +155,7 @@ public class BrainMaggotFactoryTests
         spell.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Maggot leaves the battlefield.
-        var ltb = maggot.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(maggot, ZoneType.Battlefield, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand");
@@ -171,9 +171,7 @@ public class BrainMaggotFactoryTests
         _alice.Zones.Battlefield.AddCard(maggot);
 
         // No ETB run — LTB should no-op.
-        var ltb = maggot.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(maggot, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // Should not throw or move any phantom card.
         _bob.Zones.Hand.GetCards().Should().BeEmpty();

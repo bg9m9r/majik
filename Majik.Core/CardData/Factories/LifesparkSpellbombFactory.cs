@@ -104,6 +104,7 @@ public static class LifesparkSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -146,7 +147,7 @@ public static class LifesparkSpellbombFactory
                         expiresAtEndOfTurn: true);
                 }
 
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
             });
 
         animateAbility = new ActivatedAbility(
@@ -172,7 +173,7 @@ public static class LifesparkSpellbombFactory
             $"{CardName}: draw a card + sac self",
             () =>
             {
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -198,7 +199,7 @@ public static class LifesparkSpellbombFactory
     /// sacrificed). Mirrors <see cref="AetherSpellbombFactory"/> — the
     /// generic <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

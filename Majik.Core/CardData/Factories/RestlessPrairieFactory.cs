@@ -130,6 +130,7 @@ public static class RestlessPrairieFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -159,12 +160,12 @@ public static class RestlessPrairieFactory
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Llama }));
 
                 // Layer 7b — set base P/T 3/3.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -199,10 +200,10 @@ public static class RestlessPrairieFactory
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 var others = controller.Zones.Battlefield.GetCards()
                     .Creatures()
-                    .Where(c => !ReferenceEquals(c, land))
+                    .Where(c => !ReferenceEquals(c, abilitySource))
                     .ToList();
 
                 foreach (var creature in others)

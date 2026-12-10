@@ -188,6 +188,19 @@ public partial class ZoneService
     private void AnnounceTogether(IReadOnlyList<Announcement> announcements)
     {
         if (announcements.Count == 0) return;
+
+        // CR 603.6a, 707.5 — every entrant is on the battlefield with its
+        // current abilities before the first move of this event is announced.
+        // A copy grant made during replacement could not attach in the old zone.
+        foreach (var announcement in announcements)
+        {
+            if (announcement.Moved is { ToZone: ZoneType.Battlefield, Card: Permanent { ActiveEffects: { } effects } })
+            {
+                effects.SyncAbilityGrants();
+                break; // all moves in this batch belong to the same game
+            }
+        }
+
         // A sacrifice is announced inside the event of its move, so what it
         // looks back at is that event's game before the move (CR 603.10a):
         // alone it is an event of one.

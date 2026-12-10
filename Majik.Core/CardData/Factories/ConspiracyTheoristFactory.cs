@@ -149,7 +149,7 @@ public static class ConspiracyTheoristFactory
     // discard a card. If you do, draw a card." (CR 508.1f / 603.1.)
     // -----------------------------------------------------------------------
     private static void AddAttackLootTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         Func<bool>? payAndDiscard,
@@ -175,7 +175,7 @@ public static class ConspiracyTheoristFactory
 
     private static async ValueTask ResolveAttackLoot(
         ResolutionContext rc,
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         Func<bool>? payAndDiscard)
@@ -208,7 +208,7 @@ public static class ConspiracyTheoristFactory
     // cast it this turn." (CR 603.1; dedicated DiscardedEvent surface.)
     // -----------------------------------------------------------------------
     private static void AddDiscardPayoffTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -259,7 +259,7 @@ public static class ConspiracyTheoristFactory
 
     private static async ValueTask ResolveDiscardPayoffAsync(
         ICard? discarded,
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         ResolutionContext ctx)

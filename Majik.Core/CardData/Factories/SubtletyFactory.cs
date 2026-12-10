@@ -73,6 +73,7 @@ public static class SubtletyFactory
             power: 3,
             toughness: 3,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -104,7 +105,7 @@ public static class SubtletyFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             "Subtlety — bounce target opponent's creature/planeswalker; that player looks at top of library and may put it on bottom",
@@ -116,7 +117,7 @@ public static class SubtletyFactory
 
                 var raw = chosen[0][0];
                 if (raw is not Permanent target) return;
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
                 if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
                 if (!(target.HasType(CardType.Creature) || target.HasType(CardType.Planeswalker))) return;
 

@@ -113,6 +113,7 @@ public static class CryptOfAgadeemFactory
         // Identity + the {T}: Add {B} mana ability come from JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource("crypt-of-agadeem");
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // Enters-tapped replacement — CR 614.1c.
@@ -152,7 +153,7 @@ public static class CryptOfAgadeemFactory
             controller: owner,
             manaGenerator: () => BuildBlackMana(CountBlackCreatureCardsInGraveyard(owner)),
             canActivateCheck: () =>
-                !land.IsTapped
+                !abilitySource.IsTapped
                 && owner.ManaPool.CanPay(TapAdditionalCost),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 

@@ -87,6 +87,7 @@ public static class SigardasAidFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -146,7 +147,7 @@ public static class SigardasAidFactory
                 // creature on the controller's battlefield (CR 701.3a
                 // prompt deferred — same simplification as Stoneforge
                 // Mystic's attach step).
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 var bearer = you.Zones.Battlefield.GetCards()
                     .Creatures()
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, you));

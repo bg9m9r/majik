@@ -94,6 +94,7 @@ public static class HellriderFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Devil });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -132,7 +133,7 @@ public static class HellriderFactory
                     // CR 109.5 — "a creature YOU control". Match any
                     // attacker controlled by Hellrider's controller
                     // (includes Hellrider itself).
-                    if (!ReferenceEquals(e.Attacker.Controller, card.Controller ?? owner))
+                    if (!ReferenceEquals(e.Attacker.Controller, abilitySource.Controller ?? owner))
                     {
                         return false;
                     }

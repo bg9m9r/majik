@@ -235,7 +235,7 @@ public static class TameshiRealityArchitectFactory
     // 121.1.)
     // -----------------------------------------------------------------------
     private static void AddNoncreatureBounceDrawTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)

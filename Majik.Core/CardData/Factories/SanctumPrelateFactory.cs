@@ -72,12 +72,13 @@ public static class SanctumPrelateFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var prelate = Create(ctx.Owner);
+        Permanent source = prelate;
         var choice = new NumberChoice();
         ctx.Services.Replacements.Register(new ChooseNumberReplacement(prelate, choice, ctx.Services.Zones));
         ctx.RestrictCastingWhileOnBattlefield(prelate, () =>
         {
             if (choice.Number is not { } number) return () => { };
-            var restriction = new SanctumPrelateCastRestrictionEffect(prelate, number, ctx.Services.EventBus);
+            var restriction = new SanctumPrelateCastRestrictionEffect(source, number, ctx.Services.EventBus);
             restriction.Attach();
             return restriction.Detach;
         });

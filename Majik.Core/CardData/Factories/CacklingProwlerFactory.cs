@@ -137,6 +137,7 @@ public static class CacklingProwlerFactory
         // Rogue subtypes, {3}{G}, 4/3). The JSON carries no abilities — the Ward
         // marker + Morbid end-step trigger are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -161,11 +162,11 @@ public static class CacklingProwlerFactory
             $"{CardName}: put a +1/+1 counter on this creature if a creature died this turn (Morbid)",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 if (!IsMorbidActive(turnStateResolver)) return;
 
                 CountersService.Add(
-                    card,
+                    abilitySource,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
                     ResolvingGame.Replacements(rc, replacements),

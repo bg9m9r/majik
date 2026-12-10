@@ -80,6 +80,7 @@ public static class SanguineBondFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -103,13 +104,13 @@ public static class SanguineBondFactory
 
                 var raw = chosen[0][0];
                 if (raw is not Player target) return;
-                if (ReferenceEquals(target, card.Controller)) return; // opponent only
+                if (ReferenceEquals(target, abilitySource.Controller)) return; // opponent only
                 if (target.HasLost) return; // CR 608.2b — already lost
 
                 Fx.LoseLife(target, amount);
             });
 
-        var condition = Triggers.OnLifeGained(p => ReferenceEquals(p, card.Controller));
+        var condition = Triggers.OnLifeGained(p => ReferenceEquals(p, abilitySource.Controller));
 
         trigger = new TriggeredAbility(
             source: card,

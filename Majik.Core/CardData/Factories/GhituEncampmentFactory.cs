@@ -97,6 +97,7 @@ public static class GhituEncampmentFactory
         // current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -126,13 +127,13 @@ public static class GhituEncampmentFactory
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Warrior },
                     keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

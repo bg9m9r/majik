@@ -121,6 +121,7 @@ public static class KothOfTheHammerFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var koth = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = koth;
 
         // -- +1: Untap target Mountain. It becomes a 4/4 red Elemental creature
         //    until end of turn. It's still a land. ----------------------------
@@ -187,14 +188,14 @@ public static class KothOfTheHammerFactory
         // controller controls that has the Mountain subtype.
         koth.AddAbility(new LoyaltyAbility(koth, Minus2Loyalty, () =>
         {
-            var controller = koth.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var mountains = controller.Zones.Battlefield.GetCards()
                 .Count(c => c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Mountain));
             if (mountains <= 0) return; // no Mountains — no mana produced.
 
             // Build "{R}" × mountains and add it to the controller's pool.
             var red = ManaCost.Parse(string.Concat(Enumerable.Repeat("{R}", mountains)));
-            controller.AddManaToPool(red, koth.Ref, Majik.Core.Mana.ManaDuration.Step);
+            controller.AddManaToPool(red, source.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −5: You get an emblem with "Mountains you control have '{T}: This
@@ -204,7 +205,7 @@ public static class KothOfTheHammerFactory
         // xmldoc; matches the Vivien / Liliana / Kaito emblem posture).
         koth.AddAbility(new LoyaltyAbility(koth, UltimateLoyaltyCost, () =>
         {
-            var controller = koth.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var emblem = new Emblem(
                 controller: controller,
                 sourceName:

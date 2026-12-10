@@ -71,10 +71,11 @@ public static class DrannithMagistrateFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner);
+        Permanent source = card;
         ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
-            var restriction = new CastFromHandOnlyRestrictionEffect(card, s.EventBus,
-                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(card))).ToList());
+            var restriction = new CastFromHandOnlyRestrictionEffect(source, s.EventBus,
+                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(source))).ToList());
             restriction.Attach();
             return restriction.Detach;
         });

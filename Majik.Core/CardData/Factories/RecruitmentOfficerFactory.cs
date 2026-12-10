@@ -121,6 +121,7 @@ public static class RecruitmentOfficerFactory
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -144,7 +145,7 @@ public static class RecruitmentOfficerFactory
         // ----------------------------------------------------------------
         var lookEffect = new Effect(
             $"{CardName}: look at top 6, may reveal a creature with mana value ≤ 2 to hand, rest to bottom in random order",
-            () => Resolve(card.Controller ?? owner));
+            () => Resolve(abilitySource.Controller ?? owner));
 
         var lookAbility = new ActivatedAbility(
             source: card,

@@ -94,6 +94,7 @@ public static class ElectrostaticFieldFactory
         // the cast trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.3 — Defender keyword marker. Wired so
         // CombatAbilities.HasDefender surfaces it for block legality (same
@@ -107,7 +108,7 @@ public static class ElectrostaticFieldFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             var caster = e.Spell.Controller;
-            if (caster is null || !ReferenceEquals(caster, card.Controller ?? owner))
+            if (caster is null || !ReferenceEquals(caster, abilitySource.Controller ?? owner))
                 return false;
 
             var spellCard = e.Spell.Card;
@@ -126,7 +127,7 @@ public static class ElectrostaticFieldFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the damage INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, DamageAmount);

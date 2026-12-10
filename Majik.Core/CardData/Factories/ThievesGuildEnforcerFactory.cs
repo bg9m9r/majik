@@ -175,6 +175,7 @@ public static class ThievesGuildEnforcerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Rogue });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -191,7 +192,7 @@ public static class ThievesGuildEnforcerFactory
             var players = allPlayersResolver();
             if (players == null) return false;
 
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             foreach (var p in players)
             {
                 if (ReferenceEquals(p, controller)) continue;
@@ -211,7 +212,7 @@ public static class ThievesGuildEnforcerFactory
             $"{CardName}: each opponent mills 2",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var p in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 701.13b — mill 2 per opponent. Empty-library
@@ -326,7 +327,9 @@ public sealed class ConditionalSelfPumpEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == ZoneType.Battlefield && _predicate();
 
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
     public override void Apply(CreatureCharacteristics chars)
@@ -365,10 +368,14 @@ public sealed class ConditionalSelfKeywordEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == ZoneType.Battlefield && _predicate();
 
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
-    public override void Apply(CreatureCharacteristics chars)
+    public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars)
     {
         chars.Keywords.Add(_keyword);
     }

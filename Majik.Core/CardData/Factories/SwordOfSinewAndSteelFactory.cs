@@ -97,6 +97,7 @@ public static class SwordOfSinewAndSteelFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -168,7 +169,7 @@ public static class SwordOfSinewAndSteelFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

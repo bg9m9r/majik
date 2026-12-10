@@ -126,6 +126,7 @@ public static class SaheeliSublimeArtificerFactory
         // no abilities — the cast trigger + −2 are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var saheeli = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = saheeli;
 
         // ----------------------------------------------------------------
         // Static cast trigger — CR 603.1.
@@ -138,14 +139,14 @@ public static class SaheeliSublimeArtificerFactory
         // Creature-only then additively stamped Artifact (CR 111.1).
         // ----------------------------------------------------------------
         var servoCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, saheeli.Controller ?? owner)
+            ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)
             && !e.Spell.Card.HasType(CardType.Creature));
 
         var servoEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Servo artifact creature token (whenever you cast a noncreature spell)",
             ctx =>
             {
-                var controller = ctx.You(saheeli);
+                var controller = ctx.You(abilitySource);
                 CreateServoToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 

@@ -125,7 +125,7 @@ public static class UnderworldCookbookFactory
     /// single-card-draw effect.
     /// </summary>
     private static void AttachFoodCreationAbility(
-        Artifact card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService)
     {
@@ -165,7 +165,7 @@ public static class UnderworldCookbookFactory
     /// chosen at activation time (CR 602.2b).
     /// </summary>
     private static void AttachGraveyardReturnAbility(
-        Artifact card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService)
     {
@@ -203,7 +203,7 @@ public static class UnderworldCookbookFactory
     /// no-op on fizzle).
     /// </summary>
     private static void ResolveGraveyardReturn(
-        Artifact source,
+        Permanent source,
         Player owner,
         ActivatedAbility? ability,
         ZoneService? zoneService)

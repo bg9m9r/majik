@@ -72,6 +72,7 @@ public static class WildCantorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var cantor = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = cantor;
 
         // ----------------------------------------------------------------
         // Sacrifice this creature: Add one mana of any color.
@@ -89,8 +90,8 @@ public static class WildCantorFactory
                 source: cantor,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => cantor.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeCantor(cantor),
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+                additionalCostPayer: _ => SacrificeCantor(abilitySource),
                 tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
@@ -104,7 +105,7 @@ public static class WildCantorFactory
     /// canActivateCheck gate) we no-op. Mirrors
     /// <see cref="LotusPetalFactory"/>'s inline-cost closure.
     /// </summary>
-    private static void SacrificeCantor(Creature cantor)
+    private static void SacrificeCantor(Permanent cantor)
     {
         if (cantor.Zone != ZoneType.Battlefield) return;
 

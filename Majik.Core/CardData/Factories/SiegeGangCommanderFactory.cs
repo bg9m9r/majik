@@ -113,6 +113,7 @@ public static class SiegeGangCommanderFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -127,7 +128,7 @@ public static class SiegeGangCommanderFactory
             {
                 // CR 111 / CR 111.4 — three 1/1 red Goblin tokens under the
                 // entering card's controller (defaults to owner for v1).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 for (int i = 0; i < TokenCount; i++)
                 {
                     GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));

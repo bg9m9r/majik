@@ -92,6 +92,7 @@ public static class AcidicSlimeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -114,7 +115,7 @@ public static class AcidicSlimeFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact, enchantment, or land",
-            rc => ResolveDestroy(rc.You(card), etb));
+            rc => ResolveDestroy(rc.You(abilitySource), etb));
 
         etb = new TriggeredAbility(
             source: card,

@@ -148,6 +148,7 @@ public static class LightningSkelementalFactory
         // Elemental + Skeleton subtypes, {B}{R}{R}, 6/1). The JSON carries no
         // abilities — the keywords + both triggers are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -196,7 +197,7 @@ public static class LightningSkelementalFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false; // damage to a player only
                 capturedDamaged = e.TargetPlayer;
                 return true;
@@ -222,7 +223,7 @@ public static class LightningSkelementalFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Only sacrifice while still on the battlefield (it may have
                 // already left — e.g. died in combat earlier the same turn).
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.16 — sacrifice (battlefield → graveyard, Sacrifice
                 // reason so Indestructible / regeneration gates don't apply).
@@ -233,16 +234,16 @@ public static class LightningSkelementalFactory
                 // payoffs read.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
+                        abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(abilitySource));
                 }
                 else
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
             });
 

@@ -101,7 +101,7 @@ public static class CavernOfSoulsFactory
         return land;
     }
 
-    private static bool IsOfChosenType(ICard card, Land land) =>
+    private static bool IsOfChosenType(ICard card, Permanent land) =>
         Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
             ? card.HasSubtype(written)
             : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
@@ -123,6 +123,7 @@ public static class CavernOfSoulsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent source = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -164,7 +165,7 @@ public static class CavernOfSoulsFactory
         // the one given at construction.
         var restriction = new SpendRestriction(
             "creature spell of the chosen type",
-            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land));
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, source));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {

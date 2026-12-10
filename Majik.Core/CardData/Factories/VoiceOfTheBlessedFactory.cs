@@ -128,6 +128,7 @@ public static class VoiceOfTheBlessedFactory
         // trigger + two counter-threshold keyword statics are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -141,7 +142,7 @@ public static class VoiceOfTheBlessedFactory
         // ----------------------------------------------------------------
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (controller gained life)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var lifegainTrigger = new TriggeredAbility(
             source: card,
@@ -172,7 +173,7 @@ public static class VoiceOfTheBlessedFactory
     /// <summary>CR 122.1 — live count of +1/+1 counters on <paramref name="c"/>.
     /// The oracle text gates specifically on "+1/+1 counters" (not any counter
     /// kind), so only that type is counted.</summary>
-    internal static int PlusOnePlusOneCount(Creature c) =>
+    internal static int PlusOnePlusOneCount(Permanent c) =>
         c.Counters.Count(CounterType.PlusOnePlusOne);
 }
 
@@ -188,9 +189,9 @@ public static class VoiceOfTheBlessedFactory
 /// </summary>
 public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : StaticAbilityEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public VoiceOfTheBlessedFlyingVigilanceEffect(Creature source)
+    public VoiceOfTheBlessedFlyingVigilanceEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -208,10 +209,14 @@ public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : StaticAbilityEffect
             >= VoiceOfTheBlessedFactory.FlyingVigilanceCounterThreshold;
 
     /// <summary>The static grants the keywords to its own source only.</summary>
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
-    public override void Apply(CreatureCharacteristics chars)
+    public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars)
     {
         chars.Keywords.Add("Flying");
         chars.Keywords.Add("Vigilance");
@@ -229,9 +234,9 @@ public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : StaticAbilityEffect
 /// </summary>
 public sealed class VoiceOfTheBlessedIndestructibleEffect : StaticAbilityEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public VoiceOfTheBlessedIndestructibleEffect(Creature source)
+    public VoiceOfTheBlessedIndestructibleEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -249,10 +254,14 @@ public sealed class VoiceOfTheBlessedIndestructibleEffect : StaticAbilityEffect
             >= VoiceOfTheBlessedFactory.IndestructibleCounterThreshold;
 
     /// <summary>The static grants the keyword to its own source only.</summary>
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
-    public override void Apply(CreatureCharacteristics chars)
+    public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars)
     {
         chars.Keywords.Add("Indestructible");
     }

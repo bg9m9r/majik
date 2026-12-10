@@ -142,6 +142,7 @@ public static class EmeriaTheSkyRuinFactory
 
         // Identity + the {T}: Add {W} mana ability come from JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." — CR 614.1c. Unconditional enters-tapped
@@ -169,7 +170,7 @@ public static class EmeriaTheSkyRuinFactory
             rc =>
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
-                var you = rc.You(land);
+                var you = rc.You(abilitySource);
                 if (upkeep is null) return;
                 if (upkeep.ChosenTargets.Count == 0) return;
                 if (upkeep.ChosenTargets[0].Count == 0) return;
@@ -194,7 +195,7 @@ public static class EmeriaTheSkyRuinFactory
             condition: Triggers.OnStepBegin(owner, StepStateType.Upkeep),
             effects: new IEffect[] { reanimateEffect },
             // CR 603.4 / 603.3a (#4225): "you control" is the current controller.
-            interveningIf: () => CountPlains(land.Controller ?? land.Owner!) >= PlainsThreshold,
+            interveningIf: () => CountPlains(abilitySource.Controller ?? abilitySource.Owner!) >= PlainsThreshold,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {

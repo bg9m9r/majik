@@ -57,6 +57,7 @@ public static class SentinelOfTheNamelessCityFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Merfolk, CardSubtype.Warrior, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -70,7 +71,7 @@ public static class SentinelOfTheNamelessCityFactory
             $"{CardName}: create a Map token ({when})",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 TokenFactory.CreateMap(controller);
             });
 

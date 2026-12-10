@@ -99,6 +99,7 @@ public static class BolassCitadelFactory
             name: CardName,
             manaCost: PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = citadel;
         citadel.SetOwner(owner);
         citadel.SetController(owner);
 
@@ -107,11 +108,11 @@ public static class BolassCitadelFactory
         citadel.AddAbility(new StaticAbility(
             source: citadel, controller: owner,
             description: LookTopDescription,
-            isActiveCheck: () => citadel.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
         citadel.AddAbility(new StaticAbility(
             source: citadel, controller: owner,
             description: PlayCastFromTopDescription,
-            isActiveCheck: () => citadel.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // CR 602.1 — {T}, Sacrifice ten nonland permanents: Each opponent
         // loses 10 life.
@@ -123,7 +124,7 @@ public static class BolassCitadelFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = citadel.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opponent in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opponent, LifeLossPerOpponent);

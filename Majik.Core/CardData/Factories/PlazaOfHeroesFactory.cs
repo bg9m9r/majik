@@ -139,6 +139,7 @@ public static class PlazaOfHeroesFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add {C}  (CR 605.1 — mana ability, no stack; unrestricted)
@@ -176,7 +177,7 @@ public static class PlazaOfHeroesFactory
             land.AddAbility(new ManaAbility(
                 land, owner, ManaCost.Parse(pip),
                 canActivateCheck: () =>
-                    !land.IsTapped
+                    !abilitySource.IsTapped
                     && ColorAmongLegendaryPermanents(owner, gatedColor),
                 spendRestriction: null));
         }
@@ -200,7 +201,7 @@ public static class PlazaOfHeroesFactory
             () =>
             {
                 // Self-exile (cost) — idempotent if already moved.
-                ExileSelf(land, owner);
+                ExileSelf(abilitySource, owner);
 
                 var target = ResolveTargetCreature(protection);
                 if (target is null) return; // no target chosen / illegal → no-op
@@ -248,7 +249,7 @@ public static class PlazaOfHeroesFactory
     /// Self-exile (the "Exile this land" portion of the cost). Moves the land
     /// from Battlefield → Exile. Idempotent if already exiled.
     /// </summary>
-    private static void ExileSelf(Land land, Player owner)
+    private static void ExileSelf(Permanent land, Player owner)
     {
         if (land.Zone != ZoneType.Battlefield) return;
 

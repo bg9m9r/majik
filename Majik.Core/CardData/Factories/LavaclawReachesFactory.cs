@@ -107,6 +107,7 @@ public static class LavaclawReachesFactory
             CardName,
             supertypes: null,
             subtypes: new[] { CardSubtype.Mountain, CardSubtype.Swamp });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -148,11 +149,11 @@ public static class LavaclawReachesFactory
 
                 // Layer 4 — add Creature + Elemental subtype. Printed
                 // Land + Mountain + Swamp stay.
-                effectsInPlay.Register(new LavaclawReachesAnimateEffect(land));
+                effectsInPlay.Register(new LavaclawReachesAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T to 2X/X (X/X body + X/+0
                 // rider, see CR 107.3 note above).
-                effectsInPlay.Register(new LavaclawReachesBecomesPTEffect(land, x));
+                effectsInPlay.Register(new LavaclawReachesBecomesPTEffect(abilitySource, x));
             });
 
         land.AddAbility(new ActivatedAbility(

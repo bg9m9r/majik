@@ -119,6 +119,7 @@ public static class RancorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         if (continuousEffects != null)
         {
@@ -153,14 +154,14 @@ public static class RancorFactory
                 // Trigger fires on B → G move; the card now lives in the
                 // owner's graveyard. Move it from graveyard → hand.
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
 
-                var dest = card.Owner ?? owner;
+                var dest = abilitySource.Owner ?? owner;
 
                 if (capturedZones != null)
                 {
                     capturedZones.MoveCard(
-                        card,
+                        abilitySource,
                         ZoneType.Graveyard,
                         ZoneType.Hand,
                         controller: null);
@@ -168,9 +169,9 @@ public static class RancorFactory
                 else
                 {
                     // Raw zone manipulation — shape-only path.
-                    dest.Zones.Graveyard.RemoveCard(card);
-                    dest.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
+                    dest.Zones.Graveyard.RemoveCard(abilitySource);
+                    dest.Zones.Hand.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Hand);
                 }
             });
 

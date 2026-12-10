@@ -151,7 +151,8 @@ public static class Ratchet
         return process.ExitCode == 0 ? output.Trim() : null;
     }
 
-    private static string RepoRoot()
+    /// <summary>The checkout containing the running tests and their generated tables.</summary>
+    public static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Majik.sln"))) dir = dir.Parent;

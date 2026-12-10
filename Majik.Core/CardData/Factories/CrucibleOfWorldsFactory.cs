@@ -34,6 +34,7 @@ public static class CrucibleOfWorldsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -41,7 +42,7 @@ public static class CrucibleOfWorldsFactory
             source: card,
             controller: owner,
             description: StaticDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         ZonePlayPermissions.WhileOnBattlefield(card, new ZonePlayPermission
         {

@@ -80,6 +80,7 @@ public static class FurnaceOfRathFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -91,7 +92,7 @@ public static class FurnaceOfRathFactory
         if (replacements != null)
         {
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
-                _ => card.Zone == ZoneType.Battlefield, source: card));
+                _ => abilitySource.Zone == ZoneType.Battlefield, source: card));
         }
 
         return card;

@@ -116,6 +116,7 @@ public static class WitchsCottageFactory
         // embedded JSON definition.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
         land.SetController(owner);
 
         // ----------------------------------------------------------------
@@ -165,9 +166,9 @@ public static class WitchsCottageFactory
             // the enters-tapped intent applied by the time CardMovedEvent
             // publishes, so IsTapped distinguishes the untapped entry.
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, land)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.ToZone == ZoneType.Battlefield
-                && land is Permanent p && !p.IsTapped),
+                && abilitySource is Permanent p && !p.IsTapped),
             effects: new IEffect[] { etbEffect },
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]

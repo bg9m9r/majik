@@ -105,6 +105,7 @@ public static class CastleGarenbrigFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -155,8 +156,8 @@ public static class CastleGarenbrigFactory
             controller: owner,
             manaGenerated: SixGreen,
             canActivateCheck: () =>
-                !land.IsTapped
-                && (land.Controller ?? owner).ManaPool.CanPay(BigActivationCost),
+                !abilitySource.IsTapped
+                && (abilitySource.Controller ?? owner).ManaPool.CanPay(BigActivationCost),
             // Pay from the live controller (land.Controller) so a
             // control-change effect is honoured; the `payer` arg is the
             // ctor-time controller and is intentionally ignored.

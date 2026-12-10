@@ -85,6 +85,7 @@ public static class ThrabenInspectorFactory
         // abilities — the ETB Investigate trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB — "When this creature enters, investigate." CR 603.6a /
@@ -93,7 +94,7 @@ public static class ThrabenInspectorFactory
         // ----------------------------------------------------------------
         var investigateEffect = Effect.WithContext(
             $"{CardName}: ETB — investigate (create a Clue token, CR 701.39)",
-            rc => Majik.Core.Primitives.Fx.Investigate(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

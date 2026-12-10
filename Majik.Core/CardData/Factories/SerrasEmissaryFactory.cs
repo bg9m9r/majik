@@ -102,6 +102,7 @@ public static class SerrasEmissaryFactory
         var card = new Creature(
             CardName, PrintedManaCost, Power, Toughness,
             supertypes: null, subtypes: new[] { CardSubtype.Angel });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
         card.AddAbility(new KeywordAbility("Flying", card, owner));
@@ -112,7 +113,7 @@ public static class SerrasEmissaryFactory
 
         var etbEffect = new Effect(
             $"{CardName}: choose a card type; you and creatures you control gain protection from it",
-            ctx => ChooseAndGrantAsync(card, token, ctx, ResolvingGame.Effects(ctx, continuousEffects), ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus)));
+            ctx => ChooseAndGrantAsync(abilitySource, token, ctx, ResolvingGame.Effects(ctx, continuousEffects), ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -130,8 +131,8 @@ public static class SerrasEmissaryFactory
         {
             void OnMoved(CardMovedEvent e)
             {
-                if (!ReferenceEquals(e.Card, card)) return;
-                if (card.Zone != ZoneType.Battlefield)
+                if (!ReferenceEquals(e.Card, abilitySource)) return;
+                if (abilitySource.Zone != ZoneType.Battlefield)
                 {
                     PlayerStaticAbilities.RemoveProtectionFromCardType(token);
                 }
@@ -143,7 +144,7 @@ public static class SerrasEmissaryFactory
     }
 
     private static async System.Threading.Tasks.ValueTask ChooseAndGrantAsync(
-        Creature card,
+        Permanent card,
         object token,
         ResolutionContext ctx,
         ContinuousEffectsService? continuousEffects,
@@ -163,7 +164,7 @@ public static class SerrasEmissaryFactory
     /// for the chosen <paramref name="type"/>. Exposed for tests / bots without
     /// driving the ETB choice flow.</summary>
     public static void Grant(
-        Creature card,
+        Permanent card,
         object token,
         CardType type,
         ContinuousEffectsService? continuousEffects,
@@ -212,7 +213,7 @@ public static class SerrasEmissaryFactory
         return (CardType)picked[0];
     }
 
-    private static IEnumerable<Permanent> ControllerBattlefieldCreatures(Creature emissary)
+    private static IEnumerable<Permanent> ControllerBattlefieldCreatures(Permanent emissary)
     {
         var controller = emissary.Controller;
         if (controller == null) yield break;

@@ -123,6 +123,7 @@ public static class SoulherderFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -139,7 +140,7 @@ public static class SoulherderFactory
         // ----------------------------------------------------------------
         var exileEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (a creature was exiled from the battlefield)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var exileTrigger = new TriggeredAbility(
             source: card,
@@ -175,7 +176,7 @@ public static class SoulherderFactory
                 if (slots[0][0] is not Creature target) return;
 
                 // CR 603.3a (#4225) — "you control": the resolving ability's controller.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 

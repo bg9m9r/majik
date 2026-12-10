@@ -107,6 +107,7 @@ public static class SealOfCleansingFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = seal;
 
         // ----------------------------------------------------------------
         // "Sacrifice this enchantment: Destroy target artifact or
@@ -144,7 +145,7 @@ public static class SealOfCleansingFactory
 
                 // Self-sacrifice (cost paid — happens regardless of whether a
                 // legal target remained at resolution).
-                SacrificeSelf(seal, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         destroyAbility = new ActivatedAbility(
@@ -183,7 +184,7 @@ public static class SealOfCleansingFactory
     /// the closure used by Pyrite / Nihil Spellbomb (the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub).
     /// </summary>
-    private static void SacrificeSelf(Enchantment seal, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent seal, Player owner, IEventBus? eventBus)
     {
         if (seal.Zone != ZoneType.Battlefield) return;
 

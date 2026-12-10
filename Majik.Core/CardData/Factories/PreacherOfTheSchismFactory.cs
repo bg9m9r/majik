@@ -110,7 +110,7 @@ public static class PreacherOfTheSchismFactory
     /// most-life comparison runs at resolution against the live player snapshot.
     /// </summary>
     private static void AttachMostLifeDefenderTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService,
         TriggerManager? triggers)
@@ -161,7 +161,7 @@ public static class PreacherOfTheSchismFactory
     /// snapshot.
     /// </summary>
     private static void AttachControllerMostLifeTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

@@ -151,6 +151,7 @@ public static class StormwingEntityFactory
         // cost reducer / Flying / Prowess / ETB scry are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = card;
 
         // ----------------------------------------------------------------
         // CR 117.7 — "This spell costs {2}{U} less to cast if you've cast an
@@ -171,7 +172,7 @@ public static class StormwingEntityFactory
 
         eventBus?.Subscribe<SpellCastEvent>(e =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, controller)) return;
             if (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery))
@@ -227,7 +228,7 @@ public static class StormwingEntityFactory
     /// supplied so the runtime queues it on the ETB.
     /// </summary>
     private static TriggeredAbility BuildEtbScry(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

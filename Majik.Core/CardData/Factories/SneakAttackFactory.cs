@@ -126,6 +126,7 @@ public static class SneakAttackFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -142,7 +143,7 @@ public static class SneakAttackFactory
         // ----------------------------------------------------------------
         var effect = new Effect(
             $"{CardName}: put creature from hand → battlefield, haste, sac next end step",
-            ctx => ResolveActivationAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx));
+            ctx => ResolveActivationAsync(abilitySource, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -163,7 +164,7 @@ public static class SneakAttackFactory
     /// No-ops cleanly when no creature is in hand.
     /// </summary>
     private static async ValueTask ResolveActivationAsync(
-        Enchantment source,
+        Permanent source,
         Player controller,
         ZoneService? zoneService,
         TriggerManager? triggers,

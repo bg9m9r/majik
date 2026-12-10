@@ -123,6 +123,7 @@ public static class CindervinesFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -137,7 +138,7 @@ public static class CindervinesFactory
 
             // CR 109.5 — "an opponent" reads against the trigger's
             // controller. Cindervines' own casts do not fire.
-            if (ReferenceEquals(caster, card.Controller)) return false;
+            if (ReferenceEquals(caster, abilitySource.Controller)) return false;
 
             // CR 202.3 — noncreature spell (printed-type check on the
             // spell's source card; same posture as Kambal / Eidolon).
@@ -180,7 +181,7 @@ public static class CindervinesFactory
             $"{CardName}: sacrifice self + destroy target artifact/enchantment + 2 to its controller",
             rc =>
             {
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0
@@ -243,7 +244,7 @@ public static class CindervinesFactory
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a no-op stub, so
     /// the effect closure performs the zone move directly.
     /// </summary>
-    private static void SacrificeSelf(Enchantment card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

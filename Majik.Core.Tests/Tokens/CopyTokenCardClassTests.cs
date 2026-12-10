@@ -5,6 +5,8 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Zones;
 using Majik.Core.Tokens;
 using Majik.TestSupport;
 using Xunit;
@@ -37,6 +39,35 @@ public sealed class CopyTokenCardClassTests
         var oneOne = CoilingRebirthFactory.CreateOnePowerOneToughnessCopy(bears, game.Alice, game.Services.Zones);
         oneOne.HasType(CardType.Land).Should().BeTrue();
         DoppelgangFactory.Resolve(game.Alice, [bears], game.Services.Zones).Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATokenCopyKeepsItsExceptionsOnlyWhenItsEntryCommits(bool preventEntry)
+    {
+        using var game = new TestGame();
+        var bears = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        if (preventEntry)
+            game.Services.Replacements.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
+                (i, _) => i.Card is Permanent { IsToken: true }, (_, _) => null));
+        var before = game.Services.Effects.EffectCount;
+
+        Permanent token;
+        using (game.Services.Zones.Simultaneously())
+            token = TokenFactory.CreateCopies(bears, game.Alice, 1, game.Services.Zones,
+                except: new CopyExceptions(PowerToughness: (7, 7))).Single();
+
+        if (preventEntry)
+        {
+            token.Zone.Should().NotBe(ZoneType.Battlefield);
+            game.Services.Effects.EffectCount.Should().Be(before);
+        }
+        else
+        {
+            token.Zone.Should().Be(ZoneType.Battlefield);
+            ((Creature)token).Power.Should().Be(7);
+        }
     }
 
     /// <summary>A token copy can be of any card type, so no caller casts it to <see cref="Creature"/>.</summary>

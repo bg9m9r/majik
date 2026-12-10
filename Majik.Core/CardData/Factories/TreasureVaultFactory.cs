@@ -104,6 +104,7 @@ public static class TreasureVaultFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add {C}. (CR 605.1 — mana ability, no stack.) The base
@@ -125,7 +126,7 @@ public static class TreasureVaultFactory
             $"{CardName}: create X Treasure tokens ({{X}}{{X}}, {{T}}, Sacrifice)",
             rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 var x = treasureXValueProvider?.Invoke() ?? 0;
 
                 // Sacrifice payment (CR 701.16) — move Treasure Vault to its
@@ -133,11 +134,11 @@ public static class TreasureVaultFactory
                 // Treasures don't depend on the land staying on the
                 // battlefield (CR 602.2a — the cost is paid as the ability is
                 // activated, before it resolves).
-                if (land.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(land);
-                    owner.Zones.Graveyard.AddCard(land);
-                    land.SetZone(ZoneType.Graveyard);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    owner.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
 
                 // CR 111.10 — each Treasure is a colourless artifact token

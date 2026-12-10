@@ -118,6 +118,7 @@ public static class TourachDreadCantorFactory
         // Human Cleric, {1}{B}, 2/1). The JSON carries no abilities.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Protection from white — CR 702.16. Bound from the card data by
@@ -140,12 +141,12 @@ public static class TourachDreadCantorFactory
             if (discarder == null) return false;
             // "An opponent discards" — the discarder is anyone who is NOT
             // Tourach's controller (CR 102.1 / 109.5).
-            return !ReferenceEquals(discarder, card.Controller ?? owner);
+            return !ReferenceEquals(discarder, abilitySource.Controller ?? owner);
         });
 
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (an opponent discarded a card)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var discardTrigger = new TriggeredAbility(
             source: card,
@@ -172,7 +173,7 @@ public static class TourachDreadCantorFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent discards two cards at random (kicked ETB)",
-            () => ResolveKickedEtb(etbTrigger, card));
+            () => ResolveKickedEtb(etbTrigger, abilitySource));
 
         var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
@@ -183,7 +184,7 @@ public static class TourachDreadCantorFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. Not kicked = the trigger
             // doesn't go on the stack at all.
-            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
+            interveningIfFor: firing => firing.SourceView(abilitySource).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[] { targetRequest });
 
@@ -213,7 +214,7 @@ public static class TourachDreadCantorFactory
     /// the per-game RNG (CR 100.6 — seedable / replayable). Fewer than two
     /// cards in hand discards what is there (CR 701.16a).
     /// </summary>
-    private static void ResolveKickedEtb(TriggeredAbility? trigger, Creature card)
+    private static void ResolveKickedEtb(TriggeredAbility? trigger, Permanent card)
     {
         // CR 603.4 — defensive re-check at resolution (mirrors Scourge /
         // Goblin Bushwhacker). A trigger that lost its kicked state between

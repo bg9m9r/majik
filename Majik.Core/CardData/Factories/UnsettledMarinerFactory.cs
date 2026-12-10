@@ -134,6 +134,7 @@ public static class UnsettledMarinerFactory
         // ward-like trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.73a — Changeling: this card is every creature type. Stamp
         // the engine's currently-modelled creature subtype set on the printed
@@ -172,7 +173,7 @@ public static class UnsettledMarinerFactory
 
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // (a) opponent-controlled spell/ability gate (CR 102.1).
             var sourceController = e.StackObject.Controller;

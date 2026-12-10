@@ -121,6 +121,7 @@ public static class FallenShinobiFactory
         // keyword line (KeywordBinder).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Combat-damage-to-a-player trigger — CR 510, CR 603.1.
@@ -194,7 +195,7 @@ public static class FallenShinobiFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false;
                 capturedDamaged = e.TargetPlayer;
                 return true;

@@ -101,6 +101,7 @@ public static class ReckonerBankbusterFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Vehicle });
+        Permanent abilitySource = card;
         card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
@@ -119,8 +120,8 @@ public static class ReckonerBankbusterFactory
             $"{CardName}: put a charge counter on itself",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.Charge, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge, 1);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -161,7 +162,7 @@ public static class ReckonerBankbusterFactory
             $"{CardName}: draw a card; if no charge counters remain, create a Treasure",
             ctx =>
             {
-                var source = (ctx.Source as Permanent) ?? card;
+                var source = (ctx.Source as Permanent) ?? abilitySource;
                 var controller = source.Controller ?? ctx.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
 

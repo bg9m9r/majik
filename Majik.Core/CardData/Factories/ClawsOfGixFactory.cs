@@ -57,6 +57,7 @@ public static class ClawsOfGixFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var claws = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = claws;
         claws.SetOwner(owner);
         claws.SetController(owner);
 
@@ -72,7 +73,7 @@ public static class ClawsOfGixFactory
             $"{CardName}: controller gains 1 life",
             () =>
             {
-                var controller = claws.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.GainLife(controller, 1);
             });
 

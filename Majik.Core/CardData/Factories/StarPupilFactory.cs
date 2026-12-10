@@ -97,6 +97,7 @@ public static class StarPupilFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -149,7 +150,7 @@ public static class StarPupilFactory
                 // (CR 122 / CR 700.4 — "its counters", any kind). Snapshot first:
                 // The add changes target.Counters, not card.Counters, but a
                 // defensive copy keeps the enumeration stable.
-                foreach (var (type, amount) in rc.SourceView(card).Status.Counters.All.ToList())
+                foreach (var (type, amount) in rc.SourceView(abilitySource).Status.Counters.All.ToList())
                 {
                     CountersService.Add(target, type, amount);
                 }

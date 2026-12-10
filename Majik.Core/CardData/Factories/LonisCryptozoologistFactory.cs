@@ -89,6 +89,7 @@ public static class LonisCryptozoologistFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Snake, CardSubtype.Elf, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -112,14 +113,14 @@ public static class LonisCryptozoologistFactory
             && e.Card.HasType(CardType.Creature)
             && !(e.Card is Permanent perm && perm.IsToken)
             && ReferenceEquals(e.Card.Controller, owner)
-            && !ReferenceEquals(e.Card, card));
+            && !ReferenceEquals(e.Card, abilitySource));
 
         var investigateEffect = Effect.WithContext(
             $"{CardName}: investigate (create a Clue) — another nontoken creature you control entered",
             rc =>
             {
                 // CR 701.30 — Clue token under Lonis's controller.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.Investigate(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -127,6 +127,7 @@ public static class EnduringCourageFactory
         // carries no abilities — both triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever another creature you control enters, it gets +2/+0 and
@@ -146,8 +147,8 @@ public static class EnduringCourageFactory
             // controller, entering the battlefield.
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (e.Card is not Creature other) return false;
-            if (ReferenceEquals(other, card)) return false; // CR 109.5 — "another"
-            if (!ReferenceEquals(other.Controller, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(other, abilitySource)) return false; // CR 109.5 — "another"
+            if (!ReferenceEquals(other.Controller, abilitySource.Controller ?? owner)) return false;
 
             // CR 603.7e — capture the specific entering creature for the
             // anaphoric "it" so resolution buffs the right object.
@@ -209,8 +210,8 @@ public static class EnduringCourageFactory
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
                     ctx =>
                     {
-                        if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
-                            ReturnAsEnchantment(card, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, continuousEffects));
+                        if (ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
+                            ReturnAsEnchantment(abilitySource, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, continuousEffects));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
@@ -231,7 +232,7 @@ public static class EnduringCourageFactory
     /// control as an enchantment. Exposed for direct invocation by tests.
     /// </summary>
     public static void ReturnAsEnchantment(
-        Creature card,
+        Permanent card,
         ZoneService? zoneService,
         ContinuousEffectsService? effects)
     {

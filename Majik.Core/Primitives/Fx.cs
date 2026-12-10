@@ -114,7 +114,7 @@ public static class Fx
     /// </para>
     /// </summary>
     public static void DealDividedDamageAny(
-        ResolutionContext rc, int totalDamage, Creature? source = null, int targetSlotIndex = 0)
+        ResolutionContext rc, int totalDamage, Permanent? source = null, int targetSlotIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(rc);
         if (totalDamage <= 0) return;

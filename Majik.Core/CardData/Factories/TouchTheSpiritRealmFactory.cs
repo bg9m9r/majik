@@ -26,12 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///    of the next end step."
 ///
 /// Two distinct removal modes:
-///   1. <b>Cast as the enchantment</b> — O-Ring: the ETB exiles up to one
-///      artifact/creature UNTIL THIS LEAVES the battlefield (returns when the
-///      enchantment dies/bounces). Same exile-on-ETB / return-on-LTB closure
-///      shape as <see cref="BanishingLightFactory"/>, but the target is
-///      optional ("up to one") and any controller's (not opponent-only), and
-///      the filter is artifact-OR-creature rather than nonland-permanent.
+///   1. The enters ability can exile up to one artifact or creature until this enchantment leaves.
 ///   2. <b>Channel from hand</b> — a TEMPORARY blink: discard the card to
 ///      exile a target artifact/creature and return it at the next end step
 ///      (CR 603.7 delayed trigger). NOT linked to the enchantment (the card
@@ -39,11 +34,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - <b>Enchantment {2}{W}</b>. Owner / controller wired.
-/// - <b>ETB "exile up to one ... until this leaves"</b> (CR 603.6a / 701.21)
-///   + <b>LTB return</b> (CR 603.6c / 110.2) — per-instance closure captures
-///   the exiled card between the two triggered abilities (Banishing Light
-///   shape). "Up to one" → <c>MinTargets: 0</c>; an empty choice is a clean
-///   no-op.
+/// The enters ability exiles its target until this permanent leaves. The card returns
+/// immediately under its owner's control (CR 610.3, 610.3c).
 /// - <b>Channel — {1}{W}, Discard this card</b> (CR 702.74): activated-from-
 ///   hand ability (<see cref="ManaCostCost"/> + <see cref="DiscardSelfCost"/>,
 ///   the discard gating activation to <see cref="ZoneType.Hand"/> per
@@ -71,9 +63,8 @@ public static class TouchTheSpiritRealmFactory
     public static Enchantment Create(Player owner) => Create(owner, triggers: null, zones: null);
 
     /// <summary>
-    /// Build Touch the Spirit Realm. When <paramref name="triggers"/> is
-    /// supplied, the ETB / LTB O-Ring pair and the Channel's delayed end-step
-    /// return are registered so the bus drives them.
+    /// Build the enters and channel abilities. Channel registers a delayed end-step
+    /// trigger when activated with a trigger manager.
     /// </summary>
     public static Enchantment Create(Player owner, TriggerManager? triggers, ZoneService? zones)
     {
@@ -98,9 +89,7 @@ public static class TouchTheSpiritRealmFactory
     /// </summary>
     private static void WireEtbExileUntilLeaves(Enchantment card, Player owner, TriggerManager? triggers)
     {
-        // #4120 — the shared mechanism: nothing is exiled once Touch the
-        // Spirit Realm is no longer the object its ability triggered for (CR
-        // 610.3c, 400.7), and the card returns at once when it leaves (CR 610.3).
+        // CR 610.3b: if the source left before resolution, the target stays in place.
         var until = ExileUntilSourceLeaves.For(card, owner, triggers);
 
         TriggeredAbility? etbTrigger = null;
@@ -155,7 +144,7 @@ public static class TouchTheSpiritRealmFactory
     /// blink — the card itself is in the graveyard, not linked to the exile.
     /// </summary>
     private static void AttachChannelAbility(
-        Enchantment card, Player controller, TriggerManager? triggers, ZoneService? zones)
+        Permanent card, Player controller, TriggerManager? triggers, ZoneService? zones)
     {
         ActivatedAbility? channel = null;
 

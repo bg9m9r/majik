@@ -149,6 +149,7 @@ public static class EmperorOfBonesFactory
             power: BasePower,
             toughness: BaseToughness,
             subtypes: new[] { CardSubtype.Skeleton, CardSubtype.Noble });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -169,7 +170,7 @@ public static class EmperorOfBonesFactory
         // ----------------------------------------------------------------
         var combatEffect = Effect.WithContext(
             $"{CardName}: exile up to one target card from a graveyard",
-            rc => ResolveBeginCombatExile(card, rc));
+            rc => ResolveBeginCombatExile(abilitySource, rc));
 
         var combatTrigger = new TriggeredAbility(
             source: card,
@@ -211,13 +212,13 @@ public static class EmperorOfBonesFactory
             $"{CardName}: return creature card exiled with this creature " +
             "(finality counter + haste + delayed sac next end step)",
             rc => ResolveCounterReturn(
-                card, owner, rc, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+                abilitySource, owner, rc, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CounterAddedEvent>(
-                (e, _) => ReferenceEquals(e.Target, card)
+                (e, _) => ReferenceEquals(e.Target, abilitySource)
                           && e.CounterType == CounterType.PlusOnePlusOne),
             effects: new IEffect[] { returnEffect },
             activeZones: new[] { ZoneType.Battlefield });
@@ -269,7 +270,7 @@ public static class EmperorOfBonesFactory
     /// register a one-shot delayed end-step sacrifice trigger.
     /// </summary>
     private static void ResolveCounterReturn(
-        Creature emperor, Player controller, ResolutionContext rc,
+        Permanent emperor, Player controller, ResolutionContext rc,
         ZoneService? zoneService, TriggerManager? triggers,
         ReplacementBus? replacements, IEventBus? eventBus)
     {

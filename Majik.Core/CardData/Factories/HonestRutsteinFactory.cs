@@ -107,6 +107,7 @@ public static class HonestRutsteinFactory
         // JSON — the ETB trigger + cost reducer are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -122,7 +123,7 @@ public static class HonestRutsteinFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            rc => ResolveReturnCreatureToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnCreatureToHand(abilitySource, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -165,7 +166,7 @@ public static class HonestRutsteinFactory
     /// mutation.
     /// </summary>
     private static void ResolveReturnCreatureToHand(
-        Creature rutstein,
+        Permanent rutstein,
         Player owner,
         TriggeredAbility? etb,
         ZoneService? zoneService)

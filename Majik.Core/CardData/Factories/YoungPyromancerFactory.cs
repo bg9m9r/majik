@@ -69,6 +69,7 @@ public static class YoungPyromancerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -89,7 +90,7 @@ public static class YoungPyromancerFactory
             $"{CardName}: create 1/1 Elemental token (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

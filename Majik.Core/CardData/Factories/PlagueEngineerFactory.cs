@@ -84,13 +84,14 @@ public static class PlagueEngineerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        Permanent abilitySource = card;
         var choice = new CreatureTypeChoice(card);
         s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true, s.Zones));
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
             var debuff = PtEffects.Lord(
-                source: card, matchingSubtype: chosen, power: -1, toughness: -1,
+                source: abilitySource, matchingSubtype: chosen, power: -1, toughness: -1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: true);
             s.Effects.Register(debuff);
             return () => s.Effects.Unregister(debuff);

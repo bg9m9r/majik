@@ -102,6 +102,7 @@ public static class DesolationTwinFactory
         // cast trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Cast trigger — CR 603.6e / CR 603.2e / CR 111 (Token).
@@ -120,7 +121,7 @@ public static class DesolationTwinFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) =>
             {
-                if (!ReferenceEquals(e.Spell.Card, card)) return false;
+                if (!ReferenceEquals(e.Spell.Card, abilitySource)) return false;
                 capturedCaster = e.Spell.Controller;
                 return true;
             });
@@ -129,7 +130,7 @@ public static class DesolationTwinFactory
             $"{CardName}: create a {TokenPower}/{TokenToughness} colorless Eldrazi creature token",
             rc =>
             {
-                var controller = capturedCaster ?? rc.You(card);
+                var controller = capturedCaster ?? rc.You(abilitySource);
 
                 // CR 111.4 / CR 111.10 — a vanilla 10/10 colorless Eldrazi
                 // creature token (no subtypes beyond Eldrazi, no abilities).

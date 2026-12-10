@@ -103,6 +103,7 @@ public static class TidebinderMageFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // ETB triggered ability (CR 603.6a).
@@ -113,11 +114,11 @@ public static class TidebinderMageFactory
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Tidebinder Mage — tap target red/green opponent creature; it doesn't untap while you control this",
-            rc => ResolveEtbTrigger(card, etbTrigger, ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveEtbTrigger(abilitySource, etbTrigger, ResolvingGame.EventBus(rc, eventBus)));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -142,7 +143,7 @@ public static class TidebinderMageFactory
 
     // --- ETB body (CR 608.2b / 701.20 / 502.1 / 611.2b) -------------------
 
-    private static void ResolveEtbTrigger(Creature source, TriggeredAbility? etbTrigger, IEventBus? eventBus)
+    private static void ResolveEtbTrigger(Permanent source, TriggeredAbility? etbTrigger, IEventBus? eventBus)
     {
         if (etbTrigger == null) return;
 
@@ -170,7 +171,7 @@ public static class TidebinderMageFactory
         ScheduleSourceLeavesCleanup(source, skipToken, eventBus);
     }
 
-    private static void ScheduleSourceLeavesCleanup(Creature source, object skipToken, IEventBus? eventBus)
+    private static void ScheduleSourceLeavesCleanup(Permanent source, object skipToken, IEventBus? eventBus)
     {
         if (eventBus == null) return;
 

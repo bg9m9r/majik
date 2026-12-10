@@ -113,6 +113,7 @@ public static class WickerfolkThresherFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -132,13 +133,13 @@ public static class WickerfolkThresherFactory
             $"{CardName}: look at top of library; land → you may battlefield, else → hand",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await LookTopThenLandToPlayOrHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
         bool DeliriumSatisfied()
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             return GrimFlayerFactory.IsDeliriumActive(controller);
         }
 

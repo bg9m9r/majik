@@ -99,6 +99,7 @@ public static class CastleEmberethFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -140,7 +141,7 @@ public static class CastleEmberethFactory
             $"{CardName}: creatures you control get +{PumpPower}/+{PumpToughness} until end of turn",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // Snapshot to a list before applying so any same-step
                 // side effects don't disturb the enumeration (same posture

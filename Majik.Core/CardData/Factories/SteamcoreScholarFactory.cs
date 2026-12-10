@@ -109,6 +109,7 @@ public static class SteamcoreScholarFactory
         // abilities — keywords + the ETB are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 / CR 702.21 — Flying + Vigilance markers. Combat-side reads
         // via CombatAbilities; keeps the keyword-scan surface uniform (Cloudkin
@@ -125,7 +126,7 @@ public static class SteamcoreScholarFactory
         var etbEffect = new Effect(
             $"{CardName}: draw two, then discard two unless you discard an " +
             "instant/sorcery or a creature with flying (CR 603.6a / CR 701.8)",
-            rc => ResolveEtbAsync(rc, rc.You(card)));
+            rc => ResolveEtbAsync(rc, rc.You(abilitySource)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

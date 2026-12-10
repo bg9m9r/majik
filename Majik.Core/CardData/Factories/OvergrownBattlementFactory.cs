@@ -85,6 +85,7 @@ public static class OvergrownBattlementFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Wall });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -113,7 +114,7 @@ public static class OvergrownBattlementFactory
             controller: owner,
             manaGenerator: () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 int defenderCount = controller.Zones.Battlefield.GetCards()
                     .Creatures()
                     .Count(CombatAbilities.HasDefender);
@@ -123,7 +124,7 @@ public static class OvergrownBattlementFactory
                 // Build "{G}{G}...{G}" with defenderCount green pips.
                 return ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", defenderCount)));
             },
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

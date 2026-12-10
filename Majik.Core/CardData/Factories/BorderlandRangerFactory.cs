@@ -77,6 +77,7 @@ public static class BorderlandRangerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -90,7 +91,7 @@ public static class BorderlandRangerFactory
             $"{CardName}: search a basic land -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorOneBasicToHandAsync(controller, ctx);
             });
 

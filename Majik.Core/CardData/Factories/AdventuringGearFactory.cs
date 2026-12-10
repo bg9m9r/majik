@@ -101,6 +101,7 @@ public static class AdventuringGearFactory
         // landfall trigger + Equip are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
@@ -119,7 +120,7 @@ public static class AdventuringGearFactory
             $"{CardName}: landfall — equipped creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
             rc =>
             {
-                if (rc.SourceView(card).Status.AttachedTo is Creature equipped)
+                if (rc.SourceView(abilitySource).Status.AttachedTo is Creature equipped)
                 {
                     equipped.ActiveEffects?.Register(
                         PtEffects.PumpUntilEndOfTurn(equipped, PumpAmount, PumpAmount));

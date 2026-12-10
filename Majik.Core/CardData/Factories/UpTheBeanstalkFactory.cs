@@ -78,6 +78,7 @@ public static class UpTheBeanstalkFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -92,7 +93,7 @@ public static class UpTheBeanstalkFactory
 
         // Trigger 1: "When Up the Beanstalk enters, draw a card." (CR 603.6a)
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbDrawEffect = new Effect(
             "Up the Beanstalk — controller draws a card on ETB",

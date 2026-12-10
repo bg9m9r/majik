@@ -72,6 +72,7 @@ public static class GenerousStrayFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Cat });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -90,7 +91,7 @@ public static class GenerousStrayFactory
             $"{CardName}: controller draws a card on ETB",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 

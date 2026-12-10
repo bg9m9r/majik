@@ -36,8 +36,6 @@ internal static class LayerIssues
     // Filed or reused by #4583.
     /// <summary>Guide of Souls implements other text: no flying counter in the engine.</summary>
     public const int GuideOfSoulsOtherText = 3954;
-    /// <summary>A copy of a context-built card lacks its factory registrations (Shifting Woodland as Blood Moon).</summary>
-    public const int CopyLacksRegistrations = 3703;
     /// <summary>Nothing asks a player for the order of their own objects that enter at once (CR 613.7m).</summary>
     public const int SimultaneousEntryOrderChoice = 4991;
     /// <summary>Colossus Hammer gives +10/+0, not the printed +10/+10.</summary>

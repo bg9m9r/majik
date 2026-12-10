@@ -131,6 +131,7 @@ public static class EnduringVitalityFactory
         // carries no abilities — Vigilance + the group grant + the dies trigger
         // are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.21 — Vigilance. Marker keyword read by the combat-attack path.
         card.AddAbility(new KeywordAbility("Vigilance", card, owner));
@@ -150,8 +151,8 @@ public static class EnduringVitalityFactory
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
                     rc =>
                     {
-                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
-                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
+                        if (rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
+                            ReturnAsEnchantment(abilitySource, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
@@ -173,14 +174,14 @@ public static class EnduringVitalityFactory
             var players = allPlayersProvider ?? effects.PlayersProvider;
             var membership = players != null
                 ? BattlefieldGroupGatherer.WholeBattlefield(players)
-                : (System.Func<System.Collections.Generic.IEnumerable<Permanent>>)(() => ControllerBattlefield(card));
+                : (System.Func<System.Collections.Generic.IEnumerable<Permanent>>)(() => ControllerBattlefield(abilitySource));
 
             var lifecycle = new GrantAbilityToGroupLifecycle(
                 card,
                 effects,
                 eventBus,
                 ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
-                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, card)),
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, abilitySource)),
                 membership);
             lifecycle.Attach();
         }
@@ -194,7 +195,7 @@ public static class EnduringVitalityFactory
     /// control as an enchantment. Exposed for direct invocation by tests.
     /// </summary>
     public static void ReturnAsEnchantment(
-        Creature card,
+        Permanent card,
         ZoneService? zoneService,
         ContinuousEffectsService? effects)
     {
@@ -221,7 +222,7 @@ public static class EnduringVitalityFactory
     /// creature <paramref name="member"/> and controlled by Enduring Vitality's
     /// current controller, with the implicit {T} self-tap baked into the cost.
     /// </summary>
-    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Creature source)
+    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Permanent source)
     {
         var controller = member.Controller ?? source.Controller
             ?? throw new InvalidOperationException(
@@ -241,7 +242,7 @@ public static class EnduringVitalityFactory
     /// Vitality's controller's battlefield. The <c>scope</c> predicate further
     /// filters to creatures the controller controls.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Creature source)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent source)
     {
         var controller = source.Controller;
         if (controller == null) return Array.Empty<Permanent>();

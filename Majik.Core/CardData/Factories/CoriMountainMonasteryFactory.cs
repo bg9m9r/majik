@@ -124,6 +124,7 @@ public static class CoriMountainMonasteryFactory
         // ability) from the embedded JSON definition.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped unless you control a Plains or an
@@ -151,7 +152,7 @@ public static class CoriMountainMonasteryFactory
         // ----------------------------------------------------------------
         var impulseEffect = Effect.WithContext(
             $"{CardName}: exile top card of library; you may play it until end of your next turn",
-            rc => ResolveImpulse(land, owner, ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveImpulse(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -170,7 +171,7 @@ public static class CoriMountainMonasteryFactory
     // Impulse resolution — "Exile the top card of your library. Until the end
     // of your next turn, you may play that card." (CR 701.20 / 118.9 / 514.2.)
     // -----------------------------------------------------------------------
-    private static void ResolveImpulse(Land land, Player owner, IEventBus? eventBus)
+    private static void ResolveImpulse(Permanent land, Player owner, IEventBus? eventBus)
     {
         var controller = land.Controller ?? owner;
 

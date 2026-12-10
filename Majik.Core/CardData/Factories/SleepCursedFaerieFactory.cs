@@ -98,7 +98,7 @@ public static class SleepCursedFaerieFactory
 
     // --- {1}{U}: Untap this creature ---------------------------------------
 
-    private static ActivatedAbility BuildUntapAbility(Creature card, Player owner)
+    private static ActivatedAbility BuildUntapAbility(Permanent card, Player owner)
     {
         var untapEffect = new Effect(
             "Sleep-Cursed Faerie — untap this creature",
@@ -120,7 +120,7 @@ public static class SleepCursedFaerieFactory
     /// <c>TurnDriver.UntapStep</c> so the activated untap and the untap-step
     /// untap behave identically.
     /// </summary>
-    private static void StunAwareUntap(Creature card)
+    private static void StunAwareUntap(Permanent card)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

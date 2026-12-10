@@ -177,7 +177,7 @@ public static class BristlyBillSpineSowerFactory
     /// deterministic regardless of enumeration order. Creatures with no
     /// +1/+1 counters are unaffected.
     /// </summary>
-    private static void AttachDoubleCountersAbility(Creature card, Player owner)
+    private static void AttachDoubleCountersAbility(Permanent card, Player owner)
     {
         var doubleEffect = new Effect(
             $"{CardName}: double the +1/+1 counters on each creature you control",

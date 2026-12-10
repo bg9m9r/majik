@@ -81,6 +81,7 @@ public static class ReflectingPoolFactory
         // Base identity (name + nonbasic Land type) from the embedded JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add one mana of any type that a land you control could
@@ -99,9 +100,9 @@ public static class ReflectingPoolFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(thisType),
-                canActivateCheck: () => !land.IsTapped
-                                        && land.Zone == ZoneType.Battlefield
-                                        && ControllerCanProduce(land, thisType)));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
+                                        && ControllerCanProduce(abilitySource, thisType)));
         }
 
         return land;
@@ -114,7 +115,7 @@ public static class ReflectingPoolFactory
     /// This is the "any type that a land you control could produce" gate
     /// (CR 605.1a), recomputed live on every legality check.
     /// </summary>
-    private static bool ControllerCanProduce(Land pool, string typeSymbol)
+    private static bool ControllerCanProduce(Permanent pool, string typeSymbol)
     {
         var target = ManaCost.Parse(typeSymbol).ToString();
         var controller = pool.Controller;

@@ -102,6 +102,7 @@ public static class BirgiGodOfStorytellingFactory
             toughness: 3,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.God });
+        Permanent abilitySource = birgi;
 
         birgi.SetOwner(owner);
         birgi.SetController(owner);
@@ -112,18 +113,18 @@ public static class BirgiGodOfStorytellingFactory
             source: birgi,
             controller: owner,
             condition: new EventTriggerCondition<Majik.Core.Domain.DomainEvents.SpellCastEvent>(
-                (e, _) => ReferenceEquals(e.Spell.Controller, birgi.Controller ?? owner)),
+                (e, _) => ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)),
             effects: new IEffect[]
             {
                 Effect.WithContext($"{FrontName}: whenever you cast a spell, add {{R}}",
                     rc =>
                     {
-                        var c = rc.You(birgi);
+                        var c = rc.You(abilitySource);
                         // CR 500.4 — "Until end of turn, you don't lose this mana
                         // as steps and phases end."
                         c.AddManaToPool(
                             Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
-                            rc.ManaSource(birgi),
+                            rc.ManaSource(abilitySource),
                             Majik.Core.Mana.ManaDuration.Turn);
                     }),
             },
@@ -224,7 +225,7 @@ public static class BirgiGodOfStorytellingFactory
     /// </para>
     /// </summary>
     public static ActivatedAbility BuildExileTopTwoAbility(
-        Artifact harnfel, Player owner, IEventBus? eventBus = null)
+        Permanent harnfel, Player owner, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(harnfel);
         ArgumentNullException.ThrowIfNull(owner);

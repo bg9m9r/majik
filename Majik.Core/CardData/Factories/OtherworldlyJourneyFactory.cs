@@ -189,7 +189,7 @@ public static class OtherworldlyJourneyFactory
     }
 
     private static void RegisterDelayedReturn(
-        Creature target,
+        Permanent target,
         Player caster,
         TriggerManager triggers,
         ZoneService? zones,
@@ -212,7 +212,7 @@ public static class OtherworldlyJourneyFactory
     }
 
     private static void ResolveDelayedReturn(
-        Creature target,
+        Permanent target,
         Player caster,
         ZoneService? zones,
         ReplacementBus? replacements)

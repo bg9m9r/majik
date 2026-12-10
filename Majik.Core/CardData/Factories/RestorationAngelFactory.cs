@@ -117,6 +117,7 @@ public static class RestorationAngelFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Angel });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -143,7 +144,7 @@ public static class RestorationAngelFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target non-Angel creature you control, then return it",
-            rc => ResolveFlickerTrigger(etbTrigger, card, rc.You(card), ResolvingGame.Zones(rc, zones)));
+            rc => ResolveFlickerTrigger(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -163,7 +164,7 @@ public static class RestorationAngelFactory
 
     private static void ResolveFlickerTrigger(
         TriggeredAbility? etbTrigger,
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zones)
     {
@@ -184,7 +185,7 @@ public static class RestorationAngelFactory
 
     private static Creature? ResolveLegalFlickerTarget(
         TriggeredAbility? etbTrigger,
-        Creature card,
+        Permanent card,
         Player owner)
     {
         if (etbTrigger == null) return null;

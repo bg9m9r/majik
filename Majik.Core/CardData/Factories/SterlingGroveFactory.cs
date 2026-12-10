@@ -105,6 +105,7 @@ public static class SterlingGroveFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -132,10 +133,10 @@ public static class SterlingGroveFactory
             "Sterling Grove: sacrifice self, tutor enchantment -> top of library",
             async ctx =>
             {
-                var controller = card.Controller ?? card.Owner ?? owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner ?? owner;
 
                 // Self-sacrifice (CR 701.16) — controller's battlefield -> owner's graveyard.
-                SacrificeToOwnersGraveyard(card, continuousEffects?.EventBus);
+                SacrificeToOwnersGraveyard(abilitySource, continuousEffects?.EventBus);
 
                 await TutorEnchantmentToTopOfLibraryAsync(controller, ctx).ConfigureAwait(false);
             });
@@ -165,7 +166,7 @@ public static class SterlingGroveFactory
     /// already left the battlefield (idempotent — protects against
     /// double-fire from a re-resolved ability).
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Enchantment self, IEventBus? eventBus)
+    private static void SacrificeToOwnersGraveyard(Permanent self, IEventBus? eventBus)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;
@@ -259,15 +260,15 @@ public static class SterlingGroveFactory
 /// </summary>
 public sealed class OtherEnchantmentsShroudEffect : StaticAbilityEffect
 {
-    private readonly Enchantment _source;
+    private readonly Permanent _source;
 
-    public OtherEnchantmentsShroudEffect(Enchantment source)
+    public OtherEnchantmentsShroudEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
     /// <summary>The Sterling Grove producing this static keyword grant.</summary>
-    public Enchantment SourceEnchantment => _source;
+    public Permanent SourceEnchantment => _source;
 
     public override Layer Layer => Layer.Abilities;
 

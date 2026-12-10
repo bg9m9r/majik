@@ -101,6 +101,7 @@ public static class NivixCyclopsFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Cyclops });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -136,14 +137,14 @@ public static class NivixCyclopsFactory
                 // CR 514.2 — EOT cleanup is automatic via the pump's
                 // ExpiresAtEndOfTurn flag (Layer 7c). Without a live effects
                 // service the pump silently no-ops.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
 
                 // CR 508.1a relaxation — permit attacking as though no defender
                 // for the rest of the turn. The flag lives on the Creature, so
                 // it is set even when no effects service is wired. Cleared at
                 // cleanup (CR 514.2).
-                card.CanAttackAsThoughItDidntHaveDefenderThisTurn = true;
+                abilitySource.CanAttackAsThoughItDidntHaveDefenderThisTurn = true;
             });
 
         var riderTrigger = new TriggeredAbility(

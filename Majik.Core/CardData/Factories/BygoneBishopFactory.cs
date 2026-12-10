@@ -112,6 +112,7 @@ public static class BygoneBishopFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -130,7 +131,7 @@ public static class BygoneBishopFactory
         {
             // CR 109.5 — "you cast" reads the cast spell's controller
             // against Bygone Bishop's controller.
-            if (!ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)) return false;
 
             var spellCard = e.Spell.Card;
 
@@ -149,7 +150,7 @@ public static class BygoneBishopFactory
 
         var investigateEffect = Effect.WithContext(
             $"{CardName}: investigate (create a Clue token, CR 701.39)",
-            rc => Majik.Core.Primitives.Fx.Investigate(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var investigateTrigger = new TriggeredAbility(
             source: card,

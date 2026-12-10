@@ -90,6 +90,7 @@ public static class ConiferWurmFactory
         // does not express a count-driven +X/+X self pump yet.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Bind the continuous-effects service so the Layer 7c pump surfaces on
         // Compute (CR 613). Shape-only callers leave this null; the pump body
@@ -116,9 +117,9 @@ public static class ConiferWurmFactory
             {
                 // Shape-only safety — without a live ContinuousEffectsService
                 // the pump silently no-ops rather than NRE'ing.
-                if (card.ActiveEffects == null) return;
+                if (abilitySource.ActiveEffects == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // X = snow permanents the controller controls (includes this
                 // Wurm — CR 205.4d, oracle reads "snow permanents you control",
@@ -127,7 +128,7 @@ public static class ConiferWurmFactory
                 if (x <= 0) return; // X = 0 → +0/+0 = clean no-op
 
                 // CR 613.1c Layer 7c — +X/+X until end of turn.
-                card.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(card, x, x));
+                abilitySource.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, x, x));
             });
 
         card.AddAbility(new ActivatedAbility(

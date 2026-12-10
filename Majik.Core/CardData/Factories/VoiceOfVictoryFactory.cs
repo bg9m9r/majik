@@ -56,10 +56,11 @@ public static class VoiceOfVictoryFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner);
+        Permanent source = card;
         ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
             var token = new object();
-            var me = CardBuildContext.ControllerOf(card);
+            var me = CardBuildContext.ControllerOf(source);
             foreach (var opp in s.Players().Where(p => !ReferenceEquals(p, me)))
                 CastingRestrictions.AddCannotCastAnySpell(token, opp, duringTurnOf: me);
             return () => CastingRestrictions.RemoveCannotCastAnySpell(token);

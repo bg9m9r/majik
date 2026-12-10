@@ -80,6 +80,7 @@ public static class DemolitionFieldFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -117,7 +118,7 @@ public static class DemolitionFieldFactory
                     && !target.HasSupertype(CardSupertype.Basic)
                     && target.Zone == ZoneType.Battlefield
                     && target.Controller != null
-                    && !ReferenceEquals(target.Controller, land.Controller ?? owner))
+                    && !ReferenceEquals(target.Controller, abilitySource.Controller ?? owner))
                 {
                     destroyedLandController = target.Controller;
                     DestroyToOwnersGraveyard(target);
@@ -131,7 +132,7 @@ public static class DemolitionFieldFactory
                     await TutorBasicLandToBattlefieldAsync(ctx, destroyedLandController).ConfigureAwait(false);
                 }
 
-                await TutorBasicLandToBattlefieldAsync(ctx, land.Controller ?? owner).ConfigureAwait(false);
+                await TutorBasicLandToBattlefieldAsync(ctx, abilitySource.Controller ?? owner).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(

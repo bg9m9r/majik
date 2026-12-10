@@ -121,6 +121,7 @@ public static class ArdentPleaFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // CR 702.90 — Exalted keyword marker so data-side tools see it.
         card.AddAbility(new KeywordAbility("Exalted", card, owner));
@@ -148,7 +149,7 @@ public static class ArdentPleaFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>(
-                (e, _) => ReferenceEquals(e.Spell.Card, card)),
+                (e, _) => ReferenceEquals(e.Spell.Card, abilitySource)),
             effects: new IEffect[] { cascadeEffect },
             activeZones: new[] { ZoneType.Stack }) { KeywordName = "Cascade" };
 

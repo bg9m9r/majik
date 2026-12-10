@@ -82,6 +82,7 @@ public static class AnointerPriestFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -116,7 +117,7 @@ public static class AnointerPriestFactory
                 // CR 119 — life-total gain. The controller is the
                 // resolving-time controller (CR 603.6d), which for a static
                 // creature ability equals the card's current Controller.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, 1);
             });
 

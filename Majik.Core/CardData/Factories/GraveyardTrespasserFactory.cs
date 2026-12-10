@@ -115,6 +115,7 @@ public static class GraveyardTrespasserFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Werewolf });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -162,25 +163,25 @@ public static class GraveyardTrespasserFactory
                 {
                     // The players are those of the game the ability resolves in
                     // (#4812): a deck-built card is given none at build.
-                    ResolveExileAndDrain(card, owner, ctx.Game?.AllPlayers ?? players, maxCards, perCreatureDrain);
+                    ResolveExileAndDrain(abilitySource, owner, ctx.Game?.AllPlayers ?? players, maxCards, perCreatureDrain);
                     return ValueTask.CompletedTask;
                 });
 
         void AttachPair(string face, int maxCards, bool perCreatureDrain, Action<IAbility> attach)
         {
             var etbTrigger = new TriggeredAbility(
-                source: card,
+                source: abilitySource,
                 controller: owner,
-                condition: Triggers.OnEnterBattlefieldSelf(card),
+                condition: Triggers.OnEnterBattlefieldSelf(abilitySource),
                 effects: new IEffect[] { BuildEffect(face, "ETB", maxCards, perCreatureDrain) },
                 activeZones: new[] { ZoneType.Battlefield });
             attach(etbTrigger);
             triggers?.RegisterTriggeredAbility(etbTrigger);
 
             var attackTrigger = new TriggeredAbility(
-                source: card,
+                source: abilitySource,
                 controller: owner,
-                condition: Triggers.OnAttackSelf(card),
+                condition: Triggers.OnAttackSelf(abilitySource),
                 effects: new IEffect[] { BuildEffect(face, "attack", maxCards, perCreatureDrain) },
                 activeZones: new[] { ZoneType.Battlefield });
             attach(attackTrigger);
@@ -203,7 +204,7 @@ public static class GraveyardTrespasserFactory
     /// the rider is meaningful.
     /// </summary>
     private static void ResolveExileAndDrain(
-        Creature card,
+        Permanent card,
         Player owner,
         IReadOnlyList<Player>? players,
         int maxCards,

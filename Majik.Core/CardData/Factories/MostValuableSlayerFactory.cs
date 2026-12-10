@@ -128,6 +128,7 @@ public static class MostValuableSlayerFactory
         // trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
@@ -138,7 +139,7 @@ public static class MostValuableSlayerFactory
         {
             // "Whenever you attack" — only when this card's controller is the
             // attacking player (CR 508.1 / 109.5).
-            if (!ReferenceEquals(e.Combat.AttackingPlayer, card.Controller ?? owner))
+            if (!ReferenceEquals(e.Combat.AttackingPlayer, abilitySource.Controller ?? owner))
                 return false;
             capturedCombat = e.Combat;
             return true;
@@ -151,7 +152,7 @@ public static class MostValuableSlayerFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(attackTrigger, combat, card, rc.You(card), ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
+                ResolveAttackTrigger(attackTrigger, combat, abilitySource, rc.You(abilitySource), ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
             });
 
         attackTrigger = new TriggeredAbility(
@@ -176,7 +177,7 @@ public static class MostValuableSlayerFactory
     private static void ResolveAttackTrigger(
         TriggeredAbility? attackTrigger,
         Majik.Core.Combat.CombatState? combat,
-        Creature card,
+        Permanent card,
         Player controller,
         ContinuousEffectsService? effects,
         Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver)

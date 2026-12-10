@@ -223,7 +223,7 @@ public static class FakeYourOwnDeathFactory
     /// <param name="creature">The buffed creature; returns under its OWNER's
     /// control (CR 701.20 / the printed "its owner's control").</param>
     private static TriggeredAbility BuildReturnTappedTreasureDeathTrigger(
-        Creature creature,
+        Permanent creature,
         ZoneService? zoneService)
     {
         var effect = Effect.WithContext(

@@ -118,6 +118,7 @@ public static class EndbringerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -152,7 +153,7 @@ public static class EndbringerFactory
                 }
 
                 var target = ctx.ChosenTargets[0][0];
-                Fx.DealDamageAny(target, 1, (ctx.Source as Creature) ?? card);
+                Fx.DealDamageAny(target, 1, (ctx.Source as Creature) ?? abilitySource);
                 return ValueTask.CompletedTask;
             });
 

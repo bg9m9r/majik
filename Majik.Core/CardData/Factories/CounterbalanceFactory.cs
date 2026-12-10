@@ -90,6 +90,7 @@ public static class CounterbalanceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -113,7 +114,7 @@ public static class CounterbalanceFactory
             // "an opponent casts a spell" — CR 109.5: the spell's
             // controller must not be Counterbalance's controller.
             var caster = e.Spell.Controller;
-            if (caster == null || ReferenceEquals(caster, card.Controller ?? owner))
+            if (caster == null || ReferenceEquals(caster, abilitySource.Controller ?? owner))
             {
                 return false;
             }
@@ -133,7 +134,7 @@ public static class CounterbalanceFactory
                 // CR 116.2b — "you may reveal": v1 auto-reveals (see class
                 // xmldoc). CR 701.16 — revealing only looks at the top card;
                 // it stays on top of the library.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var revealed = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (revealed is not Card revealedCard)
                 {

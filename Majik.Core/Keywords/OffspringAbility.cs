@@ -55,7 +55,7 @@ public static class OffspringAbility
     /// queues it automatically in a real match; otherwise the ability is
     /// attached for shape / direct-call observability.
     /// </summary>
-    public static TriggeredAbility Attach(Creature creature, TriggerManager? triggers)
+    public static TriggeredAbility Attach(Permanent creature, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(creature);
 
@@ -102,7 +102,7 @@ public static class OffspringAbility
     /// controller). Uses the live <see cref="ZoneService"/> from the registry
     /// when available so CardMovedEvent fires (Soul Warden etc.).
     /// </summary>
-    private static void CreateOneOneTokenCopy(Creature source)
+    private static void CreateOneOneTokenCopy(Permanent source)
     {
         var controller = source.Controller ?? source.Owner;
         if (controller == null) return;

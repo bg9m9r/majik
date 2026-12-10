@@ -93,6 +93,7 @@ public static class DressDownFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -126,7 +127,7 @@ public static class DressDownFactory
             {
                 // CR 701.21a — the ability's controller sacrifices it only if
                 // they still control it; bypasses indestructible (CR 702.12b).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, rc.You(card));
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, rc.You(abilitySource));
             });
 
         var endStepSac = new TriggeredAbility(

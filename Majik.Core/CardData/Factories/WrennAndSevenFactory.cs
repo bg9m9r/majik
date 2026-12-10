@@ -81,6 +81,7 @@ public static class WrennAndSevenFactory
             startingLoyalty: StartingLoyalty,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Wrenn });
+        Permanent source = wrenn;
 
         wrenn.SetOwner(owner);
         wrenn.SetController(owner);
@@ -95,7 +96,7 @@ public static class WrennAndSevenFactory
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, +1, () =>
         {
-            var controller = wrenn.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var top = controller.Zones.Library.GetCards().Take(4).ToList();
             foreach (var card in top)
             {
@@ -124,7 +125,7 @@ public static class WrennAndSevenFactory
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, 0, () =>
         {
-            var controller = wrenn.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var lands = controller.Zones.Hand.GetCards()
                 .Where(c => c.HasType(CardType.Land))
                 .ToList();
@@ -143,7 +144,7 @@ public static class WrennAndSevenFactory
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, -3, rc =>
         {
-            var controller = wrenn.Controller ?? owner;
+            var controller = source.Controller ?? owner;
 
             // CR 111.4 / 604.3 — green Treefolk with reach whose own ability
             // sets its size.
@@ -171,7 +172,7 @@ public static class WrennAndSevenFactory
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, -8, () =>
         {
-            var controller = wrenn.Controller ?? owner;
+            var controller = source.Controller ?? owner;
 
             var permanentCards = controller.Zones.Graveyard.GetCards()
                 .Where(IsPermanentCard)

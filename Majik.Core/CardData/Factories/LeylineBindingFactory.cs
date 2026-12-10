@@ -18,14 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///    When this enchantment enters, exile target nonland permanent an
 ///    opponent controls until this enchantment leaves the battlefield."
 ///
-/// Leyline Binding is the "Oblivion Ring" exile-until-leaves template
-/// (CR 701.21) on a Flash (CR 702.8) body with a Domain (CR 702.16 /
-/// CR 117.7) cost reducer. The exile-on-ETB / return-on-LTB backbone is
-/// byte-identical to <see cref="CastOutFactory"/> / <see cref="BanishingLightFactory"/>:
-/// both share the printed "target nonland permanent an opponent controls"
-/// target and the same declarative <c>exile_until_leaves</c> verb (with
-/// <c>opponentControlsOnly: true</c>) sourced from the embedded JSON
-/// definition (<c>leyline-binding.json</c>).
+/// The embedded definition supplies the same exile ability as Banishing Light.
 ///
 /// ## Implemented (v1)
 /// - <b>Enchantment {5}{W}</b>. Base shape (name / Enchantment / cost)
@@ -43,20 +36,8 @@ namespace Majik.Core.CardData.Factories;
 ///   are enforced upstream by <see cref="CostReduction.GetEffectiveCost"/>;
 ///   with all five basics out the {5} generic collapses to nothing and the
 ///   spell costs just {W} — the format-defining turn-2 play.
-/// - <b>ETB + LTB exile-until-leaves pair</b> — sourced from the
-///   declarative <c>exile_until_leaves</c> verb
-///   (<see cref="Majik.Core.CardData.Definitions.ExileUntilLeavesEffectDef"/>),
-///   identical backbone to Cast Out / Banishing Light. The verb attaches both
-///   linked abilities at build time:
-///   <list type="bullet">
-///     <item>ETB (CR 603.6a / CR 701.21): single 1..1 "target nonland
-///       permanent an opponent controls" target; on resolve a CR 608.2b
-///       legality re-check then a raw exile, captured in a per-Leyline-Binding
-///       closure shared with the LTB ability.</item>
-///     <item>LTB (CR 603.6c): when Leyline Binding leaves the battlefield the
-///       captured card returns to the battlefield under its owner's control
-///       (CR 110.2).</item>
-///   </list>
+/// The enters ability exiles its target until this permanent leaves. The card returns
+/// immediately under its owner's control (CR 610.3, 610.3c).
 /// </summary>
 [CardName("Leyline Binding")]
 public static class LeylineBindingFactory
@@ -69,20 +50,13 @@ public static class LeylineBindingFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Leyline Binding with no runtime services. The ETB / LTB exile
-    /// triggers + Flash + Domain cost reducer are attached to the card shape;
-    /// neither triggered ability is registered with a
-    /// <see cref="TriggerManager"/>. Suitable for shape / dispatcher / cost
-    /// tests.
+    /// Build Leyline Binding with flash, domain cost reduction and its enters ability.
     /// </summary>
     public static Enchantment Create(Player owner) =>
         Create(owner, triggers: null);
 
     /// <summary>
-    /// Construct Leyline Binding with optional <see cref="TriggerManager"/>
-    /// wiring. When <paramref name="triggers"/> is supplied, both ETB and LTB
-    /// abilities are registered so the bus drives them via
-    /// <see cref="CardMovedEvent"/>.
+    /// Register the enters ability with <paramref name="triggers"/> when supplied.
     /// </summary>
     public static Enchantment Create(Player owner, TriggerManager? triggers)
     {
@@ -107,11 +81,7 @@ public static class LeylineBindingFactory
         // CostReduction.GetEffectiveCost.
         card.AddAbility(new DomainCostReductionAbility(multiplier: 1));
 
-        // CR 701.21 — exile target nonland permanent an opponent controls until
-        // this leaves. Sourced from the declarative exile_until_leaves verb
-        // (leyline-binding.json), identical backbone to Cast Out. The verb
-        // attached both linked abilities at build time; register them with a
-        // live TriggerManager (same posture as OblivionRingFactory).
+        // Register the enters ability built from the card definition.
         if (triggers != null)
         {
             foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())

@@ -116,6 +116,7 @@ public static class PsychicFrogFactory
             power: 1,
             toughness: 2,
             subtypes: new[] { CardSubtype.Frog });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -136,7 +137,7 @@ public static class PsychicFrogFactory
             $"{CardName}: draw a card",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 
@@ -145,7 +146,7 @@ public static class PsychicFrogFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer != null) return true;
                 return e.TargetCard is Permanent p && p.IsEffectivePlaneswalker();
             }),
@@ -165,7 +166,7 @@ public static class PsychicFrogFactory
             $"{CardName}: put a +1/+1 counter on it",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });
@@ -192,7 +193,7 @@ public static class PsychicFrogFactory
             $"{CardName}: gains flying until end of turn",
             ctx =>
             {
-                var subject = (ctx.Source as Creature) ?? card;
+                var subject = (ctx.Source as Creature) ?? abilitySource;
 
                 // CR 514.2 — "gains flying until end of turn": a Layer-6 grant
                 // that expires at cleanup. Registered only when a continuous-

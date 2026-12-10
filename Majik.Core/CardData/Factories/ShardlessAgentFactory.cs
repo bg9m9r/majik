@@ -99,6 +99,7 @@ public static class ShardlessAgentFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Rogue });
+        Permanent abilitySource = card;
 
         // CR 205.2a — Artifact Creature combines two card types. Add
         // Artifact post-construction (same pattern Arcbound Ravager /
@@ -114,7 +115,7 @@ public static class ShardlessAgentFactory
         // whose mana value is less than this spell's mana value …"
         // ----------------------------------------------------------------
         var cascadeCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var cascadeEffect = CascadeAction.BuildTriggerEffect(
             CardName, owner, CascadeSourceManaValue, willCast, onCascadeResolved);

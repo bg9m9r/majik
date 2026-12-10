@@ -72,6 +72,7 @@ public static class CityOfBrassFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // {T}: Add one mana of any color. + "becomes tapped: deals 1 damage
         //   to you." Five ManaAbility instances (one per WUBRG) — same
@@ -88,7 +89,7 @@ public static class CityOfBrassFactory
                 source: land,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () => !land.IsTapped,
+                canActivateCheck: () => !abilitySource.IsTapped,
                 additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
         }
 

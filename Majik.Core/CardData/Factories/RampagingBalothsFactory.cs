@@ -96,6 +96,7 @@ public static class RampagingBalothsFactory
         // abilities — the landfall trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
@@ -109,7 +110,7 @@ public static class RampagingBalothsFactory
             $"{CardName}: landfall — create a {TokenPower}/{TokenToughness} green Beast creature token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateOnBattlefield(BeastTokenSpec, controller, ResolvingGame.Zones(rc, zones));
             });
 

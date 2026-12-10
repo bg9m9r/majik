@@ -171,7 +171,7 @@ public static class FelotharDawnOfTheAbzanFactory
     /// effect, not a target).
     /// </summary>
     private static TriggeredAbility BuildTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         ReplacementBus? replacements,

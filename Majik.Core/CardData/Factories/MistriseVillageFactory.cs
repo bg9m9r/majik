@@ -95,6 +95,7 @@ public static class MistriseVillageFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -132,7 +133,7 @@ public static class MistriseVillageFactory
             $"{CardName}: register next-spell-uncounterable rider for controller",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 CastingRestrictions.AddNextSpellUncounterableForTurn(controller);
             });
 

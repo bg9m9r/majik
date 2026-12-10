@@ -104,6 +104,7 @@ public static class BezaTheBoundingSpringFactory
         // no abilities — the four-clause ETB is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // ETB triggered ability — CR 603.1.
@@ -125,7 +126,7 @@ public static class BezaTheBoundingSpringFactory
             $"{CardName}: four opponent-comparison ETB clauses",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // Routes spawned tokens through the live ZoneService so
                 // CardMovedEvent fires for downstream ETB listeners. Null on

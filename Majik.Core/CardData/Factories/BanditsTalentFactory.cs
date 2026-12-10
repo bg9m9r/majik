@@ -108,6 +108,7 @@ public static class BanditsTalentFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Class });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -126,7 +127,7 @@ public static class BanditsTalentFactory
         if (eventBus != null)
         {
             classState.OnLevelUp = (from, to) =>
-                eventBus.Publish(new ClassLevelUpEvent(card, card.Controller ?? owner, from, to));
+                eventBus.Publish(new ClassLevelUpEvent(abilitySource, abilitySource.Controller ?? owner, from, to));
         }
 
         card.AttachClassState(classState);
@@ -143,7 +144,7 @@ public static class BanditsTalentFactory
             $"{CardName}: each opponent discards two cards unless they discard a nonland",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 701.9a, 101.4 — each opponent chooses, in APNAP order:
                 // two cards, or one nonland card instead. The chosen cards
                 // are discarded together.
@@ -249,7 +250,7 @@ public static class BanditsTalentFactory
                 if (classState.CurrentLevel < 3) return ValueTask.CompletedTask;
 
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var extra = ContextOpponents.Of(ctx, controller)
                     .Count(o => o.Zones.Hand.GetCards().Count() <= 1);
 

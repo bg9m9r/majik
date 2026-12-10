@@ -123,7 +123,7 @@ public static class LegionLoyalistFactory
     /// restriction to every creature the controller controls (CR 608.2
     /// snapshot at resolution time).
     /// </summary>
-    private static TriggeredAbility BuildBattalion(Creature card, Player owner)
+    private static TriggeredAbility BuildBattalion(Permanent card, Player owner)
     {
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>(
             (e, _) => IsBattalionMatch(e, card, owner));
@@ -142,7 +142,7 @@ public static class LegionLoyalistFactory
 
     // --- Trigger condition (CR 508.1f) -----------------------------------
 
-    private static bool IsBattalionMatch(AttackersDeclaredEvent e, Creature card, Player owner)
+    private static bool IsBattalionMatch(AttackersDeclaredEvent e, Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
 
@@ -175,7 +175,7 @@ public static class LegionLoyalistFactory
     /// creature tokens" restriction (CR 509.1b). Creatures without a live
     /// <see cref="ContinuousEffectsService"/> no-op cleanly.
     /// </summary>
-    private static void ApplyBattalion(Creature card, Player owner)
+    private static void ApplyBattalion(Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
 

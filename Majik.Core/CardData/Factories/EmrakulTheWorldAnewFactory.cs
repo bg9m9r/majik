@@ -142,7 +142,7 @@ public static class EmrakulTheWorldAnewFactory
     /// <see cref="ContinuousEffectsService"/>.
     /// </summary>
     private static TriggeredAbility BuildCastTrigger(
-        Creature card, Player owner, TriggerManager? triggers)
+        Permanent card, Player owner, TriggerManager? triggers)
     {
         // CR 603.6a — "when you cast this spell": fires only for Emrakul's own
         // SpellCastEvent (reference identity against the card).
@@ -206,7 +206,7 @@ public static class EmrakulTheWorldAnewFactory
     /// controller controls is sacrificed.
     /// </summary>
     private static TriggeredAbility BuildLeavesBattlefieldTrigger(
-        Creature card, Player owner, TriggerManager? triggers)
+        Permanent card, Player owner, TriggerManager? triggers)
     {
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card)

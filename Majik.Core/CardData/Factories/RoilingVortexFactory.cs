@@ -68,6 +68,7 @@ public static class RoilingVortexFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -90,7 +91,7 @@ public static class RoilingVortexFactory
                     upkeepPlayer = null;
                     if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
                     // #3991 — damage from the Vortex, through the one funnel (CR 120.3); by last known information once it has left.
-                    Majik.Core.Primitives.Fx.DealDamageFrom(card, target, 1);
+                    Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, target, 1);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -116,7 +117,7 @@ public static class RoilingVortexFactory
                     var target = freeCastPlayer;
                     freeCastPlayer = null;
                     if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
-                    Majik.Core.Primitives.Fx.DealDamageFrom(card, target, FreeCastDamage);
+                    Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, target, FreeCastDamage);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -136,7 +137,7 @@ public static class RoilingVortexFactory
                     // copy has its own), never one captured at build.
                     var controllerId = ctx.Controller.Id;
                     ResolvingGame.Replacements(ctx)?.Register(
-                        new CantGainLife(p => p.Id != controllerId, untilEndOfTurn: true, source: card));
+                        new CantGainLife(p => p.Id != controllerId, untilEndOfTurn: true, source: abilitySource));
                     return ValueTask.CompletedTask;
                 }),
             });

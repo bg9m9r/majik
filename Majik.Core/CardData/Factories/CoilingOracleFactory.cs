@@ -111,6 +111,7 @@ public static class CoilingOracleFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Snake, CardSubtype.Elf, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -135,7 +136,7 @@ public static class CoilingOracleFactory
             $"{CardName}: reveal top of library; land → battlefield, else → hand",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var library = controller.Zones.Library;
                 var top = library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — no-op (CR 701.16)

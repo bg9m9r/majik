@@ -87,6 +87,7 @@ public static class LumraBellowOfTheWoodsFactory
         // abilities in the JSON — all of them layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -104,7 +105,7 @@ public static class LumraBellowOfTheWoodsFactory
             $"{CardName}: mill {MillCount}, then return all land cards from your graveyard to the battlefield tapped",
             ctx =>
             {
-                ResolveEtb(card, owner);
+                ResolveEtb(abilitySource, owner);
                 return ValueTask.CompletedTask;
             });
 
@@ -137,7 +138,7 @@ public static class LumraBellowOfTheWoodsFactory
     /// controller's graveyard to the battlefield tapped (CR 603.6a / 701.13).
     /// Exposed for tests; mirrors the closure baked into the live trigger.
     /// </summary>
-    public static void ResolveEtb(Creature card, Player owner)
+    public static void ResolveEtb(Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
 

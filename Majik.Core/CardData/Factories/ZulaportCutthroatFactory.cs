@@ -100,6 +100,7 @@ public static class ZulaportCutthroatFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Rogue, CardSubtype.Ally });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class ZulaportCutthroatFactory
             // creature controlled via a control-change effect.
             // "you control": the controller of this ability (CR 109.5), not the card's owner.
             // The card itself, dying, was controlled by whoever controlled it as it died.
-            if (ReferenceEquals(e.DepartedCard, card)) return true;
+            if (ReferenceEquals(e.DepartedCard, abilitySource)) return true;
             return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
@@ -138,7 +139,7 @@ public static class ZulaportCutthroatFactory
             ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

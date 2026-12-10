@@ -93,6 +93,7 @@ public static class FaerieConclaveFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -128,10 +129,10 @@ public static class FaerieConclaveFactory
 
                 // Layer 4 — add Creature type + Faerie subtype + Flying
                 // keyword. Printed Land type stays.
-                effectsInPlay.Register(new FaerieConclaveAnimateEffect(land));
+                effectsInPlay.Register(new FaerieConclaveAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 1/1.
-                effectsInPlay.Register(new FaerieConclaveBecomesPTEffect(land, 1, 1));
+                effectsInPlay.Register(new FaerieConclaveBecomesPTEffect(abilitySource, 1, 1));
             });
 
         land.AddAbility(new ActivatedAbility(

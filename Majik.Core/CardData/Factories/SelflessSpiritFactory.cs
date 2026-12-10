@@ -87,6 +87,7 @@ public static class SelflessSpiritFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -107,7 +108,7 @@ public static class SelflessSpiritFactory
             rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                SacrificeSelf(card, owner, continuousEffectsInPlay?.EventBus);
+                SacrificeSelf(abilitySource, owner, continuousEffectsInPlay?.EventBus);
 
                 if (continuousEffectsInPlay == null) return;
 
@@ -146,7 +147,7 @@ public static class SelflessSpiritFactory
     /// fires crediting the controller; when null the bare overload moves it
     /// without publishing. Idempotent.
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, Events.IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;

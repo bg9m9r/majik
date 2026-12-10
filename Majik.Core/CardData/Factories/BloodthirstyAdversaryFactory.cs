@@ -144,6 +144,7 @@ public static class BloodthirstyAdversaryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.10 — Haste. KeywordAbility marker, same shape as every other
         // JSON-backed keyworded creature.
@@ -165,19 +166,19 @@ public static class BloodthirstyAdversaryFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: pay {{2}}{{R}} ×N ⇒ N +1/+1 counters + recur up to N instant/sorcery (mv≤{MaxTargetManaValue}) from your graveyard for free",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // Primitive 1 — resolution-time repeatable optional payment.
                 // No live decision surface (shape-only resolve) ⇒ N == 0.
                 var n = await RepeatableManaPayment
                     .PromptAsync(
-                        controller, card, PayCost,
+                        controller, abilitySource, PayCost,
                         benefit: "put a +1/+1 counter on it and copy an instant or sorcery from your graveyard (once per payment)",
                         ctx)
                     .ConfigureAwait(false);
@@ -187,9 +188,9 @@ public static class BloodthirstyAdversaryFactory
                 if (n == 0) return;
 
                 // "put that many +1/+1 counters on this creature" (CR 122).
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    CountersService.Add(card, CounterType.PlusOnePlusOne, n);
+                    CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, n);
                 }
 
                 // "exile up to that many target instant and/or sorcery cards

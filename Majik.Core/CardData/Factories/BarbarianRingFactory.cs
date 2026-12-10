@@ -78,6 +78,7 @@ public static class BarbarianRingFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -93,7 +94,7 @@ public static class BarbarianRingFactory
             source: land,
             controller: owner,
             manaGenerated: mana,
-            canActivateCheck: () => !land.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------
@@ -120,7 +121,7 @@ public static class BarbarianRingFactory
                 // Performed before damage for rules fidelity (CR 117.1c —
                 // cost is part of the activation; the sacrifice happens
                 // as part of cost payment, then the effect resolves).
-                SacrificeSelf(land, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 // Damage resolution — read ChosenTargets set by
                 // ActivationPipeline before Resolve() is called.
@@ -150,7 +151,7 @@ public static class BarbarianRingFactory
             // "Activate only if there are seven or more cards in your
             // graveyard" (CR 702.57, 602.5b): not offered and not activatable
             // without threshold, not only a no-op at resolution.
-            canActivateCheck: () => IsThresholdActive(land.Controller ?? owner));
+            canActivateCheck: () => IsThresholdActive(abilitySource.Controller ?? owner));
 
         land.AddAbility(sacAbility);
 
@@ -172,7 +173,7 @@ public static class BarbarianRingFactory
     /// graveyard. Idempotent — no-op if already off the battlefield.
     /// Mirrors the closure used by Pyrite Spellbomb / Mogg Fanatic.
     /// </summary>
-    private static void SacrificeSelf(Land land, Player owner)
+    private static void SacrificeSelf(Permanent land, Player owner)
     {
         if (land.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(land);

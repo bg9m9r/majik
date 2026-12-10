@@ -95,6 +95,7 @@ public static class LlanowarLoamspeakerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {T}: Target land you control becomes a 3/3 Elemental creature with
@@ -116,7 +117,7 @@ public static class LlanowarLoamspeakerFactory
                 var candidates = targetLandResolver?.Invoke();
                 if (candidates == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 foreach (var land in candidates)
                 {

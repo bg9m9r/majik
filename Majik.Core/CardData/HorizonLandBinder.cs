@@ -44,7 +44,7 @@ public static class HorizonLandBinder
     /// total to be strictly greater than 1 (you can't reduce life to 0
     /// or below as part of a cost).
     /// </summary>
-    public static void AttachPayLifeMana(Land land, Player controller, string color)
+    public static void AttachPayLifeMana(Permanent land, Player controller, string color)
     {
         ArgumentNullException.ThrowIfNull(land);
         ArgumentNullException.ThrowIfNull(controller);

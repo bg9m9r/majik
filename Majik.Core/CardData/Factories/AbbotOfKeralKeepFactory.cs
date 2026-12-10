@@ -131,7 +131,7 @@ public static class AbbotOfKeralKeepFactory
     /// top card of your library. Until end of turn, you may play that card."
     /// (CR 603.6a / 701.20 / 118.9 / 514.2).
     /// </summary>
-    private static TriggeredAbility BuildEtbImpulse(Creature card, Player owner, IEventBus? eventBus)
+    private static TriggeredAbility BuildEtbImpulse(Permanent card, Player owner, IEventBus? eventBus)
     {
         var exileEffect = Effect.WithContext(
             "Abbot of Keral Keep — exile the top card of your library; until end of turn you may play that card",

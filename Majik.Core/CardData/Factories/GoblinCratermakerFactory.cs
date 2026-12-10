@@ -107,6 +107,7 @@ public static class GoblinCratermakerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -128,7 +129,7 @@ public static class GoblinCratermakerFactory
                     Fx.DealDamage(target, DamageAmount);
                 }
 
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         damageAbility = new ActivatedAbility(
@@ -167,7 +168,7 @@ public static class GoblinCratermakerFactory
                     Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
                 }
 
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         destroyAbility = new ActivatedAbility(
@@ -211,7 +212,7 @@ public static class GoblinCratermakerFactory
     /// activation path the cost already moved + published, so this no-ops
     /// (single publish either way). Null bus = bare owner-routed move.
     /// </summary>
-    private static void SacrificeSelf(Creature cratermaker, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent cratermaker, Player owner, IEventBus? eventBus)
     {
         if (cratermaker.Zone != ZoneType.Battlefield) return;
 

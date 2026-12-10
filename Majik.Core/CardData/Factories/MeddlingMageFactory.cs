@@ -93,11 +93,12 @@ public static class MeddlingMageFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var mage = Create(ctx.Owner, chosenName: null, eventBus: null);
+        Permanent abilitySource = mage;
         var choice = CardNameChoice.AskAsItEnters(ctx, mage, nonlandOnly: true);
         ctx.RestrictCastingWhileOnBattlefield(mage, () =>
         {
             if (choice.Name is not { } chosen) return () => { };
-            var restriction = new MeddlingMageCastRestrictionEffect(source: mage, chosenName: chosen, eventBus: ctx.Services.EventBus);
+            var restriction = new MeddlingMageCastRestrictionEffect(source: abilitySource, chosenName: chosen, eventBus: ctx.Services.EventBus);
             restriction.Attach();
             return restriction.Detach;
         });
