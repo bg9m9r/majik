@@ -68,6 +68,8 @@ Rows are the lines of the file or files, without comments (a header row counts).
 | `nochange` | `MAJIK_UPDATE_NOCHANGE_ALLOWLIST` | (the check tests of its generator) | 1, 51 | yes | `undecided` | Each entry carries its own defect item, or the rolling #3661 when undiagnosed; no list-level item. |
 | `catalog` | `MAJIK_UPDATE_CATALOG` | AbilityCatalogGuardTests | 4, 59,423 | yes | `permanent` | The generated view of the whole pool's abilities and their status. |
 | `catalog-owners` | `kept by hand` | AbilityCatalogGuardTests | 1, 16 | yes | `permanent` | The hand-kept map from catalog rows to board items. |
+| `rulesmap` | `MAJIK_UPDATE_RULES_MAP` | RulesMapGuardTests | 1, 3,184 | yes | `permanent` | The generated map from each Comprehensive Rules number to the engine types and tests that cite it (#5370). |
+| `rulesmap-owners` | `kept by hand` | RulesMapGuardTests | 1, 102 | yes | `permanent` | The hand-kept map from rules to the board item that owns the gap. |
 
 ### Not in the registry
 
