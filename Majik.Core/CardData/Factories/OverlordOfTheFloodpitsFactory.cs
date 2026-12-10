@@ -101,6 +101,7 @@ public static class OverlordOfTheFloodpitsFactory
         // enters-or-attacks trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Impending 4 — marker keyword (mechanic deferred; see class
         // remarks). Arg carries the printed counter count.
@@ -117,7 +118,7 @@ public static class OverlordOfTheFloodpitsFactory
         IEffect BuildTriggerEffect(string label) =>
             new Effect(label, async rc =>
             {
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 Fx.DrawCards(you, DrawCount);
                 await DiscardChoice.DiscardAsync(rc, you, DiscardCount).ConfigureAwait(false);
             });

@@ -96,6 +96,7 @@ public static class SakuraTribeElderFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Snake, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -133,7 +134,7 @@ public static class SakuraTribeElderFactory
             {
                 // The re-homed bearer under Agatha (ctx.Source), else this card
                 // on the context-less legacy sync path.
-                var self = (ctx.Source as Creature) ?? card;
+                var self = (ctx.Source as Creature) ?? abilitySource;
                 var controller = self.Controller ?? owner;
                 SacrificeSelf(self, owner, controller, eventBus);
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
@@ -171,7 +172,7 @@ public static class SakuraTribeElderFactory
     /// the bare owner-routed zone move (publish-nothing, dispatcher / shape
     /// test path).
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, Player controller, Events.IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

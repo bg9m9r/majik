@@ -100,6 +100,7 @@ public static class DwynensEliteFactory
         // Elf/Warrior subtypes, {1}{G}, 2/2). The JSON carries no abilities —
         // the ETB token trigger is layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -109,17 +110,17 @@ public static class DwynensEliteFactory
         //    1/1 green Elf Warrior creature token."
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: if you control another Elf, create a 1/1 green Elf Warrior token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 603.4 intervening-if — read at resolution: does the
                 // controller control ANOTHER Elf (one that isn't this card)?
-                if (!ControlsAnotherElf(controller, card)) return;
+                if (!ControlsAnotherElf(controller, abilitySource)) return;
 
                 CreateElfWarriorToken(controller, ResolvingGame.Zones(rc, zones));
             });

@@ -90,6 +90,7 @@ public static class SpreadingSeasFactory
             Cost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class SpreadingSeasFactory
 
         // ETB draw trigger: "When this Aura enters, draw a card."
         var drawCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var drawEffect = new Effect(
             "Spreading Seas — controller draws a card on ETB",

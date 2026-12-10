@@ -607,6 +607,7 @@ public static class TokenFactory
             IsToken = true,
             HasSummoningSickness = true,
         };
+        Permanent abilitySource = token;
         // CR 111.10 — Eldrazi Spawn tokens are colourless creatures.
         token.SetTokenColors(Array.Empty<ManaColor>());
 
@@ -620,8 +621,8 @@ public static class TokenFactory
             source: token,
             controller: controller,
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
-            canActivateCheck: () => token.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(token),
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+            additionalCostPayer: _ => SacrificeToken(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).

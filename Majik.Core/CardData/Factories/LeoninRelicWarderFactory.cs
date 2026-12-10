@@ -114,7 +114,7 @@ public static class LeoninRelicWarderFactory
     /// the printed text targets any artifact or enchantment).
     /// </summary>
     private static void WireExileArtifactOrEnchantmentTriggers(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

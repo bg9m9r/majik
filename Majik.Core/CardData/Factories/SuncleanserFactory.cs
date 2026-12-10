@@ -130,6 +130,7 @@ public static class SuncleanserFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -152,11 +153,11 @@ public static class SuncleanserFactory
 
                 if (mode == ModeCreature)
                 {
-                    ExecuteCreatureMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
+                    ExecuteCreatureMode(etbTrigger, abilitySource, ResolvingGame.Replacements(rc, replacements));
                 }
                 else
                 {
-                    ExecutePlayerMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
+                    ExecutePlayerMode(etbTrigger, abilitySource, ResolvingGame.Replacements(rc, replacements));
                 }
             });
 
@@ -193,7 +194,7 @@ public static class SuncleanserFactory
     /// </summary>
     private static void ExecuteCreatureMode(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
@@ -217,7 +218,7 @@ public static class SuncleanserFactory
     /// </summary>
     private static void ExecutePlayerMode(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ReplacementBus? replacements)
     {
         var chosen = trigger.ChosenTargets;
@@ -248,7 +249,7 @@ public sealed class SuncleanserPlayerLockReplacement : CounterAmountReplacement<
 {
     private readonly Player _lockedPlayer;
 
-    public SuncleanserPlayerLockReplacement(Creature source, Player lockedPlayer)
+    public SuncleanserPlayerLockReplacement(Permanent source, Player lockedPlayer)
         : base(source, CounterAmountChange.None)
     {
         _lockedPlayer = lockedPlayer ?? throw new ArgumentNullException(nameof(lockedPlayer));
@@ -269,7 +270,7 @@ public sealed class SuncleanserCreatureLockReplacement : CounterAmountReplacemen
 {
     private readonly Permanent _lockedCreature;
 
-    public SuncleanserCreatureLockReplacement(Creature source, Permanent lockedCreature)
+    public SuncleanserCreatureLockReplacement(Permanent source, Permanent lockedCreature)
         : base(source, CounterAmountChange.None)
     {
         _lockedCreature = lockedCreature ?? throw new ArgumentNullException(nameof(lockedCreature));

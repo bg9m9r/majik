@@ -118,6 +118,7 @@ public static class ItThatBetraysFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -154,7 +155,7 @@ public static class ItThatBetraysFactory
             // "an opponent" — any player that is not the controller (CR
             // 102.1). Re-read the live controller so a control change is
             // honoured.
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             if (ReferenceEquals(e.SacrificingPlayer, controller)) return false;
             // "a nontoken permanent" — tokens cease to exist in the
             // graveyard (CR 111.7), nothing to steal.
@@ -169,7 +170,7 @@ public static class ItThatBetraysFactory
             async rc =>
             {
                 if (rc.TriggeringObject?.Card is not { } sacrificed) return;
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 701.20 — the sacrificed card is in its owner's
                 // graveyard (CR 701.16a); pull it onto the controller's
                 // battlefield under their control. Guard: only steal a card

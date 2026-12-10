@@ -112,6 +112,7 @@ public static class BloodArtistFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vampire });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -145,7 +146,7 @@ public static class BloodArtistFactory
                 if (target is not null) Fx.LoseLife(target, DrainAmount);
                 // CR 109.5, 603.10a — "you" is the ability's controller (the
                 // one the source had as it died), not the source's owner.
-                Fx.GainLife(rc.You(card), GainAmount);
+                Fx.GainLife(rc.You(abilitySource), GainAmount);
             });
 
         diesTrigger = new TriggeredAbility(

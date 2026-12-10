@@ -65,8 +65,9 @@ public static class TrinisphereFactory
         // closure reads IsTapped at evaluation time, so a tapped Trinisphere
         // sets no minimum.
         var self = card;
+        Permanent source = self;
         card.AddAbility(new SpellCostMinimumAbility(
-            predicate: _ => !self.IsTapped,
+            predicate: _ => !source.IsTapped,
             minimumTotal: 3,
             description: "As long as Trinisphere is untapped, each spell that would cost less than three mana to cast costs three mana to cast."));
 

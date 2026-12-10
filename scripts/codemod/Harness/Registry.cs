@@ -8,5 +8,6 @@ public static class Registry
     public static IReadOnlyList<Rewrite> All { get; } =
     [
         new YouFromResolution(),
+        new PermanentSource(),
     ];
 }

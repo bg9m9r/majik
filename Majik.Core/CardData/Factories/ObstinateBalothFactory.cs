@@ -78,6 +78,7 @@ public static class ObstinateBalothFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -91,7 +92,7 @@ public static class ObstinateBalothFactory
             $"{CardName}: you gain {LifeGainAmount} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

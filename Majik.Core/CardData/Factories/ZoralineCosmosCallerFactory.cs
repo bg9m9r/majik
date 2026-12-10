@@ -209,7 +209,7 @@ public static class ZoralineCosmosCallerFactory
     /// belongs to the reflexive trigger (CR 603.12).
     /// </summary>
     private static TriggeredAbility BuildReanimateAbility(
-        Creature zoraline, Player owner, ITriggerCondition condition,
+        Permanent zoraline, Player owner, ITriggerCondition condition,
         ZoneService? zoneService, ReplacementBus? replacements, IEventBus? eventBus)
     {
         var effect = new Effect(
@@ -238,7 +238,7 @@ public static class ZoralineCosmosCallerFactory
     /// finality counter.
     /// </summary>
     private static async System.Threading.Tasks.ValueTask ResolveReanimate(
-        Creature zoraline, Player owner,
+        Permanent zoraline, Player owner,
         ZoneService? zoneService, ReplacementBus? replacements,
         IEventBus? eventBus, ResolutionContext ctx)
     {

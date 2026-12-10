@@ -86,6 +86,7 @@ public static class GlimmervoidFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -100,7 +101,7 @@ public static class GlimmervoidFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !card.IsTapped));
+                canActivateCheck: () => !abilitySource.IsTapped));
         }
 
         // ------------------------------------------------------------------
@@ -130,16 +131,16 @@ public static class GlimmervoidFactory
             $"{CardName}: sacrifice if you control no artifacts at end step",
             rc =>
             {
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 // CR 603.4 — re-check condition at resolution.
                 if (!HasNoArtifacts(you)) return;
 
                 // Zone guard — must still be on the battlefield.
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.21a — only if you still control it; to its owner's
                 // graveyard through the zone service (#4225).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you);
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, you);
             });
 
         // Every player's end step (CR 513.1a).
@@ -148,7 +149,7 @@ public static class GlimmervoidFactory
             controller: owner,
             condition: new EventTriggerCondition<StepStartedEvent>(static (e, _) => e.StepType == StepStateType.End),
             effects: new IEffect[] { sacEffect },
-            interveningIf: () => HasNoArtifacts(card.Controller ?? card.Owner!),
+            interveningIf: () => HasNoArtifacts(abilitySource.Controller ?? abilitySource.Owner!),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);

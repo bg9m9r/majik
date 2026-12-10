@@ -152,7 +152,7 @@ public static class AbueloAncestralEchoFactory
     //    beginning of the next end step."
     // ------------------------------------------------------------------
     private static void AddBlinkActivatedAbility(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {
@@ -205,7 +205,7 @@ public static class AbueloAncestralEchoFactory
     /// </summary>
     private static void ExecuteExileAndDelayedReturn(
         ActivatedAbility ability,
-        Creature source,
+        Permanent source,
         Player owner,
         TriggerManager? triggers)
     {

@@ -81,6 +81,7 @@ public static class SteppeLynxFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Cat });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,8 +103,8 @@ public static class SteppeLynxFactory
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Giant Growth.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

@@ -117,7 +117,7 @@ public static class GroveOfTheBurnwillowsFactory
     /// so a Grove built either way fires the rider in a live game.</para>
     /// </summary>
     private static void AttachOpponentGainColoredMana(
-        Land land, Player controller, string color, Func<IReadOnlyList<Player>>? opponentResolver)
+        Permanent land, Player controller, string color, Func<IReadOnlyList<Player>>? opponentResolver)
     {
         var mana = ManaCost.Parse(color);
         land.AddAbility(new ManaAbility(

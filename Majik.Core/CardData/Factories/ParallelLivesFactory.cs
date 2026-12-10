@@ -45,14 +45,15 @@ public static class ParallelLivesFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
         if (replacements != null)
         {
             replacements.Register<TokenCreationIntent>(new TokenDoublerReplacement(
-                intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, card.Controller ?? owner), source: card));
+                intent => abilitySource.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                          && ReferenceEquals(intent.Controller, abilitySource.Controller ?? owner), source: card));
         }
 
         return card;

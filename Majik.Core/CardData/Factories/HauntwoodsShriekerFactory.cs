@@ -112,6 +112,7 @@ public static class HauntwoodsShriekerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -126,7 +127,7 @@ public static class HauntwoodsShriekerFactory
         var capturedZones = zones;
         var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            rc => ManifestDreadEffect.Resolve(rc.You(card), capturedZones));
+            rc => ManifestDreadEffect.Resolve(rc.You(abilitySource), capturedZones));
 
         var attackTrigger = new TriggeredAbility(
             source: card,

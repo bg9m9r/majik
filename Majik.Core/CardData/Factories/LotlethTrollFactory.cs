@@ -109,6 +109,7 @@ public static class LotlethTrollFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Zombie, CardSubtype.Troll });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -142,7 +143,7 @@ public static class LotlethTrollFactory
             $"{CardName}: put a +1/+1 counter on it",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });
@@ -172,7 +173,7 @@ public static class LotlethTrollFactory
             $"{CardName}: regenerate self (CR 701.18)",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 subject.AddRegenerationShield();
                 return ValueTask.CompletedTask;
             });

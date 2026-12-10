@@ -82,6 +82,7 @@ public static class FierceEmpathFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -95,7 +96,7 @@ public static class FierceEmpathFactory
             $"{CardName}: search a creature (mana value >= {MinManaValue}) -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorOneBigCreatureToHandAsync(controller, ctx);
             });
 

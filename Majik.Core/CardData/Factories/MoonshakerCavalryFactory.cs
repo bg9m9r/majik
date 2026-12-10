@@ -92,6 +92,7 @@ public static class MoonshakerCavalryFactory
         // — the Flying marker + ETB trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying.
         card.AddAbility(new KeywordAbility(FlyingKeyword, card, owner));
@@ -104,11 +105,11 @@ public static class MoonshakerCavalryFactory
         // Fires on Stack → Battlefield for this card.
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(
             $"{CardName}: creatures you control gain flying and get +X/+X until end of turn (X = creatures you control)",
-            rc => ApplyFlyingAndPump(rc.You(card)));
+            rc => ApplyFlyingAndPump(rc.You(abilitySource)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

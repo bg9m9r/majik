@@ -129,6 +129,7 @@ public static class KnightOfAutumnFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Dryad, CardSubtype.Knight });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -153,17 +154,17 @@ public static class KnightOfAutumnFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
                 {
                     case ModeCounters:
-                        ExecuteAddCounters(card);
+                        ExecuteAddCounters(abilitySource);
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(card, ctx.You(card), etbTrigger);
+                        ExecuteDestroy(abilitySource, ctx.You(abilitySource), etbTrigger);
                         break;
 
                     case ModeGainLife:
@@ -265,7 +266,7 @@ public static class KnightOfAutumnFactory
     /// The counter-driven P/T (+2/+2) is applied in the
     /// <see cref="ContinuousEffectsService"/> counter postlude (CR 613.7b).
     /// </summary>
-    private static void ExecuteAddCounters(Creature card)
+    private static void ExecuteAddCounters(Permanent card)
     {
         CountersService.Add(card, CounterType.PlusOnePlusOne, CounterCount);
     }
@@ -279,7 +280,7 @@ public static class KnightOfAutumnFactory
     /// destroying. Identical destroy body to
     /// <see cref="ReclamationSageFactory"/>.
     /// </summary>
-    private static void ExecuteDestroy(Creature card, Player you, TriggeredAbility etb)
+    private static void ExecuteDestroy(Permanent card, Player you, TriggeredAbility etb)
     {
         Permanent? picked = null;
 

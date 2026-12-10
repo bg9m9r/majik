@@ -101,6 +101,7 @@ public static class SejiriSteppeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ---------------------------------------------------------------
         // ETB triggered ability (CR 603.1):
@@ -116,7 +117,7 @@ public static class SejiriSteppeFactory
             $"{CardName}: target creature you control gains protection from the chosen colour EOT",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 var raw = trigger != null
                     && trigger.ChosenTargets.Count > 0

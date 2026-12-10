@@ -106,6 +106,7 @@ public static class TheMeathookMassacreFactory
             name: CardName,
             manaCost: PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -128,8 +129,8 @@ public static class TheMeathookMassacreFactory
             "The Meathook Massacre — all creatures get -X/-X until end of turn",
             rc =>
             {
-                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
-                if (!rc.SourceHasLeft(card)) card.ClearPendingCastX();
+                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
+                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastX();
                 if (x <= 0) return ValueTask.CompletedTask;
 
                 // "ALL creatures" — every player's battlefield, read from the
@@ -139,7 +140,7 @@ public static class TheMeathookMassacreFactory
                 // (resolver-null bug class). Fall back to controller-only when
                 // no live game is available (shape path).
                 var players = rc.Game?.AllPlayers
-                    ?? (IReadOnlyList<Player>)new[] { rc.You(card) };
+                    ?? (IReadOnlyList<Player>)new[] { rc.You(abilitySource) };
 
                 foreach (var p in players)
                 {
@@ -182,13 +183,13 @@ public static class TheMeathookMassacreFactory
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
             // "you" is the Massacre's controller now (CR 109.5), not its owner.
-            if (ReferenceEquals(e.DepartedCard, card)) return false;
+            if (ReferenceEquals(e.DepartedCard, abilitySource)) return false;
             return !ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         var oppDiesEffect = Effect.WithContext(
             "The Meathook Massacre — controller gains 1 life",
-            rc => Fx.GainLife(rc.You(card), 1));
+            rc => Fx.GainLife(rc.You(abilitySource), 1));
 
         var oppDiesTrigger = new TriggeredAbility(
             source: card,
@@ -220,7 +221,7 @@ public static class TheMeathookMassacreFactory
             // instant of death (e.LkiController), NOT the post-reset live card.
             // "you control": the Massacre's controller now (CR 109.5), not its owner.
             // The Massacre itself, dying, was controlled by whoever controlled it.
-            if (ReferenceEquals(e.DepartedCard, card)) return true;
+            if (ReferenceEquals(e.DepartedCard, abilitySource)) return true;
             return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
@@ -232,7 +233,7 @@ public static class TheMeathookMassacreFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, 1);

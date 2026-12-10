@@ -148,6 +148,7 @@ public static class MimeoplasmReveredOneFactory
         // abilities — the as-enters clause + copy ability are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner, replacements);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -164,7 +165,7 @@ public static class MimeoplasmReveredOneFactory
             $"{CardName}: exile up to X creature cards from your graveyard; " +
             "enter with three +1/+1 counters per card exiled",
             async ctx => await ResolveEnterAsync(
-                card, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false));
+                abilitySource, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false));
 
         var enterTrigger = new TriggeredAbility(
             source: card,
@@ -196,7 +197,7 @@ public static class MimeoplasmReveredOneFactory
                 if (copyAbility.ChosenTargets.Count == 0) return;
                 if (copyAbility.ChosenTargets[0].Count == 0) return;
                 if (copyAbility.ChosenTargets[0][0] is not Creature source) return;
-                if (!IsExiledWithThis(card, source)) return;
+                if (!IsExiledWithThis(abilitySource, source)) return;
 
                 // CR 707.2 / 613.2 Layer 1 — becomes a copy in place, PERMANENT
                 // (expiresAtEndOfTurn: false). "Has this ability" falls out for
@@ -204,7 +205,7 @@ public static class MimeoplasmReveredOneFactory
                 // never card.Abilities, so the copy ability instance survives.
                 // "except it's 0/0" is part of the copy effect (CR 707.9b, 707.9d);
                 // the +1/+1 counters apply on top in layer 7c.
-                CopyEffects.RegisterCopy(effectsInPlay, card, source,
+                CopyEffects.RegisterCopy(effectsInPlay, abilitySource, source,
                     except: new CopyExceptions(PowerToughness: (0, 0)));
             });
 
@@ -237,7 +238,7 @@ public static class MimeoplasmReveredOneFactory
     /// Mimeoplasm, and place 3 counters per card exiled.
     /// </summary>
     private static async ValueTask ResolveEnterAsync(
-        Creature card,
+        Permanent card,
         ReplacementBus? replacements, IEventBus? eventBus, ResolutionContext ctx)
     {
         if (card.Zone != ZoneType.Battlefield || ctx.SourceHasLeft(card)) return;
@@ -326,6 +327,6 @@ public static class MimeoplasmReveredOneFactory
     /// True iff <paramref name="candidate"/> is a creature card in exile linked
     /// to <paramref name="mimeoplasm"/> via the exiled-with relationship.
     /// </summary>
-    private static bool IsExiledWithThis(Creature mimeoplasm, Creature candidate) =>
+    private static bool IsExiledWithThis(Permanent mimeoplasm, Creature candidate) =>
         mimeoplasm.CardsExiledWithThis.Contains(candidate);
 }

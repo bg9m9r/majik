@@ -113,6 +113,7 @@ public static class GoblinDarkDwellersFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // CR 702.111 — Menace keyword marker. Consumed by
         // CombatAbilities.HasMenace at block-declaration time.
@@ -125,7 +126,7 @@ public static class GoblinDarkDwellersFactory
         // resolve) on the chosen card.
         TriggeredAbility? etb = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Goblin Dark-Dwellers — you may cast target instant or sorcery with mana value 3 or less from your graveyard without paying its mana cost; exile it instead of putting it in the graveyard",

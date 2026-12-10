@@ -130,6 +130,7 @@ public static class GlintNestCraneFactory
         // ETB trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -148,7 +149,7 @@ public static class GlintNestCraneFactory
             $"{CardName} — look at top {LookCount}, may reveal an artifact to hand, rest on bottom",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });

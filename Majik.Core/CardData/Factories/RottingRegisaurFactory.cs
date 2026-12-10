@@ -75,6 +75,7 @@ public static class RottingRegisaurFactory
         // printed upkeep trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Upkeep self-discard trigger — CR 603.1, CR 500.4, CR 701.8.
@@ -84,7 +85,7 @@ public static class RottingRegisaurFactory
         // ----------------------------------------------------------------
         var upkeepEffect = new Effect(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            rc => ControllerDiscardsOneAsync(card, rc, agent));
+            rc => ControllerDiscardsOneAsync(abilitySource, rc, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -104,7 +105,7 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static async ValueTask ControllerDiscardsOneAsync(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
+    private static async ValueTask ControllerDiscardsOneAsync(Permanent card, ResolutionContext rc, IPlayerAgent? ownerAgent)
     {
         // CR 603.3a (#4225): the ability's controller discards. The agent the
         // factory was given is the owner's seat; a controller who is not the

@@ -92,6 +92,7 @@ public static class FearOfMissingOutFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Nightmare });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -103,7 +104,7 @@ public static class FearOfMissingOutFactory
             $"{CardName}: discard a card, then draw a card (when this enters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 701.16 — discard a card. v1 deterministic pick = last in
                 // hand; empty hand discards nothing (CR 608.2b — do as much as
@@ -144,7 +145,7 @@ public static class FearOfMissingOutFactory
         var deliriumCondition = new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
         {
             if (firedThisTurn[0]) return false;
-            if (!ReferenceEquals(e.Attacker, card)) return false;
+            if (!ReferenceEquals(e.Attacker, abilitySource)) return false;
             firedThisTurn[0] = true;
             return true;
         });
@@ -179,7 +180,7 @@ public static class FearOfMissingOutFactory
             // CR 702.105 — Delirium intervening-if: four-or-more card types in
             // the controller's graveyard, checked both on trigger and on
             // resolution (CR 603.4).
-            interveningIf: () => UnholyHeatFactory.IsDeliriumActive(card.Controller ?? owner),
+            interveningIf: () => UnholyHeatFactory.IsDeliriumActive(abilitySource.Controller ?? owner),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {

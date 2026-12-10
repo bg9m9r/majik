@@ -59,6 +59,7 @@ public static class MortivoreFactory
             power: 0,
             toughness: 0,
             subtypes: new[] { CardSubtype.Lhurgoyf });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -82,7 +83,7 @@ public static class MortivoreFactory
             $"{CardName}: regenerate self (CR 701.18)",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 subject.AddRegenerationShield();
                 return ValueTask.CompletedTask;
             });

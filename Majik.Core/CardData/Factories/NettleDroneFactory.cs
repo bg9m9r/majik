@@ -119,6 +119,7 @@ public static class NettleDroneFactory
         // abilities — Devoid / tap-burn / untap-trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.114 — Devoid. Stamp IsDevoid so CardColors.GetColors returns
         // empty regardless of the {R} pip; also attach the KeywordAbility
@@ -142,7 +143,7 @@ public static class NettleDroneFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, TapBurnAmount);
@@ -172,14 +173,14 @@ public static class NettleDroneFactory
             $"{CardName}: untap self (whenever you cast a colorless spell)",
             () =>
             {
-                Majik.Core.Primitives.Fx.Untap(card);
+                Majik.Core.Primitives.Fx.Untap(abilitySource);
             });
 
         var untapTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>((e, _) =>
-                ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)
+                ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)
                 && CardColors.GetColors(e.Spell.Card).Count == 0),
             effects: new IEffect[] { untapEffect },
             activeZones: new[] { ZoneType.Battlefield });

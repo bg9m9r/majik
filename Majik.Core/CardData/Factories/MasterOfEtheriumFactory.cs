@@ -145,7 +145,7 @@ public static class MasterOfEtheriumFactory
     /// </summary>
     private sealed class EtheriumLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -153,7 +153,7 @@ public static class MasterOfEtheriumFactory
         private bool _attached;
 
         public EtheriumLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

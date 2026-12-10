@@ -130,6 +130,7 @@ public static class RestlessSpireFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -161,13 +162,13 @@ public static class RestlessSpireFactory
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental },
                     keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -192,7 +193,7 @@ public static class RestlessSpireFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 

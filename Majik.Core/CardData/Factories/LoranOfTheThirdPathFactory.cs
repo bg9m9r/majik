@@ -107,6 +107,7 @@ public static class LoranOfTheThirdPathFactory
         // JSON carries no abilities — they're layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Vigilance — CR 702.20. KeywordBinder isn't run on the
@@ -159,7 +160,7 @@ public static class LoranOfTheThirdPathFactory
 
         var drawEffect = new Effect(
             $"{CardName}: you and target opponent each draw a card",
-            () => ResolveDraw(card, owner, draw));
+            () => ResolveDraw(abilitySource, owner, draw));
 
         draw = new ActivatedAbility(
             source: card,
@@ -215,7 +216,7 @@ public static class LoranOfTheThirdPathFactory
     /// through <see cref="Fx.DrawCards"/> so replacement effects participate
     /// (CR 614).
     /// </summary>
-    private static void ResolveDraw(Creature loran, Player owner, ActivatedAbility? draw)
+    private static void ResolveDraw(Permanent loran, Player owner, ActivatedAbility? draw)
     {
         var controller = loran.Controller ?? owner;
 

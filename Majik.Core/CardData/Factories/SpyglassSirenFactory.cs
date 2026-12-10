@@ -53,6 +53,7 @@ public static class SpyglassSirenFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Siren, CardSubtype.Pirate });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -65,7 +66,7 @@ public static class SpyglassSirenFactory
             $"{CardName}: create a Map token (when this creature enters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateMap(controller);
             });
 

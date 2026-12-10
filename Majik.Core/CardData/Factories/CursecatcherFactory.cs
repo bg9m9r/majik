@@ -105,6 +105,7 @@ public static class CursecatcherFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Merfolk, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -136,11 +137,11 @@ public static class CursecatcherFactory
                 // Route through the bus-aware Fx.Sacrifice overload when a bus is
                 // wired so PermanentSacrificedEvent fires crediting the
                 // controller; bus-less = move only.
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card);
-                    else Majik.Core.Primitives.Fx.Sacrifice(card);
+                    var controller = abilitySource.Controller ?? owner;
+                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(abilitySource);
+                    else Majik.Core.Primitives.Fx.Sacrifice(abilitySource);
                 }
 
                 // ---- Counter unless pay {1} ----

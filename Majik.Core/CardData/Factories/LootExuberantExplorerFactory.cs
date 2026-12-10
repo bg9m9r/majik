@@ -104,6 +104,7 @@ public static class LootExuberantExplorerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -127,7 +128,7 @@ public static class LootExuberantExplorerFactory
             ctx =>
             {
                 var controller = (ctx.Source as Permanent)?.Controller
-                    ?? card.Controller ?? owner;
+                    ?? abilitySource.Controller ?? owner;
                 return ResolveAsync(controller, ctx);
             });
 

@@ -1420,16 +1420,28 @@ public sealed class ContinuousEffectsService
         return false;
     }
 
+    // Rule 613.1a, 613.1d — use the winning copy's type line before choosing the objects of a type effect.
+    private static Majik.Core.Layers.ObjectCharacteristics? CopyLayerValues(Card card) =>
+        card is Permanent { ActiveEffects: { } service } p
+            && CopyGifts.Latest(service, p)?.Def.Parts[0] is Majik.Core.Layers.LayerPart.Copy copy
+                ? copy.Spec.Values : null;
+
     /// <summary>The card types the layers start from (CR 613.1), for the filter of
     /// an effect of layer 4 or earlier (<see cref="LiveScope.BeforeTypeLayer"/>).</summary>
     internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) =>
         card is Permanent { IsFaceDown: true }
             ? type == Majik.Core.Cards.Types.CardType.Creature
-            : card.CardTypes.Contains(type);
+            : CopyLayerValues(card)?.Types.Contains(type) ?? card.CardTypes.Contains(type);
 
     /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
     internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) =>
-        card is not Permanent { IsFaceDown: true } && card.Subtypes.Contains(subtype);
+        card is not Permanent { IsFaceDown: true }
+        && (CopyLayerValues(card)?.Subtypes.Contains(subtype) ?? card.Subtypes.Contains(subtype));
+
+    internal static bool SeedHasSupertype(Card card, Majik.Core.Cards.Types.CardSupertype supertype) =>
+        card is not Permanent { IsFaceDown: true }
+        && (CopyLayerValues(card)?.Supertypes.Contains(supertype) ?? card.Supertypes.Contains(supertype));
+
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="RuleEffects.CantActivate"/> effect reaches

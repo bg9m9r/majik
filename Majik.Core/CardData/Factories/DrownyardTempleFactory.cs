@@ -77,6 +77,7 @@ public static class DrownyardTempleFactory
         // Identity + the {T}: Add {C} mana ability come from JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {3}: Return this card from your graveyard to the battlefield
@@ -94,7 +95,7 @@ public static class DrownyardTempleFactory
                 // CR 608.2b — the Temple must still be in the graveyard for
                 // the "Return this card from your graveyard" effect to do
                 // anything.
-                if (!graveyard.GetCards().Contains(land))
+                if (!graveyard.GetCards().Contains(abilitySource))
                 {
                     return;
                 }
@@ -104,7 +105,7 @@ public static class DrownyardTempleFactory
                 // same primitive as Scrapheap Scrounger's graveyard→battlefield
                 // put).
                 // CR 110.5b — the printed rider returns it TAPPED.
-                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(abilitySource, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
             });
 
         land.AddAbility(new ActivatedAbility(

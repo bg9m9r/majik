@@ -99,6 +99,7 @@ public static class SoulGuideLanternFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var lantern = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = lantern;
         lantern.SetOwner(owner);
         lantern.SetController(owner);
 
@@ -137,14 +138,14 @@ public static class SoulGuideLanternFactory
             $"{CardName}: exile each opponent's graveyard",
             rc =>
             {
-                SacrificeSelf(lantern, owner);
+                SacrificeSelf(abilitySource, owner);
                 // Read opponents from the LIVE game at resolution
                 // (rc.Game.AllPlayers, filtered to non-controller) — NOT a
                 // captured resolver — so the sweep is correct on the routed
                 // prod build (the resolver-null bug this fix addresses). With no
                 // game context (shape-only Resolve) there are no opponents, so
                 // the sweep is a safe no-op.
-                var controller = lantern.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 ExileEachOpponentGraveyard(controller, rc.Game?.AllPlayers);
                 return default;
             });
@@ -168,7 +169,7 @@ public static class SoulGuideLanternFactory
             $"{CardName}: draw a card",
             () =>
             {
-                SacrificeSelf(lantern, owner);
+                SacrificeSelf(abilitySource, owner);
                 DrawOne(owner);
             });
 
@@ -210,7 +211,7 @@ public static class SoulGuideLanternFactory
         targetCard.SetZone(ZoneType.Exile);
     }
 
-    private static void SacrificeSelf(Artifact lantern, Player owner)
+    private static void SacrificeSelf(Permanent lantern, Player owner)
     {
         // Self-sacrifice: Battlefield → Graveyard. Idempotent (mirrors
         // Tormod's Crypt).

@@ -60,7 +60,7 @@ public static class PersistFactory
     /// <paramref name="replacements"/> is null the counter is placed directly
     /// (matches today's untouched callers).
     /// </summary>
-    public static TriggeredAbility Build(Creature source, ReplacementBus? replacements)
+    public static TriggeredAbility Build(Permanent source, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(source);
 

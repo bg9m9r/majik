@@ -24,7 +24,7 @@ public sealed class CopiedTriggersGuardTests
             (Sources.Zone == ZoneType.Battlefield || isFront) && Sources.AnyOf.Any(k => k.Matches(source));
     }
 
-    private static IEnumerable<(string Name, Permanent Card)> Faces(TestGame game, CardEntity row)
+    internal static IEnumerable<(string Name, Permanent Card)> Faces(TestGame game, CardEntity row)
     {
         var built = (Card)game.Game.CreateCard(game.Bob, row.Name);
         if (built is Permanent front) yield return (row.Faces.FirstOrDefault()?.Name ?? row.Name, front);

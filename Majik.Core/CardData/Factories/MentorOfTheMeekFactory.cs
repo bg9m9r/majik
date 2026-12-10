@@ -107,6 +107,7 @@ public static class MentorOfTheMeekFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -126,8 +127,8 @@ public static class MentorOfTheMeekFactory
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (!e.Card.HasType(CardType.Creature)) return false;
-                if (!ReferenceEquals(e.Card.Controller, card.Controller ?? owner)) return false;
-                if (ReferenceEquals(e.Card, card)) return false;
+                if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)) return false;
+                if (ReferenceEquals(e.Card, abilitySource)) return false;
                 if (e.Card is not Creature entering) return false;
                 return entering.BasePower <= MaxTriggeringPower;
             });
@@ -138,7 +139,7 @@ public static class MentorOfTheMeekFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = ctx.You(card);
+                var triggerController = ctx.You(abilitySource);
 
                 // "You may pay {1}" — consult controller's agent.
                 // Agent-less fallback: auto-pay if able (Animation
@@ -147,7 +148,7 @@ public static class MentorOfTheMeekFactory
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        PaymentOffer.MayPay(triggerController, oneGeneric, card, "draw a card", BotIntent.Draw), ctx)
+                        PaymentOffer.MayPay(triggerController, oneGeneric, abilitySource, "draw a card", BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
                 // CR 121.1 — draw a card. Top of library → hand; empty

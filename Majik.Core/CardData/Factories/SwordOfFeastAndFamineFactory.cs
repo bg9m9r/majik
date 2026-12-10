@@ -111,6 +111,7 @@ public static class SwordOfFeastAndFamineFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -175,7 +176,7 @@ public static class SwordOfFeastAndFamineFactory
                 // 2) Untap all lands the Sword's controller controls
                 //    (CR 701.20). Permanent.Untap() throws on an
                 //    already-untapped permanent, so each call is gated.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
                     Majik.Core.Primitives.Fx.Untap(land);
@@ -187,7 +188,7 @@ public static class SwordOfFeastAndFamineFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 if (!ReferenceEquals(e.Source, equipped)) return false;
                 if (e.TargetPlayer == null) return false; // damage to a player only

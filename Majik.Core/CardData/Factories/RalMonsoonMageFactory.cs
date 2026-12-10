@@ -74,6 +74,7 @@ public static class RalMonsoonMageFactory
             toughness: 3,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent source = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -100,9 +101,9 @@ public static class RalMonsoonMageFactory
         replacements?.Register(new EntersWithCountersReplacement(
             card,
             _ => CounterType.Loyalty,
-            intent => card.UpBackFace is null
+            intent => source.UpBackFace is null
                 ? 0
-                : (intent.Controller ?? card.Owner ?? owner).InstantAndSorcerySpellsCastThisTurn));
+                : (intent.Controller ?? source.Owner ?? owner).InstantAndSorcerySpellsCastThisTurn));
 
         card.AddBackFaceAbility(PlusOne(card, effects));
         card.AddBackFaceAbility(MinusTwo(card));
@@ -120,7 +121,7 @@ public static class RalMonsoonMageFactory
         description: "Instant and sorcery spells you cast cost {1} less to cast.");
 
     private static TriggeredAbility CoinFlipTrigger(
-        Creature card, Player owner, ContinuousEffectsService? effects, Func<bool>? coinLoses)
+        Permanent card, Player owner, ContinuousEffectsService? effects, Func<bool>? coinLoses)
     {
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
@@ -171,7 +172,7 @@ public static class RalMonsoonMageFactory
             game.Register(RuleEffects.WhenItEnds(end).UntilNextTurnOf(rc.Controller));
         });
 
-    private static LoyaltyAbility MinusTwo(Creature card) =>
+    private static LoyaltyAbility MinusTwo(Permanent card) =>
         TargetedLoyalty.CreateAsync(
             card,
             -2,

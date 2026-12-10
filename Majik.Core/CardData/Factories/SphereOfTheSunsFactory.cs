@@ -94,6 +94,7 @@ public static class SphereOfTheSunsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var sphere = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = sphere;
 
         // #4050 — "enters ... with three charge counters on it." is a replacement (CR 122.6, 614.1c), registered
         // from the oracle text by EntersWithCountersBinder: it enters with the
@@ -121,10 +122,10 @@ public static class SphereOfTheSunsFactory
                 source: sphere,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => sphere.Zone == ZoneType.Battlefield
-                                        && !sphere.IsTapped
-                                        && sphere.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(sphere))));
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return sphere;
@@ -135,7 +136,7 @@ public static class SphereOfTheSunsFactory
     /// charge counter from the sphere. Defensive against an empty pool (the
     /// canActivateCheck gate makes that unreachable in practice).
     /// </summary>
-    private static void RemoveOneChargeCounter(Artifact sphere)
+    private static void RemoveOneChargeCounter(Permanent sphere)
     {
         if (sphere.Counters.Count(CounterType.Charge) <= 0) return;
         CountersService.Remove(sphere, CounterType.Charge, 1);

@@ -93,6 +93,7 @@ public static class SlickshotLockpickerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.6a — ETB triggered ability. Declares a mandatory 1..1 target
         // request for an instant or sorcery card in the controller's graveyard;
@@ -100,7 +101,7 @@ public static class SlickshotLockpickerFactory
         // equal to the chosen card's printed mana cost.
         TriggeredAbility? etb = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",

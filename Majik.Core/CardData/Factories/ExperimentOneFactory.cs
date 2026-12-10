@@ -138,6 +138,7 @@ public static class ExperimentOneFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Ooze });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -159,7 +160,7 @@ public static class ExperimentOneFactory
         var evolveEffect = Effect.WithContext(
             $"{CardName}: evolve — put a +1/+1 counter on self (CR 702.100c)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+                abilitySource, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var evolveTrigger = new TriggeredAbility(
             source: card,
@@ -168,17 +169,17 @@ public static class ExperimentOneFactory
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (e.Card is not Creature entering) return false;
-                if (ReferenceEquals(entering, card)) return false; // own entry never larger
+                if (ReferenceEquals(entering, abilitySource)) return false; // own entry never larger
 
                 // "a creature you control" — compare against Experiment One's
                 // live controller (control-change effects route correctly).
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(entering.Controller, controller)) return false;
 
                 // CR 702.100b — strict greater in power OR toughness, current
                 // values (so existing counters / continuous effects count).
-                return entering.Power > card.Power
-                    || entering.Toughness > card.Toughness;
+                return entering.Power > abilitySource.GetEffectivePower()
+                    || entering.Toughness > abilitySource.GetEffectiveToughness();
             }),
             effects: new IEffect[] { evolveEffect },
             activeZones: new[] { ZoneType.Battlefield });
@@ -197,7 +198,7 @@ public static class ExperimentOneFactory
         // ----------------------------------------------------------------
         var regenerateEffect = new Effect(
             $"{CardName}: regenerate self (CR 701.18)",
-            () => card.AddRegenerationShield());
+            () => abilitySource.AddRegenerationShield());
 
         var regenerateAbility = new ActivatedAbility(
             source: card,

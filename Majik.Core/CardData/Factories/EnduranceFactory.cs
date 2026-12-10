@@ -50,6 +50,7 @@ public static class EnduranceFactory
             power: 3,
             toughness: 4,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -84,7 +85,7 @@ public static class EnduranceFactory
         // ----------------------------------------------------------------
         TriggeredAbility? shuffleTrigger = null;
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var shuffleEffect = new Effect(
             "Endurance — up to one target player puts their graveyard on the bottom of their library in a random order",

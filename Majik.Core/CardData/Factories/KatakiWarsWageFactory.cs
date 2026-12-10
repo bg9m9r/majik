@@ -139,12 +139,13 @@ public static class KatakiWarsWageFactory
             toughness: 1,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Spirit });
+        Permanent source = kataki;
         kataki.SetOwner(owner);
         kataki.SetController(owner);
 
         if (effects != null)
         {
-            var membership = membershipProvider ?? (() => ControllerBattlefield(kataki));
+            var membership = membershipProvider ?? (() => ControllerBattlefield(source));
 
             // CR 613.1f — "All artifacts have 'At the beginning of your upkeep,
             // sacrifice this artifact unless you pay {1}.'" Grant the upkeep
@@ -212,7 +213,7 @@ public static class KatakiWarsWageFactory
     /// match needs every player's battlefield — supplied by the 5-arg
     /// overload's <c>membershipProvider</c>.)
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Creature kataki)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent kataki)
     {
         var controller = kataki.Controller;
         if (controller == null) return Array.Empty<Permanent>();

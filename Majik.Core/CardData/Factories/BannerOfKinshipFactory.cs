@@ -100,6 +100,7 @@ public static class BannerOfKinshipFactory
         System.ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, replacements: null, continuousEffects: null, typeChooser: null);
+        Permanent abilitySource = card;
         var choice = CreatureTypeChoice.AskAsItEnters(ctx, card, asItEnters: (intent, chosen, chooser) =>
         {
             if (CreatureTypes.ToSubtype(chosen) is not { } st) return intent;
@@ -111,7 +112,7 @@ public static class BannerOfKinshipFactory
         {
             if (choice.Subtype is not { } chosen) return () => { };
             var lord = PtEffects.Lord(
-                source: card,
+                source: abilitySource,
                 matchingSubtype: chosen,
                 power: Quantity.CountersOnSource(CounterType.Fellowship),
                 toughness: Quantity.CountersOnSource(CounterType.Fellowship),
@@ -153,6 +154,7 @@ public static class BannerOfKinshipFactory
         // Base shape from the embedded JSON definition (Artifact, {5}).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         if (typeChooser == null) return card;
 
@@ -172,7 +174,7 @@ public static class BannerOfKinshipFactory
         replacements?.Register<ZoneMoveIntent>(
             new EntersWithCountersReplacement(
                 card, CounterType.Fellowship,
-                () => CountControlledCreaturesOfType(card, chosen)));
+                () => CountControlledCreaturesOfType(abilitySource, chosen)));
 
         // CR 613.7c — "Creatures you control of the chosen type get +1/+1 for
         // each fellowship counter on this artifact." Dynamic-boost lord: the
@@ -196,7 +198,7 @@ public static class BannerOfKinshipFactory
     /// controls of the chosen creature type, read live from the battlefield.
     /// Falls back to the owner if the controller is somehow unset.
     /// </summary>
-    private static int CountControlledCreaturesOfType(Artifact banner, CardSubtype type)
+    private static int CountControlledCreaturesOfType(Permanent banner, CardSubtype type)
     {
         var ctrl = banner.Controller ?? banner.Owner;
         if (ctrl == null) return 0;

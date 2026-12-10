@@ -41,6 +41,7 @@ public static class LumberingFallsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -59,10 +60,10 @@ public static class LumberingFallsFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental },
                     keywords: new[] { "Hexproof" }));
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

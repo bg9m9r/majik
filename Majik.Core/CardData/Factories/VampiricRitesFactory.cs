@@ -115,6 +115,7 @@ public static class VampiricRitesFactory
 
         // Base shape (name, Enchantment, {B}) from the embedded JSON definition.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -129,7 +130,7 @@ public static class VampiricRitesFactory
             $"{CardName}: gain {LifeGain} life and draw a card",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 // CR 119.3 — gain 1 life FIRST (the printed order).
                 Fx.GainLife(controller, LifeGain);
                 // CR 120 — draw one card. Per-draw replacement bus; an empty

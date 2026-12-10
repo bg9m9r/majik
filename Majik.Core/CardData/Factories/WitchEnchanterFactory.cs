@@ -115,6 +115,7 @@ public static class WitchEnchanterFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Warlock });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -142,7 +143,7 @@ public static class WitchEnchanterFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment an opponent controls",
-            rc => ResolveDestroy(rc.You(card), opponentList, etb));
+            rc => ResolveDestroy(rc.You(abilitySource), opponentList, etb));
 
         etb = new TriggeredAbility(
             source: card,

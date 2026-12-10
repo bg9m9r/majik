@@ -83,6 +83,7 @@ public static class MishrasFactoryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -106,12 +107,12 @@ public static class MishrasFactoryFactory
                 if (effectsInPlay == null) return; // shape-only path
 
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

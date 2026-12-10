@@ -130,6 +130,7 @@ public static class SlickshotShowOffFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Bird, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -169,8 +170,8 @@ public static class SlickshotShowOffFactory
                 // ExpiresAtEndOfTurn flag on PumpUntilEndOfTurnEffect. Without
                 // a live effects service the pump silently no-ops; the
                 // factory's two-arg overload binds one onto card.ActiveEffects.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
             });
 
         var pumpTrigger = new TriggeredAbility(

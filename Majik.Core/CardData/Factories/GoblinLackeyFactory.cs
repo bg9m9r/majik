@@ -79,6 +79,7 @@ public static class GoblinLackeyFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Goblin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -95,14 +96,14 @@ public static class GoblinLackeyFactory
         // ----------------------------------------------------------------
         var effect = Effect.WithContext(
             "Goblin Lackey: put a Goblin creature card from hand to battlefield",
-            rc => PutGoblinFromHand(card, owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => PutGoblinFromHand(abilitySource, owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false;
                 return true;
             }),
@@ -125,7 +126,7 @@ public static class GoblinLackeyFactory
     /// exists (CR 117.x — "you may" with no valid target).
     /// </summary>
     private static void PutGoblinFromHand(
-        Creature lackey,
+        Permanent lackey,
         Player controller,
         ZoneService? zoneService)
     {

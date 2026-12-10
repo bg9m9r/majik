@@ -157,6 +157,7 @@ public static class ResplendentAngelFactory
         // printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Bind the effects service so live P/T + keyword reads flow through
         // the layers compute (CR 613). Mirrors SlickshotShowOff.
@@ -187,7 +188,7 @@ public static class ResplendentAngelFactory
                 // not accumulate here). Read controller live so a control
                 // change (Confiscate / Threaten) routes the latch to the
                 // current controller.
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(e.Player, controller)) return;
                 if (e.NewLife <= e.PreviousLife) return;
                 lifeGainedThisTurn[0] += e.NewLife - e.PreviousLife;
@@ -218,7 +219,7 @@ public static class ResplendentAngelFactory
 
                 // CR 110.2 — read controller at resolve so the token enters
                 // under the current controller.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateAngelToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -245,10 +246,10 @@ public static class ResplendentAngelFactory
             $"{CardName}: +{PumpPower}/+{PumpToughness} and gains lifelink until end of turn",
             () =>
             {
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
-                card.ActiveEffects?.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, "Lifelink"));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects?.Register(
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, "Lifelink"));
             });
 
         card.AddAbility(new ActivatedAbility(

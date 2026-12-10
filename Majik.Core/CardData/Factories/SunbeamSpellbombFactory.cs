@@ -81,6 +81,7 @@ public static class SunbeamSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = new Artifact(CardName, "{1}");
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -94,7 +95,7 @@ public static class SunbeamSpellbombFactory
             () =>
             {
                 Fx.GainLife(owner, LifeGainAmount);
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
             });
 
         var lifegainAbility = new ActivatedAbility(
@@ -116,7 +117,7 @@ public static class SunbeamSpellbombFactory
             "Sunbeam Spellbomb: draw a card + sac self",
             () =>
             {
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -142,7 +143,7 @@ public static class SunbeamSpellbombFactory
     /// Mirrors the Aether Spellbomb sacrifice closure — the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

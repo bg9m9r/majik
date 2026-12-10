@@ -134,7 +134,7 @@ public static class PainLandCycleFactory
     /// damage). No life-floor gate (unlike the Horizon Canopy "Pay 1 life"
     /// shape, CR 119.4) — pain lands can deal lethal damage to you.
     /// </summary>
-    private static void AttachPainColoredMana(Land land, Player controller, string color)
+    private static void AttachPainColoredMana(Permanent land, Player controller, string color)
     {
         if (string.IsNullOrWhiteSpace(color))
         {

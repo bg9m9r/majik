@@ -119,6 +119,7 @@ public static class SpymastersVaultFactory
         // is layered on below (it outgrows the JSON schema).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {B}, {T}: Target creature you control connives X, where X is the
@@ -151,7 +152,7 @@ public static class SpymastersVaultFactory
                 // must still be a creature on the battlefield controlled by
                 // the activating player.
                 if (target.Zone != ZoneType.Battlefield) return;
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(target.Controller, controller)) return;
 
                 // X = creatures that died this turn (CR 702.104b), read LIVE off

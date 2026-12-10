@@ -88,7 +88,7 @@ public static class TamiyoInquisitiveStudentFactory
         return card;
     }
 
-    private static TriggeredAbility AttackInvestigate(Creature card, Player owner, ZoneService? zoneService) =>
+    private static TriggeredAbility AttackInvestigate(Permanent card, Player owner, ZoneService? zoneService) =>
         new(
             source: card,
             controller: owner,
@@ -100,7 +100,7 @@ public static class TamiyoInquisitiveStudentFactory
             },
             activeZones: new[] { ZoneType.Battlefield });
 
-    private static TriggeredAbility ThirdDraw(Creature card, Player owner) =>
+    private static TriggeredAbility ThirdDraw(Permanent card, Player owner) =>
         new(
             source: card,
             controller: owner,
@@ -117,7 +117,7 @@ public static class TamiyoInquisitiveStudentFactory
 
     // CR 603.7b, 611.2a — a delayed triggered ability with a duration: it
     // triggers each time, whether or not Tamiyo is still there.
-    private static LoyaltyAbility PlusTwo(Creature card) =>
+    private static LoyaltyAbility PlusTwo(Permanent card) =>
         new(card, +2, (ResolutionContext rc) =>
         {
             if (ResolvingGame.Triggers(rc, null) is not { } triggers

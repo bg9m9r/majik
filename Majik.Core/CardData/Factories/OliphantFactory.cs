@@ -125,6 +125,7 @@ public static class OliphantFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elephant });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -165,7 +166,7 @@ public static class OliphantFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // "Another" — Oliphaunt cannot target itself.
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
 
                 // Shape-only path: if the target has no ActiveEffects service,
                 // both registrations are no-ops (same posture as InfuriateFactory /

@@ -107,6 +107,7 @@ public static class UginsLabyrinthFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class UginsLabyrinthFactory
         // game and the bot read as the land's output before tapping it
         // (without one, ManaGenerated read {0}: #3981 found EldraziRamp
         // under-counting its mana).
-        ManaCost Output() => land.ImprintedCards.Count > 0
+        ManaCost Output() => abilitySource.ImprintedCards.Count > 0
             ? ManaCost.Parse("CC")
             : ManaCost.Parse("C");
         land.AddAbility(new ManaAbility(
@@ -147,7 +148,7 @@ public static class UginsLabyrinthFactory
             {
                 // CR 607.2a / 608.2h — the cards exiled with the Labyrinth
                 // whose ability this is, which may have left in response.
-                foreach (var exiled in rc.ExiledWith(land))
+                foreach (var exiled in rc.ExiledWith(abilitySource))
                 {
                     var cardOwner = exiled.Owner;
                     if (cardOwner == null) continue;
@@ -167,7 +168,7 @@ public static class UginsLabyrinthFactory
             effects: new IEffect[] { returnEffect })
         {
             // With nothing exiled with this land there is nothing to return.
-            WouldChangeSomething = _ => land.ImprintedCards.Count > 0,
+            WouldChangeSomething = _ => abilitySource.ImprintedCards.Count > 0,
         });
 
         // ----------------------------------------------------------------
@@ -183,7 +184,7 @@ public static class UginsLabyrinthFactory
             $"{CardName}: you may exile a colorless MV7+ card from your hand",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
 
                 // Eligible: colorless (CR 105 — empty colour set) hand cards
                 // with mana value ≥ 7 (CR 202.3 — printed-cost total value).
@@ -216,7 +217,7 @@ public static class UginsLabyrinthFactory
                 pick.SetZone(ZoneType.Exile);
 
                 // CR 607.2a — the card is exiled with this Labyrinth.
-                ctx.RecordExiledWith(land, pick, imprinted: true);
+                ctx.RecordExiledWith(abilitySource, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(

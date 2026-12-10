@@ -130,6 +130,7 @@ public static class RestlessRidgelineFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -159,12 +160,12 @@ public static class RestlessRidgelineFactory
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Dinosaur }));
 
                 // Layer 7b — set base P/T 3/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -195,7 +196,7 @@ public static class RestlessRidgelineFactory
             $"{CardName}: another target attacking creature gets +{PumpPower}/+{PumpToughness} until EOT; untap it",
             ctx =>
             {
-                var target = ResolveTargetCreature(attackTrigger, land);
+                var target = ResolveTargetCreature(attackTrigger, abilitySource);
                 if (target == null) return; // no legal target → no-op
 
                 // CR 613.7c — +2/+0 with CR 514.2 end-of-turn expiry.
@@ -230,7 +231,7 @@ public static class RestlessRidgelineFactory
     /// null when no target was chosen or the chosen object is the source land
     /// itself (defensive — "another").
     /// </summary>
-    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
+    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Permanent self)
     {
         if (trigger is null
             || trigger.ChosenTargets.Count == 0

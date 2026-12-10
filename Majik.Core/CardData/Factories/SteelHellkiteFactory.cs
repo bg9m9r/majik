@@ -105,6 +105,7 @@ public static class SteelHellkiteFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Dragon });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag Artifact
         // so HasType lookups + colour identity see both types.
@@ -137,7 +138,7 @@ public static class SteelHellkiteFactory
             $"{CardName}: +1/+0 EOT for {{2}}",
             ctx =>
             {
-                var subject = (ctx.Source as Creature) ?? card;
+                var subject = (ctx.Source as Creature) ?? abilitySource;
                 subject.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(subject, 1, 0));
                 return ValueTask.CompletedTask;
             });
@@ -181,7 +182,7 @@ public static class SteelHellkiteFactory
                 // Steel Hellkite itself otherwise). Fall back to `card` only on
                 // the context-less legacy/shape path. The victim set is the one
                 // tracked for THAT source.
-                var sweepSource = ctx.Source ?? card;
+                var sweepSource = ctx.Source ?? abilitySource;
                 var victims = combatVictimsBySource.TryGetValue(sweepSource, out var v)
                     ? v
                     : EmptyVictims;

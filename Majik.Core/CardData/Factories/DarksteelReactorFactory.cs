@@ -132,6 +132,7 @@ public static class DarksteelReactorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var reactor = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = reactor;
         reactor.SetOwner(owner);
         reactor.SetController(owner);
 
@@ -153,14 +154,14 @@ public static class DarksteelReactorFactory
             "Darksteel Reactor: add a charge counter, win if 20+",
             rc =>
             {
-                if (reactor.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var you = rc.You(reactor);
+                var you = rc.You(abilitySource);
 
                 // CR 122.1 — direct placement. Charge counters aren't
                 // currently modified by any registered replacement effect
                 // (Hardened Scales / Doubling Season are +1/+1 specific).
-                CountersService.Add(reactor, CounterType.Charge);
+                CountersService.Add(abilitySource, CounterType.Charge);
 
                 // CR 104.2a — winning the game maps to "every opponent
                 // loses". GameDriver's alive-count gate then declares the
@@ -168,7 +169,7 @@ public static class DarksteelReactorFactory
                 // shape path), the win is unobservable — the threshold
                 // check still runs for trigger-shape parity with the
                 // wired path.
-                var charges = reactor.Counters.Count(CounterType.Charge);
+                var charges = abilitySource.Counters.Count(CounterType.Charge);
                 if (charges >= WinThreshold && opponents != null)
                 {
                     foreach (var opp in opponents)

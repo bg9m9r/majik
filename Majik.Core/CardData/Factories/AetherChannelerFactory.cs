@@ -113,6 +113,7 @@ public static class AetherChannelerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class AetherChannelerFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -148,7 +149,7 @@ public static class AetherChannelerFactory
                         break;
 
                     case ModeBounce:
-                        ExecuteBounce(etbTrigger, card);
+                        ExecuteBounce(etbTrigger, abilitySource);
                         break;
 
                     case ModeDraw:
@@ -243,7 +244,7 @@ public static class AetherChannelerFactory
     /// Mode 1 — Return another target nonland permanent to its owner's hand
     /// (CR 701.20). "Another" + "nonland" re-checked at resolution (CR 608.2b).
     /// </summary>
-    private static void ExecuteBounce(TriggeredAbility trigger, Creature source)
+    private static void ExecuteBounce(TriggeredAbility trigger, Permanent source)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;

@@ -108,6 +108,7 @@ public static class PainfulQuandaryFactory
         // {3}{B}{B}). The JSON carries no abilities — the trigger is layered on.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -126,7 +127,7 @@ public static class PainfulQuandaryFactory
 
             // CR 109.5 — "an opponent" reads against the trigger's controller.
             // Painful Quandary's own casts (the controller's) never fire it.
-            if (ReferenceEquals(caster, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(caster, abilitySource.Controller ?? owner)) return false;
 
             (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
@@ -143,7 +144,7 @@ public static class PainfulQuandaryFactory
                 var ctx = agentSelector?.Invoke(caster) is { } selected
                     ? rc with { Controller = caster, Agent = selected }
                     : rc;
-                await ResolveAsync(caster, card, ctx).ConfigureAwait(false);
+                await ResolveAsync(caster, abilitySource, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

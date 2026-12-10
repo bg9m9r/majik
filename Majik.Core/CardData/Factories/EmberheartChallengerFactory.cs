@@ -151,7 +151,7 @@ public static class EmberheartChallengerFactory
     /// the top card of your library. Until end of turn, you may play that
     /// card." (CR 603.6c / 115.6 / 603.2-3).
     /// </summary>
-    private static TriggeredAbility BuildValiant(Creature card, Player owner, IEventBus? eventBus)
+    private static TriggeredAbility BuildValiant(Permanent card, Player owner, IEventBus? eventBus)
     {
         // Once-per-turn gate. Shared between the predicate (which sets it on
         // the first matching event each turn) and the TurnStartedEvent reset

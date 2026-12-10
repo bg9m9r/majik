@@ -137,7 +137,7 @@ public static class AnimPakalThousandthMoonFactory
     // the number of +1/+1 counters on Anim Pakal." (CR 508.1 / 508.3g.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers,
         IEventBus? eventBus,
@@ -168,7 +168,7 @@ public static class AnimPakalThousandthMoonFactory
 
     private static async ValueTask ResolveAttackTriggerAsync(
         ResolutionContext ctx,
-        Creature card,
+        Permanent card,
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {

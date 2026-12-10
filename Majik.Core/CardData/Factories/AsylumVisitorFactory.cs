@@ -122,6 +122,7 @@ public static class AsylumVisitorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -159,7 +160,7 @@ public static class AsylumVisitorFactory
                 // CR 603.4 — re-check the intervening-if on resolution.
                 if (!InterveningIf()) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 121.1 — "you draw a card" routes through Fx.DrawCards
                 // (replacement-aware; marks empty-library draw for SBA).
                 Fx.DrawCards(controller, 1);

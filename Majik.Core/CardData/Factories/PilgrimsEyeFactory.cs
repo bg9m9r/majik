@@ -78,6 +78,7 @@ public static class PilgrimsEyeFactory
         // Artifact, Thopter subtype, {3}, 1/1). Flying + the ETB search are
         // layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -95,7 +96,7 @@ public static class PilgrimsEyeFactory
             $"{CardName}: search a basic land -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorOneBasicToHandAsync(controller, ctx);
             });
 

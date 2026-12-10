@@ -121,6 +121,7 @@ public static class BoromirWardenOfTheTowerFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -143,7 +144,7 @@ public static class BoromirWardenOfTheTowerFactory
             if (e.Spell is not Majik.Core.Spells.Spell s) return false;
             if (!s.WasFreeCast) return false;
             // "an opponent" — only opponents of Boromir's controller (CR 102.5).
-            if (ReferenceEquals(s.Controller, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(s.Controller, abilitySource.Controller ?? owner)) return false;
             if (s.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });

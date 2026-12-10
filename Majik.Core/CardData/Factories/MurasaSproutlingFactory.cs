@@ -116,6 +116,7 @@ public static class MurasaSproutlingFactory
             toughness: BaseToughness,
             supertypes: null,
             subtypes: new[] { CardSubtype.Plant, CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -141,7 +142,7 @@ public static class MurasaSproutlingFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: if kicked, return target card with a kicker ability from your graveyard to your hand",
-            rc => ResolveReturnKickerCard(card, rc.You(card), etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnKickerCard(abilitySource, rc.You(abilitySource), etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -185,7 +186,7 @@ public static class MurasaSproutlingFactory
     /// (CR 608.2b — illegal target → clean no-op); moves Graveyard → Hand.
     /// </summary>
     private static void ResolveReturnKickerCard(
-        Creature sproutling,
+        Permanent sproutling,
         Player controller,
         TriggeredAbility? etb,
         ZoneService? zoneService)

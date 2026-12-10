@@ -92,6 +92,7 @@ public static class BragoKingEternalFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Advisor });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -112,13 +113,13 @@ public static class BragoKingEternalFactory
 
         var effect = Effect.WithContext(
             $"{CardName}: blink target nonland permanent you control (single-target collapse)",
-            rc => ResolveBlinkTrigger(trigger, card, owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveBlinkTrigger(trigger, abilitySource, owner, ResolvingGame.Zones(rc, zones)));
 
         trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
-                ReferenceEquals(e.Source, card) && e.TargetPlayer != null),
+                ReferenceEquals(e.Source, abilitySource) && e.TargetPlayer != null),
             effects: new IEffect[] { effect },
             interveningIf: null,
             activeZones: new[] { ZoneType.Battlefield },
@@ -149,7 +150,7 @@ public static class BragoKingEternalFactory
 
     private static void ResolveBlinkTrigger(
         TriggeredAbility? trigger,
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zones)
     {
@@ -167,7 +168,7 @@ public static class BragoKingEternalFactory
 
     private static Permanent? ResolveLegalBlinkTarget(
         TriggeredAbility? trigger,
-        Creature card,
+        Permanent card,
         Player owner)
     {
         if (trigger == null) return null;

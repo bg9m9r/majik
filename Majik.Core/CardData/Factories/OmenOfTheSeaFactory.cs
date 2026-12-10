@@ -117,6 +117,7 @@ public static class OmenOfTheSeaFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // CR 702.8 — Flash keyword marker.
         card.AddAbility(new KeywordAbility("Flash", card, owner));
@@ -159,7 +160,7 @@ public static class OmenOfTheSeaFactory
             async ctx =>
             {
                 // Sacrifice payment stub: move Battlefield → Graveyard.
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 // CR 701.20 — Scry 2.
                 await Scry2Async(owner, ctx).ConfigureAwait(false);
@@ -213,7 +214,7 @@ public static class OmenOfTheSeaFactory
     /// Move <paramref name="card"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Enchantment card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

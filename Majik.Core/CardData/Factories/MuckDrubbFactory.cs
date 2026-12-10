@@ -105,6 +105,7 @@ public static class MuckDrubbFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Beast });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,7 +138,7 @@ public static class MuckDrubbFactory
                 if (raw is not Majik.Core.Spells.Spell targetSpell) return;
 
                 // CR 114.6 — change the spell's lone target to THIS creature.
-                SpellTargetRedirector.RedirectSingleTarget(stackInPlay, targetSpell, card);
+                SpellTargetRedirector.RedirectSingleTarget(stackInPlay, targetSpell, abilitySource);
             });
 
         etbTrigger = new TriggeredAbility(

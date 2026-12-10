@@ -122,6 +122,7 @@ public static class TheMycosynthGardensFactory
         // ThespiansStageFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {X}, {T}: This land becomes a copy of target nontoken artifact you
@@ -140,7 +141,7 @@ public static class TheMycosynthGardensFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 var x = xValueProvider?.Invoke() ?? 0;
 
                 // No service wired — shape-only path (NamedCardFactory.Create).
@@ -160,7 +161,7 @@ public static class TheMycosynthGardensFactory
                 // the battlefield (expiresAtEndOfTurn: false). The copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so this land keeps its own mana + copy ability instances.
-                CopyEffects.RegisterCopy(effectsInPlay, land, source);
+                CopyEffects.RegisterCopy(effectsInPlay, abilitySource, source);
             });
 
         copyAbility = new ActivatedAbility(

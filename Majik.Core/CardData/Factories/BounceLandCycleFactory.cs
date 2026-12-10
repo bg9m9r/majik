@@ -168,6 +168,7 @@ public static class BounceLandCycleFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(cardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -199,10 +200,10 @@ public static class BounceLandCycleFactory
             $"{cardName}: return a land you control to its owner's hand",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Battlefield.GetCards()
-                    .Where(c => c.HasType(CardType.Land) && !ReferenceEquals(c, land))
+                    .Where(c => c.HasType(CardType.Land) && !ReferenceEquals(c, abilitySource))
                     .ToList();
                 if (candidates.Count == 0) return; // CR 608.2b — no legal pick.
 

@@ -54,6 +54,7 @@ public static class StaticPrisonFactory
             throw new InvalidOperationException(
                 $"Expected '{CardName}' to materialise as an Enchantment but got '{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -63,12 +64,12 @@ public static class StaticPrisonFactory
             async ctx =>
             {
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
-                if (ctx.SourceIsStillThatPermanent(card) && !await PaysToKeep(ctx, controller).ConfigureAwait(false)
-                    && ctx.SourceIsStillThatPermanent(card))
-                    Sacrifice(card, controller, ResolvingGame.EventBus(ctx, eventBus));
+                if (ctx.SourceIsStillThatPermanent(abilitySource) && !await PaysToKeep(ctx, controller).ConfigureAwait(false)
+                    && ctx.SourceIsStillThatPermanent(abilitySource))
+                    Sacrifice(abilitySource, controller, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var keepTrigger = new TriggeredAbility(
@@ -92,7 +93,7 @@ public static class StaticPrisonFactory
 
     /// <summary>CR 701.17a — sacrificed through the resolving game's bus (the
     /// one its players are seated in), so the move is announced there.</summary>
-    private static void Sacrifice(Enchantment card, Player controller, IEventBus? bus)
+    private static void Sacrifice(Permanent card, Player controller, IEventBus? bus)
     {
         // CR 701.21a — only if the controller still controls it (#4225).
         Fx.SacrificeIfYouControl(card, controller);

@@ -73,6 +73,7 @@ public static class VitoThornOfTheDuskRoseFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vampire, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -98,7 +99,7 @@ public static class VitoThornOfTheDuskRoseFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 if (chosen[0][0] is not Player target) return;
-                if (ReferenceEquals(target, rc.You(card))) return; // opponent only
+                if (ReferenceEquals(target, rc.You(abilitySource))) return; // opponent only
                 if (target.HasLost) return; // CR 608.2b
 
                 Fx.LoseLife(target, amount);
@@ -130,7 +131,7 @@ public static class VitoThornOfTheDuskRoseFactory
             {
                 new Effect(
                     $"{CardName}: creatures you control gain lifelink until end of turn",
-                    () => GrantLifelinkToTeam(card.Controller ?? owner)),
+                    () => GrantLifelinkToTeam(abilitySource.Controller ?? owner)),
             }));
 
         return card;

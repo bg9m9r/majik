@@ -78,6 +78,7 @@ public static class ChaliceOfTheVoidFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact("Chalice of the Void", "{X}{X}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class ChaliceOfTheVoidFactory
             var castCard = e.Spell.Card;
             var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
-            if (manaValue != card.Counters.Count(CounterType.Charge))
+            if (manaValue != abilitySource.Counters.Count(CounterType.Charge))
             {
                 return false;
             }

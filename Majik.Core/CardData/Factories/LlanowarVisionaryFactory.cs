@@ -70,6 +70,7 @@ public static class LlanowarVisionaryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -81,7 +82,7 @@ public static class LlanowarVisionaryFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: controller draws a card on ETB",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            rc => Fx.DrawCards(rc.You(abilitySource), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -103,7 +104,7 @@ public static class LlanowarVisionaryFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

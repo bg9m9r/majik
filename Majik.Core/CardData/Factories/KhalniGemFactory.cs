@@ -75,6 +75,7 @@ public static class KhalniGemFactory
         _ = effects; // reserved — trigger auto-binds via TriggerManager on entry.
 
         var gem = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = gem;
         gem.SetOwner(owner);
         gem.SetController(owner);
 
@@ -92,7 +93,7 @@ public static class KhalniGemFactory
             $"{CardName}: return two lands you control to their owner's hand",
             async ctx =>
             {
-                var controller = ctx.You(gem);
+                var controller = ctx.You(abilitySource);
                 var zones = ZoneServiceRegistry.Get(controller);
 
                 // Return two lands, choosing one at a time so the second pick

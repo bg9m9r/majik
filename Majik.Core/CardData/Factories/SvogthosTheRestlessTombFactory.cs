@@ -62,6 +62,7 @@ public static class SvogthosTheRestlessTombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -78,15 +79,15 @@ public static class SvogthosTheRestlessTombFactory
                 if (effectsInPlay == null) return; // shape-only path
 
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Plant, CardSubtype.Zombie }));
 
                 // CR 613.4b Layer 7b — P/T = creature cards in graveyard.
-                effectsInPlay.Register(PtEffects.AnimatedPtFromGraveyardCreatures(land));
+                effectsInPlay.Register(PtEffects.AnimatedPtFromGraveyardCreatures(abilitySource));
 
                 // CR 613.1e Layer 5 — black and green body.
                 effectsInPlay.Register(ColorEffects.BecomesColors(
-                    land, new[] { ManaColor.Black, ManaColor.Green }));
+                    abilitySource, new[] { ManaColor.Black, ManaColor.Green }));
             });
 
         land.AddAbility(new ActivatedAbility(

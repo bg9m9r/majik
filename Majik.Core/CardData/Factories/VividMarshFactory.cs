@@ -103,6 +103,7 @@ public static class VividMarshFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // #4050 — "enters ... with two charge counters on it." is a replacement (CR 122.6, 614.1c), registered
         // from the oracle text by EntersWithCountersBinder: it enters with the
@@ -118,8 +119,8 @@ public static class VividMarshFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => land.Zone == ZoneType.Battlefield
-                                    && !land.IsTapped));
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped));
 
         // ----------------------------------------------------------------
         // {T}, Remove a charge counter from this land: Add one mana of any
@@ -143,10 +144,10 @@ public static class VividMarshFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => land.Zone == ZoneType.Battlefield
-                                        && !land.IsTapped
-                                        && land.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(land))));
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;
@@ -157,7 +158,7 @@ public static class VividMarshFactory
     /// charge counter from the land. Defensive against an empty pool (the
     /// canActivateCheck gate makes that unreachable in practice).
     /// </summary>
-    private static void RemoveOneChargeCounter(Land land)
+    private static void RemoveOneChargeCounter(Permanent land)
     {
         if (land.Counters.Count(CounterType.Charge) <= 0) return;
         CountersService.Remove(land, CounterType.Charge, 1);

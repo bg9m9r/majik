@@ -151,6 +151,7 @@ public static class PeltCollectorFactory
         // power-gated trigger + Trample static are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Power-gated enter-or-dies counter trigger — CR 603.1 / 603.4.
@@ -169,13 +170,13 @@ public static class PeltCollectorFactory
         {
             // "another creature" — must be a different creature object.
             if (e.DepartedCard is not Creature other) return false;
-            if (ReferenceEquals(other, card)) return false;
+            if (ReferenceEquals(other, abilitySource)) return false;
 
             // "you control" — the moved creature is controlled by Pelt
             // Collector's controller. CR 603.10 / 608.2g — for the dies
             // half this is the last-known controller, still stamped on the
             // card object immediately after the zone-move event.
-            if (!ReferenceEquals(other.Controller, card.Controller)) return false;
+            if (!ReferenceEquals(other.Controller, abilitySource.Controller)) return false;
 
             // "enters or dies":
             //   enters → ToZone == Battlefield
@@ -188,7 +189,7 @@ public static class PeltCollectorFactory
             // (CR 603.4 — the intervening-if checked at trigger time). For
             // the dies half it is the power it last had (CR 603.10a).
             var named = (dies ? e.ObjectThatLeft : null) ?? other.Ref;
-            if (ObjectViews.Of(other, named).Power <= card.Power) return false;
+            if (ObjectViews.Of(other, named).Power <= abilitySource.GetEffectivePower()) return false;
 
             // Capture for the resolution-time intervening-if re-check.
             (ability as TriggeredAbility)?.SetTriggeringObject(other, named);
@@ -202,7 +203,7 @@ public static class PeltCollectorFactory
                 // CR 614 — route through CountersService.Add so Hardened
                 // Scales / Doubling Season rewrite the count and the
                 // post-commit CounterAddedEvent fires.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new TriggeredAbility(
@@ -215,7 +216,7 @@ public static class PeltCollectorFactory
             // strictly exceeds Pelt Collector's. (Returns false if no
             // creature was captured, which cannot happen on a real fire.)
             interveningIfFor: firing => firing.TriggeringObject is { } seen
-                && ObjectViews.Of(seen.Card, seen.Object).Power > firing.SourceView(card).Power,
+                && ObjectViews.Of(seen.Card, seen.Object).Power > firing.SourceView(abilitySource).Power,
             // The dies half fires after the ZoneService has stamped the
             // dying creature's Zone = Graveyard; the trigger's own source
             // (Pelt Collector) is on the battlefield, so Battlefield is the
@@ -252,9 +253,9 @@ public static class PeltCollectorFactory
 /// </summary>
 public sealed class PeltCollectorTrampleEffect : StaticAbilityEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public PeltCollectorTrampleEffect(Creature source)
+    public PeltCollectorTrampleEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -272,9 +273,13 @@ public sealed class PeltCollectorTrampleEffect : StaticAbilityEffect
             >= PeltCollectorFactory.TrampleCounterThreshold;
 
     /// <summary>The static grants Trample to its own source only.</summary>
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
-    public override void Apply(CreatureCharacteristics chars) =>
+    public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars) =>
         chars.Keywords.Add("Trample");
 }

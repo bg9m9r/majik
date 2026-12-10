@@ -75,6 +75,7 @@ public static class DarkConfidantFactory
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -92,7 +93,7 @@ public static class DarkConfidantFactory
             rc =>
             {
                 // CR 603.3a (#4225): "you" is the ability's controller.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {

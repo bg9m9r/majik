@@ -155,7 +155,7 @@ public static class TouchTheSpiritRealmFactory
     /// blink — the card itself is in the graveyard, not linked to the exile.
     /// </summary>
     private static void AttachChannelAbility(
-        Enchantment card, Player controller, TriggerManager? triggers, ZoneService? zones)
+        Permanent card, Player controller, TriggerManager? triggers, ZoneService? zones)
     {
         ActivatedAbility? channel = null;
 

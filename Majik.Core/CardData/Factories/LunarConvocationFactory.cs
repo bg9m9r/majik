@@ -44,6 +44,7 @@ public static class LunarConvocationFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         bool GainedLife(TriggeredAbility fired) => (fired.SourceController() ?? owner).LifeGainedThisTurn > 0;
 
@@ -51,7 +52,7 @@ public static class LunarConvocationFactory
             $"{CardName}: each opponent loses {DrainAmount} life if you gained life this turn",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
@@ -81,7 +82,7 @@ public static class LunarConvocationFactory
             "if you gained and lost life this turn",
             rc =>
             {
-                CreateBatToken(rc.You(card), ResolvingGame.Zones(rc, null));
+                CreateBatToken(rc.You(abilitySource), ResolvingGame.Zones(rc, null));
             });
 
         var batTrigger = new TriggeredAbility(
@@ -103,7 +104,7 @@ public static class LunarConvocationFactory
             $"{CardName}: draw a card",
             ctx =>
             {
-                Fx.DrawCards(ctx.You(card), 1);
+                Fx.DrawCards(ctx.You(abilitySource), 1);
                 return ValueTask.CompletedTask;
             });
 

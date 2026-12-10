@@ -139,6 +139,7 @@ public static class ShiftingWoodlandFactory
         // RestlessSpireFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB tapped unless you control a Forest (CR 614.1c).
@@ -174,7 +175,7 @@ public static class ShiftingWoodlandFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 602.5b delirium activation gate — defensive resolve-time
                 // re-check. The gate is authoritatively enforced at activation
@@ -209,7 +210,7 @@ public static class ShiftingWoodlandFactory
                 // until-EOT lifetime and drop at the cleanup step.
                 CopyEffects.RegisterCopy(
                     effectsInPlay,
-                    land,
+                    abilitySource,
                     source,
                     expiresAtEndOfTurn: true);
             });
@@ -229,7 +230,7 @@ public static class ShiftingWoodlandFactory
             // (merged via the general canActivateCheck seam). Re-evaluated live
             // against the controller's graveyard on each check.
             canActivateCheck: () =>
-                UnholyHeatFactory.IsDeliriumActive(land.Controller ?? owner));
+                UnholyHeatFactory.IsDeliriumActive(abilitySource.Controller ?? owner));
 
         land.AddAbility(copyAbility);
 

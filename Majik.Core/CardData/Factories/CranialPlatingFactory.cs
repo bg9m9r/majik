@@ -118,6 +118,7 @@ public static class CranialPlatingFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -146,7 +147,7 @@ public static class CranialPlatingFactory
             $"{CardName}: pay {{B}}{{B}} — attach to target creature you control",
             () =>
             {
-                var ctrl = card.Controller ?? card.Owner ?? owner;
+                var ctrl = abilitySource.Controller ?? abilitySource.Owner ?? owner;
 
                 Creature? bearer = null;
                 if (blackAttachAbility != null
@@ -163,7 +164,7 @@ public static class CranialPlatingFactory
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, ctrl));
 
                 if (bearer == null) return; // CR 608.2b — no legal target → no-op.
-                card.AttachTo(bearer);
+                abilitySource.AttachTo(bearer);
             });
 
         var attachTargetRequest = TargetRequest.For(

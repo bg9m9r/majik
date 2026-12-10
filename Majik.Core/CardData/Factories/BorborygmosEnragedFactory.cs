@@ -118,6 +118,7 @@ public static class BorborygmosEnragedFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -140,7 +141,7 @@ public static class BorborygmosEnragedFactory
             $"{CardName}: reveal top {RevealCount}, lands to hand, rest to graveyard",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 RevealTopAndPartition(controller);
             });
 
@@ -148,7 +149,7 @@ public static class BorborygmosEnragedFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
-                ReferenceEquals(e.SourceCard, card) && e.TargetPlayer != null),
+                ReferenceEquals(e.SourceCard, abilitySource) && e.TargetPlayer != null),
             effects: new IEffect[] { revealEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -163,9 +164,9 @@ public static class BorborygmosEnragedFactory
             // SengirVampireFactory.)
             eventBus.Subscribe<CombatDamageDealtEvent>(e =>
             {
-                if (!ReferenceEquals(e.SourceCard, card)) return;
+                if (!ReferenceEquals(e.SourceCard, abilitySource)) return;
                 if (e.TargetPlayer == null) return;
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 RevealTopAndPartition(controller);
             });
         }

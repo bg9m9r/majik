@@ -119,6 +119,7 @@ public static class OrcishBowmastersFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Orc, CardSubtype.Archer });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -178,7 +179,7 @@ public static class OrcishBowmastersFactory
                 // CR 701.47 — Amass Orcs 1. Controller is Bowmasters'
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.Decisions, rc.Ct).ConfigureAwait(false);
             });
 
@@ -190,9 +191,9 @@ public static class OrcishBowmastersFactory
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Card, card)) return false;
+            if (!ReferenceEquals(e.Card, abilitySource)) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;
-            pendingTarget[0] = card.Controller ?? owner;
+            pendingTarget[0] = abilitySource.Controller ?? owner;
             return true;
         });
 
@@ -222,7 +223,7 @@ public static class OrcishBowmastersFactory
         {
             var drawer = e.Player;
             if (drawer == null) return false;
-            if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(drawer, abilitySource.Controller ?? owner)) return false;
 
             if (IsDrawStepFreeDraw(e)) return false;
 

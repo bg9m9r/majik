@@ -56,7 +56,8 @@ public static class CursedTotemFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, eventBus: null);
-        ctx.WhileOnBattlefield(card, () => CursedTotemStaticEffect.Register(card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => CursedTotemStaticEffect.Register(source));
         return card;
     }
 

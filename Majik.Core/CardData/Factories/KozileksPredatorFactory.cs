@@ -102,6 +102,7 @@ public static class KozileksPredatorFactory
         // abilities — the ETB trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 111 (Token).
@@ -115,7 +116,7 @@ public static class KozileksPredatorFactory
             $"{CardName}: create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 for (var i = 0; i < SpawnCount; i++)
                 {
                     TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
@@ -126,7 +127,7 @@ public static class KozileksPredatorFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield),
+                (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield),
             effects: new IEffect[] { etbEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

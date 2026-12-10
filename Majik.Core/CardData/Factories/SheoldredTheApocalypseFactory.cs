@@ -72,6 +72,7 @@ public static class SheoldredTheApocalypseFactory
             toughness: 5,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Praetor });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,7 +102,7 @@ public static class SheoldredTheApocalypseFactory
             "Sheoldred, the Apocalypse: you gain 2 life and each opponent loses 2 life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 Fx.GainLife(controller, 2);
 
                 foreach (var opp in ContextOpponents.Of(ctx, controller))

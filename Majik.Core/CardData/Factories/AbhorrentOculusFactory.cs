@@ -142,11 +142,12 @@ public static class AbhorrentOculusFactory
         // resolve time rather than at construction (handles control
         // changes between triggering + resolution).
         var capturedCard = card;
+        Permanent abilitySource = capturedCard;
         var capturedZones = zones;
         var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
             rc => ManifestDreadEffect.Resolve(
-                rc.You(capturedCard),
+                rc.You(abilitySource),
                 capturedZones));
 
         var opponentUpkeepTrigger = new TriggeredAbility(

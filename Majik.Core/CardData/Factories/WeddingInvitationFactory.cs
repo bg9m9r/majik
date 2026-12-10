@@ -121,6 +121,7 @@ public static class WeddingInvitationFactory
 
         // Base shape (name, Artifact, {2}) from the embedded JSON definition.
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class WeddingInvitationFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: draw a card on enter (CR 121.1)",
-            ctx => Fx.DrawCards(ctx.You(card), 1));
+            ctx => Fx.DrawCards(ctx.You(abilitySource), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -161,7 +162,7 @@ public static class WeddingInvitationFactory
                 // Self-sacrifice stub (Battlefield → owner's graveyard). The
                 // live cost path may have already moved the card; SacrificeSelf
                 // is idempotent (same posture as Nihil Spellbomb / Renegade Map).
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (ability == null) return;
                 var chosen = ability.ChosenTargets;
@@ -215,7 +216,7 @@ public static class WeddingInvitationFactory
     /// (CR 701.16a). In the live activation path the cost already moved the
     /// card, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

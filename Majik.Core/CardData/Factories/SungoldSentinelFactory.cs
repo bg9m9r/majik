@@ -107,6 +107,7 @@ public static class SungoldSentinelFactory
             power: 3,
             toughness: 2,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
         if (activeEffects != null) card.ActiveEffects = activeEffects;
@@ -135,7 +136,7 @@ public static class SungoldSentinelFactory
             async ctx =>
             {
                 var color = await ChooseColorAsync(owner, ctx).ConfigureAwait(false);
-                ResolveColorGrant(card, color, card.ActiveEffects);
+                ResolveColorGrant(abilitySource, color, abilitySource.ActiveEffects);
             });
 
         var covenAbility = new ActivatedAbility(
@@ -219,7 +220,7 @@ public static class SungoldSentinelFactory
     /// one this is a no-op (shape-only path). Exposed for tests / bots.
     /// </summary>
     public static void ResolveColorGrant(
-        Creature self,
+        Permanent self,
         ManaColor color,
         ContinuousEffectsService? activeEffects)
     {

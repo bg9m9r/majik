@@ -87,6 +87,7 @@ public static class AkoumHellhoundFactory
         // the landfall trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
@@ -104,8 +105,8 @@ public static class AkoumHellhoundFactory
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Steppe Lynx.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

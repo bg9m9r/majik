@@ -78,6 +78,7 @@ public static class SkirkProspectorFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -99,7 +100,7 @@ public static class SkirkProspectorFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse(ManaProduced),
-            canActivateCheck: () => sacrificeAGoblin.CanPay(card.Controller ?? owner),
+            canActivateCheck: () => sacrificeAGoblin.CanPay(abilitySource.Controller ?? owner),
             additionalCostPayer: ManaAbilityCosts.Pays(sacrificeAGoblin),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, SacrificeChoiceCost = sacrificeAGoblin };
 

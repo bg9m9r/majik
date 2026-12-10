@@ -151,7 +151,7 @@ public static class FilterLandCycleFactory
     /// untap state and the {1}-affordability check — without the latter,
     /// activation would tap the land and then no-op on the payment.
     /// </summary>
-    private static void AttachFilterMode(Land land, Player controller, string pips)
+    private static void AttachFilterMode(Permanent land, Player controller, string pips)
     {
         var output = ManaCost.Parse(pips);
         var oneGeneric = ManaCost.Parse("1");

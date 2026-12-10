@@ -46,11 +46,12 @@ public static class CarrionFeederFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Build(ctx.Owner, ctx.Services.EventBus);
+        Permanent source = card;
 
         // "Carrion Feeder can't block." CR 509.1b, 611.3a.
         ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
-            target: card,
+            target: source,
             untilEndOfTurn: false));
         return card;
     }
@@ -69,6 +70,7 @@ public static class CarrionFeederFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Zombie });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -89,7 +91,7 @@ public static class CarrionFeederFactory
             sacrificeCost: sacrificeCost,
             counterEffect: Effect.WithContext(
                 "Carrion Feeder: put a +1/+1 counter on it",
-                rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null))));
+                rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null))));
 
         card.AddAbility(ability);
         return card;

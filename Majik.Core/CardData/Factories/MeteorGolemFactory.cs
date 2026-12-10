@@ -112,6 +112,7 @@ public static class MeteorGolemFactory
         // Creature — Golem, {7}, 3/3). The ETB destroy trigger is layered on
         // below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -146,7 +147,7 @@ public static class MeteorGolemFactory
                 // CR 109.1 — "opponent" = any player other than Meteor Golem's
                 // controller. Re-check at resolution in case control of either
                 // side changed between trigger and resolve.
-                var myController = rc.You(card);
+                var myController = rc.You(abilitySource);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;

@@ -103,6 +103,7 @@ public static class CuratorOfMysteriesFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Sphinx });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,7 +138,7 @@ public static class CuratorOfMysteriesFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
@@ -160,8 +161,8 @@ public static class CuratorOfMysteriesFactory
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) =>
-                ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var cycleTrigger = new TriggeredAbility(
             source: card,
@@ -185,8 +186,8 @@ public static class CuratorOfMysteriesFactory
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) =>
                 !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
-                && ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                && ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

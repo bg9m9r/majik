@@ -139,6 +139,7 @@ public static class PatchworkAutomatonFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Construct });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Patchwork Automaton is an Artifact Creature.
         // Stamp the Artifact type on the Creature shell so HasType-based
@@ -181,7 +182,7 @@ public static class PatchworkAutomatonFactory
             // CR 109.5 — "you cast" matches the source's current
             // controller (with owner as a fallback in case the source
             // hasn't been re-zoned yet).
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController)) return false;
             return e.Spell.Card.HasType(CardType.Artifact);
         });
@@ -190,11 +191,11 @@ public static class PatchworkAutomatonFactory
             $"{CardName}: +1/+1 counter (whenever you cast an artifact spell)",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 // CR 122.1c — counter placement; routed through
                 // CountersService so Hardened Scales / Doubling Season
                 // replacements observe the intent (CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
             });
 
         var castTrigger = new TriggeredAbility(

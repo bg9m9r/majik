@@ -121,6 +121,7 @@ public static class SedgemoorWitchFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -152,7 +153,7 @@ public static class SedgemoorWitchFactory
             $"{CardName}: create a 1/1 black-and-green Pest token (magecraft — whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -193,6 +194,7 @@ public static class SedgemoorWitchFactory
             Colors: new[] { ManaColor.Black, ManaColor.Green });
 
         var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+        Permanent abilitySource = token;
 
         // CR 603.6c / 700.4 — "When this token dies, you gain 1 life."
         // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
@@ -204,7 +206,7 @@ public static class SedgemoorWitchFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the token had as it died.
-                Fx.GainLife(rc.You(token), PestDeathLifeGain);
+                Fx.GainLife(rc.You(abilitySource), PestDeathLifeGain);
             });
 
         var diesTrigger = new TriggeredAbility(

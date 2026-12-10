@@ -98,6 +98,7 @@ public static class AvatarOfTheResoluteFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -119,9 +120,9 @@ public static class AvatarOfTheResoluteFactory
         replacements?.Register<ZoneMoveIntent>(new EntersWithCountersReplacement(
             card,
             CounterType.PlusOnePlusOne,
-            () => (card.Controller ?? owner).Zones.Battlefield.GetCards()
+            () => (source.Controller ?? owner).Zones.Battlefield.GetCards()
                 .Creatures()
-                .Count(c => !ReferenceEquals(c, card) && c.Counters.Count(CounterType.PlusOnePlusOne) > 0)));
+                .Count(c => !ReferenceEquals(c, source) && c.Counters.Count(CounterType.PlusOnePlusOne) > 0)));
 
         return card;
     }

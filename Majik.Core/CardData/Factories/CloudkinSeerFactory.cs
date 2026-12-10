@@ -87,6 +87,7 @@ public static class CloudkinSeerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -113,7 +114,7 @@ public static class CloudkinSeerFactory
             $"{CardName}: draw {DrawAmount} card (when this creature enters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, DrawAmount);
             });
 

@@ -70,6 +70,7 @@ public static class TombOfTheSpiritDragonFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var tomb = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = tomb;
 
         // ----------------------------------------------------------------
         // {2}, {T}: You gain 1 life for each colorless creature you control.
@@ -80,7 +81,7 @@ public static class TombOfTheSpiritDragonFactory
             $"{CardName}: controller gains 1 life for each colorless creature they control",
             () =>
             {
-                var controller = tomb.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 var n = CountColorlessCreatures(controller);
                 if (n > 0)
                 {

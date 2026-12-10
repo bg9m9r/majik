@@ -97,6 +97,7 @@ public static class RenegadeMapFactory
 
         // Base shape (name, Artifact, {1}) from the embedded JSON definition.
         var map = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = map;
         map.SetOwner(owner);
         map.SetController(owner);
 
@@ -111,8 +112,8 @@ public static class RenegadeMapFactory
             $"{CardName}: tutor a basic land -> hand + sac self",
             async ctx =>
             {
-                var controller = map.Controller ?? owner;
-                SacrificeSelf(map, owner, ResolvingGame.EventBus(ctx, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorOneBasicToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -144,7 +145,7 @@ public static class RenegadeMapFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the map, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact map, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent map, Player owner, IEventBus? eventBus)
     {
         if (map.Zone != ZoneType.Battlefield) return;
 

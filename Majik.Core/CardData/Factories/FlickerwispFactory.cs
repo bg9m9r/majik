@@ -95,6 +95,7 @@ public static class FlickerwispFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -134,9 +135,9 @@ public static class FlickerwispFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
-                ExecuteExileAndDelayedReturn(etbTrigger, card, controller, ResolvingGame.Triggers(rc, triggers));
+                ExecuteExileAndDelayedReturn(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(rc, triggers));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -177,7 +178,7 @@ public static class FlickerwispFactory
     /// </summary>
     private static void ExecuteExileAndDelayedReturn(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         Player controller,
         TriggerManager? triggers)
     {

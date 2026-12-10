@@ -122,6 +122,7 @@ public static class ChromaticLanternFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var lantern = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent source = lantern;
 
         if (effects != null)
         {
@@ -141,14 +142,14 @@ public static class ChromaticLanternFactory
             var players = allPlayersProvider ?? effects.PlayersProvider;
             var membership = players != null
                 ? BattlefieldGroupGatherer.WholeBattlefield(players)
-                : (System.Func<System.Collections.Generic.IEnumerable<Permanent>>)(() => ControllerBattlefield(lantern));
+                : (System.Func<System.Collections.Generic.IEnumerable<Permanent>>)(() => ControllerBattlefield(source));
 
             var lifecycle = new GrantAbilityToGroupLifecycle(
                 lantern,
                 effects,
                 eventBus,
                 ObjectFilter.Is(CardType.Land) & ObjectFilter.YouControl,
-                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, lantern)),
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, source)),
                 membership);
             lifecycle.Attach();
         }
@@ -162,7 +163,7 @@ public static class ChromaticLanternFactory
     /// land <paramref name="member"/> and controlled by the lantern's current
     /// controller, with the implicit {T} self-tap baked into the cost.
     /// </summary>
-    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Artifact lantern)
+    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Permanent lantern)
     {
         var controller = member.Controller ?? lantern.Controller
             ?? throw new InvalidOperationException(
@@ -182,7 +183,7 @@ public static class ChromaticLanternFactory
     /// lantern controller's battlefield. The <c>scope</c> predicate further
     /// filters to lands the controller controls.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Artifact lantern)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent lantern)
     {
         var controller = lantern.Controller;
         if (controller == null) return Array.Empty<Permanent>();

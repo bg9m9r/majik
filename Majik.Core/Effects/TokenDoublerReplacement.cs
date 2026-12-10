@@ -88,13 +88,15 @@ public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIn
         where TCard : Majik.Core.Cards.Permanent
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        Majik.Core.Cards.Permanent source = card;
+        ctx.ReplacementsWhileOnBattlefield(bus =>
         {
             bus.Register<TokenCreationIntent>(new TokenDoublerReplacement(
-                intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, card.Controller ?? card.Owner),
-                source: card));
-            return card;
+                intent => source.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                          && ReferenceEquals(intent.Controller, source.Controller ?? source.Owner),
+                source: source));
+            return source;
         });
+        return card;
     }
 }

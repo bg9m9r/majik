@@ -36,6 +36,7 @@ public static class RamunapExcavatorFactory
             power: 2,
             toughness: 3,
             subtypes: new[] { CardSubtype.Snake, CardSubtype.Cleric });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -43,7 +44,7 @@ public static class RamunapExcavatorFactory
             source: card,
             controller: owner,
             description: StaticDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         ZonePlayPermissions.WhileOnBattlefield(card, new ZonePlayPermission
         {

@@ -73,6 +73,7 @@ public static class VaultOfTheArchangelFactory
             CardName,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -95,7 +96,7 @@ public static class VaultOfTheArchangelFactory
             $"{CardName}: creatures you control gain deathtouch and lifelink EOT",
             () =>
             {
-                foreach (var creature in (land.Controller ?? owner).Zones.Battlefield
+                foreach (var creature in (abilitySource.Controller ?? owner).Zones.Battlefield
                              .GetCards()
                              .Creatures())
                 {

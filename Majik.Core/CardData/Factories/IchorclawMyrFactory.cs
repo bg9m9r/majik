@@ -104,6 +104,7 @@ public static class IchorclawMyrFactory
         // Infect + the becomes-blocked trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -131,8 +132,8 @@ public static class IchorclawMyrFactory
             $"{CardName}: becomes blocked — this creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
             () =>
             {
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpAmount, PumpAmount));
             });
 
         var becomesBlockedTrigger = new TriggeredAbility(
@@ -141,7 +142,7 @@ public static class IchorclawMyrFactory
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
                 // CR 509.1h — "becomes blocked": this card is an attacking
                 // creature a blocker was declared for.
-                e.Combat.IsBlocked(card)),
+                e.Combat.IsBlocked(abilitySource)),
             effects: new IEffect[] { pumpEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

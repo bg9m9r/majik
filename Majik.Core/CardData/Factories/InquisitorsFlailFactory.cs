@@ -81,6 +81,7 @@ public static class InquisitorsFlailFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -114,8 +115,8 @@ public static class InquisitorsFlailFactory
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
                     intent.IsCombatDamage
-                    && card.Zone == ZoneType.Battlefield
-                    && card.AttachedTo is { } eq
+                    && abilitySource.Zone == ZoneType.Battlefield
+                    && abilitySource.AttachedTo is { } eq
                     && ReferenceEquals(intent.Source, eq), source: card));
 
             // Target-side: "If a source would deal combat damage to
@@ -123,8 +124,8 @@ public static class InquisitorsFlailFactory
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
                     intent.IsCombatDamage
-                    && card.Zone == ZoneType.Battlefield
-                    && card.AttachedTo is { } eq
+                    && abilitySource.Zone == ZoneType.Battlefield
+                    && abilitySource.AttachedTo is { } eq
                     && intent.TargetCreature is not null
                     && ReferenceEquals(intent.TargetCreature, eq), source: card));
         }

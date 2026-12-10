@@ -108,6 +108,7 @@ public static class FacelessHavenFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {S}{S}{S}: This land becomes a 4/3 creature with vigilance and all
@@ -127,10 +128,10 @@ public static class FacelessHavenFactory
 
                 // Layer 4 — add Creature type, every creature subtype,
                 // Vigilance. Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new FacelessHavenAnimateEffect(land));
+                effectsInPlay.Register(new FacelessHavenAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 4/3.
-                effectsInPlay.Register(new FacelessHavenBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new FacelessHavenBecomesPTEffect(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

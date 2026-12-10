@@ -102,6 +102,7 @@ public static class GenesisChamberFactory
         // Base shape from the embedded JSON definition (name, Artifact, {2}).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Symmetric nontoken-creature ETB trigger — CR 603.6a.
@@ -137,7 +138,7 @@ public static class GenesisChamberFactory
                 // artifact's controller only if the entering controller was
                 // not captured (defensive; should always be set when fired
                 // through the bus).
-                var beneficiary = enteringController ?? rc.You(card);
+                var beneficiary = enteringController ?? rc.You(abilitySource);
                 CreateMyrToken(beneficiary, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -148,7 +149,7 @@ public static class GenesisChamberFactory
             effects: new IEffect[] { mintEffect },
             // CR 603.4 — intervening-if "if this artifact is untapped",
             // re-checked at trigger time AND on resolution.
-            interveningIf: () => !card.IsTapped,
+            interveningIf: () => !abilitySource.IsTapped,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(entersTrigger);

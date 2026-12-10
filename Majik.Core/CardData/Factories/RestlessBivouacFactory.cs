@@ -129,6 +129,7 @@ public static class RestlessBivouacFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -158,12 +159,12 @@ public static class RestlessBivouacFactory
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Ox }));
 
                 // Layer 7b — set base P/T 2/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -203,7 +204,7 @@ public static class RestlessBivouacFactory
                 // this trigger's controller controls ("you control").
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (!ReferenceEquals(target.Controller, land.Controller)) return;
+                if (!ReferenceEquals(target.Controller, abilitySource.Controller)) return;
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });

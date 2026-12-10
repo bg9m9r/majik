@@ -106,6 +106,7 @@ public static class ArchonOfCrueltyFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Archon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -127,7 +128,7 @@ public static class ArchonOfCrueltyFactory
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
             new Effect(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(card), targetAgent, ResolvingGame.EventBus(rc, eventBus)));
+                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(abilitySource), targetAgent, ResolvingGame.EventBus(rc, eventBus)));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"

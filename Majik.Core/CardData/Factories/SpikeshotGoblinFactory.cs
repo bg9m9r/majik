@@ -99,6 +99,7 @@ public static class SpikeshotGoblinFactory
         // — the ping ability is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {R}, {T}: This creature deals damage equal to its power to any
@@ -136,7 +137,7 @@ public static class SpikeshotGoblinFactory
                 // the live context (the re-homed source) so a granted copy
                 // scales with the bearer; falls back to the authored card on
                 // the context-less sync path.
-                var amount = ctx.SourceView(ctx.Source as Creature ?? card).Power;
+                var amount = ctx.SourceView(ctx.Source as Creature ?? abilitySource).Power;
                 if (amount <= 0)
                 {
                     return ValueTask.CompletedTask; // 0 (or floored) power deals no damage.

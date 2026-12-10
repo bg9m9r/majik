@@ -77,6 +77,7 @@ public static class MysticForgeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var forge = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = forge;
         forge.SetOwner(owner);
         forge.SetController(owner);
 
@@ -88,20 +89,20 @@ public static class MysticForgeFactory
             source: forge,
             controller: owner,
             description: LookTopDescription,
-            isActiveCheck: () => forge.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         forge.AddAbility(new StaticAbility(
             source: forge,
             controller: owner,
             description: CastFromTopDescription,
-            isActiveCheck: () => forge.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // ----------------------------------------------------------------
         // CR 602.1 — {T}, Pay 1 life: Exile the top card of your library.
         // ----------------------------------------------------------------
         var exileEffect = new Effect(
             $"{CardName}: exile the top card of your library",
-            () => ExileTopCard(forge));
+            () => ExileTopCard(abilitySource));
 
         var exileAbility = new ActivatedAbility(
             source: forge,
@@ -131,7 +132,7 @@ public static class MysticForgeFactory
     /// exile (CR 406). Pure zone move — no replacement / trigger routing beyond
     /// the normal zone-change event.
     /// </summary>
-    private static void ExileTopCard(Artifact forge)
+    private static void ExileTopCard(Permanent forge)
     {
         var controller = forge.Controller ?? forge.Owner;
         if (controller == null) return;

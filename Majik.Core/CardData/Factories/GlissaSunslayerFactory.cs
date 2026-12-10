@@ -135,6 +135,7 @@ public static class GlissaSunslayerFactory
         // carries no abilities — keywords + the modal trigger are layered on.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.7 — First strike. CR 702.2 — Deathtouch. Both are marker
         // keywords read by CombatAbilities during combat damage assignment.
@@ -159,7 +160,7 @@ public static class GlissaSunslayerFactory
             {
                 if (trigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -181,7 +182,7 @@ public static class GlissaSunslayerFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 return e.TargetPlayer != null;
             }),
             effects: new IEffect[] { effect },

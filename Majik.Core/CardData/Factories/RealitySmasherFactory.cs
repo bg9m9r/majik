@@ -138,6 +138,7 @@ public static class RealitySmasherFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -167,7 +168,7 @@ public static class RealitySmasherFactory
 
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, ability) =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // (a) "a spell an opponent controls" (CR 102.1) — the targeting
             //     stack object must be a spell, controlled by an opponent.
@@ -180,7 +181,7 @@ public static class RealitySmasherFactory
             //     must be one of the chosen targets.
             foreach (var t in e.Targets)
             {
-                if (TargetIsThisCreature(t, card))
+                if (TargetIsThisCreature(t, abilitySource))
                 {
                     // CR 603.2c — each firing names its own "that spell".
                     (ability as TriggeredAbility)?.SetTriggeringObject(named);
@@ -214,7 +215,7 @@ public static class RealitySmasherFactory
                 // "Unless its controller discards a card": asked through the
                 // one resolution payment (#3952), like a mana ward cost.
                 if (await Majik.Core.Primitives.PayUnlessCounterRider
-                        .TryPayUnlessAsync(source, ManaCost.Zero, ctx, new[] { ward.PaymentCost }, card)
+                        .TryPayUnlessAsync(source, ManaCost.Zero, ctx, new[] { ward.PaymentCost }, abilitySource)
                         .ConfigureAwait(false))
                 {
                     return; // discarded → not countered.
@@ -241,7 +242,7 @@ public static class RealitySmasherFactory
     /// CR 702.21e — is <paramref name="target"/> Reality Smasher itself? True
     /// when the target is the permanent/card shape of <paramref name="card"/>.
     /// </summary>
-    private static bool TargetIsThisCreature(ITarget target, Creature card)
+    private static bool TargetIsThisCreature(ITarget target, Permanent card)
     {
         if (target is not Target concrete) return false;
 

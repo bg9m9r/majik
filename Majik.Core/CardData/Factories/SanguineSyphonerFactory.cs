@@ -83,6 +83,7 @@ public static class SanguineSyphonerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class SanguineSyphonerFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life and you gain {LifeGain} life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, LifeLossPerOpponent);

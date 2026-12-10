@@ -63,6 +63,7 @@ public static class PyromancersGogglesFactory
             Cost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
+        Permanent abilitySource = goggles;
         goggles.SetOwner(owner);
         goggles.SetController(owner);
 
@@ -75,7 +76,7 @@ public static class PyromancersGogglesFactory
             source: goggles,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => !goggles.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         // --------------------------------------------------------------
         // Copy rider — structural only (v1).
@@ -84,7 +85,7 @@ public static class PyromancersGogglesFactory
         // --------------------------------------------------------------
         var copyCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Spell.Controller, goggles.Controller)) return false;
+            if (!ReferenceEquals(e.Spell.Controller, abilitySource.Controller)) return false;
             var spellCard = e.Spell.Card;
             return spellCard.HasType(CardType.Instant) || spellCard.HasType(CardType.Sorcery);
         });

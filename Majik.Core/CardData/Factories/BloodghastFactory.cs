@@ -55,19 +55,20 @@ public static class BloodghastFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         var players = ctx.Services.Players;
 
         // "Bloodghast can't block." CR 509.1b, 611.3a.
         ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
-            target: card,
+            target: source,
             untilEndOfTurn: false));
 
         // "Bloodghast has haste as long as an opponent has 10 or less life."
         ctx.ContinuousEffectWhileOnBattlefield(card, () => new ConditionalSelfKeywordEffect(
-            card,
+            source,
             "Haste",
-            () => players().Any(p => !ReferenceEquals(p, card.Controller) && p.LifeTotal <= HasteLifeThreshold)));
+            () => players().Any(p => !ReferenceEquals(p, source.Controller) && p.LifeTotal <= HasteLifeThreshold)));
         return card;
     }
 
@@ -83,6 +84,7 @@ public static class BloodghastFactory
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Vampire, CardSubtype.Spirit });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -117,22 +119,22 @@ public static class BloodghastFactory
                 // CR 603.6d — re-check zone at resolution. CR 603.5 — "you
                 // may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                 if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {
                     // Raw zone move — no ETB event published.
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Battlefield.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Battlefield);
+                    abilitySource.SetController(owner);
                 }
             });
 

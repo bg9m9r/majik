@@ -98,7 +98,7 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
     public SacrificeAnotherCreatureCost SacrificeChoice { get; }
 
     internal PhyrexianTowerManaAbility(
-        Land source,
+        Permanent source,
         Player controller,
         SacrificeAnotherCreatureCost sacrificeCost)
         : base(

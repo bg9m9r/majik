@@ -67,6 +67,7 @@ public static class BlazingRootwallaFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 602 / CR 613.1f Layer 7c — "{R}: This creature gets +2/+0 until
         // end of turn." Plain self-pump activated ability (not a mana ability —
@@ -76,8 +77,8 @@ public static class BlazingRootwallaFactory
         // no-op (same posture as WallOfFireFactory).
         var pumpEffect = new Effect(
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn ({{R}})",
-            () => card.ActiveEffects?.Register(
-                PtEffects.PumpUntilEndOfTurn(card, PowerBoost, ToughnessBoost)));
+            () => abilitySource.ActiveEffects?.Register(
+                PtEffects.PumpUntilEndOfTurn(abilitySource, PowerBoost, ToughnessBoost)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

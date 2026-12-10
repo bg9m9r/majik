@@ -139,6 +139,7 @@ public static class SowingMycospawnFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Eldrazi, CardSubtype.Fungus });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -162,7 +163,7 @@ public static class SowingMycospawnFactory
         // (kind = "land", tapped = false).
         // ----------------------------------------------------------------
         var tutorCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var tutorEffect = new Effect(
             $"{CardName}: tutor any land -> battlefield (cast trigger)",
@@ -192,7 +193,7 @@ public static class SowingMycospawnFactory
         // ----------------------------------------------------------------
         TriggeredAbility? exileTrigger = null;
         var exileCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var exileEffect = Effect.WithContext(
             $"{CardName}: exile target land (kicked cast trigger)",
@@ -209,7 +210,7 @@ public static class SowingMycospawnFactory
             // SpellCastFlow appends the kicker-cleanup effect AFTER the
             // resolution body runs (and this is a trigger ON the cast,
             // not the spell's printed body — see SpellCastFlow ordering).
-            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
+            interveningIfFor: firing => firing.SourceView(abilitySource).Cast.WasKicked,
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {

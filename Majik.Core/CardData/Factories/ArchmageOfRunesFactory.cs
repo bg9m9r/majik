@@ -93,6 +93,7 @@ public static class ArchmageOfRunesFactory
         // Base shape from the embedded JSON definition: Creature — Giant Wizard,
         // {3}{U}{U}, blue, 3/6.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -129,7 +130,7 @@ public static class ArchmageOfRunesFactory
             $"{CardName}: draw a card (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

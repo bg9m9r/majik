@@ -84,9 +84,9 @@ public static class VizierOfRemediesFactory
 /// </summary>
 public sealed class VizierOfRemediesReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public VizierOfRemediesReplacement(Creature source)
+    public VizierOfRemediesReplacement(Permanent source)
         : base(source, CounterAmountChange.MinusOne)
     {
         _source = source;

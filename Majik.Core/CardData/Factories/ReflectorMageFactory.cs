@@ -106,6 +106,7 @@ public static class ReflectorMageFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -117,7 +118,7 @@ public static class ReflectorMageFactory
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Reflector Mage — bounce target creature an opponent controls to its owner's hand",
@@ -167,7 +168,7 @@ public static class ReflectorMageFactory
                 var bouncedName = target.Name;
                 if (!string.IsNullOrEmpty(bouncedName))
                 {
-                    CastingRestrictions.AddNamedCardBlockForPlayer(card, targetOwner, bouncedName);
+                    CastingRestrictions.AddNamedCardBlockForPlayer(abilitySource, targetOwner, bouncedName);
 
                     // "Until your next turn" — schedule removal on the
                     // controller's next turn-start. v2 wiring: one-shot
@@ -181,12 +182,12 @@ public static class ReflectorMageFactory
                     // not the affected player's).
                     if (eventBusInPlay != null)
                     {
-                        var benController = rc.You(card);
+                        var benController = rc.You(abilitySource);
                         Action<TurnStartedEvent>? handler = null;
                         handler = ev =>
                         {
                             if (!ReferenceEquals(ev.Player, benController)) return;
-                            CastingRestrictions.RemoveNamedCardBlock(card);
+                            CastingRestrictions.RemoveNamedCardBlock(abilitySource);
                             if (handler != null) eventBusInPlay.Unsubscribe<TurnStartedEvent>(handler);
                         };
                         eventBusInPlay.Subscribe<TurnStartedEvent>(handler);

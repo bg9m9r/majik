@@ -102,6 +102,7 @@ public static class OvergrowthFactory
         // Build identity directly (NOT via Create(owner), which now delegates
         // here — that would recurse).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // "Whenever enchanted land is tapped for mana, its controller adds an
         // additional {G}{G}." (CR 605.1b / 603.2.) Closure-captured payload:
@@ -113,7 +114,7 @@ public static class OvergrowthFactory
         {
             // The bonus only fires for THIS Aura's enchanted land. AttachedTo
             // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = card.AttachedTo;
+            var enchanted = abilitySource.AttachedTo;
             if (enchanted is null) return false;
             if (!ReferenceEquals(e.Source, enchanted)) return false;
             pendingController = e.Player;
@@ -126,7 +127,7 @@ public static class OvergrowthFactory
             {
                 var controller = pendingController;
                 pendingController = null;
-                controller?.AddManaToPool(BonusMana, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller?.AddManaToPool(BonusMana, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

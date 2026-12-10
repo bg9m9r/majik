@@ -73,6 +73,7 @@ public static class LurrusOfTheDreamDenFactory
             toughness: 2,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Cat, CardSubtype.Nightmare });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -87,7 +88,7 @@ public static class LurrusOfTheDreamDenFactory
             description:
                 "During each of your turns, you may cast one permanent spell "
                 + "with mana value 2 or less from your graveyard.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // CR 601.3 — the permission itself, held while Lurrus is on the
         // battlefield. Each Lurrus object has its own once-a-turn use (CR

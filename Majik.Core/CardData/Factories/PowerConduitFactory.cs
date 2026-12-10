@@ -138,6 +138,7 @@ public static class PowerConduitFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -169,7 +170,7 @@ public static class PowerConduitFactory
                 if (rawSource is not Permanent source) return;
                 if (rawTarget is not Permanent target) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 608.2b — full resolution-time recheck.
                 if (source.Zone != ZoneType.Battlefield) return;

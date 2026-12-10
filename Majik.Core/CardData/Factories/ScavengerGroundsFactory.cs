@@ -74,6 +74,7 @@ public static class ScavengerGroundsFactory
         // Desert subtype + the {T}: Add {C} mana ability (CR 605.1).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {2}, {T}, Sacrifice a Desert: Exile all graveyards.
@@ -90,7 +91,7 @@ public static class ScavengerGroundsFactory
                 // correct on the routed prod build (#2551 land cleanup). When no
                 // live game is wired only the controller's graveyard is swept.
                 var players = ctx.Game?.AllPlayers
-                    ?? (IReadOnlyList<Player>)new[] { land.Controller ?? owner };
+                    ?? (IReadOnlyList<Player>)new[] { abilitySource.Controller ?? owner };
 
                 foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {

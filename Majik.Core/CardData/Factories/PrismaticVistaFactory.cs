@@ -46,6 +46,7 @@ public static class PrismaticVistaFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land("Prismatic Vista", supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -57,7 +58,7 @@ public static class PrismaticVistaFactory
                 if (fetchAbility == null) return;
 
                 // Pay 1 life (CR 119.4).
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
                 if (!Majik.Core.Rules.LifePayment.CanPay(controller, 1)) return;
                 Fx.PayLife(controller, 1);
@@ -65,7 +66,7 @@ public static class PrismaticVistaFactory
                 // Self-sacrifice — move this land from battlefield to
                 // owner's graveyard (CR 701.16). Must happen before the
                 // library search so the land is no longer in the library.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicLandToBattlefieldAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -81,7 +82,7 @@ public static class PrismaticVistaFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

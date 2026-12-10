@@ -37,6 +37,7 @@ public static class StirringWildwoodFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -55,10 +56,10 @@ public static class StirringWildwoodFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental },
                     keywords: new[] { "Reach" }));
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 4));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, 3, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -115,6 +115,7 @@ public static class FlamebladeAdeptFactory
         // Menace + the pump trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.110 — Menace keyword marker. Consumed by
         // CombatAbilities.HasMenace at block-declaration time.
@@ -144,10 +145,10 @@ public static class FlamebladeAdeptFactory
 
         var pump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard a card)",
-            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness)));
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
-            (e, _) => ReferenceEquals(e.Player, card.Controller ?? owner));
+            (e, _) => ReferenceEquals(e.Player, abilitySource.Controller ?? owner));
 
         var cycleTrigger = new TriggeredAbility(
             source: card,
@@ -171,11 +172,11 @@ public static class FlamebladeAdeptFactory
         // ----------------------------------------------------------------
         var discardPump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard a card)",
-            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness)));
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) => !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
-                && ReferenceEquals(e.Player, card.Controller ?? owner));
+                && ReferenceEquals(e.Player, abilitySource.Controller ?? owner));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

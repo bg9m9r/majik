@@ -100,6 +100,7 @@ public static class BridgeFromBelowFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -136,8 +137,8 @@ public static class BridgeFromBelowFactory
             effects: new IEffect[] { zombieEffect },
             // CR 603.4 — intervening-if: only fire if Bridge is in its
             // controller's graveyard at trigger evaluation time.
-            interveningIf: () => card.Zone == ZoneType.Graveyard
-                                 && owner.Zones.Graveyard.GetCards().Contains(card),
+            interveningIf: () => abilitySource.Zone == ZoneType.Graveyard
+                                 && owner.Zones.Graveyard.GetCards().Contains(abilitySource),
             // CR 603.6d — trigger is active while Bridge is in the
             // graveyard, not on the battlefield.
             activeZones: new[] { ZoneType.Graveyard });
@@ -168,11 +169,11 @@ public static class BridgeFromBelowFactory
             "Bridge from Below: exile this from controller's graveyard",
             ctx =>
             {
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
-                owner.Zones.Graveyard.RemoveCard(card);
-                owner.Zones.Exile.AddCard(card);
-                card.SetZone(ZoneType.Exile);
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
+                owner.Zones.Graveyard.RemoveCard(abilitySource);
+                owner.Zones.Exile.AddCard(abilitySource);
+                abilitySource.SetZone(ZoneType.Exile);
             });
 
         var exileTrigger = new TriggeredAbility(

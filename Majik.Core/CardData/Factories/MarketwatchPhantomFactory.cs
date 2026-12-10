@@ -107,6 +107,7 @@ public static class MarketwatchPhantomFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         if (effects != null)
         {
@@ -121,7 +122,7 @@ public static class MarketwatchPhantomFactory
             $"{CardName}: gains flying until end of turn",
             ctx =>
             {
-                var subject = (ctx.Source as Creature) ?? card;
+                var subject = (ctx.Source as Creature) ?? abilitySource;
                 var fx = effects ?? subject.ActiveEffects;
                 // CR 514.2 — a Layer-6 grant that expires at cleanup. Without a
                 // continuous-effects service (shape-only path) the keyword
@@ -136,11 +137,11 @@ public static class MarketwatchPhantomFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
-                if (ReferenceEquals(e.Card, card)) return false; // CR 109.5 "another"
+                if (ReferenceEquals(e.Card, abilitySource)) return false; // CR 109.5 "another"
                 if (e.Card is not Creature entering) return false;
                 // CR 109.5 — "you control": resolved live so a control change
                 // carries the trigger with the permanent.
-                if (!ReferenceEquals(entering.Controller, card.Controller ?? owner)) return false;
+                if (!ReferenceEquals(entering.Controller, abilitySource.Controller ?? owner)) return false;
                 // CR 208.3 — "with power 2 or less": the entering creature's
                 // current power.
                 return entering.Power <= PowerThreshold;

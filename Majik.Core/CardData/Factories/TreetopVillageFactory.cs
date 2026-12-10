@@ -81,6 +81,7 @@ public static class TreetopVillageFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -115,10 +116,10 @@ public static class TreetopVillageFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Ape subtype + Trample keyword.
-                effectsInPlay.Register(new TreetopVillageAnimateEffect(land));
+                effectsInPlay.Register(new TreetopVillageAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(new TreetopVillageBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new TreetopVillageBecomesPTEffect(abilitySource, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

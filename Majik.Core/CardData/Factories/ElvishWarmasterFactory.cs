@@ -147,7 +147,7 @@ public static class ElvishWarmasterFactory
     // --- Once-per-turn Elf-enters token trigger (CR 603.1 / 603.2c) --------
 
     private static void BuildTokenTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
@@ -203,7 +203,7 @@ public static class ElvishWarmasterFactory
 
     // --- {5}{G}{G} tribal overrun (CR 602 / 613) ---------------------------
 
-    private static void BuildOverrunAbility(Creature card, Player owner)
+    private static void BuildOverrunAbility(Permanent card, Player owner)
     {
         // CR 602 — "{5}{G}{G}: Elves you control get +2/+2 and gain deathtouch
         // until end of turn." On resolution each Elf the controller controls

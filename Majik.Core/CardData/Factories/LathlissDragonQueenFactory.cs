@@ -163,7 +163,7 @@ public static class LathlissDragonQueenFactory
     /// controller); the resolve effect mints one 5/5 red flying Dragon token.
     /// </summary>
     private static TriggeredAbility BuildDragonEntersTrigger(
-        Creature card, Player controller, ZoneService? zones)
+        Permanent card, Player controller, ZoneService? zones)
     {
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
@@ -222,7 +222,7 @@ public static class LathlissDragonQueenFactory
     /// time (CR 608.2) and registers a +1/+0 EOT pump on each (CR 613.1c
     /// Layer 7c; cleanup CR 514.2).
     /// </summary>
-    private static ActivatedAbility BuildPumpAbility(Creature card, Player owner)
+    private static ActivatedAbility BuildPumpAbility(Permanent card, Player owner)
     {
         var pumpEffect = new Effect(
             $"{CardName}: Dragons you control get +{PumpPower}/+{PumpToughness} until end of turn",

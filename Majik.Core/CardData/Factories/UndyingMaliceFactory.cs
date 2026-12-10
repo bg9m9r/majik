@@ -129,7 +129,7 @@ public static class UndyingMaliceFactory
     /// but (a) returns the creature TAPPED and (b) carries NO intervening-if —
     /// the return is unconditional on the first death while the grant is live.
     /// </summary>
-    private static TriggeredAbility BuildDeathTrigger(Creature source)
+    private static TriggeredAbility BuildDeathTrigger(Permanent source)
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>

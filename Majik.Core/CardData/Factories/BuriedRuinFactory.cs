@@ -91,6 +91,7 @@ public static class BuriedRuinFactory
         // AbilityDefinition schema (same posture as Encroaching Wastes).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {2}, {T}, Sacrifice this land: Return target artifact card from
@@ -123,7 +124,7 @@ public static class BuriedRuinFactory
 
                 // CR 110.2 — "your graveyard" / "your hand" resolve to the
                 // ability's controller.
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 ICard? picked = null;
 

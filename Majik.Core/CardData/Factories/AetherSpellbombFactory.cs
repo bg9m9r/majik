@@ -87,6 +87,7 @@ public static class AetherSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = new Artifact(CardName, "{1}");
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class AetherSpellbombFactory
                     BounceToOwnersHand(creature);
                 }
 
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
             });
 
         bounceAbility = new ActivatedAbility(
@@ -137,7 +138,7 @@ public static class AetherSpellbombFactory
             "Aether Spellbomb: draw a card + sac self",
             () =>
             {
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -192,7 +193,7 @@ public static class AetherSpellbombFactory
     /// generic <see cref="AdditionalCost.Pay"/> sacrifice path is a
     /// stub.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

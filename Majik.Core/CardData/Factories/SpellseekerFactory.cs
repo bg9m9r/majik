@@ -72,6 +72,7 @@ public static class SpellseekerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -90,7 +91,7 @@ public static class SpellseekerFactory
             $"{CardName}: tutor an instant/sorcery (mv ≤ 2) to hand",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Card>()

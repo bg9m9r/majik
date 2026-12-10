@@ -116,6 +116,7 @@ public static class MetalworkColossusFactory
         // abilities — both riders are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // CR 117.7 — "This spell costs {X} less to cast, where X is the
@@ -144,8 +145,8 @@ public static class MetalworkColossusFactory
                 // CR 608.2 — the ability does nothing if its source has left
                 // the graveyard by resolution (no first-class graveyard-zone
                 // activation gate yet; mirrors Slogurk / Samwise posture).
-                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                Fx.ReturnFromGraveyardToHand(card, ResolvingGame.Zones(rc, zoneService));
+                if (!rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                Fx.ReturnFromGraveyardToHand(abilitySource, ResolvingGame.Zones(rc, zoneService));
             });
 
         var returnAbility = new ActivatedAbility(

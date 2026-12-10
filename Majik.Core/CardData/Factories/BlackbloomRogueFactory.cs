@@ -114,10 +114,11 @@ public static class BlackbloomRogueFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         // "+3/+0 as long as an opponent has eight or more cards in their
         // graveyard" (CR 611.3a, 613.4c).
         var players = ctx.Services.Players;
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new OpponentGraveyardSelfPumpStaticEffect(card, players));
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new OpponentGraveyardSelfPumpStaticEffect(source, players));
         return card;
     }
 
@@ -200,11 +201,11 @@ public static class BlackbloomRogueFactory
     /// </summary>
     public sealed class OpponentGraveyardSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;
 
         public OpponentGraveyardSelfPumpStaticEffect(
-            Creature source,
+            Permanent source,
             Func<IReadOnlyList<Player>>? allPlayersResolver)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -221,7 +222,9 @@ public static class BlackbloomRogueFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Blackbloom Rogue itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -246,13 +249,11 @@ public static class BlackbloomRogueFactory
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The allPlayers resolver is rebound to <paramref name="clonedPlayers"/> so the
         /// opponent-graveyard check walks the CLONED players' graveyards, not the live game.
-        /// preserves: _allPlayersResolver → clonedPlayers; source → clonedSource (as Creature).
+        /// preserves: _allPlayersResolver → clonedPlayers; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new OpponentGraveyardSelfPumpStaticEffect(clonedCreature, clonedPlayers)
-                : null;
+            => new OpponentGraveyardSelfPumpStaticEffect(clonedSource, clonedPlayers);
     }
 }

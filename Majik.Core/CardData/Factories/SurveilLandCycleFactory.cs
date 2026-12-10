@@ -114,6 +114,7 @@ public static class SurveilLandCycleFactory
         // (Yavimaya / Urborg, fetchland subtype search) treat it as a real
         // dual basic.
         var land = new Land(cardName, supertypes: null, subtypes: new[] { subtypeA, subtypeB });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class SurveilLandCycleFactory
             $"{cardName}: surveil 1",
             async ctx =>
             {
-                var ctrl = ctx.You(land);
+                var ctrl = ctx.You(abilitySource);
                 if (ctrl == null) return;
                 var peeked = SurveilAction.Peek(ctrl, 1);
                 if (SurveilAction.NothingToSee(ctrl, 1, peeked)) return;

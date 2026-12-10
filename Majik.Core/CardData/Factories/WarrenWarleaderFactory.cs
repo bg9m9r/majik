@@ -151,7 +151,7 @@ public static class WarrenWarleaderFactory
     // (CR 508.1 attack trigger; CR 700.2 modal choice.)
     // -----------------------------------------------------------------------
     private static void AddModalAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

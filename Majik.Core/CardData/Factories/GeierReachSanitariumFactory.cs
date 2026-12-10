@@ -87,6 +87,7 @@ public static class GeierReachSanitariumFactory
 
         // Base shape (name, Legendary Land, {T}: Add {C}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -105,7 +106,7 @@ public static class GeierReachSanitariumFactory
                 // no live game is wired (shape-only / legacy sync path) the
                 // controller is the only player affected.
                 var players = ctx.Game?.AllPlayers
-                    ?? (IReadOnlyList<Player>)new[] { land.Controller ?? owner };
+                    ?? (IReadOnlyList<Player>)new[] { abilitySource.Controller ?? owner };
 
                 // CR 121.1 — every player completes their draw before any
                 // discard, so the freshly-drawn card is itself eligible to be

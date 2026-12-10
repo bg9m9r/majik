@@ -127,6 +127,7 @@ public static class MirrexFactory
         // posture as RestlessPrairieFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add one mana of any color. Activate only if this land entered
@@ -149,7 +150,7 @@ public static class MirrexFactory
                 return LotusCobraFactory.BuildOneManaOfColor(chosen);
             },
             canActivateCheck: () =>
-                !land.IsTapped && land.HasSummoningSickness);
+                !abilitySource.IsTapped && abilitySource.HasSummoningSickness);
 
         land.AddAbility(anyColor);
 
@@ -164,7 +165,7 @@ public static class MirrexFactory
         // ----------------------------------------------------------------
         var makeMite = Effect.WithContext(
             $"{CardName}: create a 1/1 colorless Phyrexian Mite artifact creature token (toxic 1, can't block)",
-            rc => CreateMiteToken(land, owner, ResolvingGame.Zones(rc, zones)));
+            rc => CreateMiteToken(abilitySource, owner, ResolvingGame.Zones(rc, zones)));
 
         var tokenAbility = new ActivatedAbility(
             source: land,
@@ -189,7 +190,7 @@ public static class MirrexFactory
     /// <c>toxic</c> 1 + "can't block" markers (see factory Notes for the
     /// can't-block deferral).
     /// </summary>
-    public static Creature CreateMiteToken(Land source, Player owner, ZoneService? zones)
+    public static Creature CreateMiteToken(Permanent source, Player owner, ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(owner);

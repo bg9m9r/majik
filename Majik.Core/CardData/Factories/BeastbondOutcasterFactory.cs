@@ -81,6 +81,7 @@ public static class BeastbondOutcasterFactory
         // is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "When this creature enters, if you control a creature with power 4
@@ -91,7 +92,7 @@ public static class BeastbondOutcasterFactory
             $"{CardName}: ETB — if you control a creature with power {PowerThreshold} or greater, draw a card",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 603.4 — intervening-if: only draw if the condition is
                 // still true on resolution. Effective power (CR 613 Layer 7)

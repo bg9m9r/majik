@@ -86,6 +86,7 @@ public static class SteelOfTheGodheadFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         if (continuousEffects != null)
         {
@@ -120,7 +121,7 @@ public static class SteelOfTheGodheadFactory
                 card,
                 CombatRestriction.CannotBeBlocked,
                 c =>
-                    ReferenceEquals(card.AttachedTo, c)
+                    ReferenceEquals(abilitySource.AttachedTo, c)
                     && (c.ActiveEffects?.EffectiveColors(c)
                         ?? CardColors.GetColors(c)).Contains(ManaColor.Blue)));
         }

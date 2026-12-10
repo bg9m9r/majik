@@ -129,6 +129,7 @@ public static class StickyFingersFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -153,7 +154,7 @@ public static class StickyFingersFactory
 
         Creature? CurrentBearer()
         {
-            if (card.AttachedTo is Creature c)
+            if (abilitySource.AttachedTo is Creature c)
             {
                 lastBearer = c;
                 return c;
@@ -173,8 +174,8 @@ public static class StickyFingersFactory
             $"{CardName}: enchanted creature dealt combat damage to a player — create a Treasure token",
             ctx =>
             {
-                var enchanted = lastBearer ?? card.AttachedTo as Creature;
-                var controller = enchanted?.Controller ?? ctx.You(card);
+                var enchanted = lastBearer ?? abilitySource.AttachedTo as Creature;
+                var controller = enchanted?.Controller ?? ctx.You(abilitySource);
                 TokenFactory.CreateTreasure(controller);
             });
 
@@ -207,7 +208,7 @@ public static class StickyFingersFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — "you" is the Aura's controller as it resolves.
-                var drawFor = rc.You(card);
+                var drawFor = rc.You(abilitySource);
                 DrawOne(drawFor);
             });
 
@@ -219,7 +220,7 @@ public static class StickyFingersFactory
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
 
-                return e.LeftWithAttached(card);
+                return e.LeftWithAttached(abilitySource);
             }),
             // Active in Battlefield (aura still on the battlefield at the moment
             // the bearer's move event fires) and Graveyard (self-death edge —

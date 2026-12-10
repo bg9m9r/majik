@@ -118,6 +118,7 @@ public static class TinkersToteFactory
         // derived from the {W} mana-cost pip (CR 202.2), so no colour override.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetController(owner);
 
         // ----------------------------------------------------------------
@@ -130,7 +131,7 @@ public static class TinkersToteFactory
             $"{CardName}: create two 1/1 colorless Gnome artifact creature tokens",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
                 CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
             });
@@ -154,7 +155,7 @@ public static class TinkersToteFactory
             $"{CardName}: you gain {LifeGain} life",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.GainLife(controller, LifeGain);
             });
 

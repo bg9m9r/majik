@@ -96,6 +96,7 @@ public static class LeylineOfResonanceFactory
         // are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.95 — Leyline keyword marker.
         card.AddAbility(new KeywordAbility(
@@ -114,7 +115,7 @@ public static class LeylineOfResonanceFactory
 
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             var spell = e.Spell;
 
             // (a) CR 109.5 — "you cast".
@@ -152,7 +153,7 @@ public static class LeylineOfResonanceFactory
                 // original target verbatim. Copy controller = Resonance's
                 // controller (CR 707.10).
                 await SpellCopier.PushCopyAsync(
-                    rc, stack, toCopy, copyController: rc.You(card)).ConfigureAwait(false);
+                    rc, stack, toCopy, copyController: rc.You(abilitySource)).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

@@ -124,6 +124,7 @@ public static class SlingGangLieutenantFactory
         // the ETB token trigger + the sac-a-Goblin drain are layered below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 111 (Token).
@@ -133,13 +134,13 @@ public static class SlingGangLieutenantFactory
         // TwinSilkSpiderFactory / DragonFodderFactory).
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create two 1/1 red Goblin creature tokens",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateGoblinTokens(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -322,14 +323,14 @@ public sealed class SlingGangLieutenantAbility : ActivatedAbility
 /// </summary>
 public sealed class SlingGangSacrificeAGoblinCost : SacrificeFilteredCost
 {
-    private readonly Creature _self;
+    private readonly Permanent _self;
     private readonly Player _controller;
 
-    public Creature Self => _self;
+    public Permanent Self => _self;
 
     public new Creature? Sacrificed => base.Sacrificed as Creature;
 
-    public SlingGangSacrificeAGoblinCost(Creature self, Player controller)
+    public SlingGangSacrificeAGoblinCost(Permanent self, Player controller)
         : base(p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin), "Sacrifice a Goblin")
     {
         _self = self ?? throw new ArgumentNullException(nameof(self));

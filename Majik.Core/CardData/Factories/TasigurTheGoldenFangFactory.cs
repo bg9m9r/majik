@@ -89,6 +89,7 @@ public static class TasigurTheGoldenFangFactory
             toughness: 5,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -115,7 +116,7 @@ public static class TasigurTheGoldenFangFactory
             "Tasigur: mill two, then return a nonland card of an opponent's choice from your graveyard to your hand",
             async ctx =>
             {
-                var you = ctx.Source?.Controller ?? card.Controller ?? owner;
+                var you = ctx.Source?.Controller ?? abilitySource.Controller ?? owner;
                 Majik.Core.Primitives.Fx.Mill(you, 2);
 
                 var candidates = you.Zones.Graveyard.GetCards()

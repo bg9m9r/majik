@@ -92,6 +92,7 @@ public static class StensiaMasqueradeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(name: CardName, manaCost: PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class StensiaMasqueradeFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                var vampire = TryGetControlledVampireToPlayer(e, card, owner);
+                var vampire = TryGetControlledVampireToPlayer(e, abilitySource, owner);
                 if (vampire == null) return false;
                 lastDamagingVampire = vampire;
                 return true;
@@ -156,7 +157,7 @@ public static class StensiaMasqueradeFactory
     /// </summary>
     private static Creature? TryGetControlledVampireToPlayer(
         CombatDamageDealtEvent e,
-        Enchantment card,
+        Permanent card,
         Player owner)
     {
         // "to a player" — CombatDamageDealtEvent.TargetPlayer is non-null only

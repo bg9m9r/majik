@@ -134,6 +134,7 @@ public static class SimulacrumSynthesizerFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB scry-2 trigger — CR 603.1 / CR 603.6a / CR 701.20.
@@ -146,7 +147,7 @@ public static class SimulacrumSynthesizerFactory
             $"{CardName}: scry {ScryAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return ExecuteScryAsync(controller, ctx);
             });
 
@@ -181,9 +182,9 @@ public static class SimulacrumSynthesizerFactory
         var tokenCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
-            if (ReferenceEquals(e.Card, card)) return false; // "another"
+            if (ReferenceEquals(e.Card, abilitySource)) return false; // "another"
             if (!e.Card.HasType(CardType.Artifact)) return false;
-            if (!ReferenceEquals(e.Card.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)) return false;
             return ManaValueOf(e.Card) >= ManaValueGate;
         });
 
@@ -192,7 +193,7 @@ public static class SimulacrumSynthesizerFactory
             rc =>
             {
                 // CR 113.7a — the ability resolves even if the Synthesizer has left (#3998).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 

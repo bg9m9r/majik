@@ -103,6 +103,7 @@ public static class ArchitectsOfWillFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class ArchitectsOfWillFactory
                     return;
                 }
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 401.4 — the controller puts the target player's top cards
                 // back in any order; not a scry (CR 701.22).
                 await ctx.Decisions.ReorderTopAsync(

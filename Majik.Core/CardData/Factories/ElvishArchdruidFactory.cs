@@ -106,6 +106,7 @@ public static class ElvishArchdruidFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -151,7 +152,7 @@ public static class ElvishArchdruidFactory
             controller: owner,
             manaGenerator: () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 int elfCount = controller.Zones.Battlefield.GetCards()
                     .Count(c => c.HasSubtype(CardSubtype.Elf));
 
@@ -160,7 +161,7 @@ public static class ElvishArchdruidFactory
                 // Build "{G}{G}...{G}" with elfCount green pips.
                 return ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", elfCount)));
             },
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

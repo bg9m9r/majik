@@ -61,7 +61,8 @@ public static class DampingMatrixFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, eventBus: null);
-        ctx.WhileOnBattlefield(card, () => DampingMatrixStaticEffect.Register(card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => DampingMatrixStaticEffect.Register(source));
         return card;
     }
 

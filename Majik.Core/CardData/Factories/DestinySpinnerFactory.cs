@@ -107,6 +107,7 @@ public static class DestinySpinnerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human });
+        Permanent abilitySource = card;
 
         // Destiny Spinner is an Enchantment Creature (CR 305 / CR 302).
         card.AddCardType(CardType.Enchantment);
@@ -144,7 +145,7 @@ public static class DestinySpinnerFactory
                 var candidates = targetLandResolver?.Invoke();
                 if (candidates == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 foreach (var land in candidates)
                 {

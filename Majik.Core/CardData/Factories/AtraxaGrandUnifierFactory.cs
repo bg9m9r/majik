@@ -79,6 +79,7 @@ public static class AtraxaGrandUnifierFactory
             toughness: 7,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Angel });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,7 +103,7 @@ public static class AtraxaGrandUnifierFactory
         var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top 10, take one of each card type to hand, " +
             "rest to bottom of library in random order",
-            rc => ResolveEtb(rc.You(card)));
+            rc => ResolveEtb(rc.You(abilitySource)));
 
         var etb = new TriggeredAbility(
             source: card,

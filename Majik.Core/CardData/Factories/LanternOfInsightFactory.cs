@@ -109,6 +109,7 @@ public static class LanternOfInsightFactory
 
         // Base shape (name, Artifact, {1}) from the embedded JSON definition.
         var lantern = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = lantern;
         lantern.SetOwner(owner);
         lantern.SetController(owner);
 
@@ -136,8 +137,8 @@ public static class LanternOfInsightFactory
             $"{CardName}: target player shuffles + sac self",
             rc =>
             {
-                var controller = lantern.Controller ?? owner;
-                SacrificeSelf(lantern, owner, controller, ResolvingGame.EventBus(rc, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, controller, ResolvingGame.EventBus(rc, eventBus));
 
                 Player targetPlayer = controller;
                 if (shuffleAbility != null
@@ -177,7 +178,7 @@ public static class LanternOfInsightFactory
     /// CR 701.16 — move <paramref name="lantern"/> from the battlefield to its
     /// owner's graveyard. Idempotent. Mirrors Renegade Map / Nihil Spellbomb.
     /// </summary>
-    private static void SacrificeSelf(Artifact lantern, Player owner, Player controller, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent lantern, Player owner, Player controller, IEventBus? eventBus)
     {
         if (lantern.Zone != ZoneType.Battlefield) return;
 

@@ -106,7 +106,7 @@ public static class CrimeNovelistFactory
     /// CR 122.1 / CR 606.3).
     /// </summary>
     private static TriggeredAbility BuildSacrificeArtifactTrigger(
-        Creature card, Player owner, ReplacementBus? replacements)
+        Permanent card, Player owner, ReplacementBus? replacements)
     {
         var payoff = Effect.WithContext(
             $"{CardName}: whenever you sacrifice an artifact, put a +1/+1 counter on it and add {{R}}",

@@ -132,6 +132,7 @@ public static class UtopiaSprawlFactory
 
         // Identity only (no recursion into the trigger-wiring overload).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 614.12 — one shared per-card choice holder seeded to the supplied
         // colour. The dynamic trigger reads it at trigger time, and the overlay
@@ -149,7 +150,7 @@ public static class UtopiaSprawlFactory
         {
             // The bonus only fires for THIS Aura's enchanted Forest. AttachedTo
             // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = card.AttachedTo;
+            var enchanted = abilitySource.AttachedTo;
             if (enchanted is null) return false;
             if (!ReferenceEquals(e.Source, enchanted)) return false;
             pendingController = e.Player;
@@ -165,7 +166,7 @@ public static class UtopiaSprawlFactory
                 pendingController = null;
                 // Read the chosen colour LIVE (CR 614.12) — the agent's ETB pick
                 // may have overwritten the seed.
-                controller?.AddManaToPool(choice.SinglePip(), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller?.AddManaToPool(choice.SinglePip(), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

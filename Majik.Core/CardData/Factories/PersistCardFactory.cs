@@ -199,7 +199,7 @@ public static class PersistCardFactory
 
     private static void ResolveBody(
         Player caster,
-        Creature picked,
+        Permanent picked,
         ZoneService? zoneService,
         TriggerManager? triggers)
     {

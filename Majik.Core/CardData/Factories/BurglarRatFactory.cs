@@ -77,6 +77,7 @@ public static class BurglarRatFactory
         // {1}{B}, 1/1). No abilities in the JSON — the ETB is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability (CR 603.6a):
@@ -84,7 +85,7 @@ public static class BurglarRatFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each opponent discards a card",
-            ctx => ResolveOpponentsDiscardAsync(owner, card, ctx, opponentAgent));
+            ctx => ResolveOpponentsDiscardAsync(owner, abilitySource, ctx, opponentAgent));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -108,7 +109,7 @@ public static class BurglarRatFactory
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveOpponentsDiscardAsync(
         Player owner,
-        Creature card,
+        Permanent card,
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {

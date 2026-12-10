@@ -25,7 +25,7 @@ public static class BattleCry
     }
 
     /// <summary>The battle cry trigger of <paramref name="card"/>.</summary>
-    public static TriggeredAbility Build(Creature card, Player owner)
+    public static TriggeredAbility Build(Permanent card, Player owner)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);

@@ -186,7 +186,7 @@ public static class DwarvenMineFactory
     /// entering the battlefield AND the land being untapped at that moment.
     /// </summary>
     private static TriggeredAbility BuildEntersUntappedTokenTrigger(
-        Land land,
+        Permanent land,
         Player controller,
         ZoneService? zones)
     {

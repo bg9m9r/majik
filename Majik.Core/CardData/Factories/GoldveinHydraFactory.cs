@@ -116,6 +116,7 @@ public static class GoldveinHydraFactory
         // are owned by the EntersWithCountersBinder (see class docstring).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -141,10 +142,10 @@ public static class GoldveinHydraFactory
             $"{CardName} dies: create tapped Treasure tokens equal to its power",
             rc =>
             {
-                var power = rc.SourceView(card).Power; // CR 603.10a
+                var power = rc.SourceView(abilitySource).Power; // CR 603.10a
                 if (power <= 0) return;
 
-                var controller = rc.You(card); // CR 603.10a, 109.5
+                var controller = rc.You(abilitySource); // CR 603.10a, 109.5
                 for (var i = 0; i < power; i++)
                 {
                     // "tapped Treasure tokens": their status on entry (CR 110.5b).

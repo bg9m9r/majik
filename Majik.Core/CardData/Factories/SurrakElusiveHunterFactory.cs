@@ -135,7 +135,7 @@ public static class SurrakElusiveHunterFactory
     /// resolution the controller draws one card (CR 120.2; empty library flags
     /// the draw-from-empty SBA per CR 704.5b).
     /// </summary>
-    private static TriggeredAbility BuildBecomesTargetTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildBecomesTargetTrigger(Permanent card, Player owner)
     {
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
         {

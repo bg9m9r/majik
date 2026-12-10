@@ -53,16 +53,17 @@ internal static class AttackTaxPaywallBuilder
     }
 
     private static Enchantment Build(CardBuildContext ctx, string cardName, string manaCost,
-        Func<Enchantment, PayPerAttackerRestriction> restriction)
+        Func<Permanent, PayPerAttackerRestriction> restriction)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var ench = new Enchantment(cardName, manaCost);
+        Permanent source = ench;
         ench.SetOwner(ctx.Owner);
         ench.SetController(ctx.Owner);
         var registry = ctx.Services.AttackRestrictions;
         ctx.WhileOnBattlefield(ench, () =>
         {
-            var r = restriction(ench);
+            var r = restriction(source);
             registry.Register(r);
             return () => registry.Unregister(r);
         });

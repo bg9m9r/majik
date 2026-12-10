@@ -119,11 +119,12 @@ public static class InnocuousRatFactory
         // Zone = Graveyard before publishing the death move (mirrors Necropede).
         // ----------------------------------------------------------------
         var capturedCard = card;
+        Permanent abilitySource = capturedCard;
         var capturedZones = zones;
         var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
             rc => ManifestDreadEffect.Resolve(
-                rc.You(capturedCard), // CR 603.10a, 109.5
+                rc.You(abilitySource), // CR 603.10a, 109.5
                 capturedZones));
 
         var diesTrigger = new TriggeredAbility(

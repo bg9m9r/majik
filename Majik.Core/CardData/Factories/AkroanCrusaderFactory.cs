@@ -97,6 +97,7 @@ public static class AkroanCrusaderFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -114,14 +115,14 @@ public static class AkroanCrusaderFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             if (!ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))) return false;
-            return FavoredHopliteFactory.SpellTargetsCreature(e.Spell.Targets, card);
+            return FavoredHopliteFactory.SpellTargetsCreature(e.Spell.Targets, abilitySource);
         });
 
         var tokenEffect = Effect.WithContext(
             $"{CardName}: heroic — create a 1/1 red Soldier creature token with haste",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

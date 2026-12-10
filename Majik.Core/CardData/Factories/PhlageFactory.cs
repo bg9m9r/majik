@@ -82,6 +82,7 @@ public static class PhlageFactory
             toughness: 4,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -97,7 +98,7 @@ public static class PhlageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(
             $"{CardName}: 3 damage to any target + 3 life",
@@ -107,7 +108,7 @@ public static class PhlageFactory
                 // part of this resolution. Snapshot the controller at
                 // resolution time (the source's current controller, which
                 // is the trigger's controller).
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 608.2b — illegal target at resolution: damage clause
                 // does nothing; the lifegain clause IS part of the same

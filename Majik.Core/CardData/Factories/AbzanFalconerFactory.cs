@@ -79,9 +79,10 @@ public static class AbzanFalconerFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
+        Permanent source = card;
         // CR 613.1f / 702.9 — "Each creature you control with a +1/+1 counter on
         // it has flying", while the Falconer is on the battlefield (CR 611.3a).
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new AbzanFalconerFlyingEffect(card));
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new AbzanFalconerFlyingEffect(source));
         return card;
     }
 
@@ -94,6 +95,7 @@ public static class AbzanFalconerFactory
         // Soldier, {2}{W}, 2/3). The JSON carries no abilities — the Outlast
         // activation + team-flying static are layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -110,7 +112,7 @@ public static class AbzanFalconerFactory
         var outlastEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self (Outlast)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
+                abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
 
         var outlast = new ActivatedAbility(
             source: card,
@@ -142,9 +144,9 @@ public static class AbzanFalconerFactory
 /// </summary>
 public sealed class AbzanFalconerFlyingEffect : StaticAbilityEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public AbzanFalconerFlyingEffect(Creature source)
+    public AbzanFalconerFlyingEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
