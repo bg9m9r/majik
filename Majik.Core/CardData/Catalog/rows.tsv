@@ -13328,7 +13328,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 678a5b08b68e	Sacrifice N Eldrazi Scions: Return this card from your graveyard to your hand. Activate only as a sorcery.	unique	activated		1	1	0	0	Deathless Behemoth	not started		
 678e10307621	~ deals N damage to target attacking or blocking creature and you gain N life.	unique	spell		1	1	0	0	Knockout Blow	not started		
 67901482d7cf	{M}, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.	candidate:67901482d7cf	activated		2	2	0	0	Bonecaller Cleric | Valgavoth's Faithful	not started	unowned	
-679060940f16	When this creature dies, proliferate.	candidate:679060940f16	triggered		3	3	1	0	Blightbelly Rat | Core Prowler | Martyr for the Cause	implemented	unowned	
+679060940f16	When this creature dies, proliferate.	proliferate	triggered		3	3	1	0	Blightbelly Rat | Core Prowler | Martyr for the Cause	reader exists	unowned	
 67928b4f979b	Whenever a creature or planeswalker you control becomes the target of a spell or ability an opponent controls, you may draw a card.	unique	triggered		1	1	0	0	Fey Steed	not started		
 6793f74550cd	Max speed — {M}, Exile this card from your graveyard: Draw a card.	candidate:6793f74550cd	activated		5	5	0	0	Glitch Ghost Surveyor | Goblin Surveyor | Leonin Surveyor	not started	unowned	
 67975609ba55	Spells your opponents cast that target this creature cost {M} more to cast.	candidate:67975609ba55	static		5	5	0	0	Boreal Elemental | Elderwood Scion | Icefall Regent	not started	unowned	
@@ -22696,7 +22696,7 @@ b03945a377e7	When this enchantment enters, exile target tapped creature an oppon
 b0399cfc5795	As an additional cost to cast this spell, exile an instant or sorcery card from your graveyard.	unique	static		1	1	0	0	Draconic Intervention	not started		
 b03cbbd50735	Enchanted creature gets +N/+N as long as it's a Human. Otherwise, it can't attack or block.	unique	static		1	1	0	0	Bonds of Faith	not started		
 b03f5f8d375a	[mode] Target player exiles the top card of their library. Until that player's next end step, they may play that card without paying its mana cost.	unique	static		1	1	0	0	Casey & Raph, Hotheads	not started		
-b0402671a010	When this creature enters, proliferate.	candidate:b0402671a010	triggered		3	3	1	0	Bloom Hulk | Huatli's Raptor | Kiora's Dambreaker	implemented	unowned	
+b0402671a010	When this creature enters, proliferate.	proliferate	triggered		3	3	1	0	Bloom Hulk | Huatli's Raptor | Kiora's Dambreaker	reader exists	unowned	
 b0425e3a983b	Whenever a nontoken creature you control dies, Judith deals N damage to any target.	unique	triggered		1	1	0	0	Judith, the Scourge Diva	not started		
 b0433ba16ea1	N+ | Flying	candidate:b0433ba16ea1	static		37	37	0	0	Class-4 Tactical Cube | D-7 Battle Cruiser | Dawnsire, Sunstar Dreadnought	not started	unowned	
 b044b9ea87c2	{M}, {T}: Add {U}{B}.	pay-and-tap-for-mana	mana		2	2	1	1	Darkwater Catacombs | Dimir Signet	per-card games	unowned	

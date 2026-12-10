@@ -32,6 +32,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("target-creature-gets")]
 public sealed class TargetCreatureGetsLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -44,7 +45,7 @@ public sealed class TargetCreatureGetsLinesInAGameTests
         ["Seeds of Strength"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
     };
 
-    public static readonly LineFamily Family = new(new TargetCreatureGetsFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("target-creature-gets");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Decisions;
 using Majik.Core.Effects;
@@ -16,7 +17,7 @@ namespace Majik.Core.Api.Tests.Families;
 
 public sealed class LibraryActionReplacementTests
 {
-    [ProvesKeywordAction(KeywordActionFamilies.Scry, KeywordActionProof.Replacement)]
+    [ProvesFamily("line." + KeywordActionFamilies.Scry, Scenario.Replacement)]
     [Theory]
     [InlineData("Kenessos, Priest of Thassa", 2, 1)]
     [InlineData("Eligeth, Crossroads Augur", 0, 2)]
@@ -184,7 +185,7 @@ public sealed class LibraryActionReplacementTests
     }
 
     [Fact]
-    [ProvesKeywordAction(KeywordActionFamilies.Scry, KeywordActionProof.ThreeSeats)]
+    [ProvesFamily("line." + KeywordActionFamilies.Scry, Scenario.ThreeSeats)]
     public async Task EagerConstruct_AllPlayersChooseBeforeAnyLook_AllPartitionsPrecedeAllMoves()
     {
         using var game = new TestGame(Deck(), Deck(), Deck());

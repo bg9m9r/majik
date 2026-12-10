@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using FluentAssertions;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -9,7 +10,6 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
-using static Majik.Core.Api.Tests.Families.KeywordActionProof;
 using F = Majik.Core.Keywords.KeywordActionFamilies;
 
 namespace Majik.Core.Api.Tests.Families;
@@ -66,7 +66,7 @@ public sealed class KeywordActionMechanismTests
     // ── Scry (CR 701.22) ────────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Scry, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Scry, Scenario.Baseline)]
     public async Task Scry_PutsCardsOnTheBottom_BeforeTheNextInstruction_AndTakesMoreThanThereIs()
     {
         using var game = new TestGame(Deck());
@@ -100,7 +100,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Scry, Copy)]
+    [ProvesFamily("line." + F.Scry, Scenario.Copy)]
     public async Task Scry_ACopiedSpellScriesToo()
     {
         using var game = new TestGame(Deck());
@@ -113,7 +113,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Scry, ZoneChange)]
+    [ProvesFamily("line." + F.Scry, Scenario.LastKnownInformation)]
     public async Task Scry_AnAbilityWhoseSourceLeftStillScries()
     {
         using var game = new TestGame(Deck());
@@ -129,7 +129,7 @@ public sealed class KeywordActionMechanismTests
     // ── Surveil (CR 701.25) ─────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Surveil, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Surveil, Scenario.Baseline)]
     public async Task Surveil_PutsAnyNumberInTheGraveyard_AndTakesMoreThanThereIs()
     {
         using var game = new TestGame(Deck());
@@ -164,7 +164,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Surveil, Replacement)]
+    [ProvesFamily("line." + F.Surveil, Scenario.Replacement)]
     public async Task Surveil_RestInPeaceExilesWhatWouldGoToTheGraveyard()
     {
         using var game = new TestGame(Deck());
@@ -181,7 +181,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Surveil, Copy)]
+    [ProvesFamily("line." + F.Surveil, Scenario.Copy)]
     public async Task Surveil_ACopiedSpellSurveilsToo()
     {
         using var game = new TestGame(Deck());
@@ -193,7 +193,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Surveil, ZoneChange)]
+    [ProvesFamily("line." + F.Surveil, Scenario.LastKnownInformation)]
     public async Task Surveil_AnAbilityWhoseSourceLeftStillSurveils()
     {
         using var game = new TestGame(Deck());
@@ -209,7 +209,7 @@ public sealed class KeywordActionMechanismTests
     // ── Mill (CR 701.17) ────────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Mill, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Mill, Scenario.Baseline)]
     public async Task Mill_MovesTheTopCards_AndNeverMoreThanThereAre()
     {
         using var game = new TestGame(Deck(), bob: Deck("Mountain", "Island", "Swamp"));
@@ -226,7 +226,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Mill, Replacement)]
+    [ProvesFamily("line." + F.Mill, Scenario.Replacement)]
     public async Task Mill_RestInPeaceExilesTheMilledCards()
     {
         using var game = new TestGame(bob: Deck());
@@ -241,7 +241,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Mill, Copy)]
+    [ProvesFamily("line." + F.Mill, Scenario.Copy)]
     public async Task Mill_ACopiedSpellMillsToo()
     {
         using var game = new TestGame(bob: Deck());
@@ -252,7 +252,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Mill, ZoneChange)]
+    [ProvesFamily("line." + F.Mill, Scenario.LastKnownInformation)]
     public async Task Mill_AnAbilityWhoseSourceLeftStillMills_AndItsDeathMillsAgain()
     {
         using var game = new TestGame(Deck());
@@ -267,7 +267,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Mill, ThreeSeats)]
+    [ProvesFamily("line." + F.Mill, Scenario.ThreeSeats)]
     public async Task Mill_OnlyTheNamedPlayerOfThreeMills()
     {
         using var game = new TestGame(Deck(), bob: Deck(), carol: Deck());
@@ -284,7 +284,7 @@ public sealed class KeywordActionMechanismTests
     // ── Fight (CR 701.14) ───────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Fight, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Fight, Scenario.Baseline)]
     public async Task Fight_EachDealsDamageEqualToItsPower()
     {
         using var game = new TestGame();
@@ -301,7 +301,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Fight, Replacement)]
+    [ProvesFamily("line." + F.Fight, Scenario.Replacement)]
     public async Task Fight_FurnaceOfRathDoublesBothDamages()
     {
         using var game = new TestGame();
@@ -317,7 +317,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Fight, Copy)]
+    [ProvesFamily("line." + F.Fight, Scenario.Copy)]
     public async Task Fight_ACopiedSpellFightsToo()
     {
         using var game = new TestGame();
@@ -337,7 +337,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Fight, ZoneChange)]
+    [ProvesFamily("line." + F.Fight, Scenario.LastKnownInformation)]
     public async Task Fight_ACreatureThatLeftMeansNeitherDealsDamage()
     {
         using var game = new TestGame();
@@ -355,7 +355,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Fight, ThreeSeats)]
+    [ProvesFamily("line." + F.Fight, Scenario.ThreeSeats)]
     public async Task Fight_ACreatureOfEitherOpponentCanBeFought()
     {
         using var game = new TestGame(carol: new());
@@ -377,7 +377,7 @@ public sealed class KeywordActionMechanismTests
         player.Zones.Battlefield.GetCards().OfType<Artifact>().Where(a => a.Name == "Clue").ToList();
 
     [Fact]
-    [ProvesKeywordAction(F.Investigate, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Investigate, Scenario.Baseline)]
     public async Task Investigate_CreatesOneClueThatDrawsACard()
     {
         using var game = new TestGame(Deck());
@@ -396,7 +396,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Investigate, Replacement)]
+    [ProvesFamily("line." + F.Investigate, Scenario.Replacement)]
     public async Task Investigate_ParallelLivesDoublesTheClue()
     {
         using var game = new TestGame();
@@ -409,7 +409,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Investigate, Copy)]
+    [ProvesFamily("line." + F.Investigate, Scenario.Copy)]
     public async Task Investigate_ACopiedSpellInvestigatesToo()
     {
         using var game = new TestGame(Deck());
@@ -420,7 +420,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Investigate, ZoneChange)]
+    [ProvesFamily("line." + F.Investigate, Scenario.LastKnownInformation)]
     public async Task Investigate_AnAbilityWhoseSourceLeftStillInvestigates()
     {
         using var game = new TestGame();
@@ -433,7 +433,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Investigate, ThreeSeats)]
+    [ProvesFamily("line." + F.Investigate, Scenario.ThreeSeats)]
     public async Task Investigate_TheNamedPlayerOfThreeInvestigates()
     {
         using var game = new TestGame(carol: Deck());
@@ -460,8 +460,8 @@ public sealed class KeywordActionMechanismTests
     private static void ChooseAll(TestGame game, Player player) => game.Script(player).QueueChoice(all => all);
 
     [Fact]
-    [ProvesKeywordAction(F.Proliferate, KeywordActionProof.Action)]
-    [ProvesKeywordAction(F.Proliferate, ThreeSeats)]
+    [ProvesFamily("line." + F.Proliferate, Scenario.Baseline)]
+    [ProvesFamily("line." + F.Proliferate, Scenario.ThreeSeats)]
     public async Task Proliferate_AddsOneOfEachKindToWhatIsChosen_AcrossThreeSeats()
     {
         using var game = new TestGame(Deck(), carol: new());
@@ -484,7 +484,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Proliferate, Replacement)]
+    [ProvesFamily("line." + F.Proliferate, Scenario.Replacement)]
     public async Task Proliferate_HardenedScalesAddsOneMore()
     {
         using var game = new TestGame(Deck());
@@ -500,7 +500,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Proliferate, Copy)]
+    [ProvesFamily("line." + F.Proliferate, Scenario.Copy)]
     public async Task Proliferate_ACopiedSpellProliferatesToo()
     {
         using var game = new TestGame(Deck());
@@ -514,7 +514,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Proliferate, ZoneChange)]
+    [ProvesFamily("line." + F.Proliferate, Scenario.LastKnownInformation)]
     public async Task Proliferate_APermanentThatLeftIsNoLongerAChoice()
     {
         using var game = new TestGame(Deck());
@@ -534,7 +534,7 @@ public sealed class KeywordActionMechanismTests
     // ── Explore (CR 701.44) ─────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Explore, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Explore, Scenario.Baseline)]
     public async Task Explore_ALandGoesToHand_AnythingElseGivesACounterAndAChoice()
     {
         using var game = new TestGame(Deck("Mountain", "Lightning Bolt"));
@@ -559,7 +559,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Explore, Replacement)]
+    [ProvesFamily("line." + F.Explore, Scenario.Replacement)]
     public async Task Explore_HardenedScalesAddsOneMore()
     {
         using var game = new TestGame(Deck("Lightning Bolt"));
@@ -572,7 +572,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Explore, ZoneChange)]
+    [ProvesFamily("line." + F.Explore, Scenario.LastKnownInformation)]
     public async Task Explore_APermanentThatLeftStillReveals_AndGetsNoCounter()
     {
         using var game = new TestGame(Deck("Mountain", "Lightning Bolt", "Shock"));
@@ -595,7 +595,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Explore, ZoneChange)]
+    [ProvesFamily("line." + F.Explore, Scenario.LastKnownInformation)]
     public async Task Explore_ABlinkedPermanentsEarlierTriggerGivesTheNewObjectNothing()
     {
         using var game = new TestGame(Deck("Lightning Bolt"));
@@ -615,7 +615,7 @@ public sealed class KeywordActionMechanismTests
     // ── Connive (CR 701.50) ─────────────────────────────────────────────
 
     [Fact]
-    [ProvesKeywordAction(F.Connive, KeywordActionProof.Action)]
+    [ProvesFamily("line." + F.Connive, Scenario.Baseline)]
     public async Task Connive_DrawsThenDiscards_AndANonlandDiscardGivesACounter()
     {
         using var game = new TestGame(Deck("Lightning Bolt", "Mountain"));
@@ -642,7 +642,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Connive, Replacement)]
+    [ProvesFamily("line." + F.Connive, Scenario.Replacement)]
     public async Task Connive_RestInPeaceExilesTheDiscard_AndHardenedScalesAddsACounter()
     {
         using var game = new TestGame(Deck("Lightning Bolt"));
@@ -661,7 +661,7 @@ public sealed class KeywordActionMechanismTests
     }
 
     [Fact]
-    [ProvesKeywordAction(F.Connive, ZoneChange)]
+    [ProvesFamily("line." + F.Connive, Scenario.LastKnownInformation)]
     public async Task Connive_ATargetThatLeftDoesNotConnive()
     {
         using var game = new TestGame(Deck("Lightning Bolt"));

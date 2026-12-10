@@ -1,5 +1,5 @@
 using Majik.Core.CardData;
-using Majik.Core.Keywords;
+using Majik.Core.CardText;
 using Records = Majik.Core.Api.Tests.DeckValidation.DeckValidation;
 
 namespace Majik.Core.Api.Tests.Families;
@@ -36,22 +36,22 @@ public static class FamilyCards
     /// <summary>The cards of <see cref="Rows"/> with no rules text: line 0 is all there is to prove.</summary>
     public static IEnumerable<CardEntity> WithoutRulesText() => Rows().Where(r => Records.Lines(r).All(l => l.Line == 0));
 
+    private static readonly Lazy<IReadOnlyList<(CardEntity Card, IReadOnlyList<PrintedLine> Lines)>> Printed = new(() =>
+        [.. EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Select(card => (card, (IReadOnlyList<PrintedLine>)[.. PrintedLines.Of(card).Where(l => l.Number > 0)]))]);
+
+    /// <summary>Every card of the pool with its printed lines (line 0 left out).</summary>
+    public static IReadOnlyList<(CardEntity Card, IReadOnlyList<PrintedLine> Lines)> PoolLines() => Printed.Value;
+
     /// <summary>The numbers of the lines of a card that some family reads whole
-    /// (a line of the printed lines, line 0 not counted).</summary>
+    /// (a line of the printed lines, line 0 not counted), and its proof plays.</summary>
     public static IReadOnlySet<int> LinesRead(CardEntity row)
     {
         var read = new HashSet<int>();
-        foreach (var (line, text) in Records.Lines(row))
+        foreach (var line in PrintedLines.Of(row).Where(l => l.Number > 0))
         {
-            if (line > 0 && (KeywordActionFamilies.Read(text) is not null
-                || EntersTappedLinesInAGameTests.Reads(text)
-                || FamilyProofs.LineFamilies.Any(f => f.Reads(row, text))))
-                read.Add(line);
+            if (FamilyRegistry.LineFamilies.Any(f => f.Reads(row, line.RecordText) && f.PlaysLine(row, line))) read.Add(line.Number);
         }
-        read.UnionWith(TapForManaLinesInAGameTests.LinesRead(row));
-        read.UnionWith(PredefinedTokenLinesInAGameTests.LinesRead(row));
-        read.UnionWith(ZoneKeywordLinesInAGameTests.LinesRead(row));
-        read.UnionWith(PrintedZoneAbilityLinesInAGameTests.LinesRead(row));
         return read;
     }
 

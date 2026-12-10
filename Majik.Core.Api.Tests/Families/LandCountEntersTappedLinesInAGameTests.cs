@@ -32,17 +32,18 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("enters-tapped-unless-more-other-lands", "enters-tapped-unless-fewer-other-lands", "enters-tapped-unless-basic-lands")]
 public sealed class LandCountEntersTappedLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily OrMoreOtherLands = new(new EntersTappedUnlessMoreOtherLandsFamily(), NotYet);
+    public static readonly WholeLineFamily OrMoreOtherLands = FamilyRegistry.LineFamily("enters-tapped-unless-more-other-lands");
 
-    public static readonly LineFamily OrFewerOtherLands = new(new EntersTappedUnlessFewerOtherLandsFamily(), NotYet);
+    public static readonly WholeLineFamily OrFewerOtherLands = FamilyRegistry.LineFamily("enters-tapped-unless-fewer-other-lands");
 
-    public static readonly LineFamily OrMoreBasicLands = new(new EntersTappedUnlessBasicLandsFamily(), NotYet);
+    public static readonly WholeLineFamily OrMoreBasicLands = FamilyRegistry.LineFamily("enters-tapped-unless-basic-lands");
 
     public static TheoryData<string> SlowLands() => OrMoreOtherLands.Cards();
 
@@ -56,7 +57,7 @@ public sealed class LandCountEntersTappedLinesInAGameTests
 
     private static readonly string[] BasicLands = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
 
-    private static int NumberOf(LineFamily family, string name) => int.Parse(
+    private static int NumberOf(WholeLineFamily family, string name) => int.Parse(
         family.LinesOf(name).Should().ContainSingle($"{name} prints the line once").Subject.Parameters,
         System.Globalization.CultureInfo.InvariantCulture);
 

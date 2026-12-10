@@ -27,6 +27,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("indestructible")]
 public sealed class IndestructibleLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -35,7 +36,7 @@ public sealed class IndestructibleLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new(new IndestructibleFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("indestructible");
 
     public static TheoryData<string> Cards() => Family.Cards();
 
