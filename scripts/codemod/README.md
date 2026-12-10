@@ -148,6 +148,55 @@ Files another open pull request changes are `--exclude`d and listed as left, so 
 |---|---|---|
 | `you-from-resolution` | #5274 | In the effects of a `new TriggeredAbility(source: S, ...)`, `S.Controller ?? player` becomes `rc.You(S)` (CR 109.5, 603.3a); a plain `new Effect(label, () => ..)` takes the context by becoming `Effect.WithContext(label, rc => ..)`. Follows effects named by a local, a local function, and a private method every call of which passes the source. |
 
+## Re-running a sweep after `main` moves
+
+A sweep is re-runnable, which is the point of a rewrite over a hand edit. When
+`main` changes the files a sweep rewrote (a merge conflict in 300 factories),
+do not merge by hand: merge `main` into the branch taking main's side for every
+file the sweep rewrote, run the rewrite again over the merged tree (with the
+same `--exclude`s, re-checked against the open pull requests), regenerate the
+sweep's baseline with its switch, build and re-run the tests. #5389 was
+brought up to date this way (re-run: about two minutes from the merge to the
+rewritten tree). `tools/pr-refresh.sh` merges `main` and regenerates the
+generated tables but has no hook for a rewrite; a re-run would be wired there as one
+more kind of step after the merge, `scripts/codemod --rewrite <name> --path
+<folder> --check` (exit 1 while sites are left) followed by the same command
+without `--check`, then the table regeneration it already does. That wiring is
+not part of this change.
+
+## Relation to the line-shape proof design (majik.project#154)
+
+The line-shape proof design (`docs/superpowers/specs/2026-12-09-line-shape-proof-design.md`
+in `Majik-Gaming/majik.project`) asks for codemod tooling twice: rollout step
+L12 ("a first codemod under `tools/` that deletes the factory code a committed
+definition replaces") and step L17 (migration of cards with factories "by
+generator and codemod", in batches of about 200 cards, each lowering the ban's
+baseline; section 6.3 and 10.9). **This harness is that tooling.**
+
+- L12's factory-deleting codemod and each L17 migration batch are added as
+  **rewrites in this harness** (`--rewrite <name>`), not as a new tool under
+  `tools/`. There is one mechanism: the runner, the report, the dry run, the
+  `--limit` and `--exclude` options, the fixtures and the CI self-test are
+  shared.
+- The harness lives in `scripts/codemod/` because it is a .NET project outside
+  `Majik.sln`, like the other generators in `scripts/`. Where the spec says
+  "under `tools/`", read `scripts/codemod/`.
+- What a new rewrite must supply:
+  1. a **name** and a one-line description (`Rewrite.Name`, `Rewrite.Description`);
+  2. the **rewrite class** in `Rewrites/`, registered in `Harness/Registry.cs`,
+     reporting every site it recognises as rewritten or skipped with a reason
+     (a card whose factory a definition does not replace whole is a skipped site
+     with the reason, never a guess);
+  3. **self-test cases** in `fixtures/<name>/` (`before`, `after`, `skips`; at least
+     one case that changes and one that skips), which run in CI;
+  4. a **`--check` baseline**: the rewrite run with `--check` over its paths
+     exits 1 while sites remain, so a sweep's end state ("the last batch ends at
+     zero") is a command that exits 0, next to the sweep's own ratchet table.
+- The rule above still holds: a deletion across many factories is one run of a
+  rewrite reviewed by its diff, not agent edits file by file. A migration
+  batch's reviewer reads the rewrite and samples the diff; the PR states the
+  sites rewritten by the tool and the sites left for a person.
+
 ## `scripts/resolving-game-rewriter` stays separate
 
 The older rewriter of #4001 (`scripts/resolving-game-rewriter`) is not ported:
