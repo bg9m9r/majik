@@ -11,7 +11,9 @@ namespace Majik.Core.Simulation;
 /// #4219 — what a spell or ability on the stack would do, seen by resolving it
 /// in a copy of the game: the copy's own cards, players and services
 /// (<see cref="SandboxGame"/>, <see cref="SimRebinder"/>), so the live game is
-/// never touched. Used where a player decides whether to answer an object
+/// never touched: the copy is the current game of the flow while its object
+/// resolves (<see cref="Majik.Core.Game.Game.EnterScope"/>), so nothing it does
+/// reaches the live game's registries, event bus or triggers. Used where a player decides whether to answer an object
 /// before it resolves (the bots' graveyard hate).
 /// </summary>
 public static class StackDryRun
@@ -48,6 +50,11 @@ public static class StackDryRun
                 cards[spellCard.InstanceId] = cardCopy;
                 cardCopy.RelinkReferences(spellCard, cards, sandbox.State.PlayerMap);
             }
+            // The copy is the current game of this flow while its object resolves:
+            // the static registries (zone service, event bus, triggers) of the live
+            // game the caller is on would otherwise take the copy's moves, and the
+            // live game's triggers would answer events that never happened there.
+            using var scope = sandbox.Game.EnterScope();
             var rebinder = new SimRebinder(cards, sandbox.State.PlayerMap, sandbox.Services);
             if (rebinder.Rebind(live) is not IStackObject copy || ReferenceEquals(copy, live)) return false;
 
