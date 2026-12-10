@@ -21,7 +21,7 @@ public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
         var deckCards = CharacteristicsInAGameTests.AllCards().ToHashSet(StringComparer.Ordinal);
         DeckValidation.Attributed()
             .Where(a => a.Item1.Line == 0 && deckCards.Contains(a.Item1.Card))
-            .Select(a => $"{a.Item1.Card}: {a.Test}")
+            .Select(a => $"{a.Item1.Card}: {a.Claim.Test}")
             .Should().BeEmpty("line 0 of a deck card is claimed only by " + CharacteristicsInAGameTests.ProofName);
     }
 

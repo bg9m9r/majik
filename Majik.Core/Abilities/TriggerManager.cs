@@ -794,6 +794,9 @@ public class TriggerManager
                 // CR 603.3d, 601.2c — on the stack, and its targets become
                 // targeted now (ward, "becomes the target of"). What that
                 // triggers waits for the next pass (CR 603.3b, 117.5).
+                if (ability is TriggeredAbility announced)
+                    announced.ModalPlay = ModalResolutionTrace.Capture(announced.Source as ICard,
+                        announced.Controller, announced.ModeRequest?.Modes.Count ?? 0, announced.ChosenModes);
                 Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }

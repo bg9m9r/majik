@@ -227,6 +227,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// no-agent dispatcher posture).
     /// </summary>
     public IReadOnlyList<int>? ChosenModes => _chosenModes;
+    internal ModalResolution? ModalPlay { get; set; }
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — the "deals N damage divided as you choose among
@@ -811,6 +812,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             {
                 await effect.ExecuteAsync(rc).ConfigureAwait(false);
             }
+            ModalResolutionTrace.Resolved(Controller, ModalPlay);
         }
         finally
         {

@@ -368,8 +368,8 @@ public sealed class PoolWideningCardsInAGameTests
     [Theory]
     [InlineData("Pyroblast")]
     [InlineData("Red Elemental Blast")]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 1)]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 1, 1, 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 1, 1, 2)]
     public async Task ABlast_CountersABlueSpell_OrDestroysABluePermanent(string name)
     {
         var g = new TestGame();
@@ -391,8 +391,8 @@ public sealed class PoolWideningCardsInAGameTests
     }
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 1)]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 1, 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 1, 2, IsRestrictionCheck = true)]
     public async Task ABlast_LeavesWhatIsNotBlue()
     {
         var g = new TestGame();
