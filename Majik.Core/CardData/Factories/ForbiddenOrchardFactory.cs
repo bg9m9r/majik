@@ -130,7 +130,7 @@ public static class ForbiddenOrchardFactory
         TriggeredAbility? trigger = null;
 
         var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>(
-            (e, _) => ReferenceEquals(e.Source, abilitySource));
+            (e, _) => e.TappedForMana && ReferenceEquals(e.Source, abilitySource));
 
         var tokenEffect = Effect.WithContext(
             $"{CardName}: target opponent creates a 1/1 colorless Spirit creature token",

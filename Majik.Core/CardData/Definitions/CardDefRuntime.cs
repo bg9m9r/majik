@@ -879,9 +879,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.AddMana:
-                return Effect.WithContext(
+                return new Effect(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    rc => rc.YouOf(controller).AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
+                    rc => rc.YouOf(controller).AddManaToPoolAsync(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step, rc));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(

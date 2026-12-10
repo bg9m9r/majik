@@ -191,7 +191,7 @@ public sealed class MutableFieldTripwireTests
             "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)
-            "WasDealtDamageThisTurn",   // COPIED (clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn)
+            "_damageIncidentsThisTurn", // COPIED (preserves the damage tally for reversal)
             "Zones",                    // COPIED (empty ZoneManager created by ctor; zone cards added in later passes)
         },
     };

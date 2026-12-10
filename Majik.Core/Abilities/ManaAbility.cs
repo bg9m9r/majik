@@ -334,7 +334,7 @@ public class ManaAbility : IManaAbility
     }
 
     /// <summary>Whether the activation cost includes {T}.</summary>
-    internal bool TapsAsCost => _tapsAsCost;
+    public bool TapsAsCost => _tapsAsCost;
 
     public bool CanActivate()
     {

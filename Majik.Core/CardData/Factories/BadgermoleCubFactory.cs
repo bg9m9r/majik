@@ -76,7 +76,7 @@ public static class BadgermoleCubFactory
     /// mana ability are both attached to the card's
     /// <see cref="Card.Abilities"/> collection; when <paramref name="triggers"/>
     /// is supplied the tap-for-mana trigger is also registered with the
-    /// <see cref="TriggerManager"/> so it surfaces as pending end-to-end (the
+    /// <see cref="TriggerManager"/> for immediate resolution (the
     /// ETB trigger auto-binds on its <see cref="CardMovedEvent"/>).
     /// </summary>
     public static Creature Create(Player owner, TriggerManager? triggers)
@@ -144,47 +144,10 @@ public static class BadgermoleCubFactory
 
         card.AddAbility(etbTrigger);
 
-        // --------------------------------------------------------------------
-        // "Whenever you tap a creature for mana, add an additional {G}."
-        // CR 605.1b — a triggered mana ability (triggers on mana being
-        // produced; itself produces mana). It subscribes to the
-        // ManaAbilityActivatedEvent published by ManaAbilityActivator after the
-        // activator's pool is topped up (same surface Utopia Sprawl consumes).
-        // CR 109.5 / 603.2 — "you" is THIS card's controller; the trigger only
-        // fires when the controller is the player who tapped a creature.
-        // --------------------------------------------------------------------
-        var bonusGreen = ManaCost.Parse("G");
-        Player? pendingController = null;
-
-        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, ability) =>
-        {
-            // "you tap" — the activator must be the cub's current controller.
-            var you = Triggers.You(ability, owner);
-            if (!ReferenceEquals(e.Player, you)) return false;
-            // "a creature for mana" — the tapped source must be a creature.
-            // Use IsEffectivelyCreature() rather than `is Creature` so that
-            // a land animated by Earthbend (a Land C# instance with a Layer-4
-            // creature-type grant) also counts (CR 613.7b / 701.59).
-            if (e.Source is not Permanent p || !p.IsEffectivelyCreature()) return false;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addGreenEffect = Effect.WithContext(
-            "Badgermole Cub — add an additional {G}",
-            rc =>
-            {
-                var controller = pendingController;
-                pendingController = null;
-                controller?.AddManaToPool(bonusGreen, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
-            });
-
-        var tapTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: tapCondition,
-            effects: new IEffect[] { addGreenEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+        var tapTrigger = new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+            static (trigger, mana) => ReferenceEquals(trigger.Controller, mana.Player)
+                && mana.Source is Permanent p && p.IsEffectivelyCreature(),
+            static (_, _) => [ManaCost.OneOf(ManaColor.Green)]);
 
         card.AddAbility(tapTrigger);
         triggers?.RegisterTriggeredAbility(tapTrigger);

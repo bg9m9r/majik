@@ -286,8 +286,9 @@ public sealed partial class ManaPaymentResolver
     /// a Phyrexian pip can be paid with its colour).</summary>
     private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaCounts pool, ManaSpendContext? spend) =>
         EffectiveManaAbilities.For(perm, _layers)
-            .Where(a => Permitted(a, spend) && CouldActivate(a)
-                && cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
+            .Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
+            .SelectMany(a => ProjectedManaAbility.For(a, spend))
+            .Where(a => cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();
 
     private static bool Helps(ManaCost plain, IReadOnlyList<ManaColor> phyrexian, ManaCounts pool, ManaCost output)

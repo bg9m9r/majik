@@ -171,57 +171,11 @@ public static class RoxanneStarfallSavantFactory
         card.AddAbility(attacksTrigger);
         triggers?.RegisterTriggeredAbility(attacksTrigger);
 
-        // ----------------------------------------------------------------
-        // "Whenever you tap an artifact token for mana, add one mana of any
-        //  type that artifact token produced." CR 605.1b — triggered mana
-        //  ability over ManaAbilityActivatedEvent. Identical shape to
-        //  Mirari's Wake's "whenever you tap a land for mana" doubler, gated
-        //  on the tapped source being an artifact TOKEN the controller
-        //  controls (CR 111) instead of a Land.
-        // ----------------------------------------------------------------
-        ManaCost? pendingBonus = null;
-        Player? pendingController = null;
+        var tapTrigger = new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+            static (trigger, mana) => ReferenceEquals(trigger.Controller, mana.Player)
+                && mana.Source is Permanent { IsToken: true } p && CurrentTypes.HasType(p, CardType.Artifact),
+            static (_, mana) => TriggeredManaAbility.OneOfProduced(mana));
 
-        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
-        {
-            // "you tap" — the activator must be Roxanne's current controller
-            // (CR 109.5).
-            var you = abilitySource.Controller ?? owner;
-            if (!ReferenceEquals(e.Player, you)) return false;
-            // "an artifact token … for mana" — the tapped source must be an
-            // artifact permanent that is a token (CR 111). The Meteorite the
-            // controller's other Roxanne made, a Treasure, etc.
-            if (e.Source is not Permanent p) return false;
-            if (!p.IsToken) return false;
-            if (!p.HasType(CardType.Artifact)) return false;
-            // "add one mana of any type that artifact token produced"
-            // (CR 106.6) — re-add exactly what the token's mana ability
-            // produced, read off the event.
-            pendingBonus = e.ManaGenerated;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addManaEffect = Effect.WithContext(
-            $"{CardName} — add one mana of the type the artifact token produced",
-            rc =>
-            {
-                var controller = pendingController;
-                var bonus = pendingBonus;
-                pendingController = null;
-                pendingBonus = null;
-                if (controller != null && bonus != null)
-                {
-                    controller.AddManaToPool(bonus, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
-                }
-            });
-
-        var tapTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: tapCondition,
-            effects: new IEffect[] { addManaEffect },
-            activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(tapTrigger);
         triggers?.RegisterTriggeredAbility(tapTrigger);
 

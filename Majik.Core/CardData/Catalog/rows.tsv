@@ -29195,7 +29195,7 @@ e221257e8237	Draw X cards, where X is the greatest power among creatures you con
 e2222d012c3b	When a creature enters, sacrifice this artifact and create X N/N green Monkey creature tokens, where X is that creature's mana value.	unique	triggered		1	1	0	0	Monkey Cage	not started		
 e22482ee1fa4	Whenever this creature attacks, each opponent loses X life and you gain X life, where X is the number of creatures you control with +N/+N counters on them.	unique	triggered		1	1	0	0	Dai Li Agents	not started		
 e229abfc9259	{T}, Sacrifice a creature: Add N mana of any color.	unique	mana		1	1	0	0	Lazotep Quarry	not started		
-e22a51a9aa82	Whenever a player taps a land for mana, that player adds N mana of any type that land produced, and this enchantment deals N damage to the player.	unique	triggered		1	1	0	0	Overabundance	not started		
+e22a51a9aa82	Whenever a player taps a land for mana, that player adds N mana of any type that land produced, and this enchantment deals N damage to the player.	unique	triggered		1	1	1	1	Overabundance	proved (own test)		
 e22ccba3df8e	Choose X. You may choose the same mode more than once.	unique	spell		1	1	0	0	Doomsday Confluence	not started		
 e22d93ed8c5f	If a player would draw a card, instead they draw a card and reveal it. If it's a creature card, that player discards it unless they pay N life.	unique	replacement		1	1	0	0	Breathstealer's Crypt	not started		
 e22fa1ed23ef	When this creature enters, tap up to N target creature and put N stun counters on it. If you control that creature, draw N cards.	unique	triggered		1	1	0	0	Dreamdew Entrancer	not started		

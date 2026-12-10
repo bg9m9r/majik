@@ -26,6 +26,13 @@ public interface IManaAbility : IAbility
     /// </summary>
     bool CanActivate();
 
+    /// <summary>CR 106.12: the source has the tap symbol in this ability’s cost.</summary>
+    bool TapsAsCost => false;
+
+    Mana.SpendRestriction? SpendRestriction => null;
+
+    Mana.ManaRider? Rider => null;
+
     /// <summary>
     /// Activate the mana ability and generate mana.
     /// </summary>

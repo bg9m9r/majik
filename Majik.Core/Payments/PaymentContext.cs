@@ -54,7 +54,7 @@ public readonly record struct PaymentCheck(ManaPaymentProblem? Problem, string? 
 }
 
 /// <summary>
-/// What <see cref="Payment.Execute"/> did.
+/// What <see cref="Payment.ExecuteAsync"/> did.
 /// </summary>
 /// <param name="Paid">The whole cost was paid.</param>
 /// <param name="Failure">Why not, for a message; null when paid.</param>

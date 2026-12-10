@@ -173,7 +173,8 @@ public sealed partial class ManaPaymentResolver
             // #4023 — and through one that costs the last life only then;
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
-            var activatable = options.Where(o => Permitted(o, spend) && CouldActivate(o))
+            var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivate(o))
+                .SelectMany(o => ProjectedManaAbility.For(o, spend))
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
@@ -231,7 +232,7 @@ public sealed partial class ManaPaymentResolver
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
         // assignment that pays when one exists.
-        if (AssignAbilities(optionsPerSource, payer.ManaPool.Counts, matchCost) is { } searched)
+        if (AssignAbilities(optionsPerSource, spend is { } assignedSpend ? payer.SpendablePool(assignedSpend) : payer.ManaPool.Counts, matchCost) is { } searched)
         {
             abilities = searched.ToList();
         }
@@ -274,7 +275,7 @@ public sealed partial class ManaPaymentResolver
     /// spend. No spend context: every ability (the spell path checks its
     /// restrictions at payment).</summary>
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
-        spend is not { } s || (s.Permits((ability as ManaAbility)?.SpendRestriction) && !s.Withholds(ability));
+        spend is not { } s || (!s.Withholds(ability) && ProjectedManaAbility.For(ability, spend).Any());
 
     /// <summary>#4075 — a mana ability whose only cost is tapping its source
     /// (no life, damage, mana, sacrifice or other cost).</summary>
@@ -312,9 +313,15 @@ public sealed partial class ManaPaymentResolver
     /// CR 602.2b, 732.1). The payment then fails like any other short payment
     /// and the caller reverses it, instead of the throw tearing the cast
     /// down halfway.</summary>
-    internal ManaCost? TryProduce(IManaAbility ability, Player payer)
+    internal async ValueTask<ManaCost?> TryProduceAsync(IManaAbility ability, Player payer,
+        Majik.Core.Game.GameContext? view, CancellationToken ct, Action retain)
     {
-        try { return Services.ManaAbilityActivator.Produce(ability, payer, _eventBus); }
+        var projected = ability as ProjectedManaAbility;
+        try
+        {
+            return await Services.ManaAbilityActivator.ProduceAsync(projected?.Ability ?? ability, payer,
+                _eventBus, projected?.Bundle.Choices, view, ct, retain).ConfigureAwait(false);
+        }
         catch (InvalidOperationException) { return null; }
     }
 
@@ -411,12 +418,14 @@ public sealed partial class ManaPaymentResolver
             // #4023 — nor one that costs the player's last life (CR 119.4):
             // paying it is theirs to choose, by naming the source.
             var all = EffectiveManaAbilities.For(perm, _layers);
-            bool Allowed(IManaAbility a) => Permitted(a, spend)
+            bool Allowed(IManaAbility a) => (spend is null || !spend.Value.Withholds(a))
                 && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
             // #3949 — an ability that costs mana is used only when the others
             // cannot pay, its cost charged (CostedPlans).
-            var abilities = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is null && a.CanActivate()).ToList();
-            var costsMana = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is not null && CouldActivate(a)).ToList();
+            var abilities = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is null && a.CanActivate())
+                .SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
+            var costsMana = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is not null && CouldActivate(a))
+                .SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
             if (costsMana.Count > 0) withManaCosts.Add((card, abilities, costsMana));
             if (abilities.Count == 0) continue;
 
@@ -1064,38 +1073,12 @@ public sealed partial class ManaPaymentResolver
         // symbol with the unrestricted one (#3673).
         var abilities = PickAbilities(payer, match, choice, spend);
         if (abilities is null) return null;
-        // #3949 — an ability that costs mana pays it from the pool as it is activated.
-        if (PoolAfter(payer.ManaPool.Counts, payer.SpendablePool(ManaSpendContext.None), abilities) is not { } simulated) return null;
-
-        // CR 106.6 — mana with a "spend this mana only ..." restriction does
-        // not pay for what the restriction does not name (Ancient Ziggurat,
-        // Cavern of Souls, Eldrazi Temple), floating or about to be made.
-        var blocked = Blocked(payer, abilities, spend);
-        if (!blocked.IsEmpty && !simulated.Remove(blocked).CanPay(match)) return null;
+        // CR 106.6: an activation can deposit units with different spend restrictions.
+        if (Majik.Core.Payments.Payment.PoolAfter(payer, abilities) is not { } simulated
+            || !simulated.CountsFor(spend).CanPay(match)) return null;
         return abilities;
     }
-
-    /// <summary>
-    /// CR 106.6 — the mana that may NOT be spent on <paramref name="spend"/>,
-    /// by type: the units floating in the payer's pool whose restriction does
-    /// not permit it, and the mana the <paramref name="abilities"/> tapped for
-    /// this payment are about to make under a restriction that does not.
-    /// </summary>
-    private static ManaCounts Blocked(Player payer, IReadOnlyList<IManaAbility> abilities, ManaSpendContext spend)
-    {
-        var blocked = payer.ManaPool.Counts.Remove(payer.SpendablePool(spend));
-        foreach (var ab in abilities)
-        {
-            if ((ab as Abilities.ManaAbility)?.SpendRestriction is { } restriction && !spend.Permits(restriction))
-            {
-                blocked = blocked.Add(ab.ManaGenerated);
-            }
-        }
-        return blocked;
-    }
 }
-
-/// <summary>The answer of a bounded payment search (issue 3611).</summary>
 internal enum PaymentSearchAnswer
 {
     /// <summary>An assignment of the sources pays the cost.</summary>

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -94,7 +95,7 @@ public static class MirariWakeFactory
     /// <summary>
     /// Convenience overload for end-to-end tests that supply only a live
     /// <see cref="TriggerManager"/> (no layers service) — registers the
-    /// mana-doubling trigger so it surfaces as pending.
+    /// mana-doubling trigger for immediate resolution.
     /// </summary>
     public static Enchantment Create(Player owner, TriggerManager? triggers)
         => Create(owner, continuousEffects: null, triggers: triggers);
@@ -117,7 +118,7 @@ public static class MirariWakeFactory
     /// mana-doubling triggered ability is always attached to the card's
     /// <see cref="Card.Abilities"/> collection and, when
     /// <paramref name="triggers"/> is supplied, also registered with the
-    /// <see cref="TriggerManager"/> so it surfaces as pending end-to-end.
+    /// <see cref="TriggerManager"/> for immediate resolution.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the anthem
@@ -132,7 +133,6 @@ public static class MirariWakeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
-        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -146,53 +146,10 @@ public static class MirariWakeFactory
                 source: card, power: 1, toughness: 1));
         }
 
-        // --------------------------------------------------------------------
-        // "Whenever you tap a land for mana, add one mana of any type that
-        // land produced." CR 605.1b — a triggered mana ability (triggers on
-        // mana being produced; itself produces mana). It subscribes to the
-        // ManaAbilityActivatedEvent published by ManaAbilityActivator after the
-        // activator's pool is topped up (same surface Utopia Sprawl / Badgermole
-        // Cub consume). CR 109.5 / 603.2 — "you" is THIS card's controller; the
-        // trigger only fires when the controller is the player who tapped a
-        // land.
-        // --------------------------------------------------------------------
-        ManaCost? pendingBonus = null;
-        Player? pendingController = null;
-
-        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
-        {
-            // "you tap" — the activator must be the Wake's current controller.
-            var you = abilitySource.Controller ?? owner;
-            if (!ReferenceEquals(e.Player, you)) return false;
-            // "a land for mana" — the tapped source must be a Land.
-            if (e.Source is not Land) return false;
-            // "add one mana of any type that land produced" (CR 106.6) — re-add
-            // exactly what the land's mana ability produced, read off the event.
-            pendingBonus = e.ManaGenerated;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addManaEffect = Effect.WithContext(
-            "Mirari's Wake — add one additional mana of the type the land produced",
-            rc =>
-            {
-                var controller = pendingController;
-                var bonus = pendingBonus;
-                pendingController = null;
-                pendingBonus = null;
-                if (controller != null && bonus != null)
-                {
-                    controller.AddManaToPool(bonus, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
-                }
-            });
-
-        var tapTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: tapCondition,
-            effects: new IEffect[] { addManaEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+        var tapTrigger = new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+            static (trigger, mana) => ReferenceEquals(trigger.Controller, mana.Player)
+                && mana.Source is Permanent p && CurrentTypes.HasType(p, CardType.Land),
+            static (_, mana) => TriggeredManaAbility.OneOfProduced(mana));
 
         card.AddAbility(tapTrigger);
         triggers?.RegisterTriggeredAbility(tapTrigger);

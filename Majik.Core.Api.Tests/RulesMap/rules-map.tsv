@@ -111,14 +111,14 @@ rule	status	mechanism	owner
 106.4a	not started		
 106.4b	not started		
 106.5	proved in a game	OracleManaBinder; CommanderIdentityMana	
-106.6	proved in a game	ManaPaymentResolver; Payment; Player; ...	
+106.6	proved in a game	ManaPaymentResolver; Player; ManaAbility; ...	
 106.6a	not started		
 106.7	cited elsewhere		
 106.8	not started		
 106.9	not started		
 106.10	not started		
 106.11	not started		
-106.12	tested only		
+106.12	proved in a game	IManaAbility; ManaAbilityActivatedEvent	
 106.12a	not started		
 106.12b	not started		
 106.13	proved in a game	AlternativeCostProbeRegistry; CounterType; EnergyAltCostProbe; ...	
@@ -142,7 +142,7 @@ rule	status	mechanism	owner
 107.3m	proved in a game	EntersWithCountersBinder; EntersWithCountersReplacement; ObjectState	
 107.3n	not started		
 107.3p	not started		
-107.4	proved in a game	ManaCostFamily; Payment; CostSymbol; ...	
+107.4	proved in a game	ManaCostFamily; CostSymbol; CostSymbolKind; ...	
 107.4a	tested only		
 107.4b	proved in a game	ManaCounts; CostSymbolKind; SearchSpellFactory	
 107.4c	proved in a game	ManaCost; ManaPaymentResolver; MadnessCatalog; ...	
@@ -1120,14 +1120,14 @@ rule	status	mechanism	owner
 604.7	not started		
 605.1	proved in a game	ManaAbility; OracleManaBinder; ConvokeAdditionalCost; ...	
 605.1a	proved in a game	OracleManaBinder; ActivatedAbilityRestrictions; ManaAbility; ...	
-605.1b	tested only		
+605.1b	proved in a game	TriggeredMana; TriggeredManaAbility	
 605.2	not started		
 605.3	proved in a game	OracleManaBinder; ManaAbility; ActivationPipeline; ...	
 605.3a	proved in a game	Payment; ManaPaymentResolver; ManaAbility; ...	
 605.3b	tested only		
 605.3c	not started		
 605.4	tested only		
-605.4a	not started		
+605.4a	proved in a game	TriggerManager; TriggeredMana; TriggeredManaAbility	
 605.5	not started		
 605.5a	not started		
 605.5b	not started		
@@ -1811,7 +1811,7 @@ rule	status	mechanism	owner
 702.23a	not started		
 702.23b	not started		
 702.23c	not started		
-702.24	implemented	EchoFactory	
+702.24	implemented	EchoFactory; ManaSpendContext	
 702.24a	not started		
 702.24b	not started		
 702.25	not started		

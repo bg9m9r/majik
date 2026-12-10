@@ -133,14 +133,22 @@ public sealed partial class ManaPaymentResolver
             {
                 if (r == restricted.Count)
                 {
-                    var spent = fixedSpellOnly.Aggregate(produced, (m, f) => m.Combine(f.Ability.ManaGenerated));
+                    var spent = produced;
+                    var availableForCosts = ManaCost.Zero;
+                    foreach (var (_, ability) in fixedSpellOnly)
+                    {
+                        var output = ManaCounts.Of(ability.ManaGenerated);
+                        var feedingMana = ManaCounts.Of(FeedOutput(ability, chosen));
+                        spent = spent.Combine(ManaCost.FromPool(output.Remove(feedingMana)));
+                        availableForCosts = availableForCosts.Combine(ManaCost.FromPool(feedingMana));
+                    }
                     var targets = new List<ManaCost>();
                     foreach (var plain in cost.HybridResolutions())
                     {
                         var remaining = plain.RemainingAfterSpending(spent);
                         foreach (var plainPaid in paid.HybridResolutions())
                         {
-                            var target = remaining.Combine(plainPaid);
+                            var target = remaining.Combine(plainPaid).RemainingAfterSpending(availableForCosts);
                             if (!targets.Contains(target)) targets.Add(target);
                         }
                     }
@@ -176,8 +184,16 @@ public sealed partial class ManaPaymentResolver
     /// is unrestricted, or its restriction permits an ability of each one's
     /// source. Mana restricted to a spell never does.</summary>
     private static bool Feeds(IManaAbility ability, IReadOnlyList<(int Source, IManaAbility Ability)> chosen) =>
-        ability is not ManaAbility { SpendRestriction: { } restriction }
-        || chosen.All(c => ManaSpendContext.ForAbilityCost(c.Ability.Source as ICard).Permits(restriction));
+        FeedOutput(ability, chosen).Equals(ability.ManaGenerated);
+
+    private static ManaCost FeedOutput(IManaAbility ability, IReadOnlyList<(int Source, IManaAbility Ability)> chosen)
+    {
+        if (ability is not ProjectedManaAbility projected)
+            return chosen.All(c => ManaSpendContext.ForAbilityCost(c.Ability.Source as ICard).Permits(ability.SpendRestriction))
+                ? ability.ManaGenerated : ManaCost.Zero;
+        return ManaCost.FromPool(ManaPool.CountOf(projected.SpendableUnits.Where(u =>
+            chosen.All(c => u.CanSpendOn(ManaSpendContext.ForAbilityCost(c.Ability.Source as ICard))))));
+    }
 
     /// <summary>#4094 — the mana in <paramref name="pool"/> that is restricted
     /// (CR 106.4): what it holds beyond <paramref name="unrestricted"/>, the
@@ -277,8 +293,9 @@ public sealed partial class ManaPaymentResolver
                 if (!ok) return null;
                 forCosts = after;
             }
-            if (Feeds(ability, costedSources)) forCosts = forCosts.Add(ability.ManaGenerated);
-            else spellOnly = spellOnly.Add(ability.ManaGenerated);
+            var feeding = FeedOutput(ability, costedSources);
+            forCosts = forCosts.Add(feeding);
+            spellOnly = spellOnly.Add(ManaCost.FromPool(ManaCounts.Of(ability.ManaGenerated).Remove(ManaCounts.Of(feeding))));
         }
         return forCosts.Add(spellOnly);
     }

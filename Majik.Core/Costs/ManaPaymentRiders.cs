@@ -21,10 +21,9 @@ public sealed partial class ManaPaymentResolver
     /// <paramref name="spend"/> and costs nothing beyond tapping.</summary>
     private static bool GivesRider(IManaAbility ability, ManaSpendContext? spend) =>
         spend is { Spell: not null } s
-        && ability is ManaAbility { Rider: { } rider } made
         && IsFree(ability)
-        && s.Permits(made.SpendRestriction)
-        && rider.AppliesTo(s.Spell.Card);
+        && ProjectedManaAbility.UnitsOf(ability).Any(unit => unit.CanSpendOn(s)
+            && unit.Rider?.AppliesTo(s.Spell.Card) == true);
 
     /// <summary>
     /// <paramref name="picked"/> changed so that each source with such mana

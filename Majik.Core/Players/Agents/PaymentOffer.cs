@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Mana;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Players.Agents;
@@ -65,6 +66,8 @@ public sealed record PaymentOffer(
     object? AtStake,
     BotIntent Intent)
 {
+    internal ManaSpendContext Spend { get; init; }
+
     /// <summary>The source's name, for the prompt's label.</summary>
     public string? SourceName => Source?.Name;
 

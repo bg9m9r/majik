@@ -45,6 +45,9 @@ public class TriggerManager
     // `_abilities.ToList()` snapshot-per-call semantics with zero allocation
     // on the steady-state hot path (snapshot reused while membership is
     // stable).
+    private TriggeredManaAbility[] _manaAbilities = [];
+
+    internal Func<ManaFiring, ValueObjects.ManaCost>? ChooseManaForSynchronousEffect { get; set; }
     private ITriggeredAbility[] _abilitiesSnapshot = Array.Empty<ITriggeredAbility>();
     private bool _abilitiesDirty = true;
     private readonly Majik.Core.Stack.Stack _stack;
@@ -141,6 +144,7 @@ public class TriggerManager
             _abilitiesSnapshot = _abilities.Count == 0
                 ? Array.Empty<ITriggeredAbility>()
                 : _abilities.ToArray();
+            _manaAbilities = _abilitiesSnapshot.OfType<TriggeredManaAbility>().ToArray();
             _abilitiesDirty = false;
         }
         return _abilitiesSnapshot;
@@ -194,6 +198,9 @@ public class TriggerManager
             RemoveAbility(ability);
         }
 
+        foreach (var ability in _abilities.OfType<TriggeredManaAbility>().Where(a => a.ExpiresAtCleanup).ToList())
+            RemoveAbility(ability);
+
         _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility { ExpiresAtCleanup: true });
     }
 
@@ -226,6 +233,8 @@ public class TriggerManager
     /// </summary>
     private void Queue(ITriggeredAbility ability)
     {
+        if (ability is TriggeredManaAbility)
+            throw new InvalidOperationException("A triggered mana ability cannot use the stack (CR 605.4a).");
         (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true);
         _pending.Add(ability);
     }
@@ -243,8 +252,8 @@ public class TriggerManager
         _pending.RemoveAll(t => ReferenceEquals(t.Controller, player));
         // Not _atOnceAfterResolution: the end of an "until" duration (CR 610.3)
         // is not an ability put on the stack, and it ends whoever has left.
-        foreach (var delayed in _abilities.OfType<DelayedTriggeredAbility>()
-                     .Where(a => ReferenceEquals(a.Controller, player)).ToList())
+        foreach (var delayed in _abilities.Where(a => a is DelayedTriggeredAbility
+            or TriggeredManaAbility { ExpiresAtCleanup: true }).Where(a => ReferenceEquals(a.Controller, player)).ToList())
         {
             RemoveAbility(delayed);
         }
@@ -253,7 +262,7 @@ public class TriggerManager
     /// <summary>The abilities that have triggered and are not on the stack yet,
     /// and the delayed ones still to trigger.</summary>
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
-        _pending.Concat(_abilities.OfType<DelayedTriggeredAbility>());
+        _pending.Concat(_abilities.Where(a => a is DelayedTriggeredAbility or TriggeredManaAbility { ExpiresAtCleanup: true }));
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
@@ -411,6 +420,15 @@ public class TriggerManager
     // CR 603.3b — registered abilities whose trigger condition is another
     // ability triggering: while there are none, an ability triggering is
     // evaluated against nothing.
+    internal IReadOnlyList<ManaFiring> ManaFirings(ManaProduction production)
+    {
+        AbilitiesSnapshot();
+        if (_manaAbilities.Length == 0) return [];
+        return _manaAbilities
+            .Where(a => !a.Controller.HasLost && !_sourceSuppressions.Any(s => s.Suppressed(a.Source)))
+            .Select(a => a.Match(production)).OfType<ManaFiring>().ToArray();
+    }
+
     private int _onAnotherTriggering;
     private int _triggeringDepth;
     private const int MaxTriggeringDepth = 64;

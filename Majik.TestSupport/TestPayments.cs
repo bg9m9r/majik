@@ -1,3 +1,4 @@
+using Majik.TestSupport.Blocking;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Mana;
@@ -42,7 +43,7 @@ public static class TestPayments
     {
         var total = CastTotal(payer, spell, additional);
         var context = PaymentContext.For(payer);
-        return Payment.Execute(total, Payment.Propose(total, context) ?? PaymentPlan.Empty, context);
+        return Payment.ExecuteAsync(total, Payment.Propose(total, context) ?? PaymentPlan.Empty, context).Sync();
     }
 
     /// <summary>The permanents whose mana abilities <paramref name="answer"/>'s

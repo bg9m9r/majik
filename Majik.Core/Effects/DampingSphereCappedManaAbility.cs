@@ -43,6 +43,9 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
     public object Source => _inner.Source;
     public Player Controller => _inner.Controller;
     public ManaCost ManaGenerated => Cap(_inner.ManaGenerated);
+    public bool TapsAsCost => _inner.TapsAsCost;
+    public Mana.SpendRestriction? SpendRestriction => _inner.SpendRestriction;
+    public Mana.ManaRider? Rider => _inner.Rider;
     public bool CanActivate() => _inner.CanActivate();
     // #4023 — the wrapped ability's costs are its costs.
     public Majik.Core.Abilities.ManaAbilityCost? ExtraCost => _inner.ExtraCost;
@@ -57,11 +60,21 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
         return Cap(produced);
     }
 
+    internal static ManaCost ApplyReplacement(IManaAbility ability, ManaCost produced)
+    {
+        if (!MakesMultiple(produced) || !ability.TapsAsCost || ability.Source is not Permanent land
+            || land.Controller?.Game is not { } game || !CurrentTypes.HasType(land, CardType.Land)
+            || !AnyDampingSphereOnBattlefield(game.Players)) return produced;
+        return Cap(produced);
+    }
+
     private static ManaCost Cap(ManaCost produced)
     {
         if (produced == null) return ManaCost.Zero;
-        return produced.TotalValue >= 2 ? ManaCost.Parse("C") : produced;
+        return MakesMultiple(produced) ? ManaCost.Parse("C") : produced;
     }
+
+    private static bool MakesMultiple(ManaCost produced) => produced.TotalValue >= 2;
 
     /// <summary>
     /// Wrap each ability in <paramref name="abilities"/> when any player in
@@ -93,7 +106,8 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
             if (p == null) continue;
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
-                if (string.Equals(c.Name, CardName, StringComparison.Ordinal))
+                if (c is Permanent permanent && string.Equals(c.Name, CardName, StringComparison.Ordinal)
+                    && !(permanent.ActiveEffects?.HasLostPrintedAbilities(permanent) ?? permanent.IsFaceDown))
                     return true;
             }
         }

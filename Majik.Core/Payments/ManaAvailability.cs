@@ -30,19 +30,19 @@ internal sealed class ManaAvailability
     }
 
     /// <summary>One untapped permanent's mana abilities (each source is used once).</summary>
-    private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
+    private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities, bool Projected = false)
     {
         // #3949 — net of what an ability costs in mana (a Signet adds one).
-        public int MaxTotal => Abilities.Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
+        public int MaxTotal => (Projected ? Abilities : Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)))
+            .Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public Source? For(ManaSpendContext spend)
         {
             var permitted = Abilities
-                .Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction) && !spend.Withholds(a))
-                .ToList();
-            return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new Source(Permanent, permitted);
+                .Where(a => !spend.Withholds(a)).SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
+            return permitted.Count == 0 ? null : new Source(Permanent, permitted, Projected: true);
         }
     }
 

@@ -37,7 +37,7 @@ public sealed class PriorityLoop
     private readonly Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? _castDispatcher;
     private readonly Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? _activateDispatcher;
     private readonly Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? _loyaltyDispatcher;
-    private readonly Action<Player, PriorityAction.ActivateManaAbility>? _manaAbilityDispatcher;
+    private readonly Func<Player, PriorityAction.ActivateManaAbility, GameContext, Task>? _manaAbilityDispatcher;
     // Slice 5a — server-side auto-pass plumbing. All three are optional;
     // when null the loop falls back to its pre-Slice-5a behaviour
     // (always prompt the agent). Wired by GameFacade for the server-side
@@ -91,7 +91,7 @@ public sealed class PriorityLoop
         Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? castDispatcher = null,
         Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? activateDispatcher = null,
         Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? loyaltyDispatcher = null,
-        Action<Player, PriorityAction.ActivateManaAbility>? manaAbilityDispatcher = null,
+        Func<Player, PriorityAction.ActivateManaAbility, GameContext, Task>? manaAbilityDispatcher = null,
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<Player, GameContext, CancellationToken, Task<bool>>? asyncTriggerDrain = null,
@@ -541,8 +541,8 @@ public sealed class PriorityLoop
                         "PriorityLoop received ActivateManaAbility but no manaAbilityDispatcher was supplied.");
                 // CR 605.3a — mana abilities don't use the stack and don't
                 // pass priority. The activator handles tapping + adding to
-                // pool synchronously; HoldsPriority below keeps the same
-                // player on the prompt so they can chain into a cast.
+                // pool, including triggered mana choices, before the same
+                // player gets their priority prompt back.
                 // CR 605.3a / 701.21a — a cost that sacrifices a permanent the
                 // player chooses (Phyrexian Tower, Phyrexian Altar, Gilded
                 // Goose) is chosen first, with Cancel (CR 732.1).
@@ -552,7 +552,7 @@ public sealed class PriorityLoop
                     await SacrificeCostPrompt.ChooseAsync(sacrifice, (sacrifice as Majik.Core.Costs.ICost)?.Description ?? "add mana", actor, mana.Source,
                         Majik.Core.Decisions.AgentDecisions.Of(_agents[actor]), ctx, ct).ConfigureAwait(false);
                 }
-                _manaAbilityDispatcher(actor, mana);
+                await _manaAbilityDispatcher(actor, mana, ctx).ConfigureAwait(false);
                 break;
             case PriorityAction.PassAction:
                 _priority.PassPriority();

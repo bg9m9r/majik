@@ -16,7 +16,7 @@ namespace Majik.Core.Payments;
 /// <summary>
 /// CR 601.2g-h — the one way a <see cref="TotalCost"/> is paid: a
 /// <see cref="PaymentPlan"/> is checked against it (<see cref="Validate"/>),
-/// and only a plan that passes is carried out (<see cref="Execute"/>, which
+/// and only a plan that passes is carried out (<see cref="ExecuteAsync"/>, which
 /// checks again, so no plan runs unchecked). <see cref="Propose"/> is the plan
 /// the engine would choose; a player returns it or their own.
 /// </summary>
@@ -54,21 +54,30 @@ public static class Payment
     /// happening (CR 106.6); the life for Phyrexian symbols; every additional
     /// cost, what delve, improvise and convoke pay among them; the alternative
     /// cost's own payment.
-    /// <para>A payment that cannot be completed pays nothing. The mana its
-    /// abilities made stays in the pool; a cast takes the abilities back too
-    /// (<see cref="ProducedMana.Reverse"/>, CR 732.1).</para>
+    /// <para>A payment that cannot be completed pays nothing and reverses
+    /// its reversible mana activations (<see cref="ProducedMana.Reverse"/>, CR 732.1).</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A component that was
     /// payable when it was checked could not be paid.</exception>
-    public static PaymentReceipt Execute(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    public static async ValueTask<PaymentReceipt> ExecuteAsync(TotalCost cost, PaymentPlan plan, PaymentContext context,
+        GameContext? view = null, CancellationToken ct = default)
     {
-        if (ActivateFor(cost, plan, context, out var mana) is { } refused) return refused;
-        var receipt = PayActivated(cost, plan, context, mana);
+        var mana = new ProducedMana(context.Payer);
+        PaymentReceipt receipt;
+        try
+        {
+            receipt = await ActivateForAsync(cost, plan, context, mana, view, ct).ConfigureAwait(false)
+                ?? PayActivated(cost, plan, context, mana);
+        }
+        catch
+        {
+            mana.Reverse();
+            throw;
+        }
         // CR 602.2b, 732.1 — a mana ability may have taken what a cost needs
         // (it tapped or sacrificed it): nothing is paid, and the mana
-        // abilities activated for it are reversed. Mana that turns out not to
-        // pay stays in the pool, as a resolved mana ability does.
-        if (receipt.Paid || receipt.Check.IsValid || mana.IsEmpty) return receipt;
+        // abilities activated for it are reversed.
+        if (receipt.Paid || mana.IsEmpty) return receipt;
         mana.Reverse();
         return receipt with { Reversed = true };
     }
@@ -77,20 +86,18 @@ public static class Payment
     /// abilities, before any cost is paid. Null when every one was activated;
     /// else why not, with nothing paid. <paramref name="mana"/> holds what was
     /// activated either way.</summary>
-    internal static PaymentReceipt? ActivateFor(
-        TotalCost cost, PaymentPlan plan, PaymentContext context, out ProducedMana mana)
+    internal static async Task<PaymentReceipt?> ActivateForAsync(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana, GameContext? view, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(context);
-        mana = ProducedMana.None;
         if (ManaProblem(cost, plan, context, out var uses) is { } problem)
             return Failed(ManaFailure(cost), new PaymentCheck(problem), mana);
         if (Unpayable(cost, context.Payer) is { } why)
             return Failed(why, new PaymentCheck(null, why), mana);
-        mana = Activate(uses, context, out var all);
-        if (all) return null;
-        return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
+        return await ActivateAsync(uses, context, mana, view, ct).ConfigureAwait(false)
+            ? null : Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
     }
 
     /// <summary>
@@ -107,6 +114,9 @@ public static class Payment
         var payer = context.Payer;
         if (Unpayable(cost, payer) is { } why)
             return Failed(why, new PaymentCheck(null, why), mana);
+
+        if (!Rules.LifePayment.CanPay(payer, 2 * plan.LifePips.Count))
+            return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
 
         // CR 106.6 — the units the plan names are spent, and each one's rider
         // happens for the spell they paid for.
@@ -143,22 +153,19 @@ public static class Payment
 
     /// <summary>CR 601.2g, 605.3a — activate each ability of <paramref name="uses"/>
     /// in order, stopping at one that is refused.</summary>
-    private static ProducedMana Activate(
-        List<(ICard Source, IManaAbility Ability)> uses, PaymentContext context, out bool all)
+    private static async Task<bool> ActivateAsync(List<(ICard Source, IManaAbility Ability)> uses,
+        PaymentContext context, ProducedMana mana, GameContext? view, CancellationToken ct)
     {
-        var mana = new ProducedMana(context.Payer);
         var search = context.Search;
-        all = false;
         foreach (var (_, ability) in uses)
         {
             // #3949 — an ability that costs mana was judged before the mana for
             // it was made; if it still cannot be activated, the payment fails.
             if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
-                || !mana.Activate(ability, search))
-                return mana;
+                || !await mana.ActivateAsync(ability, search, view, ct).ConfigureAwait(false))
+                return false;
         }
-        all = true;
-        return mana;
+        return true;
     }
 
     /// <summary>The permanent <paramref name="use"/> activates an ability of;
@@ -182,8 +189,13 @@ public static class Payment
     /// whose mana is made before it is paid (a mana ability's own cost,
     /// CR 605.3a) and for a cost with no mana (a sacrifice, a discard).
     /// </summary>
-    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context) =>
-        Execute(cost, PlanWith(cost, context, []), context);
+    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context)
+    {
+        var plan = PlanWith(cost, context, []);
+        var check = Validate(cost, plan, context);
+        return check.IsValid ? PayActivated(cost, plan, context, ProducedMana.None)
+            : Failed(ManaFailure(cost), check, ProducedMana.None);
+    }
 
     /// <summary>
     /// CR 601.2g, 602.2b — how a cost that is no spell's is paid: from the
@@ -191,7 +203,7 @@ public static class Payment
     /// payment prompt, naming <paramref name="source"/>. Nothing is paid here.
     /// Null when the player cancelled. When a part of the cost or the mana
     /// cannot be paid at all there is no prompt with no answer: the plan
-    /// returned is refused by <see cref="Execute"/>.
+    /// returned is refused by <see cref="ExecuteAsync"/>.
     /// </summary>
     public static async Task<PaymentPlan?> ChooseAsync(TotalCost cost, PaymentContext context, ICard? source,
         IDecisions decisions, GameContext ctx, CancellationToken ct = default)
@@ -209,13 +221,13 @@ public static class Payment
     }
 
     /// <summary>
-    /// <see cref="ChooseAsync"/> then <see cref="Execute"/>. Null when the
+    /// <see cref="ChooseAsync"/> then <see cref="ExecuteAsync"/>. Null when the
     /// player cancelled: nothing is paid.
     /// </summary>
     public static async Task<PaymentReceipt?> PayAsync(TotalCost cost, PaymentContext context, ICard? source,
         IDecisions decisions, GameContext ctx, CancellationToken ct = default) =>
         await ChooseAsync(cost, context, source, decisions, ctx, ct).ConfigureAwait(false) is { } plan
-            ? Execute(cost, plan, context)
+            ? await ExecuteAsync(cost, plan, context, ctx, ct).ConfigureAwait(false)
             : null;
 
     /// <summary>
@@ -232,7 +244,7 @@ public static class Payment
         var plan = Propose(cost, context)
             ?? await AskAsync(new PaymentRequest(cost, context, source), decisions, ctx, ct).ConfigureAwait(false);
         if (plan is null) return null;
-        var receipt = Execute(cost, plan, context);
+        var receipt = await ExecuteAsync(cost, plan, context, ctx, ct).ConfigureAwait(false);
         return receipt.Paid ? receipt : null;
     }
 
@@ -292,11 +304,11 @@ public static class Payment
             abilities.Add(options[use.Ability]);
         }
         var match = cost.MatchWith(life);
-        if (PoolAfter(context.Payer, abilities) is not { } pool
-            || ManaUnitSelection.Select(pool, match, cost.Spend) is not { } units
-            || Assign(units, match) is not { } assignments)
-            return plan;
-        return plan with { Assignments = assignments };
+        return PickProjection(context.Payer, abilities, cost.Spend,
+            pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
+                ? Assign(units, match) : null) is { } selected
+            ? plan with { Assignments = selected.Result }
+            : plan;
     }
 
     /// <summary>
@@ -317,8 +329,9 @@ public static class Payment
             {
                 var ability = abilities[i];
                 if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
-                offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i), ability,
-                    ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated)));
+                foreach (var output in ProjectedManaAbility.For(ability, spend: null))
+                    offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i), output,
+                        ProjectedManaAbility.UnitsOf(output)));
             }
         }
         return offers;
@@ -394,7 +407,7 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Activations.IsEmpty) return;
         if (ManaProblem(request.Cost, plan, request.Context, out var uses) is not null) return;
-        var sacrifices = uses.Select(u => u.Ability).OfType<ManaAbility>()
+        var sacrifices = uses.Select(u => u.Ability is ProjectedManaAbility p ? p.Ability : u.Ability).OfType<ManaAbility>()
             .Select(a => a.SacrificeChoiceCost).OfType<ISacrificeChoiceCost>().Distinct().ToList();
         foreach (var sacrifice in sacrifices)
         {
@@ -463,14 +476,15 @@ public static class Payment
 
         // The pool once the abilities have made their mana, each one's own
         // mana cost paid from what was made before it (#3949).
-        if (PoolAfter(payer, uses.Select(u => u.Ability)) is not { } pool) return DoNotPay();
-
-        // CR 106.6, 107.4 — each unit is there, may be spent on this, and is
-        // of a type its symbol takes.
         var units = plan.Units.ToList();
-        if (pool.Remove(units).Total != pool.Total - units.Count)
+        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), spend: null,
+            pool => pool.Remove(units).Total == pool.Total - units.Count ? (bool?)true : null);
+        if (selected is null)
             return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
                 $"That payment for {cost.What} spends mana you would not have (CR 601.2h).");
+        for (var i = 0; i < uses.Count; i++)
+            uses[i] = (uses[i].Source, selected.Value.Abilities[i]);
+
         foreach (var assignment in plan.Assignments)
         {
             if (!assignment.Unit.CanSpendOn(cost.Spend))
@@ -615,7 +629,7 @@ public static class Payment
     /// order, by what each says it makes: its own mana cost is paid from the
     /// mana that may pay an ability's cost (CR 106.4, 106.6), then its units
     /// are added. Null when one's cost cannot be paid.</summary>
-    private static ManaPool? PoolAfter(Player payer, IEnumerable<IManaAbility> abilities)
+    internal static ManaPool? PoolAfter(Player payer, IEnumerable<IManaAbility> abilities)
     {
         var pool = payer.ManaPool;
         foreach (var ability in abilities)
@@ -626,9 +640,37 @@ public static class Payment
                     return null;
                 pool = pool.Remove(paid);
             }
-            pool = pool.Add(ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated));
+            pool = pool.Add(ProjectedManaAbility.UnitsOf(ability));
         }
         return pool;
+    }
+
+    // The assignments already on the plan identify which mutually exclusive
+    // outputs can make those units. No output choice has to cross the wire.
+    private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
+        IReadOnlyList<IManaAbility> abilities, ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
+    {
+        var options = abilities.Select(a => ProjectedManaAbility.For(a, spend).ToArray()).ToArray();
+        if (options.Any(o => o.Length == 0)) return null;
+        var current = options.Select(o => o[0]).ToArray();
+        var varying = Enumerable.Range(0, options.Length).Where(i => options[i].Length > 1).ToArray();
+        var budget = ManaPaymentResolver.EffectiveSearchBudget;
+        return Pick(0);
+
+        (IManaAbility[], T)? Pick(int depth)
+        {
+            if (--budget < 0) return null;
+            if (depth == varying.Length)
+                return PoolAfter(payer, current) is { } pool && accept(pool) is { } result
+                    ? (current, result) : null;
+            var i = varying[depth];
+            foreach (var option in options[i])
+            {
+                current[i] = option;
+                if (Pick(depth + 1) is { } found) return found;
+            }
+            return null;
+        }
     }
 
     /// <summary>How many of each symbol: W, U, B, R, G, {C}, generic.</summary>
@@ -669,6 +711,7 @@ public static class Payment
     public static ManaAbilityUse UseOf(IManaAbility ability, ContinuousEffectsService? layers)
     {
         ArgumentNullException.ThrowIfNull(ability);
+        if (ability is ProjectedManaAbility projected) ability = projected.Ability;
         if (ability.Source is not ICard source) return new ManaAbilityUse(default, 0);
         var abilities = AbilitiesOf(source, layers);
         for (var i = 0; i < abilities.Count; i++)

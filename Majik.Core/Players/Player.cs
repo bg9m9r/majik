@@ -104,6 +104,33 @@ public class Player
     /// </summary>
     public int LifeLostThisTurn { get; private set; }
 
+    // CR 732.1: undo this activation's damage, including the turn tallies.
+    // Record deltas so a later activation that stays keeps its damage.
+    internal Func<Action> RecordDamageForReversal()
+    {
+        var life = LifeTotal;
+        var lost = LifeLostThisTurn;
+        var gained = LifeGainedThisTurn;
+        var damaged = _damageIncidentsThisTurn;
+        var poison = PoisonCounters;
+        return () =>
+        {
+            var lifeDelta = LifeTotal - life;
+            var lostDelta = LifeLostThisTurn - lost;
+            var gainedDelta = LifeGainedThisTurn - gained;
+            var damageDelta = _damageIncidentsThisTurn - damaged;
+            var poisonDelta = PoisonCounters - poison;
+            return () =>
+            {
+                LifeTotal -= lifeDelta;
+                LifeLostThisTurn -= lostDelta;
+                LifeGainedThisTurn -= gainedDelta;
+                _damageIncidentsThisTurn -= damageDelta;
+                PoisonCounters -= poisonDelta;
+            };
+        };
+    }
+
     /// <summary>CR 119.3 — total life gained this turn ("if you gained life
     /// this turn"), counted before the gain's triggered abilities are checked
     /// and reset with <see cref="LifeLostThisTurn"/>.</summary>
@@ -142,7 +169,8 @@ public class Player
     /// the precise condition. Reset at turn start by
     /// <see cref="ResetTurnTrackers"/>.
     /// </summary>
-    public bool WasDealtDamageThisTurn { get; private set; }
+    private int _damageIncidentsThisTurn;
+    public bool WasDealtDamageThisTurn => _damageIncidentsThisTurn > 0;
 
     /// <summary>
     /// CR 120.3 — record that this player was dealt <paramref name="amount"/>
@@ -153,7 +181,7 @@ public class Player
     /// </summary>
     public void RecordDamageDealt(int amount)
     {
-        if (amount > 0) WasDealtDamageThisTurn = true;
+        if (amount > 0) _damageIncidentsThisTurn++;
     }
 
     /// <summary>Reset per-turn life-loss tracker (and any future per-turn
@@ -163,7 +191,7 @@ public class Player
     {
         LifeLostThisTurn = 0;
         LifeGainedThisTurn = 0;
-        WasDealtDamageThisTurn = false;
+        _damageIncidentsThisTurn = 0;
         SpellsCastThisTurn = 0;
         InstantAndSorcerySpellsCastThisTurn = 0;
         CardsDrawnThisTurn = 0;
@@ -784,6 +812,23 @@ public class Player
         Mana.SpendRestriction? restriction = null,
         Mana.ManaRider? rider = null)
     {
+        var units = DepositMana(mana, source, lasts, restriction, rider);
+        if (!mana.IsZero)
+            Mana.TriggeredMana.ResolveNow(Mana.TriggeredMana.Match(Mana.TriggeredMana.Added(this, Game?.TryGet(source), mana)));
+        return units;
+    }
+
+    internal async ValueTask AddManaToPoolAsync(ValueObjects.ManaCost mana, Cards.ObjectRef source,
+        Mana.ManaDuration lasts, Abilities.ResolutionContext context)
+    {
+        DepositMana(mana, source, lasts);
+        await Mana.TriggeredMana.ResolveAddedAsync(this, Game?.TryGet(source), mana, view: context.Game, ct: context.Ct)
+            .ConfigureAwait(false);
+    }
+
+    internal IReadOnlyList<Mana.ManaUnit> DepositMana(ValueObjects.ManaCost mana, Cards.ObjectRef source,
+        Mana.ManaDuration lasts, Mana.SpendRestriction? restriction = null, Mana.ManaRider? rider = null)
+    {
         if (mana == null)
         {
             throw new ArgumentNullException(nameof(mana));
@@ -954,7 +999,7 @@ public class Player
         clone.CardsDrawnThisTurn = CardsDrawnThisTurn;
         // The reductions read only the card and caster they are asked about.
         clone._spellCostReductions.AddRange(_spellCostReductions);
-        clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
+        clone._damageIncidentsThisTurn = _damageIncidentsThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;
         clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana;
