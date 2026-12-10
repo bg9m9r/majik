@@ -32,38 +32,8 @@ namespace Majik.Core.CardData.Factories;
 /// Swarm carrying the same landfall trigger, so the next land drop doubles
 /// the swarm.
 ///
-/// ## Implemented (v1)
-/// - 1/1 Creature — Insect, mana cost {1}{G}, owner / controller wired.
-/// - <b>Landfall triggered ability</b> (CR 603.1 / 603.6a / CR 702.142) —
-///   fires on a <see cref="Majik.Core.Events.CardMovedEvent"/> filtered to
-///   "a land entering the battlefield under the controller's control" via the
-///   shared <see cref="Triggers.OnLandEntersUnderControl"/> predicate. No
-///   <see cref="TargetRequest"/>: the token creation names no target
-///   (CR 603.6a — the intervening "if" is checked on resolution).
-/// - <b>Resolve — mint a token</b> (CR 111 / CR 706.2): if the controller
-///   controls fewer than <see cref="LandThreshold"/> lands, create one 1/1
-///   green Insect creature token via <see cref="TokenFactory.CreateOnBattlefield"/>.
-///   Otherwise (six or more lands) create a token that's a copy of Scute Swarm
-///   instead — a fresh Scute Swarm built through this same factory, flagged
-///   <see cref="Permanent.IsToken"/> and registered with the live
-///   <see cref="TriggerManager"/> so the copy's OWN landfall trigger fires on
-///   subsequent land drops (the exponential-doubling behaviour). The land
-///   count is read at RESOLUTION (CR 603.4) so a land that entered after the
-///   trigger but before resolution is counted.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Trigger registration</b>: the shape-only <see cref="Create(Player)"/>
-///   path attaches the landfall trigger for inspection but does not register
-///   it with a bus, and the self-copy branch cannot register the copy's
-///   trigger (no live <see cref="TriggerManager"/>). Use the
-///   <see cref="Create(Player, ZoneService, TriggerManager)"/> overload for
-///   live firing and self-copy registration.
-/// - <b>Layer-1 copy fidelity</b>: the self-copy is rebuilt from the printed
-///   Scute Swarm definition, not a true CR 706.2 snapshot of the source's
-///   current characteristics (counters / external pumps on the original are
-///   not carried). Scute Swarm has no such modifiers in normal play, so the
-///   rebuild is faithful for this card; aligns with the v1 lossy
-///   <see cref="Majik.Core.Effects.CopyEffects"/> posture.
+/// The six-land branch uses the permanent's copiable values on resolution,
+/// including its last known values if it has left the battlefield (Rule 608.2h).
 /// </summary>
 [CardName("Scute Swarm")]
 public static class ScuteSwarmFactory
@@ -131,7 +101,7 @@ public static class ScuteSwarmFactory
                 if (CountLands(controller) >= LandThreshold)
                 {
                     // CR 706.2 — create a token that's a copy of this creature.
-                    CreateScuteSwarmCopyToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers));
+                    TokenFactory.CreateCopies(abilitySource, controller, zones: ResolvingGame.Zones(rc, zones), sourceObject: rc.SourceObject);
                 }
                 else
                 {
@@ -169,38 +139,4 @@ public static class ScuteSwarmFactory
     private static int CountLands(Player controller) =>
         controller.Zones.Battlefield.GetCards().Count(c => c.HasType(CardType.Land));
 
-    /// <summary>
-    /// CR 706.2 — create a token that's a copy of Scute Swarm. Rebuilt through
-    /// this same factory so the copy carries Scute Swarm's own landfall trigger
-    /// (the source of the exponential snowball), flagged
-    /// <see cref="Permanent.IsToken"/> and put onto the battlefield under
-    /// <paramref name="controller"/>'s control. When a live
-    /// <see cref="TriggerManager"/> is supplied the copy's landfall trigger is
-    /// registered + bound so it fires on later land drops; without one the
-    /// copy is still minted (shape tests) but its trigger is inert.
-    /// </summary>
-    private static Creature CreateScuteSwarmCopyToken(
-        Player controller, ZoneService? zones, TriggerManager? triggers)
-    {
-        // Build a fresh Scute Swarm carrying its own landfall trigger, wired to
-        // the same TriggerManager so the copy snowballs on subsequent landfall.
-        var copy = Create(controller, zones, triggers);
-        copy.IsToken = true;            // CR 111.1 — it's a token, not a real card.
-        copy.HasSummoningSickness = true; // CR 302.6 — entered this turn.
-
-        // CR 111.4 — green Insect; the printed Scute Swarm shape already gives
-        // Creature — Insect, but tokens carry colour explicitly (no mana cost
-        // to infer from once on the battlefield as a copy/token surface).
-        copy.SetTokenColors(new[] { ManaColor.Green });
-
-        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
-        // replaced and announced once by the zone service (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(copy, controller, zones);
-
-        // CR 603.6a — bind the copy so its landfall trigger observes future
-        // land ETBs (no-op without a live TriggerManager).
-        triggers?.BindCard(copy);
-
-        return copy;
-    }
 }

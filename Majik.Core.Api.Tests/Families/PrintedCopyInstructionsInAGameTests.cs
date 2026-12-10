@@ -38,4 +38,25 @@ public sealed class PrintedCopyInstructionsInAGameTests
             copy.HasEffectiveKeyword("Lifelink").Should().Be(name == "Sacred Cat");
         }
     }
+
+    [Fact]
+    public async Task ScuteLandfallCopiesTheDepartedSevenSevenGargantuan()
+    {
+        using var game = new TestGame();
+        var scute = game.Place(game.Bob, "Scute Swarm");
+        for (var i = 0; i < 5; i++) game.Place(game.Alice, "Forest");
+        game.Script(game.Alice).QueueFromPile(scute);
+        var giant = (Creature)await game.EnterAsync(game.Alice, "Quicksilver Gargantuan");
+        await game.EnterAsync(game.Alice, "Forest");
+        game.Services.Zones.MoveCard(giant, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+
+        var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
+        token.GetEffectiveName().Should().Be("Scute Swarm");
+        (token.Power, token.Toughness).Should().Be((7, 7));
+        await game.EnterAsync(game.Alice, "Forest");
+        await game.ResolveAsync();
+        game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.IsToken)
+            .Should().HaveCount(2).And.OnlyContain(c => c.Power == 7);
+    }
 }
