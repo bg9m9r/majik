@@ -26,6 +26,7 @@ internal sealed class TriggeredManaAbility(
         activeZones: source is ICard ? [ZoneType.Battlefield] : null)
 {
     internal bool ExpiresAtCleanup { get; } = expiresAtCleanup;
+    internal SpendRestriction? SpendRestriction { get; } = restriction;
 
     internal ManaFiring? Match(ManaProduction production)
     {
@@ -37,7 +38,7 @@ internal sealed class TriggeredManaAbility(
         if (options.Count == 0) return null;
         var player = recipient?.Invoke(this, production) ?? production.Player;
         return new ManaFiring(player, chooser?.Invoke(this, production) ?? player,
-            Source as Card, Source is Card c ? c.Ref : default, options, restriction, duration,
+            Source as Card, Source is Card c ? c.Ref : default, options, SpendRestriction, duration,
             rider is null ? null : () => rider(this, production));
     }
 
@@ -54,6 +55,9 @@ internal sealed class TriggeredManaAbility(
 
     internal static IReadOnlyList<ManaCost> AnyColor { get; } =
         [ManaCost.Parse("G"), ManaCost.Parse("W"), ManaCost.Parse("U"), ManaCost.Parse("B"), ManaCost.Parse("R")];
+
+    internal static IReadOnlyList<ManaCost> TwoOfAnyColors { get; } = AnyColor
+        .SelectMany((first, index) => AnyColor.Skip(index).Select(first.Combine)).ToArray();
 }
 
 internal enum ManaTriggerEvent { Activated, Resolved, TappedForMana, Added }

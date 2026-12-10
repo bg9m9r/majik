@@ -40,6 +40,7 @@ public sealed class ManaRestrictionPaymentMatrixInAGameTests(ITestOutputHelper o
         ["Pillar of the Paruns"] = 2,
         ["Plaza of Heroes"] = 1,
         ["Secluded Courtyard"] = 1,
+        ["Snowfall"] = 1,
         ["Sunken Citadel"] = 1,
         ["Unclaimed Territory"] = 1,
     };
@@ -54,7 +55,8 @@ public sealed class ManaRestrictionPaymentMatrixInAGameTests(ITestOutputHelper o
     }
 
     private static string[] Board(string source, params string[] others) =>
-        [.. Enumerable.Repeat(source, Copies[source]), .. others];
+        [.. Enumerable.Repeat(source, Copies[source]), .. (source == "Snowfall" ? new[] { "Snow-Covered Island" } : []),
+            .. others];
 
     private static string[] Fuel(string source) =>
         source == "Castle Garenbrig" ? ["Forest", "Forest", "Forest", "Forest"] : [];
@@ -118,11 +120,15 @@ public sealed class ManaRestrictionPaymentMatrixInAGameTests(ITestOutputHelper o
     {
         // The Island's {U} is the only unrestricted mana floating: {2} is
         // payable only if the source's floating mana pays part of it.
+        var triggered = source == "Snowfall";
+        var islandName = triggered ? "Snow-Covered Island" : "Island";
+        string[] fuel = triggered ? [] : [.. Fuel(source), islandName];
         var t = LiveTable.Create(
-            new Seat(Battlefield: Board(source, [.. Fuel(source), "Island", "Grizzly Bears", Equipment]), Library: ["Island", "Island", "Island"]),
+            new Seat(Battlefield: Board(source, [.. fuel, "Grizzly Bears", Equipment]), Library: ["Island", "Island", "Island"]),
             new Seat());
+        if (triggered) t.ModeAnswer = 2; // Snowfall's {U}{U} option.
         var sword = t.In(t.Alice, ZoneType.Battlefield, Equipment);
-        var island = t.In(t.Alice, ZoneType.Battlefield, "Island");
+        var island = t.In(t.Alice, ZoneType.Battlefield, islandName);
         var equip = NonMana(sword);
         var floated = 0;
         var before = -1;
@@ -135,11 +141,12 @@ public sealed class ManaRestrictionPaymentMatrixInAGameTests(ITestOutputHelper o
             switch (step++)
             {
                 case 0:
-                    floated = Float(t, source);
+                    if (!triggered) floated = Float(t, source);
                     return new ActivateManaAbilityCommand(island.InstanceId, "U");
                 case 1:
                     offered = Offered(p, sword, equip);
                     before = t.Alice.ManaPool.Total;
+                    if (triggered) floated = t.Alice.ManaPool.Units.Count(u => u.Restriction is not null);
                     return new ActivateAbilityCommand(sword.InstanceId, equip.Id);
                 default:
                     return null;

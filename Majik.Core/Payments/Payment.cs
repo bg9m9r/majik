@@ -308,7 +308,7 @@ public static class Payment
             abilities.Add(options[use.Ability]);
         }
         var match = cost.MatchWith(life);
-        return PickProjection(context.Payer, abilities, cost.Spend,
+        return PickProjection(context.Payer, abilities, activations, cost.Spend,
             pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
                 ? Assign(units, match) : null) is { } selected
             ? plan with { Assignments = selected.Result }
@@ -334,7 +334,8 @@ public static class Payment
                 var ability = abilities[i];
                 if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
                 foreach (var output in ProjectedManaAbility.For(ability, spend: null))
-                    offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i), output,
+                    offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i) with
+                        { Output = (output as ProjectedManaAbility)?.ChoiceIndex }, output,
                         ProjectedManaAbility.UnitsOf(output)));
             }
         }
@@ -481,7 +482,7 @@ public static class Payment
         // The pool once the abilities have made their mana, each one's own
         // mana cost paid from what was made before it (#3949).
         var units = plan.Units.ToList();
-        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), spend: null,
+        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, spend: null,
             pool => pool.Remove(units).Total == pool.Total - units.Count ? (bool?)true : null);
         if (selected is null)
             return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
@@ -649,12 +650,15 @@ public static class Payment
         return pool;
     }
 
-    // The assignments already on the plan identify which mutually exclusive
-    // outputs can make those units. No output choice has to cross the wire.
+    // CR 605.4a, 106.4 — an explicit choice also governs mana left in
+    // the pool. Legacy plans with no choice infer it from the units spent.
     private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
-        IReadOnlyList<IManaAbility> abilities, ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
+        IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
+        ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
     {
-        var options = abilities.Select(a => ProjectedManaAbility.For(a, spend).ToArray()).ToArray();
+        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend)
+            .Where(option => uses[i].Output is not { } output || (option as ProjectedManaAbility)?.ChoiceIndex == output)
+            .ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = options.Select(o => o[0]).ToArray();
         var varying = Enumerable.Range(0, options.Length).Where(i => options[i].Length > 1).ToArray();
@@ -715,21 +719,24 @@ public static class Payment
     public static ManaAbilityUse UseOf(IManaAbility ability, ContinuousEffectsService? layers)
     {
         ArgumentNullException.ThrowIfNull(ability);
-        if (ability is ProjectedManaAbility projected) ability = projected.Ability;
+        var projected = ability as ProjectedManaAbility;
+        if (projected is not null) ability = projected.Ability;
         if (ability.Source is not ICard source) return new ManaAbilityUse(default, 0);
         var abilities = AbilitiesOf(source, layers);
         for (var i = 0; i < abilities.Count; i++)
         {
-            if (ReferenceEquals(abilities[i], ability)) return new ManaAbilityUse(RefOf(source), i);
+            if (ReferenceEquals(abilities[i], ability)) return Use(i);
         }
         // CR 305.6 — the ability a basic land type gives is built anew on each
         // read, so it is found by what it makes. Those follow the printed ones.
         for (var i = abilities.Count - 1; i >= 0; i--)
         {
             if (IsPlain(abilities[i]) && IsPlain(ability) && abilities[i].ManaGenerated.Equals(ability.ManaGenerated))
-                return new ManaAbilityUse(RefOf(source), i);
+                return Use(i);
         }
-        return new ManaAbilityUse(RefOf(source), 0);
+        return Use(0);
+
+        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex };
     }
 
     private static bool IsPlain(IManaAbility ability) =>

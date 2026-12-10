@@ -1582,8 +1582,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             k.Value, Majik.Core.Payments.CostSymbol.Of(k.Key.Color).ToString(),
             k.Key.Source == default ? null : k.Key.Source.CardId,
             floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description)).ToList();
-        var abilityOptions = abilities.Select(a => new ManaAbilityOptionDto(
-            StateSnapshotter.IdFor(a.Source, _player), a.Use.Ability, a.Ability.ManaGenerated.ToBraceString(),
+        var abilityOptions = abilities.Select((a, i) => new ManaAbilityOptionDto(
+            StateSnapshotter.IdFor(a.Source, _player), ManaOptionNumber(a.Use, i), a.Ability.ManaGenerated.ToBraceString(),
             a.Makes.Select(u => keys[u]).ToList(), a.Ability.CostSacrificesOrDiscards)).ToList();
 
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
@@ -1596,7 +1596,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             options.AutoPayUnavailable is { } why ? ToDto(why) : null,
             phyrexian, phyrexian is null ? null : _player.LifeTotal,
             options.AutoPayCosts,
-            request.Proposal is { } proposal ? ToDto(proposal, keys) : null,
+            request.Proposal is { } proposal ? ToDto(proposal, keys, abilities) : null,
             units, abilityOptions));
         try
         {
@@ -1614,7 +1614,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     /// <summary>A plan as the wire carries it: each unit by its key on this
     /// prompt, each Phyrexian pip paid with life by its index.</summary>
-    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys)
+    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys,
+        IReadOnlyList<Majik.Core.Payments.ManaAbilityOffer> offers)
     {
         var pips = _pendingPhyrexianPips.ToList();
         var life = new List<int>();
@@ -1623,19 +1624,36 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             var index = Enumerable.Range(0, pips.Count).FirstOrDefault(i => pips[i] == color && !life.Contains(i), -1);
             if (index >= 0) life.Add(index);
         }
+        var optionNumbers = offers.Select((offer, i) => (offer.Use, Number: ManaOptionNumber(offer.Use, i)))
+            .ToLookup(o => o.Use, o => o.Number);
         return new PaymentPlanDto(
-            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId, a.Ability)).ToList(),
+            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId,
+                optionNumbers[a].FirstOrDefault(a.Ability))).ToList(),
             plan.Assignments.Where(a => keys.ContainsKey(a.Unit))
                 .Select(a => new UnitAssignmentDto(keys[a.Unit], a.Pays.ToString())).ToList(),
             life.Count == 0 ? null : life);
     }
+
+    // The prompt's output alternatives each get their own number. Negative
+    // numbers leave the original ability numbers available to older clients.
+    private static int ManaOptionNumber(Majik.Core.Payments.ManaAbilityUse use, int index) =>
+        use.Output is null ? use.Ability : ~index;
 
     /// <summary>The plan <paramref name="dto"/> names, for the open prompt.
     /// A plan that names no units leaves them to the engine.</summary>
     private Majik.Core.Payments.PaymentPlan ToPlan(PaymentPlanDto dto, Majik.Core.Payments.PaymentRequest request)
     {
         var activations = (dto.Activations ?? Array.Empty<ManaAbilityUseDto>())
-            .Select(a => Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability)).ToList();
+            .Select(a =>
+            {
+                var use = Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability);
+                if (a.Ability >= 0) return use;
+                var index = ~a.Ability;
+                if (index >= request.Abilities.Count || request.Abilities[index].Use is not { Output: not null } option
+                    || option.Source != use.Source)
+                    throw new InvalidOperationException("This prompt lists no such mana output for that permanent.");
+                return option;
+            }).ToList();
         var life = PhyrexianLifeColors(dto.PhyrexianLifePips) ?? Array.Empty<Majik.Core.ValueObjects.ManaColor>();
         if (dto.Assignments is null) return request.PlanWith(activations, life);
         var assignments = dto.Assignments.Select(a =>

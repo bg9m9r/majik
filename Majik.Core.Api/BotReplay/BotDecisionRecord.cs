@@ -184,7 +184,11 @@ public sealed record RecordedPlan(
     IReadOnlyList<string> LifePips);
 
 /// <summary>A mana ability of a recorded plan.</summary>
-public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Ability);
+public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Ability)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Output { get; init; }
+}
 
 /// <summary>A unit of a recorded plan: its type, the object that made it,
 /// whether it carries a restriction or a rider, and the symbol it pays.</summary>

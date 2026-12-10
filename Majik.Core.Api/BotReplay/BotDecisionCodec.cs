@@ -109,7 +109,8 @@ public static class BotDecisionCodec
             plan.Activations.Select(a => a.Source.CardId).ToList(),
             IsCancelled: false,
             new RecordedPlan(
-                plan.Activations.Select(a => new RecordedActivation(a.Source.CardId, a.Source.Incarnation, a.Ability)).ToList(),
+                plan.Activations.Select(a => new RecordedActivation(a.Source.CardId, a.Source.Incarnation, a.Ability)
+                    { Output = a.Output }).ToList(),
                 plan.Assignments.Select(a => new RecordedUnit(
                     Majik.Core.Payments.CostSymbol.Of(a.Unit.Color).ToString(), a.Unit.Source.CardId, a.Unit.Source.Incarnation,
                     a.Unit.Restriction is not null, a.Unit.Rider is not null, a.Pays.ToString())).ToList(),
@@ -234,7 +235,7 @@ public static class BotDecisionCodec
         });
         return Majik.Core.Payments.PaymentAnswer.Of(new Majik.Core.Payments.PaymentPlan(
             [.. recorded.Activations.Select(a => new Majik.Core.Payments.ManaAbilityUse(
-                new Majik.Core.Cards.ObjectRef(a.SourceId, a.Incarnation), a.Ability))],
+                new Majik.Core.Cards.ObjectRef(a.SourceId, a.Incarnation), a.Ability) { Output = a.Output })],
             [.. assignments],
             [.. recorded.LifePips.Select(c => (Majik.Core.Payments.NonManaChoice)new Majik.Core.Payments.PhyrexianLife(
                 Enum.Parse<Majik.Core.ValueObjects.ManaColor>(c)))]));

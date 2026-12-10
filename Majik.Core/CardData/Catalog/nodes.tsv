@@ -4891,7 +4891,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 2dc4bc7eb5cd	trigger	Whenever The Gitrog deals combat damage to a <F>	unique	crude split	1	0	0	The Gitrog, Ravenous Ride	not started
 2dc5cf7688ea	effect	Create a N/N <F> with firebending N	candidate:2dc5cf7688ea	crude split	3	0	2	Cruel Administrator | Fire Nation Occupation | Firebender Ascension	not started
 2dc5f369b32d	effect	Put X +N/+N counters on target <F>, where X is the number of <F> in your graveyard	candidate:2dc5f369b32d	crude split	2	0	0	Flame On! | Lasyd Prowler	not started
-2dc95bd0a3db	effect	If <COND>, its controller may add an additional {M} instead	unique	crude split	1	0	0	Snowfall	not started
+2dc95bd0a3db	effect	If <COND>, its controller may add an additional {M} instead	unique	crude split	1	1	0	Snowfall	implemented
 2dcbd90871ff	effect	Lluwen enters prepared	unique	crude split	1	0	0	Lluwen, Exchange Student // Pest Friend	not started
 2dcbe4c3a676	condition	an <F> was put into your graveyard from the battlefield <DUR>	unique	crude split	1	0	0	Kami of Transience	not started
 2dcd08ddda03	quantity	equal to the number of Curses attached to that <F>	unique	crude split	1	0	0	Curse of Surveillance	not started
@@ -5134,7 +5134,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 3007c26598be	chapter	chapter	candidate:3007c26598be	crude split	236	5	53	Age of Ultron | Ajani Fells the Godsire | All Good Things...	implemented
 300db1c48b99	trigger	When Shessra enters	unique	crude split	1	0	0	Shessra, Death's Whisper	not started
 300dc05a499d	trigger	Whenever you put a +N/+N counter on a <F>	unique	crude split	1	0	0	Ant-Man, Colony Commander	not started
-301261bd9263	effect	Spend this mana only to pay cumulative upkeep costs	candidate:301261bd9263	crude split	2	0	0	Adarkar Unicorn | Snowfall	not started
+301261bd9263	effect	Spend this mana only to pay cumulative upkeep costs	candidate:301261bd9263	crude split	2	1	0	Adarkar Unicorn | Snowfall	implemented
 301419090114	effect	<F> secretly chooses a number N or greater	candidate:301419090114	crude split	2	0	0	Itazura, Lingering Wick | Wheel of Misfortune	not started
 3014a205fcc6	condition	you control an Eldrazi Spawn	unique	crude split	1	0	0	Brood Birthing	not started
 3016b59023f3	effect	Artifacts you control have "Ward—Pay N life."	unique	crude split	1	0	0	Winter, Cursed Rider	not started
@@ -6674,7 +6674,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 3f459fe29059	effect	You and that <F> each draw <QTY> <F>	candidate:3f459fe29059	crude split	3	0	2	Diviner Spirit | Sergeant John Benton | Xyris, the Writhing Storm	not started
 3f45e1e7226c	effect	Other Faeries you control get +N/+N	unique	crude split	1	0	0	Tegwyll, Duke of Splendor	not started
 3f4994297f73	quantity	equal to its toughness to target <F> blocking or blocked by it	unique	crude split	1	0	0	Steadfast Armasaur	not started
-3f4c508942fb	keyword	Cumulative upkeep {M}	candidate:3f4c508942fb	crude split	57	0	21	Ancestral Knowledge | Arctic Wolves | Arnjlot's Ascent	not started
+3f4c508942fb	keyword	Cumulative upkeep {M}	candidate:3f4c508942fb	crude split	57	1	21	Ancestral Knowledge | Arctic Wolves | Arnjlot's Ascent	implemented
 3f4ce8727059	effect	Creatures that attacked during their controller's last turn can't attack	unique	crude split	1	0	0	Halls of Mist	not started
 3f5be9839e93	cost	Remove a +N/+N counter from a <F>	candidate:3f5be9839e93	crude split	9	0	5	Bolrac-Clan Crusher | Ghave, Guru of Spores | Korozda Gorgon	not started
 3f5e47961c2d	effect	<F> gets +X/+N <DUR>, where X is the total amount of mana paid this way	unique	crude split	1	0	0	Mana-Charged Dragon	not started
@@ -7013,7 +7013,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 428a96100529	filter	non-god creatures	unique	crude split	1	0	0	Zodiark, Umbral God	not started
 428b89a1b95f	condition	~ is equipped	unique	crude split	1	0	0	Raksha Golden Cub	not started
 428d65ec07e0	trigger	Whenever N or more Goblins you control attack	unique	crude split	1	0	0	General Kreat, the Boltbringer	not started
-428dbd902756	trigger	<F> is tapped for mana	candidate:428dbd902756	crude split	13	2	8	Blighted Burgeoning | Buried in the Garden | Dawn's Reflection	implemented
+428dbd902756	trigger	<F> is tapped for mana	candidate:428dbd902756	crude split	13	3	8	Blighted Burgeoning | Buried in the Garden | Dawn's Reflection	implemented
 42942af03dee	effect	Immard gains <KW> <DUR>	unique	crude split	1	0	0	Immard, the Stormcleaver	not started
 42986c213240	effect	Toski attacks each combat if able	unique	crude split	1	0	0	Toski, Bearer of Secrets	not started
 4298ace2f360	effect	Return that <F> to its owner's hand	candidate:4298ace2f360	crude split	14	1	4	Ares, God of War | Corrupted Zendikon | Cowardice	implemented
@@ -9558,7 +9558,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 5b08c6e3df9b	filter	red elemental creature token with haste	unique	crude split	1	0	0	Rakka Mar	not started
 5b0afed3303c	effect	That Archer deals <QTY> damage to that <F>'s controller	unique	crude split	1	0	0	Greatbow Doyen	not started
 5b118356a2ea	effect	As an additional cost to cast this <F>, tap an untapped Vampire you control	unique	crude split	1	0	0	New Blood	not started
-5b122915513a	effect	Its controller adds an additional N mana in any combination of colors	candidate:5b122915513a	crude split	2	0	0	Dawn's Reflection | Market Festival	not started
+5b122915513a	effect	Its controller adds an additional N mana in any combination of colors	candidate:5b122915513a	crude split	2	1	0	Dawn's Reflection | Market Festival	implemented
 5b19db98bd14	effect	Wolfsbane gets +N/+N <DUR>	unique	crude split	1	0	0	Wolfsbane, Highland Hero	not started
 5b1a772cb98a	filter	untapped mount or vehicle you control	unique	crude split	1	0	0	Spire Mechcycle	not started
 5b1d2de5054e	effect	You may pay X life, where X is its power	unique	crude split	1	0	0	Mask of Griselbrand	not started
@@ -12959,7 +12959,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 7bbe671c3be2	condition	this <F> was cast from your hand and you've cast another <F>	unique	crude split	1	0	0	Approach of the Second Sun	not started
 7bc30dfc5b75	effect	Ninjutsu abilities you activate cost {M} less to activate	unique	crude split	1	0	0	Silver-Fur Master	not started
 7bc57aa84816	quantity	equal to twice the number of <F>	candidate:7bc57aa84816	crude split	5	0	1	Majestic Myriarch | Nahiri, Heir of the Ancients | Price of Progress	not started
-7bc6498194a4	filter	island	candidate:7bc6498194a4	crude split	88	14	39	Active Volcano | Aquitect's Will | Archway of Innovation	implemented
+7bc6498194a4	filter	island	candidate:7bc6498194a4	crude split	88	15	39	Active Volcano | Aquitect's Will | Archway of Innovation	implemented
 7bcaae23b86c	trigger	Whenever a Frog you control attacks	unique	crude split	1	0	0	Grolnok, the Omnivore	not started
 7bcdf0380b43	condition	this <F> has N or more growth counters on it	unique	crude split	1	0	0	Simic Ascendancy	not started
 7bd292f26a40	effect	Whenever a <F> with the chosen name deals combat damage to a <F> <DUR>, draw a <F>	unique	crude split	1	0	0	The Clone Saga	not started
@@ -14365,7 +14365,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 89b1c5615e0b	filter	face-down creatures your opponents control	unique	crude split	1	0	0	Found Footage	not started
 89b57ce98e67	effect	You gain <QTY> X life	unique	crude split	1	0	0	Martyr of Sands	not started
 89b7a3bb4d60	effect	Mobilize X, where X is the number of <F> in your graveyard	unique	crude split	1	0	0	Avenger of the Fallen	not started
-89ba4453db7a	filter	whenever enchanted land	candidate:89ba4453db7a	crude split	18	2	11	Blighted Burgeoning | Buried in the Garden | Chronic Flooding	implemented
+89ba4453db7a	filter	whenever enchanted land	candidate:89ba4453db7a	crude split	18	3	11	Blighted Burgeoning | Buried in the Garden | Chronic Flooding	implemented
 89bb90d57c78	effect	When you put a <F> onto the battlefield this way, it fights ~	unique	crude split	1	0	0	Hans Eriksson	not started
 89bc2503ac21	condition	you control N or more Mountains	candidate:89bc2503ac21	crude split	2	0	0	Duergar Hedge-Mage | Noggle Hedge-Mage	not started
 89be2c495559	condition	this <F> has N or more fire counters on it	unique	crude split	1	0	0	War Balloon	not started
@@ -19149,7 +19149,7 @@ b81cbe7b4fa1	condition	that <F> is an <F>	candidate:b81cbe7b4fa1	crude split	5	0
 b82c19366b39	effect	Coram gets +X/+N, where X is the greatest power among <F> in all graveyards	unique	crude split	1	0	0	Coram, the Undertaker	not started
 b83135b7c0bc	cost	Remove a ki counter from Kaiso	unique	crude split	1	0	0	Faithful Squire // Kaiso, Memory of Loyalty	not started
 b8320398d27d	condition	it's a Wall	unique	crude split	1	0	0	Mistform Wall	not started
-b836cab7b9a5	trigger	Whenever an <F> is tapped for mana	unique	crude split	1	0	0	Snowfall	not started
+b836cab7b9a5	trigger	Whenever an <F> is tapped for mana	unique	crude split	1	1	0	Snowfall	implemented
 b839171ca63a	effect	Return N target <F> to their owners' hands	candidate:b839171ca63a	crude split	6	1	4	Aether Gale | Essence Fracture | Resounding Wave	implemented
 b83b8ff39b6c	effect	If <COND>, create X N/N <F>	candidate:b83b8ff39b6c	crude split	3	0	1	Decree of Justice | Mortarion, Daemon Primarch | Rise of the Hobgoblins	not started
 b83c77994c2b	trigger	Whenever this <F> or another Pirate you control enters	candidate:b83c77994c2b	crude split	3	0	1	Coercive Recruiter | Gemcutter Buccaneer | Merchant Raiders	not started
@@ -19984,7 +19984,7 @@ c08c61fed594	effect	Return another target <F> with mana value less than or <QTY>
 c08faacbd3b9	filter	cleric creatures	unique	crude split	1	0	0	Akroma's Devoted	not started
 c0941b07d98a	effect	<F> can't attack, block, or transform	unique	crude split	1	0	0	Bound by Moonsilver	not started
 c094d3b616ab	effect	You may reveal X <F> in your hand	unique	crude split	1	1	0	Nightshade Assassin	implemented
-c096df05e306	condition	that <F> is snow	candidate:c096df05e306	crude split	2	1	0	Scrying Sheets | Snowfall	implemented
+c096df05e306	condition	that <F> is snow	candidate:c096df05e306	crude split	2	2	0	Scrying Sheets | Snowfall	implemented
 c09719748aef	effect	<F> has all activated abilities of all <F> on the battlefield	unique	crude split	1	0	0	Manascape Refractor	not started
 c0a403073e39	effect	Remove a hope counter from this <F>	unique	crude split	1	0	0	Dawn of a New Age	not started
 c0a408c25ee5	trigger	Whenever an <F> taps a Mountain for mana	unique	crude split	1	0	0	Sanctimony	not started
@@ -20495,7 +20495,7 @@ c56a610b3858	effect	If <COND>, each <F> discards their hand	unique	crude split	1
 c56ad280ab51	keyword	Kicker—Sacrifice an <F> or Goblin.	unique	crude split	1	0	0	Goblin Barrage	not started
 c56c2ea9d9c8	effect	Create an X/X <F>, where X is Nissa's loyalty	unique	crude split	1	0	0	Nissa, Ascended Animist	not started
 c56e1cd8c49e	effect	You may cast up to N of the copies without paying their mana costs	unique	crude split	1	0	0	Baron Helmut Zemo	not started
-c56f1ba22a7f	keyword	<F>	candidate:c56f1ba22a7f	crude split	1213	28	635	Abduction | Aboshan's Desire | Abundant Growth	implemented
+c56f1ba22a7f	keyword	<F>	candidate:c56f1ba22a7f	crude split	1213	29	635	Abduction | Aboshan's Desire | Abundant Growth	implemented
 c56f4919e244	effect	Destroy all <F> with that name	unique	crude split	1	0	0	Eye of Singularity	not started
 c574812d915b	effect	Creatures you control get +N/+N as long as <COND>, nonwhite <F>	unique	crude split	1	0	0	Angelic Voices	not started
 c57706daa66a	effect	For each <F>, goad target <F>	unique	crude split	1	0	0	Frenzied Gorespawn	not started
@@ -21750,7 +21750,7 @@ d1244e6aa45c	effect	Put a +N/+N counter on this <F> and it can't be blocked <DUR
 d12a49d53b4d	effect	<F> discards all the <F> in their hand	candidate:d12a49d53b4d	crude split	7	1	5	Awaken the Erstwhile | Barbed Shocker | Collective Defiance	implemented
 d12ae0f6a487	effect	<F> returns to their hand all <F> they own exiled with it	unique	crude split	1	0	0	Parallax Nexus	not started
 d1304782ce91	cost	Mill a <F>	candidate:d1304782ce91	crude split	5	0	3	Charmed Pendant | Deranged Assistant | Millikin	not started
-d1306b43e034	effect	Its controller may add an additional {M}	unique	crude split	1	0	0	Snowfall	not started
+d1306b43e034	effect	Its controller may add an additional {M}	unique	crude split	1	1	0	Snowfall	implemented
 d133c60ed29a	filter	red permanent spells	unique	crude split	1	0	0	Defiler of Instinct	not started
 d13493b17bc6	effect	Up to N other target <F> becomes an <F> <DUR>	unique	crude split	1	0	0	Mobilizer Mech	not started
 d13e64a6f9e8	condition	you sacrifice a <F> other than this <F>	unique	crude split	1	0	0	Minion of Leshrac	not started
@@ -26416,7 +26416,7 @@ fc8e101a91cb	trigger	Whenever N or more <F> deal combat damage to a <F>	candidat
 fc9204fe17c6	effect	Remove all counters from all <F> and exile all <F>	unique	crude split	1	0	0	Aether Snap	not started
 fc93a282e5df	filter	human creature spell	unique	crude split	1	0	0	Torgal, A Fine Hound	not started
 fc9400575c66	effect	Otherwise, you may put it on the bottom of your library	candidate:fc9400575c66	crude split	2	0	0	Aid from the Cowl | Ajani, Sleeper Agent	not started
-fc941062c9a7	filter	enchant land	candidate:fc941062c9a7	crude split	82	4	35	Abundant Growth | Animal Boneyard | Annex	implemented
+fc941062c9a7	filter	enchant land	candidate:fc941062c9a7	crude split	82	5	35	Abundant Growth | Animal Boneyard | Annex	implemented
 fc95454a98f5	trigger	Whenever you cast a <F> during an <F>'s turn	candidate:fc95454a98f5	crude split	11	1	8	Breath of the Sleepless | Brineborn Cutthroat | Dream Spoilers	implemented
 fc95c35ef0cd	effect	Skoa deals N damage to any target	unique	crude split	1	0	0	Skoa, Embermage	not started
 fc96bc52166e	trigger	When this Siege enters	candidate:fc96bc52166e	crude split	36	0	13	Invasion of Alara // Awaken the Maelstrom | Invasion of Amonkhet // Lazotep Convert | Invasion of Arcavios // Invocation of the Founders	not started

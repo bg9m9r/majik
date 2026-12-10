@@ -993,7 +993,8 @@ public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Fl
 /// <summary>A mana ability the player could activate for a payment prompt's
 /// cost (CR 605.3a): a plan names it by permanent and number.</summary>
 /// <param name="PermanentId">Its source.</param>
-/// <param name="Ability">Its number among the source's mana abilities.</param>
+/// <param name="Ability">The option number to echo in a payment command. A
+/// negative number identifies one particular output in this prompt.</param>
 /// <param name="Produces">What it says it makes, brace form.</param>
 /// <param name="UnitKeys">The <see cref="ManaUnitDto.Key"/> of each unit it
 /// says it makes.</param>

@@ -1127,7 +1127,7 @@ rule	status	mechanism	owner
 605.3b	tested only		
 605.3c	not started		
 605.4	tested only		
-605.4a	proved in a game	TriggerManager; TriggeredMana; TriggeredManaAbility	
+605.4a	proved in a game	ManaAbilityUse; Payment; TriggerManager; ...	
 605.5	not started		
 605.5a	not started		
 605.5b	not started		

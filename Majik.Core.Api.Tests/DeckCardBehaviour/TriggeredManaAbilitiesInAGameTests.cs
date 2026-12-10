@@ -1,11 +1,18 @@
 using FluentAssertions;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
+using Majik.Core.Api.BotReplay;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
 using Majik.Core.Costs;
 using Majik.Core.Mana;
 using Majik.Core.Payments;
 using Majik.Bot;
 using ManaCost = Majik.Core.ValueObjects.ManaCost;
 using Majik.Core.Cards;
+using Majik.Core.CardData;
+using Majik.Core.Events;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -114,6 +121,120 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         game.Alice.ManaPool.Units.Single(u => u.Source == aura.Ref).Color
             .Should().Be(Majik.Core.ValueObjects.ManaColor.Blue);
         game.Bob.ManaPool.IsEmpty.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ManualPaymentKeepsItsChosenSurplus(bool replay)
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var forest = game.Place(alice, "Forest");
+        var aura = game.Enter(game.Bob, "Fertile Ground");
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("{G}")], alice, ManaSpendContext.None);
+        var request = new PaymentRequest(cost, context, null);
+        var agent = new RemoteAgent(alice, id => id == forest.InstanceId ? forest : null);
+        var view = game.Context();
+        var pending = agent.ChoosePaymentAsync(view, request);
+        var prompt = agent.PendingPayload!.ManaPayment!;
+        var blue = prompt.Units!.Single(u => u.Mana == "{U}");
+        var option = prompt.Abilities!.Single(a => a.UnitKeys.Contains(blue.Key));
+        var green = prompt.Units!.Single(u => u.SourceId == forest.InstanceId);
+        agent.Submit(new ChooseManaCommand([], Plan: new PaymentPlanDto(
+            [new ManaAbilityUseDto(option.PermanentId, option.Ability)],
+            [new UnitAssignmentDto(green.Key, "{G}")], null)) { PlayerId = alice.Id });
+        var answer = await pending;
+        if (replay)
+        {
+            var json = JsonSerializer.Serialize(BotDecisionCodec.EncodePayment(answer));
+            answer = BotDecisionCodec.DecodePayment(JsonSerializer.Deserialize<BotDecisionPayload>(json)!, view, request);
+        }
+
+        var receipt = await Payment.ExecuteAsync(cost, answer.Plan!, context, view);
+        receipt.Paid.Should().BeTrue();
+        var remaining = alice.ManaPool.Units.Should().ContainSingle().Subject;
+        remaining.Source.Should().Be(aura.Ref);
+        remaining.Color.Should().Be(Majik.Core.ValueObjects.ManaColor.Blue);
+        game.Bob.ManaPool.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    [ExpectsContainedFault]
+    public async Task OverBudgetManaChoicesStillCountInPriorityAndBotXQueries()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.Place(alice, "Forest");
+        game.Enter(game.Bob, "Fertile Ground");
+        game.Enter(game.Bob, "Fertile Ground");
+        var spell = game.Place(alice, "Walking Ballista", ZoneType.Hand);
+        var bot = new BotPlayerAgent(alice, new BotConfig("generic", PrioritySearchEnabled: false));
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("{U}{U}")], alice, ManaSpendContext.None);
+
+        using var budget = ManaPaymentResolver.WithSearchBudget(3);
+        PriorityLegalActions.PotentialMana(alice, game.Services.Effects).Should().Be(3);
+        (await bot.ChooseXAsync(game.Context(), spell)).Should().Be(1);
+        Payment.IsPayable(cost, context).Should().BeTrue("an exhausted search has not ruled the cost out");
+        var request = new PaymentRequest(cost, context, null);
+        request.Proposal.Should().BeNull();
+        request.Abilities.Should().NotBeEmpty();
+        _ = request.Options;
+    }
+
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Market Festival", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Market Festival", 2)]
+    public async Task MarketFestivalOffersMixedOutputToTheLandsController()
+    {
+        using var game = new TestGame();
+        var land = (Permanent)game.Place(game.Alice, "Forest");
+        var aura = (Permanent)game.Place(game.Bob, "Market Festival", ZoneType.Hand);
+        game.SetTurn(game.Bob);
+        game.AddMana(game.Bob, "{3}{G}");
+        (await game.CastAsync(game.Bob, aura, land)).Should().BeTrue();
+        await game.ResolveAsync();
+        aura.AttachedTo.Should().BeSameAs(land);
+        game.SetTurn(game.Alice);
+        game.Script(game.Alice).QueueMode(2); // G, W, U, B, R; the third pair is {U}{G}.
+
+        (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(
+            land, land.Abilities.OfType<IManaAbility>().Single()))).Should().BeTrue();
+
+        game.Alice.ManaPool.Green.Should().Be(2);
+        game.Alice.ManaPool.Blue.Should().Be(1);
+        game.Alice.ManaPool.Units.Count(u => u.Source == aura.Ref).Should().Be(2);
+        game.Services.Triggers.PendingCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Island", 1, 1)]
+    [InlineData("Snow-Covered Island", 0, 0)]
+    [InlineData("Snow-Covered Island", 2, 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snowfall", 2)]
+    public async Task SnowfallBonusIsOptionalAndPaysOnlyCumulativeUpkeep(string name, int choice, int bonus)
+    {
+        using var game = new TestGame(format: Majik.Core.Rules.GameFormat.Legacy);
+        var land = (Permanent)game.Place(game.Alice, name);
+        var snowfall = game.Enter(game.Bob, "Snowfall");
+        game.Script(game.Alice).QueueMode(choice);
+
+        (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(
+            land, land.Abilities.OfType<IManaAbility>().Single()))).Should().BeTrue();
+
+        game.Alice.SpendablePool(ManaSpendContext.None).Blue.Should().Be(1);
+        game.Alice.SpendablePool(ManaSpendContext.ForCumulativeUpkeep).Blue.Should().Be(1 + bonus);
+        game.Alice.ManaPool.Units.Count(u => u.Source == snowfall.Ref).Should().Be(bonus);
+        game.Services.Triggers.PendingCount.Should().Be(0);
+        if (bonus == 0) return;
+
+        var context = new PaymentContext(game.Alice, game.Services.Effects, game.Services.EventBus);
+        var parts = new[] { new ManaCostCost("{U}{U}") };
+        Payment.PayFromPool(TotalCost.Of(parts, game.Alice, ManaSpendContext.None), context).Paid.Should().BeFalse();
+        Payment.PayFromPool(TotalCost.Of(parts, game.Alice, ManaSpendContext.ForCumulativeUpkeep), context)
+            .Paid.Should().BeTrue();
     }
 
     [Fact]
@@ -230,22 +351,46 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         game.Services.Triggers.PendingCount.Should().Be(0);
     }
 
-    [Theory]
-    [InlineData("Badgermole Cub")]
-    [InlineData("Fertile Ground")]
-    [InlineData("Mirari's Wake")]
-    [InlineData("Overabundance")]
-    [InlineData("Overgrowth")]
-    [InlineData("Roxanne, Starfall Savant")]
-    [InlineData("Utopia Sprawl")]
-    public void InventoryBindingsUseTheImmediateManaAbility(string name)
+    // #4240 inventory. Match the event in the trigger clause, including quoted
+    // or temporary triggers. A comma inside a list of land types is allowed.
+    private static readonly Regex ManaTrigger = new(
+        @"\b[Ww]hen(?:ever)? (?<opponent>an opponent )?(?:[^,.\n]|,(?= [A-Z]))*?"
+        + @"(?:\b(?:taps? [^.\n]+?|is tapped) for (?:mana\b|\{[WUBRGC]\})"
+        + @"|\b(?:activates? (?:a|an|the) mana ability|mana ability (?:is activated|resolves)|mana is added))(?<effect>[^.\n]*)",
+        RegexOptions.CultureInvariant);
+
+    private static readonly Regex AddsMana = new(@"\badds? (?:[^,.\n]*?\bmana\b|(?:an additional )?\{[WUBRGC]\})");
+
+    [Fact]
+    public void InventoryBindingsUseTheImmediateManaAbility()
     {
         using var game = new TestGame();
-        var card = game.Game.CreateCard(game.Alice, name);
-        card.Abilities.OfType<TriggeredManaAbility>().Should().ContainSingle();
-        card.Abilities.OfType<TriggeredAbility>().Where(t => t is not TriggeredManaAbility)
-            .Select(t => t.Condition).OfType<EventTriggerCondition<Majik.Core.Events.ManaAbilityActivatedEvent>>()
-            .Should().BeEmpty();
+        var forest = (Permanent)game.Place(game.Alice, "Forest");
+        var ownTap = new ManaAbilityActivatedEvent(forest.Abilities.OfType<IManaAbility>().Single(),
+            game.Alice, ManaCost.Parse("{G}"));
+        var inventory = new List<string>();
+        foreach (var row in EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue))
+        {
+            var faces = row.Faces.Count == 0 ? [new CardEntityFace(row.Name, OracleText: row.OracleText)] : row.Faces;
+            var triggers = faces.Select(face => (face.Name, Matches: ManaTrigger.Matches(face.OracleText ?? "")
+                .Select(m => (Adds: AddsMana.IsMatch(m.Groups["effect"].Value), Opponent: m.Groups["opponent"].Success))
+                .ToArray())).ToArray();
+            var manaFaces = triggers.Where(face => face.Matches.Any(m => m.Adds)).ToArray();
+            if (manaFaces.Length == 0) continue;
+            inventory.AddRange(manaFaces.Select(face => face.Name));
+
+            var card = game.Game.CreateCard(game.Alice, row.Name);
+            var ordinary = card.Abilities.OfType<TriggeredAbility>().Where(t => t is not TriggeredManaAbility
+                && t.Condition is EventTriggerCondition<ManaAbilityActivatedEvent>).ToArray();
+            var printedOrdinary = triggers.SelectMany(face => face.Matches).Where(m => !m.Adds).ToArray();
+            ordinary.Length.Should().BeLessThanOrEqualTo(printedOrdinary.Length,
+                "{0}'s mana triggers must resolve immediately (CR 605.4a)", row.Name);
+            if (printedOrdinary.All(m => m.Opponent))
+                ordinary.Should().NotContain(t => t.Condition.Matches(ownTap, t),
+                    "only an opponent's mana activation can queue an ordinary trigger for {0}", row.Name);
+        }
+        inventory.Should().Contain(["Market Festival", "Snowfall", "Forsaken Monument", "Molten Tide", "Sasaya's Essence"]);
+        inventory.Should().NotContain(["Manabarbs", "Mana Reflection", "Elemental Resonance", "Pygmy Hippo"]);
     }
 
     [Fact]

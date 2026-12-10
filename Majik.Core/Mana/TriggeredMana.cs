@@ -35,17 +35,40 @@ internal static class TriggeredMana
             .. (ability.TapsAsCost && !mana.IsZero ? Match(resolution with { Event = ManaTriggerEvent.TappedForMana }, manager) : [])];
     }
 
-    internal static IReadOnlyList<ManaBundle> Project(IManaAbility ability)
+    private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) ReadActivation(IManaAbility ability)
     {
         var payer = ability.Controller;
         var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
-        var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), []);
-        if (payer.Game is null) return [initial];
+        if (payer.Game is null) return (mana, []);
 
         var firings = ForActivation(ability, payer, mana);
         if (!mana.IsZero) firings = [.. Match(Added(payer, ability.Source, mana)), .. firings];
+        return (mana, firings);
+    }
+
+    // Sibling firings see the same production and their totals are independent.
+    // Only a choice that adds mana can create another firing.
+    internal static int MaximumTotal(IManaAbility ability)
+    {
+        var (mana, firings) = ReadActivation(ability);
+        return mana.TotalValue + Count(firings, 0);
+
+        int Count(IReadOnlyList<ManaFiring> pending, int depth) => depth >= MaxDepth ? 0 :
+            pending.Sum(firing => firing.Options.Max(output =>
+                (ReferenceEquals(firing.Recipient, ability.Controller) ? output.TotalValue : 0)
+                + Count(AfterAddition(firing, output), depth + 1)));
+    }
+
+    internal static IReadOnlyList<ManaBundle> Project(IManaAbility ability, out bool exhausted)
+    {
+        var payer = ability.Controller;
+        var (mana, firings) = ReadActivation(ability);
+        var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), []);
         var budget = ManaPaymentResolver.EffectiveSearchBudget;
-        return Expand(firings, initial, 0).ToArray();
+        var stopped = false;
+        var bundles = Expand(firings, initial, 0).ToArray();
+        exhausted = stopped;
+        return bundles;
 
         IEnumerable<ManaBundle> Expand(IReadOnlyList<ManaFiring> pending, ManaBundle bundle, int depth)
         {
@@ -54,23 +77,33 @@ internal static class TriggeredMana
                 yield return bundle;
                 yield break;
             }
-            if (depth >= MaxDepth || --budget < 0)
-                throw new PaymentSearchBudgetExceededException("Triggered mana choices exceeded the payment search budget.");
+            if (depth >= MaxDepth)
+            {
+                stopped = true;
+                yield break;
+            }
 
             var firing = pending[0];
             var rest = pending.Skip(1).ToArray();
             foreach (var output in firing.Options)
             {
+                if (stopped || (firing.Options.Count > 1 && --budget < 0))
+                {
+                    stopped = true;
+                    yield break;
+                }
                 var units = ReferenceEquals(firing.Recipient, payer) ? firing.Units(output) : [];
                 var next = new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
                     ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)]);
-                var appended = output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));
-                foreach (var after in Expand(appended, next, depth + 1))
+                foreach (var after in Expand(AfterAddition(firing, output), next, depth + 1))
                 foreach (var result in Expand(rest, after, depth))
                     yield return result;
             }
         }
     }
+
+    private static IReadOnlyList<ManaFiring> AfterAddition(ManaFiring firing, ManaCost output) =>
+        output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));
 
     internal static ValueTask ResolveAddedAsync(Player player, object? source, ManaCost mana,
         Queue<ManaSelection>? choices = null, GameContext? view = null, CancellationToken ct = default, int depth = 0) =>
@@ -133,7 +166,7 @@ internal static class TriggeredMana
     private static IReadOnlyList<ManaFiring> Apply(ManaFiring firing, ManaCost output, Action? retain)
     {
         firing.Recipient.DepositMana(output, firing.Source, firing.Duration, firing.Restriction);
-        var added = output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));
+        var added = AfterAddition(firing, output);
         if (firing.Rider?.Invoke() == false) retain?.Invoke();
         return added;
     }

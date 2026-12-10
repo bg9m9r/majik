@@ -30,19 +30,24 @@ internal sealed class ManaAvailability
     }
 
     /// <summary>One untapped permanent's mana abilities (each source is used once).</summary>
-    private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities, bool Projected = false)
+    private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
         // #3949 — net of what an ability costs in mana (a Signet adds one).
-        public int MaxTotal => (Projected ? Abilities : Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)))
-            .Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
+        public int MaxTotal(Func<IManaAbility, int> output) =>
+            Math.Max(0, Abilities.Max(a => output(a) - (a.ExtraCost?.Mana?.CheapestTotal ?? 0)));
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
-        public Source? For(ManaSpendContext spend)
+        public Source? For(ManaSpendContext spend, out bool exhausted)
         {
-            var permitted = Abilities
-                .Where(a => !spend.Withholds(a)).SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
-            return permitted.Count == 0 ? null : new Source(Permanent, permitted, Projected: true);
+            exhausted = false;
+            var permitted = new List<IManaAbility>();
+            foreach (var ability in Abilities.Where(a => !spend.Withholds(a)))
+            {
+                permitted.AddRange(ProjectedManaAbility.For(ability, spend, out var truncated));
+                exhausted |= truncated;
+            }
+            return permitted.Count == 0 ? null : new Source(Permanent, permitted);
         }
     }
 
@@ -81,7 +86,7 @@ internal sealed class ManaAvailability
     /// the largest output of each source. A bound for an X, never a verdict on
     /// a cost.
     /// </summary>
-    public int Potential => _payer.ManaPool.Total + Sources.Sum(s => Math.Max(0, s.MaxTotal));
+    public int Potential => _payer.ManaPool.Total + Sources.Sum(s => s.MaxTotal(TriggeredMana.MaximumTotal));
 
     /// <summary>
     /// CR 601.2g-h — whether <paramref name="cost"/> can be paid under
@@ -100,19 +105,28 @@ internal sealed class ManaAvailability
         ArgumentNullException.ThrowIfNull(cost);
         var pool = _payer.SpendablePool(spend);
         if (pool.CanPay(cost)) return true;
-        var usable = Sources
+        var sources = Sources
             .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude) && without?.Contains(s.Permanent) != true)
-            .Select(s => s.For(spend))
-            .OfType<Source>()
             .ToList();
-        return CanPayFrom(pool, usable, cost, subject);
+        var usable = new List<Source>();
+        var exhausted = false;
+        foreach (var source in sources)
+        {
+            if (source.For(spend, out var truncated) is { } projected) usable.Add(projected);
+            exhausted |= truncated;
+        }
+        var maxTotal = pool.Total + (exhausted
+            ? sources.Sum(s => s.MaxTotal(TriggeredMana.MaximumTotal))
+            : usable.Sum(s => s.MaxTotal(a => a.ManaGenerated.TotalValue)));
+        return CanPayFrom(pool, usable, cost, subject, maxTotal, exhausted);
     }
 
-    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, object? subject)
+    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, object? subject,
+        int maxTotal, bool exhausted)
     {
         if (pool.CanPay(cost)) return true;
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
-        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
+        if (maxTotal < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
 
         // CR 107.4f / 119.4 — each Phyrexian pip is paid with mana of its
         // colour or 2 life (#3885): payable when some split of its pips has
@@ -122,14 +136,15 @@ internal sealed class ManaAvailability
         {
             return cost.PhyrexianSplits().Any(split =>
                 Rules.LifePayment.CanPay(_payer, 2 * split.Count)
-                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), subject));
+                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), subject, maxTotal, exhausted));
         }
 
         // The bounded search auto-pay uses (issue 3608): its work is fixed by
         // the cost, not by the number of sources.
         var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
             _payer.SpendablePool(ManaSpendContext.None));
-        if (check != PaymentSearchAnswer.Unknown) return check == PaymentSearchAnswer.Pays;
+        if (check == PaymentSearchAnswer.Pays) return true;
+        if (check == PaymentSearchAnswer.CannotPay && !exhausted) return false;
         var name = (subject as ICard)?.Name ?? "a cost";
         EngineDiagnostics.ReportOnce(subject ?? _payer, "ManaAvailability:payment-budget",
             new PaymentSearchBudgetExceededException(
