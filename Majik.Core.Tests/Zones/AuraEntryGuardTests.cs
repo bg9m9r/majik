@@ -73,6 +73,20 @@ public sealed class AuraEntryGuardTests
     }
 
     [Fact]
+    public void ASpecifiedIllegalCreatureNeverPromptsForASubstitute()
+    {
+        using var game = new TestGame();
+        var protectedHost = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        protectedHost.AddAbility(new ProtectionAbility("enchantments"));
+        game.Place(game.Alice, "Runeclaw Bear");
+        game.Place(game.Alice, "Slippery Bogle");
+        game.Script(game.Alice).QueueFromPile(_ => throw new InvalidOperationException("A specified host is final"));
+        var moves = game.Record<CardMovedEvent>();
+        TokenFactory.CreatePredefined(PredefinedToken.RoyalRole, game.Alice, attachedTo: protectedHost).Should().BeEmpty();
+        moves.Should().BeEmpty();
+    }
+
+    [Fact]
     public void ADirectAddAndNewObjectJoinTheSameEvent()
     {
         using var game = new TestGame();

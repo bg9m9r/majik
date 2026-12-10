@@ -295,7 +295,7 @@ public sealed class AuraEntryInAGameTests
     public void AnEarlierInstructionCanSupplyTheHostThatASimultaneousMoveCouldNot()
     {
         using var game = new TestGame();
-        var creature = game.Place(game.Bob, "Slippery Bogle", ZoneType.Library);
+        var creature = game.Place(game.Bob, "Nimble Mongoose", ZoneType.Library); // shroud permits the entry choice
         var aura = (Permanent)game.Place(game.Alice, "Pacifism", ZoneType.Library);
         game.Services.Zones.MoveCardsTo([new(creature, ZoneType.Battlefield), new(aura, ZoneType.Battlefield)]);
         aura.Zone.Should().Be(ZoneType.Library);
