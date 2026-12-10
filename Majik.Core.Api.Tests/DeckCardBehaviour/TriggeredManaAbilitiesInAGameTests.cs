@@ -380,8 +380,8 @@ public sealed class TriggeredManaAbilitiesInAGameTests
             inventory.AddRange(manaFaces.Select(face => face.Name));
 
             var card = game.Game.CreateCard(game.Alice, row.Name);
-            var ordinary = card.Abilities.OfType<TriggeredAbility>().Where(t => t is not TriggeredManaAbility
-                && t.Condition is EventTriggerCondition<ManaAbilityActivatedEvent>).ToArray();
+            var ordinary = ((Card)card).AbilitiesOfEveryFace.OfType<TriggeredAbility>().Where(t => t is not TriggeredManaAbility
+                && t.Condition.EventType == typeof(ManaAbilityActivatedEvent)).ToArray();
             var printedOrdinary = triggers.SelectMany(face => face.Matches).Where(m => !m.Adds).ToArray();
             ordinary.Length.Should().BeLessThanOrEqualTo(printedOrdinary.Length,
                 "{0}'s mana triggers must resolve immediately (CR 605.4a)", row.Name);
