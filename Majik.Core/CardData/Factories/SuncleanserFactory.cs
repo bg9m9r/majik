@@ -159,9 +159,9 @@ public static class SuncleanserFactory
 
                 // #4959: this legacy trigger uses a fixed mode. Report the branch it
                 // executed until it chooses through the shared modal trigger path.
-                if (executed && rc.Controller.Game?.ObserveModalResolution is not null)
-                    ModalResolutionTrace.Resolved(rc.Controller,
-                        ModalResolutionTrace.Capture(card, rc.Controller, Modes.Count, [played]));
+                if (executed && rc.Controller is { Game.ObserveModalResolution: not null } controller)
+                    ModalResolutionTrace.Resolved(controller,
+                        ModalResolutionTrace.Capture(card, controller, Modes.Count, [played]));
             });
 
         etbTrigger = new TriggeredAbility(
