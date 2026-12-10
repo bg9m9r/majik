@@ -1,0 +1,40 @@
+# Card data
+
+The card pool, the loader, how a card gets its behaviour, legality, and keyword parsing. The rules an agent must follow are in `CLAUDE.md`; this file is the detail. Edit this file, not `CLAUDE.md`, when a change alters what it says.
+
+The engine reads its pool (every card Modern, Legacy, Vintage or Commander has, banned and restricted ones included, which covers Pauper; #4700, #4882) from a gzipped JSON resource embedded in `Majik.Core`:
+
+- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (its row count is `cards` in `Majik.Core/CardData/Catalog/summary.tsv`; the file keeps its old name). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
+- **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
+- **`IsImplemented` flag:** **computed at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/ImplementedCardNames.cs`). The seed does not store it. No runtime mutation surface.
+- **New cards are not playable without a definition** (`Majik.Core/CardData/NewCards.cs`, #4633): a card first released after 2026-06-23, or added by a later refresh, is refused by `CardImplementation.IsPlayable` until it has one, however much of its text the binders pick up. Nothing is listed by hand.
+
+Because `IsImplemented` is computed from code, **a card PR that only adds a `[CardName]` factory does NOT need to regenerate `modern-cards.json.gz`** — the flag flips on automatically. This deliberately ends the binary-seed merge-conflict treadmill (every regen used to conflict with every other open card PR). Only regenerate the seed on a **Scryfall data refresh** (new cards / errata).
+
+To refresh from a Scryfall bulk export (`default_cards`; download it outside the repository):
+
+```bash
+dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
+  --diff Majik.Core/CardData/Embedded/modern-cards.json.gz --report <path-outside-the-repo>/seed-diff
+```
+
+`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards Modern, Legacy, Vintage or Commander has, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted; a sticker sheet is dropped, because it is not a card (CR 123.2). Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
+
+## Legality is per format
+
+Each row carries Scryfall's `legalities` per format (`CardEntity.Legalities`; read it through `LegalityIn(GameFormat)`). A game has a format (`GameOptions.Format`, `GameFacade.Format`; Modern by default). Legality is deck construction: `Majik.Core.Rules.DeckValidator` checks it and `Majik.Core.Api.DeckCheck`, which a client runs before building a game, adds the cards the engine cannot play. `GameFacade.Create` checks no deck and no rule of play refuses a card for its legality.
+
+How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRules`: size, copy limit, whether the deck has a commander), which `DeckValidator` reads. Commander (`GameFormat.Commander`, CR 903.3 to 903.5, 702.124) is one such set: a deck list marks its commander or partner pair (`DeckListEntry.IsCommander`), and the check holds every card to their colour identity. Colour identity is card data, `CardEntity.Identity`, read once from the seed's `colorIdentity`; `ColorIdentityByRuleTests` recomputes it by rule over the pool. Banned cards are the seed's `commander` legality (Mana Crypt is refused, Sol Ring is not), and the pool holds the cards only Commander has (#4882); an Attraction card is no card of a deck (CR 717.2), and a sticker sheet is not a card, so the exporter leaves it out (CR 123.2). Do not add a second deck check for a format: add its `DeckRules`.
+
+## Adding card behaviour
+
+- **Named factory:** create a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time — no manual registration.
+- **Spell template:** for plain-vanilla spells the binders under `Majik.Core/CardData/SpellTemplates/` may already cover the oracle text via regex; check there first before writing a named factory.
+
+## Keyword parsing (data side, not gameplay)
+
+`Majik.Core/CardData/Parsing/`:
+- `KeywordRegistry` — catalog of known keywords (Official / Parameterized / Custom / CardName).
+- `KeywordParser` — lightweight tokenizer used by the binders to recognize keyword lines on Scryfall oracle text.
+
+Per-card behaviour lives in the named factories under `Majik.Core/CardData/Factories/` (dispatched via `[CardName]` attributes + `Majik.Core.SourceGen`) and the spell templates under `Majik.Core/CardData/SpellTemplates/`.
