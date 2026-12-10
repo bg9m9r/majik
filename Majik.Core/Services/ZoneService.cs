@@ -668,21 +668,18 @@ public partial class ZoneService
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(controller);
+        zones ??= ZoneServiceRegistry.Get(controller);
         if (zones != null)
         {
             zones.MoveCard(card, card.Zone, ZoneType.Battlefield, controller, entersTapped: tapped);
             return;
         }
 
-        void Place()
-        {
-            if (card.Zone != ZoneType.None) (card.Owner ?? controller).Zones.GetZone(card.Zone).RemoveCard(card);
-            controller.Zones.Battlefield.AddCard(card);
-            card.SetController(controller);
-        }
-
-        if (tapped && card is Permanent permanent) MoveEnteringTapped(permanent, Place);
-        else Place();
+        // A detached card need not be listed in a source zone. Use the same
+        // prepared direct placement as a new object, preserving its actual origin.
+        var detached = Game.GameBuilder.BuildDetached().Services.Zones;
+        var intent = detached.BuildIntent(card, card.Zone, ZoneType.Battlefield, controller) with { EntersTapped = tapped };
+        detached.CommitMove(card, card.Zone, intent, direct: ((Zone)controller.Zones.Battlefield, null));
     }
 
     /// <summary>
@@ -754,15 +751,15 @@ public partial class ZoneService
     }
 
     // Only a prepared move can enter or announce. Rule 303.4f/g/i.
-    private Announcement Commit(PreparedMove prepared)
+    private Announcement Commit(PreparedMove prepared, bool deferEntryNotification = false)
     {
         var move = prepared.Move;
         var commit = new CommitScope(move.Card);
         try
         {
             var made = CommitMoveCore(move.Card, move.From, move.Intent, move.FaceDownLookers,
-                move.Direct, commit, move.Lki, prepared.Host?.Current);
-            if (move.Intent.ToZone == ZoneType.Battlefield && move.Card is Permanent entrant)
+                move.Direct, commit, move.Lki, prepared.Host?.Current, deferEntryNotification);
+            if (!deferEntryNotification && move.Intent.ToZone == ZoneType.Battlefield && move.Card is Permanent entrant)
                 move.OnEntered?.Invoke(entrant);
             return made;
         }
@@ -800,7 +797,8 @@ public partial class ZoneService
     }
 
     private Announcement CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki, object? enchant)
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki,
+        object? enchant, bool deferEntryNotification)
     {
         if (card is ManifestedCreature { IsFaceDown: true } faceDown
             && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
@@ -827,7 +825,7 @@ public partial class ZoneService
         // CR 400.7 — the object the move ends.
         var departing = (card as Card)?.Ref;
         if (finalToZone == ZoneType.Battlefield) TakeController(card, finalToZone, finalController ?? card.Owner);
-        if (card is Card moving) moving.ChangeZone(finalToZone, enchant);
+        if (card is Card moving) moving.ChangeZone(finalToZone, enchant, deferEntryNotification);
         else card.SetZone(finalToZone);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
         {

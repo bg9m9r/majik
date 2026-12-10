@@ -220,6 +220,14 @@ public sealed class AuraEntryInAGameTests
         var second = (Permanent)game.Place(game.Bob, "Madcap Skills", ZoneType.Graveyard);
         var coronet = game.Place(game.Alice, "Daybreak Coronet", ZoneType.Graveyard);
         var enchantmentAura = game.Place(game.Alice, "Power Leak", ZoneType.Graveyard);
+        var registered = false;
+        first.AddBattlefieldRegistration(() =>
+        {
+            first.Enchanted.Should().BeSameAs(old);
+            second.Enchanted.Should().BeSameAs(old);
+            registered = true;
+            return () => { };
+        });
         var asked = new List<string>();
         foreach (var player in game.Players)
             game.Script(player).QueueFromPile(options =>
@@ -241,6 +249,7 @@ public sealed class AuraEntryInAGameTests
             new(creature, ZoneType.Battlefield), new(first, ZoneType.Battlefield), new(second, ZoneType.Battlefield),
             new(coronet, ZoneType.Battlefield), new(enchantmentAura, ZoneType.Battlefield)]);
         asked.Should().Equal(game.Bob.Name, game.Alice.Name);
+        registered.Should().BeTrue();
         observed.Should().Be(3);
         coronet.Zone.Should().Be(ZoneType.Graveyard);
         enchantmentAura.Zone.Should().Be(ZoneType.Graveyard);
@@ -270,6 +279,21 @@ public sealed class AuraEntryInAGameTests
         game.Services.Zones.MoveCard(flexible, ZoneType.Graveyard, ZoneType.Battlefield, game.Alice,
             auraEntry: new AuraEntry.Restricted(TargetSpec.Creature()));
         flexible.Enchanted.Should().BeSameAs(other);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEffectPuttingAnAuraFromTheStackOntoTheBattlefieldUsesItsInstruction(bool specified)
+    {
+        using var game = new TestGame();
+        var first = game.Place(game.Alice, "Grizzly Bears");
+        var second = game.Place(game.Bob, "Slippery Bogle");
+        var aura = (Permanent)game.Place(game.Alice, "Pacifism", ZoneType.Stack);
+        if (!specified) game.Script(game.Bob).QueueFromPile(second);
+        game.Services.Zones.MoveCard(aura, ZoneType.Stack, ZoneType.Battlefield, game.Bob,
+            auraEntry: specified ? AuraEntry.AttachedTo(first) : null);
+        aura.Enchanted.Should().BeSameAs(specified ? first : second);
     }
 
     [Theory]
@@ -366,6 +390,26 @@ public sealed class AuraEntryInAGameTests
         token.Name.Should().Be("Illusion");
         token.Enchanted.Should().BeNull();
         token.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    public void AnEnteringCopyUsesTheWinningEnchantAbilityForEntryAndStateBasedActions()
+    {
+        using var game = new TestGame();
+        var bear = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var forest = (Permanent)game.Place(game.Bob, "Forest");
+        var pacifism = (Permanent)game.Enter(game.Bob, "Pacifism");
+        var growth = (Permanent)game.Enter(game.Bob, "Wild Growth");
+        var entering = (Permanent)game.Place(game.Alice, "Mind Stone", ZoneType.Hand);
+
+        CopyEffects.RegisterCopy(game.Services.Effects, entering, pacifism, tracking: ObjectTracking.NextBattlefieldObject);
+        CopyEffects.RegisterCopy(game.Services.Effects, entering, growth, tracking: ObjectTracking.NextBattlefieldObject);
+        game.Services.Zones.MoveCardTo(entering, ZoneType.Battlefield);
+        game.CheckStateBasedActions();
+
+        entering.Zone.Should().Be(ZoneType.Battlefield);
+        entering.Enchanted.Should().BeSameAs(forest);
+        bear.Attachments.Should().Equal(pacifism);
     }
 
     [Fact]

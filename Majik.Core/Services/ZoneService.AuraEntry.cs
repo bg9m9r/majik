@@ -49,9 +49,6 @@ public partial class ZoneService
             var source = new ProtectionQuality.Entering(aura, you, copy);
             bool Legal(object host) => AuraEnchant.Allows(aura, spec, host, you, source, entering: true);
             var instruction = move.Intent.AuraEntry;
-            if (move.From == ZoneType.Stack && CurrentTypes.HasSubtype(aura, CardSubtype.Aura))
-                instruction = AuraEntry.AttachedTo(aura.Enchanted); // Rule 608.3c, including a target that is gone.
-
             if (instruction is AuraEntry.Attached specified)
             {
                 if (specified.Host?.Current is { } host && Legal(host)) return new(move, specified.Host);

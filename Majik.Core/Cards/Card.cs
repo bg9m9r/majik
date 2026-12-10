@@ -548,7 +548,7 @@ public partial class Card : ICard
         internal set => ChangeZone(value, null);
     }
 
-    internal void ChangeZone(ZoneType value, object? enchant)
+    internal void ChangeZone(ZoneType value, object? enchant, bool deferEntryNotification = false)
     {
         var previousZone = _zone;
         if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
@@ -624,8 +624,13 @@ public partial class Card : ICard
         if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
         // CR 611.3a / 400.7 — what the card registered while on the
         // battlefield is undone as it leaves and made as it enters.
-        _battlefieldRegistrations?.OnZoneChanged(previousZone, value);
-        if (previousZone != value) ZoneChanged?.Invoke(previousZone, value);
+        if (!deferEntryNotification && previousZone != value) NotifyZoneChange(previousZone, value);
+    }
+
+    internal void NotifyZoneChange(ZoneType from, ZoneType to)
+    {
+        _battlefieldRegistrations?.OnZoneChanged(from, to);
+        ZoneChanged?.Invoke(from, to);
     }
 
     private BattlefieldRegistrations? _battlefieldRegistrations;

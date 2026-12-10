@@ -666,7 +666,7 @@ rule	status	mechanism	owner
 303.4f	proved in a game	AuraSpellDefinitionBuilder; ReturnAsAuraOnDeathEffect; ZoneService; ...	
 303.4g	proved in a game	ZoneService; ReturnAsAuraOnDeathEffect; Card; ...	
 303.4h	not started		
-303.4i	proved in a game	AuraEntry; CreatePredefinedTokenEffect; TokenFactory; ...	
+303.4i	proved in a game	AuraEntry; CreatePredefinedTokenEffect; StackResolver; ...	
 303.4j	not started		
 303.4k	not started		
 303.4m	not started		
@@ -1181,7 +1181,7 @@ rule	status	mechanism	owner
 608.3	proved in a game	AuraEnchant; Card; MdfcFace; ...	
 608.3a	not started		
 608.3b	proved in a game	ScryfallCardFactory	
-608.3c	implemented	AuraEnchant; ZoneService	
+608.3c	implemented	AuraEnchant; StackResolver	
 608.3d	not started		
 608.3e	not started		
 608.3f	not started		#5306

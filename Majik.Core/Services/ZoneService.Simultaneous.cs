@@ -281,8 +281,23 @@ public partial class ZoneService
                     outgoing.ReleaseAsItLeaves();
                     CopyGifts.AbandonEntry(incoming);
                 }
+                // Rule 303.4f. Battlefield registrations may inspect a different entrant.
+                // Finish every placement and attachment before releasing entry observers.
+                List<PendingMove>? entries = null;
                 foreach (var move in _moves)
-                    if (prepared.TryGetValue(move.Card, out var ready)) made.Add(zones.Commit(ready));
+                {
+                    if (!prepared.TryGetValue(move.Card, out var ready)) continue;
+                    var enters = ready.Move.Intent.ToZone == ZoneType.Battlefield
+                        && move.From != ZoneType.Battlefield && move.Card is Card;
+                    made.Add(zones.Commit(ready, deferEntryNotification: enters));
+                    if (enters) (entries ??= []).Add(ready.Move);
+                }
+                if (entries is not null)
+                    foreach (var entry in entries)
+                    {
+                        ((Card)entry.Card).NotifyZoneChange(entry.From, ZoneType.Battlefield);
+                        if (entry.Card is Permanent entrant) entry.OnEntered?.Invoke(entrant);
+                    }
             }
 
             zones.AnnounceTogether(made);

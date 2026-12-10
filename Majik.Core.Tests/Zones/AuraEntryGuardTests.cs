@@ -73,6 +73,25 @@ public sealed class AuraEntryGuardTests
     }
 
     [Fact]
+    public void DetachedTappedEntryAlsoPreservesARefusedCard()
+    {
+        using var game = new TestGame();
+        var player = game.Alice;
+        using var detached = ZoneServiceRegistry.PushScope();
+        ZoneServiceRegistry.Get(player).Should().BeNull();
+        var aura = new Enchantment("Pacifism", "1W", subtypes: [CardSubtype.Aura]) { Owner = player };
+        player.Zones.Hand.AddCard(aura);
+        var before = aura.Ref;
+
+        ZoneService.PutOntoBattlefieldTapped(aura, player, zones: null);
+
+        player.Zones.Hand.ContainsCard(aura).Should().BeTrue();
+        player.Zones.Battlefield.ContainsCard(aura).Should().BeFalse();
+        aura.Ref.Should().Be(before);
+        aura.IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
     public void ASpecifiedIllegalCreatureNeverPromptsForASubstitute()
     {
         using var game = new TestGame();
