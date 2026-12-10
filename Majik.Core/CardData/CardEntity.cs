@@ -145,6 +145,16 @@ public sealed class CardEntity
     /// <c>yyyy-MM-dd</c>; null for a card the pool had before 2026-12-07.</summary>
     public string? JoinedPool { get; set; }
 
+    public IReadOnlyList<string>? ColorIndicator { get; set; }
+    public int? Defense { get; set; }
+
+    // Assigned when the seed is indexed. Reversible printings share the ordinary Oracle record.
+    internal CardEntity? CanonicalRow { get; set; }
+
+    private Majik.Core.Definitions.CardDefinition? _printedDefinition;
+    internal Majik.Core.Definitions.CardDefinition Print => CanonicalRow?.Print ??
+        LazyInitializer.EnsureInitialized(ref _printedDefinition, () => SeedFaces.Read(this));
+
     /// <summary>The card's faces; empty for a single-faced card.</summary>
     public IReadOnlyList<CardEntityFace> Faces { get; set; } = [];
 }

@@ -31,6 +31,10 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static partial class NamedCardFactory
 {
+    /// <summary>A complete L5 definition. Legacy cards may carry their print without executable frames.</summary>
+    public static Majik.Core.Definitions.CardDefinition? DefinitionOf(string name) =>
+        DeclaredDefinitionOf(name) is { } authored ? EmbeddedCardRepository.Shared.GetByName(name)?.Print ?? authored : null;
+
     public static ICard Create(string name, Player owner)
         => Create(name, owner, effects: null);
 

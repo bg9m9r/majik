@@ -143,6 +143,11 @@ public static class CardColors
         {
             return Array.Empty<ManaColor>();
         }
+        return FromScryfallColors(letters);
+    }
+
+    internal static IReadOnlyList<ManaColor> FromScryfallColors(IReadOnlyList<string>? letters)
+    {
         if (letters == null || letters.Count == 0) return Array.Empty<ManaColor>();
 
         var colors = new List<ManaColor>(letters.Count);

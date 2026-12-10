@@ -137,7 +137,11 @@ public static class DeckCardBuilder
 
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
             routeThroughNamedFactories, triggers, zones, eventBus, services, landsBuiltFromText);
-        if (built is Card card) card.BuiltFromCardData = cardRepo is not null;
+        if (built is Card card)
+        {
+            card.BuiltFromCardData = cardRepo is not null;
+            card.PrintedDefinition = (shell as Card)?.PrintedDefinition ?? cardRepo?.GetByName(shell.Name)?.Print;
+        }
         AddNoMaximumHandSize(built, cardRepo);
         // CR 709.4b — a split card's mana cost off the stack is both halves'
         // combined (so its mana value and colours are too).

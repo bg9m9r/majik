@@ -9,16 +9,20 @@ namespace Majik.Core.Definitions;
 /// </summary>
 public sealed partial record CardDefinition : IDefinitionData
 {
-    public CardDefinition(string name, Layout layout, Seq<FaceDef> faces)
+    public CardDefinition(string name, Layout layout, Seq<FaceDef> faces, string? definitionKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (faces.Count == 0) throw new ArgumentException("A card has at least one face.", nameof(faces));
         Name = name;
         Layout = layout;
         Faces = faces;
+        DefinitionKey = definitionKey ?? $"definition:{name}";
     }
 
     public string Name { get; }
+
+    /// <summary>Identifies a printed record shared across instances. An ordinal indexes Faces in this record.</summary>
+    public string DefinitionKey { get; }
 
     public Layout Layout { get; }
 

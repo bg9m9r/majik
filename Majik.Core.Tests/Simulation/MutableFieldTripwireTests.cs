@@ -67,7 +67,8 @@ public sealed class MutableFieldTripwireTests
             "_subtypes",                            // COPIED (AddRange — definition)
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
-            "Definition",                           // SHARED-IMMUT (CardDefinition, IDefinitionData: a closed immutable record tree, shared by ref in copy-ctor; L5 #4623)
+            "BuiltFromDefinition",                  // COPIED: distinguishes L5 behavior from legacy print
+            "PrintedDefinition",                    // SHARED-IMMUT (CardDefinition, IDefinitionData: a closed immutable record tree, shared by ref in copy-ctor; L5 #4623)
             "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
             "Timestamp",                            // COPIED (Timestamp = src.Timestamp; CR 613.7, replaced on every zone change)
 

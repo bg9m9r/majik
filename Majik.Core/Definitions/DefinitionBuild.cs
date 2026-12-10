@@ -31,6 +31,9 @@ public static class DefinitionBuild
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(context);
 
+        if (ReferenceEquals(NamedCardFactory.DeclaredDefinitionOf(definition.Name), definition))
+            definition = context.Entity?.Print ?? NamedCardFactory.DefinitionOf(definition.Name)!;
+
         if (definition.Layout != Layout.Normal)
             throw new NotSupportedException(
                 $"{definition.Name}: the {definition.Layout} layout has no handler yet; only Normal is built.");
@@ -38,19 +41,14 @@ public static class DefinitionBuild
             throw new NotSupportedException($"{definition.Name}: a normal card has one face, this has {definition.Faces.Count}.");
 
         var face = definition.Faces[0];
-        var card = Shell(face.Printed);
+        var card = DeckCardShellBuilder.Shell(face.Printed, face.Printed.Types[0], requireStats: true);
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
-        if (card is Card concrete)
-        {
-            foreach (var type in face.Printed.Types.Skip(1)) concrete.AddCardType(type);
-            if (face.Printed.ColorIndicator.Count > 0) concrete.SetColorIndicator([.. face.Printed.ColorIndicator]);
-        }
-
         MaterializeFace(definition, face, new FrameBuildContext(card, context), owner, markers: true);
 
-        ((Card)card).Definition = definition;
+        card.PrintedDefinition = definition;
+        card.BuiltFromDefinition = true;
         return card;
     }
 
@@ -84,35 +82,4 @@ public static class DefinitionBuild
             }
         }
     }
-
-    private static ICard Shell(PrintedFace printed)
-    {
-        var supertypes = printed.Supertypes.ToArray();
-        var subtypes = printed.Subtypes.ToArray();
-        return printed.Types[0] switch
-        {
-            CardType.Instant => new Instant(printed.Name, printed.ManaCost, supertypes, subtypes),
-            CardType.Sorcery => new Sorcery(printed.Name, printed.ManaCost, supertypes, subtypes),
-            CardType.Creature => new Creature(
-                printed.Name, printed.ManaCost,
-                printed.Power ?? throw Missing(printed, "power"), printed.Toughness ?? throw Missing(printed, "toughness"),
-                supertypes, subtypes),
-            CardType.Artifact => Vehicle(new Artifact(printed.Name, printed.ManaCost, supertypes, subtypes), printed),
-            CardType.Enchantment => new Enchantment(printed.Name, printed.ManaCost, supertypes, subtypes),
-            CardType.Land => new Land(printed.Name, supertypes, subtypes),
-            CardType.Planeswalker => new Planeswalker(
-                printed.Name, printed.ManaCost, printed.Loyalty ?? throw Missing(printed, "loyalty"), supertypes, subtypes),
-            var other => throw new NotSupportedException($"{printed.Name}: a card of type {other} is not built yet."),
-        };
-    }
-
-    // CR 301.7a — a Vehicle prints power and toughness it has only as a creature.
-    private static Artifact Vehicle(Artifact artifact, PrintedFace printed)
-    {
-        if (printed.Power is { } power && printed.Toughness is { } toughness) artifact.SetPrintedPowerToughness(power, toughness);
-        return artifact;
-    }
-
-    private static ArgumentException Missing(PrintedFace printed, string stat) =>
-        new($"{printed.Name}: a {printed.Types[0]} prints a {stat}.");
 }

@@ -30,7 +30,11 @@ public partial class Card : ICard
     /// (<see cref="Majik.Core.Definitions.DefinitionBuild.Build"/>): the shared immutable
     /// instance, never a copy. Null for a card an old route built; the old routes refuse a
     /// card that has one.</summary>
-    public Majik.Core.Definitions.CardDefinition? Definition { get; internal set; }
+    public Majik.Core.Definitions.CardDefinition? Definition => BuiltFromDefinition ? PrintedDefinition : null;
+
+    /// <summary>The physical card's immutable print, including cards built by legacy factories and binders.</summary>
+    public Majik.Core.Definitions.CardDefinition? PrintedDefinition { get; internal set; }
+    internal bool BuiltFromDefinition { get; set; }
 
     /// <summary>Whether the deck builder supplied this card's printed behaviour. An
     /// assembled object can have the same name with its own copiable abilities.</summary>
@@ -2667,7 +2671,8 @@ public partial class Card : ICard
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
         BuiltFromCardData = src.BuiltFromCardData;
-        Definition = src.Definition;                   // the shared immutable definition (L5)
+        PrintedDefinition = src.PrintedDefinition;
+        BuiltFromDefinition = src.BuiltFromDefinition;
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are
         // already present in the clone's ability list; this ledger must travel

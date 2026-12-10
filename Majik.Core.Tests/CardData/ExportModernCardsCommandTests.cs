@@ -28,6 +28,21 @@ public class ExportModernCardsCommandTests
             ("Lightning Bolt", "3 damage"),
         };
 
+    [Fact]
+    public void FaceDefenseAndColorIndicatorAreReadFromTheirOwnPrintingFields()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            {"name":"Siege // Back","layout":"transform","legalities":{"modern":"legal"},
+             "card_faces":[{"name":"Siege","colors":["U"],"defense":"4"},
+                           {"name":"Back","colors":["U"],"color_indicator":["U"]}]}
+            """);
+        var row = ExportModernCardsCommand.ProjectIfInPool(json.RootElement)!.Card;
+        row.Faces![0].Defense.Should().Be(4);
+        row.Faces[0].ColorIndicator.Should().BeNull();
+        row.Faces[1].Defense.Should().BeNull();
+        row.Faces[1].ColorIndicator.Should().Equal("U");
+    }
+
     private const string SyntheticScryfallJson = """
         [
           {

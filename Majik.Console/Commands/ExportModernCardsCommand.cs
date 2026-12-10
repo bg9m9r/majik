@@ -698,6 +698,8 @@ public static class ExportModernCardsCommand
             Toughness = TryGetString(card, "toughness"),
             Loyalty = TryGetIntFromMaybeString(card, "loyalty"),
             Colors = TryGetStringArrayAsJson(card, "colors"),
+            ColorIndicator = TryGetStringList(card, "color_indicator"),
+            Defense = TryGetIntFromMaybeString(card, "defense"),
             ColorIdentity = TryGetStringArrayAsJson(card, "color_identity"),
             Cmc = TryGetIntFromNumber(card, "cmc"),
             ScryfallId = TryGetString(card, "id"),
@@ -737,7 +739,9 @@ public static class ExportModernCardsCommand
         Power: TryGetString(face, "power"),
         Toughness: TryGetString(face, "toughness"),
         Loyalty: TryGetIntFromMaybeString(face, "loyalty"),
-        Colors: TryGetStringList(face, "colors"));
+        Colors: TryGetStringList(face, "colors"),
+        ColorIndicator: TryGetStringList(face, "color_indicator"),
+        Defense: TryGetIntFromMaybeString(face, "defense"));
 
     /// <summary>How well a set names a release: a core set, expansion or
     /// draft set, then another product (a reprint-only masters set among
