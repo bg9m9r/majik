@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Majik.Core.Api.Tests;
 
+[Trait("Category", "Guard")]
 public sealed class LegacyFaceSaveTests
 {
     private static GameSnapshot Read()
