@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text.RegularExpressions;
 using Majik.Core.Cards.Types;
 using Majik.Core.Layers;
 using Majik.Core.ValueObjects;
@@ -24,25 +23,12 @@ public sealed record PrintedFace(
     int? Loyalty = null,
     Seq<ManaColor> ColorIndicator = default) : IDefinitionData
 {
-    private static readonly Regex Symbol = new(@"\{([^}]*)\}", RegexOptions.Compiled);
-
     /// <summary>The characteristics of the face as printed (CR 707.2): its colours are those
     /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204).</summary>
     public ObjectCharacteristics ToCharacteristics()
     {
-        var colors = ImmutableHashSet.CreateBuilder<ManaColor>();
-        foreach (Match symbol in Symbol.Matches(ManaCost))
-            foreach (var letter in symbol.Groups[1].Value)
-            {
-                switch (letter)
-                {
-                    case 'W': colors.Add(ManaColor.White); break;
-                    case 'U': colors.Add(ManaColor.Blue); break;
-                    case 'B': colors.Add(ManaColor.Black); break;
-                    case 'R': colors.Add(ManaColor.Red); break;
-                    case 'G': colors.Add(ManaColor.Green); break;
-                }
-            }
+        // The one reading of a cost's colours (CardColors), the card's own.
+        var colors = Cards.CardColors.OfManaCost(ManaCost).ToImmutableHashSet().ToBuilder();
         foreach (var color in ColorIndicator) colors.Add(color);
 
         return new ObjectCharacteristics

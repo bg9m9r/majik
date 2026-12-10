@@ -7,6 +7,8 @@ public abstract partial record Affected
     /// affected.</summary>
     public sealed record ThisObject : Affected
     {
+        internal override bool OnlyWhileACreature => false;
+
         internal override IReadOnlyList<object> Resolve(EffectContext context) =>
             context.Source is { Zone: Zones.ZoneType.Battlefield } source && !context.SourceHasLeft
                 ? [source]

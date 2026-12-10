@@ -36,7 +36,7 @@ public abstract partial record EffectDef
         {
             foreach (var affected in Who.Resolve(context))
             {
-                if (Affecting.Creature(affected) is not { } creature) continue;
+                if (Affecting.Permanent(affected, Who) is not { } creature) continue;
                 foreach (var keyword in Keywords)
                     creature.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(creature, keyword.Name));
             }

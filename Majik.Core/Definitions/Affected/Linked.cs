@@ -9,6 +9,8 @@ public abstract partial record Affected
     {
         internal override IEnumerable<LinkDef> Links => [Link];
 
+        internal override bool OnlyWhileACreature => false;
+
         internal override IReadOnlyList<object> Resolve(EffectContext context) =>
             Link.Read(context) is Permanent { Zone: Zones.ZoneType.Battlefield } chosen ? [chosen] : [];
     }

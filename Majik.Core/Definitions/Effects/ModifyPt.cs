@@ -42,7 +42,7 @@ public abstract partial record EffectDef
             var toughness = Toughness.Evaluate(context);
             foreach (var affected in Who.Resolve(context))
             {
-                if (Affecting.Creature(affected) is not { } creature) continue;
+                if (Affecting.Permanent(affected, Who) is not { } creature) continue;
                 creature.ActiveEffects!.Register(PtEffects.PumpUntilEndOfTurn(creature, power, toughness));
             }
             return ValueTask.CompletedTask;

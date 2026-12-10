@@ -135,6 +135,28 @@ public class DefinitionNodeGameTests
     }
 
     [Fact]
+    public async Task SacrificeAnotherCreatureYouControl_IsPaidByTheSourcesNewController()
+    {
+        var card = OnBattlefield(CardDefinition.Creature("Fixture Cannibal", "{B}", 1, 1)
+            .Activated(static c => c.Sacrifice(
+                    ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & ObjectFilter.Other, "another creature you control"),
+                static t => { }, PumpThis(2, 2)));
+        var alicesBear = Bear();
+        _game.Services.Effects.Register(Majik.Core.Effects.ControlEffects.Gain(card, Bob));
+        card.Controller.Should().BeSameAs(Bob);
+        var bobsBear = Bear(Bob);
+        _game.SetTurn(Bob);
+
+        // CR 109.5, 602.2 — "you" is the controller paying the cost, not the one the card was built for.
+        (await _game.ActivateAsync(Bob, AbilityOf(card))).Should().BeTrue();
+        await _game.ResolveAsync();
+
+        bobsBear.Zone.Should().Be(ZoneType.Graveyard);
+        alicesBear.Zone.Should().Be(ZoneType.Battlefield);
+        card.GetEffectivePower().Should().Be(3);
+    }
+
+    [Fact]
     public async Task Discard_IsRefusedWithAnEmptyHand_AndDiscardsTheCard()
     {
         var card = OnBattlefield(CardDefinition.Creature("Fixture Imp", "{1}{B}", 1, 1)
@@ -260,6 +282,23 @@ public class DefinitionNodeGameTests
 
         card.Zone.Should().Be(ZoneType.Graveyard);
         _game.Services.Effects.EffectCount.Should().Be(0, "CR 400.7: last-known information is for reading, never for being affected");
+    }
+
+    [Fact]
+    public async Task ThisObject_ThatIsNotACreatureAsItResolves_IsStillAffected_AndCountsOnceItIsOne()
+    {
+        var card = OnBattlefield(CardDefinition.Creature("Fixture Firebreather", "{2}{R}", 2, 2)
+            .Activated(static c => c.Mana("{0}"), static t => { }, PumpThis(1, 0)));
+        var notACreature = Majik.Core.Effects.TypeEffects.NotACreature(card);
+        card.ActiveEffects!.Register(notACreature);
+        _game.SetTurn(Alice);
+
+        (await _game.ActivateAsync(Alice, AbilityOf(card))).Should().BeTrue();
+        await _game.ResolveAsync();
+        card.ActiveEffects.Unregister(notACreature);
+
+        // CR 611.2c, 208.3 — the effect modifies the object the words name; its power counts once it is a creature.
+        card.GetEffectivePower().Should().Be(3);
     }
 
     [Fact]

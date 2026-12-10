@@ -135,8 +135,11 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(source);
-        var scope = new Effects.LiveScope(source, source.Controller ?? source.Owner, null);
-        return new SacrificeFilteredCost(p => Effects.LiveDefinition.Matches(filter, scope, p), description, eventBus)
+        // "You" is the source's controller as the cost is paid, not as it was built: a source
+        // whose control changed is paid for by its new controller (CR 109.5, 602.2).
+        return new SacrificeFilteredCost(
+            p => Effects.LiveDefinition.Matches(filter, new Effects.LiveScope(source, source.Controller ?? source.Owner, null), p),
+            description, eventBus)
         {
             _objectFilter = filter,
             Source = source,
