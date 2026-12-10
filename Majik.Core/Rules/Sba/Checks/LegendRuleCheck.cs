@@ -39,34 +39,29 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
 
     public async ValueTask<bool> ExecuteAsync(SbaContext ctx)
     {
-        var groups = ctx.Permanents
-            .Where(p => p.Zone == ZoneType.Battlefield)
-            // CR 205.4 — the EFFECTIVE supertype set, so a permanent that "is
-            // legendary" through a layer-4 grant (the Ring-bearer) counts, and
-            // stops counting when the grant ends.
-            .Where(p => p.HasEffectiveSupertype(CardSupertype.Legendary))
-            // CR 201.2a — legendary permanents with no name share none.
-            .Where(p => p.GetEffectiveName().Length > 0)
-            .GroupBy(p => (Name: p.GetEffectiveName(), p.Controller))
-            .Where(g => g.Count() > 1)
-            .ToList();
-        if (groups.Count == 0) return false;
-
-        // CR 704.3 — every choice is made, then the losers move together.
+        // Rule 704.3: freeze every offer before any decision, then commit all departures in the SBA batch.
+        var byController = ctx.Permanents.Where(p => p.Zone == ZoneType.Battlefield
+            && p.HasEffectiveSupertype(CardSupertype.Legendary)).ToLookup(p => p.Controller);
+        var controllers = Services.ApnapOrdering.PlayersThisTurn(ctx.Players).Cast<Player?>()
+            .Concat(byController.Select(g => g.Key)).Distinct();
+        var offers = controllers
+            .Select(player => (player, offer: LegendConflictOffer.For(byController[player])))
+            .Where(pair => pair.offer.Pairs.Count != 0).ToList();
         var losers = new List<Permanent>();
-        foreach (var group in groups)
+        foreach (var (controller, offer) in offers)
         {
-            var ranked = RankToKeep(group);
-            var keep = await ChooseToKeepAsync(group.Key.Controller, group.Key.Name, ranked)
-                .ConfigureAwait(false);
-            losers.AddRange(ranked.Where(p => !ReferenceEquals(p, keep)));
+            var decisions = controller is null ? null : PlayerDecisions.Of(controller);
+            var request = offer.Choice();
+            var answer = controller is not null && decisions!.IsSeated(controller)
+                ? await decisions.Ask(DeclarativeChoice.Of(controller, null, request)).ConfigureAwait(false)
+                : offer.RankedAnswer();
+            losers.AddRange(offer.Candidates.Except(answer.OfType<Permanent>()));
         }
-
         foreach (var perm in losers)
         {
             ctx.PutIntoGraveyard(perm, $"Legend rule: {perm.Name} put into graveyard (controlled by {perm.Controller?.Name})");
         }
-        return true;
+        return losers.Count > 0;
     }
 
     /// <summary>The prompt's description, shown to the controller.</summary>
@@ -96,21 +91,5 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
         }
         score += p.GetEffectiveLoyalty() ?? 0;
         return score;
-    }
-
-    /// <summary>
-    /// Ask the controller's agent which to keep. No agent (a rules test with
-    /// no seats) or an answer outside the candidates keeps the first ranked.
-    /// </summary>
-    private static async ValueTask<Permanent> ChooseToKeepAsync(Player? controller, string name, IReadOnlyList<Permanent> ranked)
-    {
-        if (controller is null) return ranked[0];
-        var decisions = PlayerDecisions.Of(controller);
-        if (!decisions.IsSeated(controller)) return ranked[0];
-
-        var picked = await decisions.Ask(new ChooseOne<ICard>(
-            controller, new DecisionContext(DecisionReason.Declarative, Question(name)), ranked))
-            .ConfigureAwait(false);
-        return (Permanent)picked!;
     }
 }

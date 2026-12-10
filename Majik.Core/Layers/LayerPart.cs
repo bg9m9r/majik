@@ -276,6 +276,9 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
+    /// <summary>The immutable supplying face selection at copy time (CR 707.2, 707.8).</summary>
+    internal Definitions.SelectedFaces? Faces { get; init; }
+
     /// <summary>The printed name of the card these values were taken from (CR 707.2), the one whose
     /// abilities the copy has; it outlives the exceptions that rename or restat the copy (CR 707.9b).</summary>
     internal string? Origin { get; init; }

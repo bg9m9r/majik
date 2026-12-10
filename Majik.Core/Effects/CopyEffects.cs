@@ -227,6 +227,7 @@ public static class CopyEffects
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
             Origin = OriginOf(source),
+            Faces = Definitions.SelectedFaces.Physical(source),
             LoyaltyBackFace = source is not Planeswalker && source.UpBackFace is { Loyalty: { } loyalty } back
                 ? (loyalty, back.OracleText) : null,
         };

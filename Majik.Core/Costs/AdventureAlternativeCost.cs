@@ -89,7 +89,7 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
     /// alternative characteristics: its name, mana cost and type.</summary>
     public SpellFace? Face(ICard card) =>
         (Spec ?? (card as Card)?.AdventureSpec) is { } adventure
-            ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType)
+            ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType) with { Selection = Definitions.FaceSelection.Back }
             : null;
 
     // CR 715.3 — an adventure is cast from any zone its card may be cast from;
