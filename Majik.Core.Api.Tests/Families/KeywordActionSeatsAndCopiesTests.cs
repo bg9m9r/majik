@@ -20,7 +20,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// The three-seat cells of the keyword action families whose lines name no other player (line-shape proof design 4.6, step
 /// L10): with three seats, the action works for a controller that is neither the first seat nor the active player, the other
 /// two seats' life, hand, library, graveyard and permanents change only as printed, and the action is reported for the
-/// controller alone. (A sorcery is cast by the active player, so for populate the active player is the third seat.)
+/// controller alone.
 /// </summary>
 public sealed class KeywordActionSeatsAndCopiesTests
 {
@@ -63,6 +63,8 @@ public sealed class KeywordActionSeatsAndCopiesTests
         seen.Should().NotBeEmpty().And.OnlyContain(e => e.Action == action && e.Player == controller, "the action is the controller's alone");
         foreach (var (seat, before) in others) Holds(seat).Should().Be(before, $"{seat.Name} is not reached");
         game.Players.Should().HaveCount(3);
+        controller.Should().NotBeSameAs(game.Players[0]);
+        controller.Should().NotBeSameAs(game.Services.Effects.ActivePlayer);
     }
 
     [Fact]
@@ -180,19 +182,24 @@ public sealed class KeywordActionSeatsAndCopiesTests
     public async Task Populate_ByTheThirdSeat_CopiesItsOwnTokenOnly()
     {
         using var game = new TestGame(Deck(), bob: Deck(), carol: Deck());
-        game.SetTurn(game.Carol);
+        game.SetTurn(game.Alice);
         var seen = game.Record<KeywordActionEvent>();
+        var guildmage = game.Place(game.Carol, "Vitu-Ghazi Guildmage");
         await Cast(game, game.Carol, "Raise the Alarm");
         await game.ResolveAsync();
         await Cast(game, game.Bob, "Raise the Alarm");
         await game.ResolveAsync();
         seen.Clear();
         var (alice, bob) = (Holds(game.Alice), Holds(game.Bob));
-        game.Script(game.Carol).QueueFromBattlefield(tokens => tokens[0]);
-
-        await Cast(game, game.Carol, "Wake the Reflections");
+        IReadOnlyList<ICard>? offered = null;
+        game.Script(game.Carol).QueueFromBattlefield(tokens => { offered = tokens; return tokens[0]; });
+        game.AddMana(game.Carol, "2GW");
+        var populate = guildmage.Abilities.OfType<ActivatedAbility>()
+            .Single(ability => ability.Effects.OfType<PopulateEffect>().Any());
+        (await game.ActivateAsync(game.Carol, populate)).Should().BeTrue();
         await game.ResolveAsync();
 
+        offered.Should().HaveCount(2).And.OnlyContain(token => token.Controller == game.Carol);
         Soldiers(game.Carol).Should().HaveCount(3, "her two Soldiers and a copy of one of them");
         Soldiers(game.Bob).Should().HaveCount(2, "another seat's tokens are not hers to copy");
         OnlyTheControllerActed(game, game.Carol, F.Populate, seen, (game.Alice, alice), (game.Bob, bob));
