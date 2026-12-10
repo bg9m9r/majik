@@ -122,7 +122,7 @@ internal static partial class PrintedTransformCreatureFaces
         // CR 603.4: check this condition both when the ability triggers and at resolution.
         frames.Add(new TriggeredAbility(source, owner, Triggers.OnStepBegin(owner, StepStateType.End),
             effects: [Turn(source, line)], activeZones: [ZoneType.Battlefield],
-            interveningIfFor: ability => (ability.ControllerNow() ?? owner).LifeGainedThisTurn >= life));
+            interveningIfFor: ability => ability.Controller.LifeGainedThisTurn >= life));
     }
 
     private static IEffect Turn(Permanent source, string line)
