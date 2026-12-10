@@ -22,15 +22,10 @@ namespace Majik.Core.CardData;
 /// (its text as the bearer has it, the card it came from, the granting
 /// permanent) so a client can label it.</para>
 ///
-/// <para>Per card, two sources, never both for one card:
-/// <list type="bullet">
-///   <item>the card's real <see cref="ActivatedAbility"/>s that are
-///     <see cref="ActivatedAbility.RebindSafe"/>, re-homed with
-///     <see cref="ActivatedAbility.RebindTo"/>;</item>
-///   <item>otherwise the oracle-text rebuild
-///     (<see cref="OracleActivatedAbilityBinder.RebuildActivatedAbilities"/>),
-///     line by line.</item>
-/// </list>
+/// <para>Compiled abilities marked <see cref="ActivatedAbility.RebindSafe"/> move to the
+/// bearer through <see cref="ActivatedAbility.RebindTo"/>. When every such ability
+/// corresponds to a printed frame, the text walk reuses each matching frame and asks
+/// <see cref="OracleActivatedAbilityBinder.RebuildActivatedAbilities"/> for the other lines.
 /// Mana abilities are rebuilt from the oracle text
 /// (<see cref="OracleManaBinder.ParseTapManaCosts"/>). An ability that works
 /// only from the hand or a graveyard (CR 113.6: "Discard this card", "Exile
@@ -39,8 +34,6 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class GrantedActivatedAbilities
 {
-    private static readonly Regex Reminder = new(@"\s*\([^)]*\)", RegexOptions.Compiled);
-
     /// <summary>
     /// The abilities <paramref name="bearer"/> has from <paramref name="cards"/>,
     /// granted by <paramref name="grantedBy"/>.
@@ -101,7 +94,7 @@ public static class GrantedActivatedAbilities
             // rebuilt ability carries the line it came from.
             foreach (var raw in (oracleText ?? string.Empty).Split('\n'))
             {
-                var text = Reminder.Replace(raw, string.Empty).Trim();
+                var text = CardText.LineSplitter.WithoutReminderText(raw);
                 if (rebindable.FirstOrDefault(a => a.Label == text) is { } printed)
                 {
                     var rebound = printed.RebindTo(bearer, controller);
@@ -143,7 +136,7 @@ public static class GrantedActivatedAbilities
         if (string.IsNullOrWhiteSpace(oracleText)) return lines;
         foreach (var raw in oracleText.Split('\n'))
         {
-            var line = Reminder.Replace(raw, string.Empty).Trim();
+            var line = CardText.LineSplitter.WithoutReminderText(raw);
             var colon = line.IndexOf(':', StringComparison.Ordinal);
             if (colon <= 0) continue;
             var cost = line[..colon];

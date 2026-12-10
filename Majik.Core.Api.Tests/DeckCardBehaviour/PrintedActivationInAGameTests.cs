@@ -42,6 +42,35 @@ public sealed class PrintedActivationBindingGuardTests(ITestOutputHelper output)
         bearer.Abilities.OfType<ActivatedAbility>().Select(a => a.Label).Should().Equal(lines);
     }
 
+    [Fact]
+    public void APrintedLandGrantWithReminderTextBindsOnceAcrossBothReaders()
+    {
+        using var game = new TestGame();
+        var land = game.Place(game.Alice, "Forest");
+        const string grant = "{1}, {T}: Creatures you control gain lifelink until end of turn.";
+        var row = new CardEntity
+        {
+            Name = "Unregistered land", TypeLine = "Land",
+            OracleText = "{T}: Add {G}.\n" + grant + " (Damage dealt by a source with lifelink also causes its controller to gain that much life.)",
+        };
+        OracleActivatedAbilityBinder.BindPrinted(land, row, game.Alice);
+        LandActivatedAbilityBinder.Bind(land, row, game.Alice, game.Services.Effects);
+        land.Abilities.OfType<ActivatedAbility>().Where(a => a is not IManaAbility)
+            .Should().ContainSingle().Which.Label.Should().Be(grant);
+    }
+
+    [Theory]
+    [InlineData("Ezuri, Renegade Leader", 2)]
+    [InlineData("Pia Nalaar", 2)]
+    [InlineData("Vault of the Archangel", 1)]
+    public void ExistingNonmanaActivationsAreNotDuplicated(string name, int printedCount)
+    {
+        using var game = new TestGame();
+        var card = game.Place(game.Alice, name);
+        card.Abilities.OfType<ActivatedAbility>().Where(a => a is not IManaAbility)
+            .Should().HaveCount(printedCount);
+    }
+
     // CR 113.2c, 602.1: compare the whole frame, including cost and target, once per
     // printed occurrence. A different activation at the same price cannot satisfy it.
     [Fact]
@@ -74,6 +103,45 @@ public sealed class PrintedActivationBindingGuardTests(ITestOutputHelper output)
 
 public sealed class PrintedActivationInAGameTests
 {
+    [Theory]
+    [InlineData("Cromat", "UR", "flying", "Cromat")]
+    [InlineData("Dragon Whisperer", "R", "flying")]
+    [InlineData("Hackrobat", "B", "deathtouch")]
+    [InlineData("Kavu Glider", "U", "flying")]
+    [InlineData("Knight of Stromgald", "B", "first strike")]
+    [InlineData("Morphling", "U", "flying")]
+    [InlineData("Morphling", "U", "shroud")]
+    [InlineData("Order of Leitbur", "W", "first strike")]
+    [InlineData("Order of the Ebon Hand", "B", "first strike")]
+    [InlineData("Order of the White Shield", "W", "first strike")]
+    [InlineData("Rakdos Pit Dragon", "RR", "flying")]
+    [InlineData("Savage Knuckleblade", "R", "haste")]
+    [InlineData("Skyship Stalker", "R", "first strike")]
+    [InlineData("Skyship Stalker", "R", "haste")]
+    [InlineData("Stromgald Crusader", "B", "flying")]
+    [InlineData("Thornling", "G", "haste")]
+    [InlineData("Thornling", "G", "trample")]
+    [InlineData("Thornling", "G", "indestructible")]
+    [InlineData("Truefire Paladin", "RW", "first strike")]
+    [InlineData("White Shield Crusader", "W", "flying")]
+    [InlineData("Windreaver", "W", "vigilance")]
+    public async Task SelectedSelfGrantSpendsItsPrintedManaAndExpires(
+        string name, string mana, string keyword, string subject = "This creature")
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, name);
+        var cost = string.Concat(mana.Select(symbol => $"{{{symbol}}}"));
+        var ability = Printed(source, $"{cost}: {subject} gains {keyword} until end of turn.");
+        source.HasEffectiveKeyword(keyword).Should().BeFalse();
+        game.AddMana(game.Alice, mana);
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeTrue();
+        game.Alice.ManaPool.IsEmpty.Should().BeTrue();
+        await game.ResolveAsync();
+        source.HasEffectiveKeyword(keyword).Should().BeTrue();
+        game.Services.Effects.ExpireEndOfTurn();
+        source.HasEffectiveKeyword(keyword).Should().BeFalse();
+    }
+
     // CR 107.4e, 602.2b, 611.2a. Either half of a hybrid symbol buys exactly the selected keyword.
     [Theory]
     [InlineData("W", "flying", "first strike")]
