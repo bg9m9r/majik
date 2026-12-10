@@ -357,6 +357,15 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
 
     /// <summary>
+    /// #4219 - graveyard hate: the ability's only effect exiles cards from
+    /// graveyards (Relic of Progenitus, Tormod's Crypt, Nihil Spellbomb). Not a
+    /// rule; the bots hold such an ability until there is a graveyard threat
+    /// (<see cref="Majik.Core.Players.Agents.GraveyardHateActivationPolicy"/>).
+    /// Preserved across <see cref="RebindTo"/>.
+    /// </summary>
+    public bool ExilesGraveyardCards { get; init; }
+
+    /// <summary>
     /// True for the stack object of a loyalty ability whose cost raised its
     /// planeswalker's loyalty (CR 606.4: a "+N" ability). That cost, paid as the
     /// ability is put on the stack, is a change in itself even when the effect
@@ -502,6 +511,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             TimesEachTurn = TimesEachTurn,
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
+            ExilesGraveyardCards = ExilesGraveyardCards,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
             Definition = Definition,
         };
