@@ -54,8 +54,9 @@ public static class Payment
     /// happening (CR 106.6); the life for Phyrexian symbols; every additional
     /// cost, what delve, improvise and convoke pay among them; the alternative
     /// cost's own payment.
-    /// <para>A payment that cannot be completed pays nothing and reverses
-    /// its reversible mana activations (<see cref="ProducedMana.Reverse"/>, CR 732.1).</para>
+    /// <para>A standalone payment keeps the mana from completed activations
+    /// when their actual output cannot pay. A refused cost or an interrupted
+    /// activation reverses its reversible activations (CR 732.1).</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A component that was
     /// payable when it was checked could not be paid.</exception>
@@ -66,8 +67,11 @@ public static class Payment
         PaymentReceipt receipt;
         try
         {
-            receipt = await ActivateForAsync(cost, plan, context, mana, view, ct).ConfigureAwait(false)
-                ?? PayActivated(cost, plan, context, mana);
+            var refused = await ActivateForAsync(cost, plan, context, mana, view, ct).ConfigureAwait(false);
+            receipt = refused ?? PayActivated(cost, plan, context, mana);
+            // CR 732.1: a standalone payer keeps resolved mana abilities if
+            // their actual output falls short. A cast has its own reversal journal.
+            if (refused is null && receipt.Check.IsValid) return receipt;
         }
         catch
         {
