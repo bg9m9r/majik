@@ -459,6 +459,9 @@ public static class LandActivatedAbilityBinder
             // A line OracleLandActivatedAbilityBinder builds (the Horizon
             // sac-to-draw line, a fetch line) is its ability, not a second one.
             if (OracleLandActivatedAbilityBinder.Claims(line.Value)) continue;
+            var printed = CardText.LineSplitter.WithoutReminderText(line.Value);
+            if (land.Abilities.OfType<ActivatedAbility>().Any(a => a.Definition is not null && a.Label == printed))
+                continue;
 
             // The bare mana line ("{T}: Add {U}", "{T}: Add one mana of any
             // color") is OracleManaBinder's job — skip it here.
