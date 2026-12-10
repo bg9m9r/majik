@@ -93,7 +93,7 @@ public class ThreeSeatEachPlayerTests
     }
 
     [Fact]
-    [ThreeSeatProof("Slagstorm", 3, Each)]
+    [ThreeSeatProof("Slagstorm", 1, Each)]
     public async Task Slagstorm_SecondMode_DamagesEachPlayer()
     {
         _game.Script(Alice).QueueMode(1);

@@ -1,7 +1,4 @@
 card	line	proved by	text
 Izzet Charm	hash	02f421c32266b388	
 Izzet Charm	0	-	{U}{R} Instant
-Izzet Charm	1	-	Choose one —
-Izzet Charm	2	-	• Counter target noncreature spell unless its controller pays {2}.
-Izzet Charm	3	-	• Izzet Charm deals 2 damage to target creature.
-Izzet Charm	4	-	• Draw two cards, then discard two cards.
+Izzet Charm	1	-	Choose one — • Counter target noncreature spell unless its controller pays {2}. • Izzet Charm deals 2 damage to target creature. • Draw two cards, then discard two cards.

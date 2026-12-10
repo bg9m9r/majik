@@ -3,12 +3,11 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using Majik.Core.Api.Tests.DeckCoverage;
 using Majik.Core.Api.Tests.Families;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Parsing;
+using Majik.Core.CardText;
 using Majik.Core.Cards.Types;
-using Records = Majik.Core.Api.Tests.DeckValidation.DeckValidation;
 
 namespace Majik.Core.Api.Tests.Catalog;
 
@@ -20,8 +19,8 @@ namespace Majik.Core.Api.Tests.Catalog;
 /// <c>catalog-owners.tsv</c>.
 /// <para>
 /// A row is a printed line (the split the done records use,
-/// <see cref="Records.Lines(CardEntity)"/>, line 0 left out) with only the
-/// card's own name, numbers and mana costs normalised (<see cref="Normalise"/>).
+/// <see cref="PrintedLines.Of(CardEntity)"/>, line 0 left out; a modal paragraph is one line with its modes as parts) with only the
+/// card's own name, numbers and mana costs normalised (<see cref="RowNormaliser.Normalise"/>).
 /// Every other difference is a row of its own. A family sits one level above
 /// rows; a row maps to at most one.
 /// </para>
@@ -75,37 +74,6 @@ public static class AbilityCatalog
     /// <summary>Cards wholly covered by units on at least these many cards (2.3, 2.4).</summary>
     public static readonly int[] Thresholds = [2, 3, 5, 10];
 
-    // ---- normalising --------------------------------------------------------
-
-    private const char Open = '\u0001', Close = '\u0002';
-
-    // One or more mana symbols in a row: a cost ({2}{R}, {X}, {W/P}, {2/W}).
-    private static readonly Regex ManaRun = new(@"(?<!\})(?:\{(?:\d+|[WUBRGCSX]|[WUBRGC2]/[WUBRGCP](?:/P)?)\})+", RegexOptions.Compiled);
-
-    // What a mana ability adds is not a cost: "Add {R}{G}", "Add {W} or {U}" keep their symbols.
-    private static readonly Regex Produced = new(@"(?<=\b[Aa]dd )(?:\{[^}]+\}|, | or | and )+", RegexOptions.Compiled);
-
-    // Digits, spelled-out numbers ("two", "three") and a bare X are all numbers: "Draw two cards" and "draw three cards" are one row.
-    private static readonly Regex Number = new(
-        @"(?:\d+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b|(?<![\w{])X(?![\w}]))(?![^\u0001\u0002]*\u0002)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    /// <summary>The row of a printed line: the card's own names, numbers and
-    /// mana costs replaced by <c>~</c>, <c>N</c> and <c>{M}</c>.</summary>
-    public static string Normalise(string line, IEnumerable<string> ownNames)
-    {
-        var text = line.Replace('\t', ' ').Trim();
-        foreach (var name in ownNames.Where(n => n.Length > 0).Distinct().OrderByDescending(n => n.Length).ThenBy(n => n, StringComparer.Ordinal))
-            text = text.Replace(name, "~", StringComparison.Ordinal);
-        text = Produced.Replace(text, m => m.Value.Replace('{', Open).Replace('}', Close));
-        text = ManaRun.Replace(text, "{M}");
-        text = Number.Replace(text, "N");
-        return text.Replace(Open, '{').Replace(Close, '}');
-    }
-
-    public static string RowId(string row) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(row)), 0, 6).ToLowerInvariant();
-
     // ---- the data -----------------------------------------------------------
 
     private sealed class Acc(string text)
@@ -151,19 +119,20 @@ public static class AbilityCatalog
             if (CardRecords.Judge(card, record) is null) cardsDone++;
             var names = new[] { card.Name }.Concat(card.Name.Split(" // ")).Concat(card.Faces.Select(f => f.Name)).ToList();
             var spell = IsSpell(card.TypeLine);
-            foreach (var (number, printed) in Records.Lines(card))
+            foreach (var printed in PrintedLines.Of(card))
             {
+                var number = printed.Number;
                 if (number == 0) continue;
-                var line = StripFacePrefix(printed, card);
-                var kind = KindOf(line, spell);
-                var texts = Abilities(line).Select(a => Normalise(a, names)).Distinct(StringComparer.Ordinal).ToList();
+                var lineKinds = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var row in RowNormaliser.Rows(printed, names)) lineKinds.TryAdd(row.Text, KindOf(row.Paragraph, spell));
+                var texts = lineKinds.Keys.ToList();
                 lineRows.Add(texts);
                 if (!cardRows.TryGetValue(card.Name, out var rowSet)) cardRows[card.Name] = rowSet = new HashSet<string>(StringComparer.Ordinal);
                 if (!cardNodes.TryGetValue(card.Name, out var nodeSet)) cardNodes[card.Name] = nodeSet = [];
                 foreach (var text in texts)
                 {
                     rowSet.Add(text);
-                    if (!nodeSplits.TryGetValue((text, kind), out var split)) nodeSplits[(text, kind)] = split = NodeSplitter.Split(text, kind);
+                    if (!nodeSplits.TryGetValue((text, lineKinds[text]), out var split)) nodeSplits[(text, lineKinds[text])] = split = NodeSplitter.Split(text, lineKinds[text]);
                     foreach (var node in split)
                     {
                         nodeSet.Add(node);
@@ -174,7 +143,7 @@ public static class AbilityCatalog
                     if (!rows.TryGetValue(text, out var acc)) rows[text] = acc = new Acc(text);
                     acc.Lines++;
                     acc.Cards.Add(card.Name);
-                    acc.Kinds[kind] = acc.Kinds.GetValueOrDefault(kind) + 1;
+                    acc.Kinds[lineKinds[text]] = acc.Kinds.GetValueOrDefault(lineKinds[text]) + 1;
                     if (record is not null) acc.RecordCards.Add(card.Name);
                     if (readBy.TryGetValue((card.Name, number), out var reader)) acc.Readers.Add(reader);
                     var recorded = valid ? record!.Lines.FirstOrDefault(l => l.Line == number) : null;
@@ -197,7 +166,7 @@ public static class AbilityCatalog
         var registered = new HashSet<string>(StringComparer.Ordinal);
         foreach (var acc in rows.Values)
         {
-            var id = RowId(acc.Text);
+            var id = RowNormaliser.RowId(acc.Text);
             var family = acc.Cited.Count > 0 ? acc.Cited.OrderByDescending(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal).First().Key
                 : acc.Readers.Count > 0 ? acc.Readers.OrderBy(r => r, StringComparer.Ordinal).First()
                 : acc.Cards.Count >= 2 ? $"candidate:{id}" : Unique;
@@ -273,7 +242,7 @@ public static class AbilityCatalog
         var list = new List<NodeRow>(acc.Count);
         foreach (var ((kind, reading), who) in acc)
         {
-            var id = RowId(kind + "\t" + reading);
+            var id = RowNormaliser.RowId(kind + "\t" + reading);
             var family = who.Cards.Count >= 2 ? $"candidate:{id}" : Unique;
             var examples = string.Join(" | ", who.Cards.OrderBy(c => c, StringComparer.Ordinal).Take(3));
             // No node reader exists yet: a reading is at most implemented, when a card with a record prints it.
@@ -285,35 +254,10 @@ public static class AbilityCatalog
         return list;
     }
 
-    /// <summary>
-    /// The abilities of a printed line: a keyword list ("Flying, lifelink"; CR 702.1) is one ability per keyword,
-    /// a "from" tail stays with its keyword ("Protection from red, from blue"); any other line is one ability.
-    /// Each keyword is done when the line is proved, since a done record proves the line.
-    /// </summary>
-    public static IReadOnlyList<string> Abilities(string line)
-    {
-        var keywords = OracleLines.Classify(line, false).Count(l => l.Kind == LineKind.Keyword && l.Keyword is not null);
-        if (keywords < 2) return [line];
-        var pieces = new List<string>();
-        foreach (var piece in line.TrimEnd('.').Split([", ", "; "], StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (piece.StartsWith("from ", StringComparison.Ordinal) && pieces.Count > 0) pieces[^1] += ", " + piece;
-            else pieces.Add(char.ToUpperInvariant(piece[0]) + piece[1..]);
-        }
-        return pieces.Count == keywords ? pieces : [line];
-    }
-
     private static bool IsSpell(string typeLine)
     {
         var types = TypeLineParser.Parse(typeLine ?? "").Types;
         return types.Contains(CardType.Instant) || types.Contains(CardType.Sorcery);
-    }
-
-    private static string StripFacePrefix(string printed, CardEntity card)
-    {
-        foreach (var face in card.Faces)
-            if (printed.StartsWith(face.Name + ": ", StringComparison.Ordinal)) return printed[(face.Name.Length + 2)..];
-        return printed;
     }
 
     /// <summary>keyword, triggered, activated, static, spell, mana or replacement (section 9.1).</summary>

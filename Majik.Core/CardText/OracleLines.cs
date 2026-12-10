@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Majik.Core.Api.Tests.DeckCoverage;
+namespace Majik.Core.CardText;
 
 /// <summary>What one line of oracle text is, for the ability check.</summary>
 public enum LineKind
@@ -33,16 +33,16 @@ public enum LineKind
 public sealed record OracleLine(int Number, LineKind Kind, string Text, string? Keyword = null, string? Cost = null);
 
 /// <summary>
-/// Splits oracle text into ability lines (CR 113.2: each paragraph is a
-/// separate ability; a keyword line may list several keywords, CR 702.1).
-/// Reminder text in parentheses is ignored (CR 207.2).
+/// Classifies the paragraphs of oracle text (CR 113.2: each paragraph is a
+/// separate ability; a keyword line may list several keywords, CR 702.1). The
+/// paragraphs are cut by <see cref="LineSplitter"/>, the one splitter, and are
+/// numbered as paragraphs: a modal header and each of its bullets count one
+/// each here, where <see cref="PrintedLines"/> makes them one line.
 /// </summary>
 public static class OracleLines
 {
-    private static readonly Regex Reminder = new(@"\([^()]*\)", RegexOptions.Compiled);
     private static readonly Regex AbilityWord = new(@"^(?<word>[A-Z][A-Za-z' ,-]+?) — ", RegexOptions.Compiled);
     private static readonly Regex LoyaltyCost = new(@"^(?<sign>[+−-]?)(?<n>\d+|X): ", RegexOptions.Compiled);
-    private static readonly Regex Chapter = new(@"^(I|II|III|IV|V|VI)(, (I|II|III|IV|V|VI))* — ", RegexOptions.Compiled);
 
     /// <summary>Keywords the check knows, longest first so "First strike"
     /// wins over "First". Landcycling variants are matched separately.</summary>
@@ -69,12 +69,9 @@ public static class OracleLines
     public static IReadOnlyList<OracleLine> Classify(string? oracle, bool isInstantOrSorcery)
     {
         var lines = new List<OracleLine>();
-        if (string.IsNullOrWhiteSpace(oracle)) return lines;
         var number = 0;
-        foreach (var raw in oracle.Split('\n'))
+        foreach (var text in LineSplitter.Paragraphs(oracle))
         {
-            var text = Reminder.Replace(raw, "").Trim();
-            if (text.Length == 0) continue;
             number++;
             lines.AddRange(ClassifyOne(number, text, isInstantOrSorcery));
         }
@@ -83,7 +80,7 @@ public static class OracleLines
 
     private static IEnumerable<OracleLine> ClassifyOne(int n, string text, bool spell)
     {
-        if (Chapter.IsMatch(text)) { yield return new OracleLine(n, LineKind.Chapter, text); yield break; }
+        if (LineSplitter.IsChapter(text)) { yield return new OracleLine(n, LineKind.Chapter, text); yield break; }
 
         // An ability word ("Landfall — ", CR 207.2c) has no rules meaning,
         // except "Channel", which marks an ability activated from hand.
