@@ -80,13 +80,16 @@ public sealed class PrintedCopyInstructionsInAGameTests
     public async Task GraveyardActivationCreatesACopiableZombie(string name, string keyword, string mana, ManaColor color, int power)
     {
         using var game = new TestGame();
-        var card = game.Place(game.Alice, name, ZoneType.Graveyard);
+        var card = (Permanent)game.Place(game.Alice, name);
+        var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        CopyEffects.RegisterCopy(game.Services.Effects, card, bears);
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
         game.AddMana(game.Alice, mana);
         (await game.ActivateAsync(game.Alice, ZoneKeywords.AbilityOf(card, keyword)!)).Should().BeTrue();
         card.Zone.Should().Be(ZoneType.Exile);
         // The exiled card becomes a different permanent before the original ability resolves.
         game.Services.Zones.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield);
-        CopyEffects.RegisterCopy(game.Services.Effects, (Permanent)card, (Permanent)game.Place(game.Bob, "Grizzly Bears"));
+        CopyEffects.RegisterCopy(game.Services.Effects, card, bears);
         await game.ResolveAsync();
 
         var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
@@ -112,6 +115,8 @@ public sealed class PrintedCopyInstructionsInAGameTests
         game.Script(game.Alice).QueueFromPile(scute);
         var giant = (Creature)await game.EnterAsync(game.Alice, "Quicksilver Gargantuan");
         await game.EnterAsync(game.Alice, "Forest");
+        giant.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
+        giant.Power.Should().Be(9);
         game.Services.Zones.MoveCard(giant, ZoneType.Battlefield, ZoneType.Graveyard);
         await game.ResolveAsync();
 
