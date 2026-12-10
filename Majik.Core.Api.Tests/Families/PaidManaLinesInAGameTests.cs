@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -32,24 +33,9 @@ public sealed class PaidManaLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("pay-and-tap-for-mana", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(@"^\{1\}, \{T\}: Add ((?:\{[WUBRGC]\}){1,3})\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>The line of #4999: one mana of a colour chosen as the ability is activated.</summary>
-    public const string AnyColorLine = "{1}, {T}: Add one mana of any color.";
-
-    public const string AnyColor = "any color";
+    public static readonly LineFamily Family = new(new PayAndTapForManaFamily(), NotYet);
 
     private static readonly string[] Colors = ["W", "U", "B", "R", "G"];
-
-    /// <summary>"1;UB" for "{1}, {T}: Add {U}{B}."; "1;any color" for
-    /// "{1}, {T}: Add one mana of any color."; null for any other line.</summary>
-    public static string? Read(string text) =>
-        text == AnyColorLine ? "1;" + AnyColor
-        : Shape.Match(text) is { Success: true } m
-            ? "1;" + m.Groups[1].Value.Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal)
-            : null;
 
     public static TheoryData<string> Cards() => Family.Cards();
 
@@ -60,7 +46,7 @@ public sealed class PaidManaLinesInAGameTests
         var line = Family.LinesOf(name).Should().ContainSingle($"{name} prints the line once").Subject;
         var printed = line.Parameters.Split(';')[1];
         // "One mana of any color" is one choice of five (CR 105.1): each is played.
-        var choices = printed == AnyColor ? Colors : [printed];
+        var choices = printed == PayAndTapForManaFamily.AnyColor ? Colors : [printed];
 
         foreach (var choice in choices)
         // Paid with colourless mana, and with mana of a colour it does not add.

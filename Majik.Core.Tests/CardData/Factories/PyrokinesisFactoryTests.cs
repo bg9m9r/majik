@@ -44,12 +44,13 @@ public class PyrokinesisFactoryTests
     }
 
     [Fact]
-    public void Create_HasSorceryShape_Red()
+    public void Create_HasInstantShape_Red()
     {
         var pyro = PyrokinesisFactory.Create(_alice);
 
         pyro.Name.Should().Be("Pyrokinesis");
-        pyro.HasType(CardType.Sorcery).Should().BeTrue();
+        pyro.HasType(CardType.Instant).Should().BeTrue();
+        pyro.HasType(CardType.Sorcery).Should().BeFalse();
         CardColors.GetColors(pyro).Should().Contain(ManaColor.Red);
     }
     [Fact]

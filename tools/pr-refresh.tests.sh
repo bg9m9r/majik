@@ -141,7 +141,20 @@ cat >"$T/bin/gh" <<'EOF'
 answer() { [[ ! -f $FAKE_GH/$1 ]] || cat "$FAKE_GH/$1"; }
 [[ $2 != --allow-escape-sequences ]] || set -- "$1" "${@:3}"
 case "$1 $2" in
-    "api graphql") answer pr ;;
+    "api graphql")
+        # The enqueue check reads auto-merge back (query autoMergeCheck) and may run the
+        # mutation. $FAKE_GH/automerge: "never" (it stays unset), "mutation" (set once the
+        # mutation ran), else set at once.
+        case "$*" in
+            *enablePullRequestAutoMerge*) echo "mutation $*" >>"$FAKE_GH/calls"; : >"$FAKE_GH/mutated" ;;
+            *autoMergeCheck*)
+                case $(cat "$FAKE_GH/automerge" 2>/dev/null) in
+                    never) printf 'PR_node\tunset\n' ;;
+                    mutation) [[ -f $FAKE_GH/mutated ]] && printf 'PR_node\tset\n' || printf 'PR_node\tunset\n' ;;
+                    *) printf 'PR_node\tset\n' ;;
+                esac ;;
+            *) answer pr ;;
+        esac ;;
     "api "*"runs?head_sha="*) answer head-runs ;;
     "api "*"runs?event=merge_group"*) answer queue-run ;;
     "api "*"/check-runs?"*) answer check-runs ;;
@@ -153,7 +166,7 @@ case "$1 $2" in
 esac
 EOF
 chmod +x "$T/bin/dotnet" "$T/bin/gh"
-export PATH="$T/bin:$PATH" FAKE_GH=$T/gh
+export PATH="$T/bin:$PATH" FAKE_GH=$T/gh REFRESH_SLEEP=true
 
 # ---- the repository -----------------------------------------------------------
 
@@ -352,7 +365,7 @@ check "main is never pushed to" line "SKIPPED main *"
 
 # pr <state> <branch> <mergeable> <merge queue entry or -> <auto-merge> <last removal reason>
 pr() {
-    rm -f "$FAKE_GH"/{calls,head-runs,queue-run,jobs,log,check-runs,job-count}
+    rm -f "$FAKE_GH"/{calls,head-runs,queue-run,jobs,log,check-runs,job-count,automerge,mutated}
     printf '%s\tfalse\tmain\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(tip "$2")" "$3" "$4" "$5" "$6" >"$FAKE_GH/pr"
 }
 failed_run() { # failed_run <test name>...: the head's CI failed on these tests
@@ -365,12 +378,33 @@ failed_run() { # failed_run <test name>...: the head's CI failed on these tests
 }
 FLAKY='Majik.Core.Tests.Sample.SampleTests.FailsNowAndThen'
 called() { grep -q -- "$1" "$FAKE_GH/calls"; }
+not_called_mutation() { ! grep -q '^mutation ' "$FAKE_GH/calls"; }
 not_called() { [[ ! -f $FAKE_GH/calls ]]; }
 
 pr OPEN pr-auto MERGEABLE - true -
 run 7
 check "a pull request with auto-merge is refreshed and re-enqueued" line "REFRESHED 7 (re-enqueued)"
-check "through the queue only" called '^pr merge 7 -R .* --squash --auto$'
+check "through the queue only, with no strategy of its own" called '^pr merge 7 -R .* --auto$'
+
+# Auto-merge must be set afterwards (#173): "gh pr merge --auto" can print that the
+# queue sets the strategy and set nothing, as on two pull requests on 2026-12-09.
+pr OPEN pr-auto MERGEABLE - true -
+echo mutation >"$FAKE_GH/automerge"
+run 7
+check "auto-merge unset after gh pr merge: the mutation is tried" called '^mutation '
+check "and then it counts as re-enqueued" line "SKIPPED 7 (up to date with main; re-enqueued)"
+pr OPEN pr-auto MERGEABLE - true -
+echo mutation >"$FAKE_GH/automerge"
+run --regenerate 7
+check "--regenerate on an up to date branch says its tables were rebuilt and matched" line "SKIPPED 7 (up to date with main; tables regenerated from the tree, nothing to rewrite; re-enqueued)"
+pr OPEN pr-auto MERGEABLE - true -
+echo never >"$FAKE_GH/automerge"
+run 7
+check "auto-merge that stays unset is reported as a failure" line "SKIPPED 7 (up to date with main; re-enqueue failed, auto-merge is still unset*"
+check "the mutation was tried twice" test "$(grep -c '^mutation ' "$FAKE_GH/calls")" == 2
+pr OPEN pr-auto MERGEABLE - true -
+run 7
+check "auto-merge that took needs no mutation" not_called_mutation
 
 pr OPEN pr-auto MERGEABLE - true -
 failed_run "$FLAKY"
@@ -432,6 +466,39 @@ failed_run Majik.Core.Tests.Zones.ZoneFunnelScanTests.NoNewSiteGoesAroundTheZone
 run 7
 check "and needs an agent when regenerating changes nothing" line "NEEDS-AGENT 7 failed:*ZoneFunnelScanTests*"
 no_drift
+
+# Dropped by the queue because a generated table drifted in the merged tree (#173):
+# regenerate and enqueue again; any other failure beside it is the agent's.
+no_drift
+pr OPEN pr-current MERGEABLE - false failed_checks
+printf '111' >"$FAKE_GH/queue-run"
+printf '222\tcore-tests\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed Majik.Core.Tests.CardData.UncalledOverloadGuardTests.NoCardGetsLess [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 1\n' >"$FAKE_GH/log"
+drift MAJIK_UPDATE_UNCALLED_OVERLOADS Majik.Core/CardData/uncalled-overload-losses.tsv 'Some Card\n'
+run 7
+check "a merge queue failure on a generated table alone is regenerated" line "REGENERATED 7 (re-enqueued)*"
+check "and enqueued again" called '^pr merge 7 '
+no_drift
+pr OPEN pr-current MERGEABLE - false failed_checks
+printf '111' >"$FAKE_GH/queue-run"
+printf '222\tcore-tests\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed Majik.Core.Tests.CardData.UncalledOverloadGuardTests.NoCardGetsLess [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 1\n' >"$FAKE_GH/log"
+run 7
+check "when the rebuilt table is the same the neighbours drifted it: enqueued again" line "RERAN 7 (merge queue: generated tables*re-enqueued)"
+pr OPEN pr-current MERGEABLE - false failed_checks
+printf '%s\n' 109 110 111 >"$FAKE_GH/queue-run"
+printf '222\tcore-tests\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed Majik.Core.Tests.CardData.UncalledOverloadGuardTests.NoCardGetsLess [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 1\n' >"$FAKE_GH/log"
+run 7
+check "a table that fails in the queue 3 times needs an agent" line "NEEDS-AGENT 7 failed in the merge queue:*UncalledOverloadGuardTests*"
+check "and is not enqueued again" not_called
+pr OPEN pr-current MERGEABLE - false failed_checks
+printf '111' >"$FAKE_GH/queue-run"
+printf '222\tcore-tests\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed Majik.Core.Tests.CardData.UncalledOverloadGuardTests.NoCardGetsLess [1 ms]\n2026-01-01T00:00:00.0Z   Failed A.RealTests.Breaks [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 2\n' >"$FAKE_GH/log"
+run 7
+check "a generated table beside a real failure needs an agent, naming both" line "NEEDS-AGENT 7 failed in the merge queue:*RealTests.Breaks*"
+check "and is not enqueued" not_called
 
 pr OPEN pr-source CONFLICTING - true -
 run 7

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Mantis Rider	hash	0d268e57febb946c	
-Mantis Rider	0	-	{U}{R}{W} Creature — Human Monk 3/3
+Mantis Rider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{R}{W} Creature — Human Monk 3/3
 Mantis Rider	1	family:combat-keyword(flying;vigilance;haste)	Flying, vigilance, haste

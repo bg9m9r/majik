@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players.Agents;
@@ -31,16 +32,7 @@ public sealed class PainManaLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("tap-for-mana-and-damage", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^\{T\}: Add \{([WUBRG])\} or \{([WUBRG])\}\. This (?:land|artifact) deals 1 damage to you\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>"R or W;1" for the line; null for any other line.</summary>
-    public static string? Read(string text) =>
-        Shape.Match(text) is { Success: true } m && m.Groups[1].Value != m.Groups[2].Value
-            ? $"{m.Groups[1].Value} or {m.Groups[2].Value};1"
-            : null;
+    public static readonly LineFamily Family = new(new TapForManaAndDamageFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

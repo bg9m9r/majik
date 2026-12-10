@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Zones;
@@ -28,15 +29,7 @@ public sealed class DamageToAnyTargetLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("damage-to-any-target", Read, NotYet);
-
-    /// <summary>N for "[name] deals N damage to any target." on an instant or sorcery; else null.</summary>
-    public static string? Read(CardEntity row, string text) =>
-        SpellLines.IsInstantOrSorcery(row)
-        && Regex.Match(text, "^" + Regex.Escape(row.Name) + @" deals (\d+) damage to any target\.$", RegexOptions.CultureInvariant)
-            is { Success: true } m
-            ? m.Groups[1].Value
-            : null;
+    public static readonly LineFamily Family = new(new DamageToAnyTargetFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
