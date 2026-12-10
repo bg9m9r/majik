@@ -28,6 +28,21 @@ pwsh -NoProfile -File tools/test-slot.tests.ps1
 
 **Run `tools/test-slot.sh --guards` before every push** (#5217). Filtered runs of the classes you touched miss the guard and inventory tests, which sit elsewhere and list every field, static, claimed line, banned API and card of a class. The command builds the solution, then waits for one test slot and runs every `[Trait("Category", "Guard")]` class of each test project in turn inside it (one wait, not one per project; #5245). Measured on a quiet machine (8 cores, 16 threads; 2026-12-09): build 1 minute from clean, tests 2 minutes (3 minutes 4 seconds before #5245); it takes longer when other agents work or all slots are busy (`--no-build` after a build of your own). A guard that plays or binds every card of the pool does its cards through `GuardSweep.SelectAsync` (`Majik.TestSupport`), which spreads them over a few threads and returns the results in order, so one class is not the longest chain of the run. It does not replace the tests of your change, and CI stays the full-suite evidence. A new guard class carries the trait: `GuardTraitTests` in each test project fails on a class that is named like a guard, keeps an exception list, or reads a whole assembly, the repository, the card pool or a baseline without it (the rule is in `Majik.TestSupport/GuardClasses.cs`; `[Trait("NotAGuard", "why")]` for a class that is not one).
 
+`--guards` requires Python 3 on PATH. It runs `scripts/merge-rows.py --self-test` before building or taking a slot, including with `--no-build`. The self-test checks the merge rules and that the registered row-merge tables have matching `.gitattributes` entries.
+
+### CI-only script checks
+
+| Check | Why CI runs it separately |
+| --- | --- |
+| `scripts/banned-api-baseline.py --check` | Finds stale allowance rows using reports from a build with `-p:BannedApiReport=true`. The ordinary build already rejects uses above the baseline. |
+| `tools/pr-refresh.tests.sh` | Exercises PR refresh and generator wiring against throwaway repositories. Its Git fixture suite can take several minutes on Windows. |
+| `tools/pr-shepherd.tests.sh` | Exercises PR and merge-queue decisions against canned GitHub responses. Run it locally when changing the shepherd or its workflow assumptions. |
+| `dotnet run --project scripts/codemod --configuration Release -- --self-test` | Builds the separate codemod project and checks its rewrite fixtures. Run it locally when changing the codemod harness or a rewrite. |
+| `scripts/ci-shard.py --self-test` | Validates namespace assignment and workflow timeouts for the GitHub Actions matrix. The local sweep uses a single guard filter per project. |
+| DCO sign-off check | Checks the commit range from the GitHub pull-request event. A local guard run can happen before the commits exist. |
+
+The target-filter scanner and built-in deck coverage also run under `--guards`. CI gives them dedicated steps to make their detailed output easier to find.
+
 ## The slot wrapper
 
 Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 3 run at once on the machine by default (`MAJIK_TEST_SLOTS` overrides it), because parallel testhosts have exhausted its memory; the count was measured on 2026-12-07 after #4556. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background. A slot limits runs, not testhosts: `dotnet test` on the solution (also with no project named) starts one testhost per test project at once, so name the project, or add `-m:1`.
