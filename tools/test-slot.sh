@@ -45,10 +45,17 @@ done
 cd "$dir/.."
 SECONDS=0
 if [[ $guards == --guards ]]; then
-    python=$(command -v python || command -v python3) || {
-        echo "test-slot: Python 3 is required for the generated-table merge self-test" >&2
+    python=
+    for candidate in python python3; do
+        if "$candidate" -E -c 'import sys; sys.exit(sys.version_info < (3, 7))' >/dev/null 2>&1; then
+            python=$candidate
+            break
+        fi
+    done
+    if [[ -z $python ]]; then
+        echo "test-slot: Python 3.7 or newer is required on PATH for the generated-table merge self-test" >&2
         exit 127
-    }
+    fi
     # Ignore PYTHONOPTIMIZE so the self-test's assertions always run.
     "$python" -E scripts/merge-rows.py --self-test
     if [[ $build ]]; then
