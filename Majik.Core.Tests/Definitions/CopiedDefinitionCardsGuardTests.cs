@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Tokens;
+using Majik.Core.Tests.Snapshots;
 using Majik.TestSupport;
 using Xunit;
 
@@ -64,6 +65,59 @@ public class CopiedDefinitionCardsGuardTests
 
         frameKinds.Should().Contain(typeof(ActivatedAbilityDef)).And.Contain(typeof(AsEntersChoiceDef),
             "the guard reaches every kind of frame the pilot has");
+    }
+
+    // Rule 707.9b: even a second-generation copy whose name is another real card's
+    // keeps the exact original build. Two different definitions can have the same printed name.
+    [Theory]
+    [InlineData("Fiery Hellhound")]
+    [InlineData("Elvish Visionary")]
+    [InlineData("Unregistered donor")]
+    public void RenamingAndRecopyingCannotSelectABuildByName(string name)
+    {
+        using var game = new TestGame();
+        var definition = CardDefinition.Creature(name, "{G}", 2, 3)
+            .Activated(static c => c.Tap(), static t => { },
+                EffectDef.Pump(new Affected.ThisObject(), QuantityDef.Of(3), QuantityDef.Of(0))).Build();
+        var donor = game.Place(game.Bob, (Creature)DefinitionBuild.Build(definition, game.Bob));
+        var first = TokenFactory.CreateCopies(donor, game.Alice, except: new CopyExceptions(Name: "Clone")).Single();
+        var host = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        CopyEffects.RegisterCopy(game.Services.Effects, host, first);
+        var next = TokenFactory.CreateCopies(host, game.Bob).Single();
+
+        foreach (var copy in new[] { first, host, next })
+        {
+            game.Services.Effects.Compute(copy).Name.Should().Be("Clone");
+            var ability = copy.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
+            ability.Definition.Should().BeSameAs(definition.Faces[0].Abilities.Single());
+            ability.Source.Should().BeSameAs(copy);
+        }
+        next.Definition.Should().BeSameAs(definition);
+    }
+
+    [Fact]
+    public void BothCopiersKeepTheOriginalBinderRowEvenWhenTheGameHasANamedFactory()
+    {
+        using var game = new TestGame();
+        var row = new CardEntity
+        {
+            Name = "Elvish Visionary", TypeLine = "Creature — Elf", Power = "1", Toughness = "1",
+            OracleText = "{R}: This creature gets +1/+0 until end of turn."
+        };
+        var services = game.Services;
+        var donor = (Permanent)DeckCardBuilder.Build(row.Name, game.Bob, new FixtureCardRepository([row]),
+            services.Replacements, services.Effects, services.Triggers, services.Zones, services.EventBus,
+            routeThroughNamedFactories: false, services);
+        game.Place(game.Bob, donor);
+        var token = TokenFactory.CreateCopies(donor, game.Alice).Single();
+        var clone = (Permanent)game.Place(game.Alice, "Clone");
+        CopyEffects.RegisterCopy(services.Effects, clone, token);
+
+        foreach (var copy in new[] { token, clone })
+        {
+            copy.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Which.Source.Should().BeSameAs(copy);
+            copy.Abilities.OfType<TriggeredAbility>().Should().BeEmpty("the factory's draw trigger was never on this donor");
+        }
     }
 
     private static void Observe(string what, IReadOnlyList<FrameDef> frames, Permanent copy, int replacementsMade)

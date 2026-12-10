@@ -152,7 +152,7 @@ public static class TokenFactory
         var copied = snapshot.Spec;
         var values = copied.Values;
         var numbered = copied.KeywordValues.Distinct().ToArray();
-        var makeAbilities = snapshot.TokenAbilities;
+        var makeAbilities = snapshot.CreateAbilities;
         return new TokenSpec(
             Name: values.Name,
             Power: values.Power ?? 0,
@@ -175,7 +175,7 @@ public static class TokenFactory
     /// The token has every copiable value of the source, abilities of every kind included: it is
     /// built as the card it copies is built (a definition card through
     /// <see cref="Majik.Core.Definitions.DefinitionBuild.Build(Majik.Core.Definitions.CardDefinition, Player)"/>,
-    /// any other pool card through <see cref="Game.Game.CreateCard"/>), so what the build registers
+    /// any other pool card through its original deck build), so what the build registers
     /// is its own and what it asks as it enters (CR 614.12) it asks. The effect's own "except ..."
     /// (CR 707.9) and the copy effects on the source (CR 707.3, 707.9b) are copiable values over
     /// that. A source that is no card of the pool (a token made from a spec, an object a test
@@ -215,30 +215,23 @@ public static class TokenFactory
         return minted;
     }
 
-    /// <summary>The card named <paramref name="origin"/>, built for <paramref name="controller"/>; null when the
-    /// pool has no such card or the game has no card data to build it from.</summary>
-    private static Permanent? BuildDonor(string? origin, Player controller)
-    {
-        if (string.IsNullOrEmpty(origin) || controller.Game is not { } game) return null;
-        if (game.Services.Cards?.GetByName(origin) is not null) return (Permanent)game.CreateCard(controller, origin);
-        return Majik.Core.CardData.NamedCardFactory.DefinitionOf(origin) is { } definition
-            ? (Permanent)Majik.Core.Definitions.DefinitionBuild.Build(definition, controller)
-            : null;
-    }
-
     private static Permanent MintCopy(
         CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
-        var donor = BuildDonor(copied?.Spec.Origin, controller);
+        Permanent? donor = null;
+        if (copied?.PrintedBuild is { } printed)
+        {
+            using var scope = game.EnterScope();
+            donor = (Permanent)printed.Build(controller, game.Services);
+        }
         // Card construction needs a display name. The layer 1 snapshot supplies the empty
         // rules name for a face-up copy of a face-down object (Rules 707.2, 708.2a).
         var token = donor ?? BuildToken(spec.Name.Length == 0 ? spec with { Name = "Token" } : spec, controller);
         token.IsToken = true;
         token.HasSummoningSickness = true;
         copied ??= CopyEffects.CopiableValuesOf(token);
-        if (donor is not null) token.CopiedCardName = copied.Spec.Origin;
 
         var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);
         build.Collect(token, game, gifts);

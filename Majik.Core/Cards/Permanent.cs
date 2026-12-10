@@ -191,11 +191,6 @@ public class Permanent : Card
     /// Null for a card and for a token made another way.</summary>
     public Majik.Core.Tokens.TokenFactory.TokenSpec? TokenDefinition { get; internal set; }
 
-    /// <summary>CR 707.2 — for a token that is a copy of a card, the printed name of that card, whose
-    /// abilities it has (<see cref="Majik.Core.Effects.CopyEffects.OriginOf"/>). Null for a card and
-    /// for a token made from a spec.</summary>
-    internal string? CopiedCardName { get; set; }
-
     /// <summary>Optional Battle-card tracker. SBA 704.5n consults this.
     /// Set via <see cref="AttachBattleState"/>.</summary>
     public Majik.Core.CardData.Battles.BattleState? BattleState { get; internal set; }
@@ -474,7 +469,6 @@ public class Permanent : Card
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
-        CopiedCardName = src.CopiedCardName;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
