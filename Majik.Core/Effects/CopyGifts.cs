@@ -19,6 +19,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
     internal Timestamp Since { get; private set; }
+    internal Func<Permanent, Players.Player, IEnumerable<IAbility>>? TokenAbilities { get; set; }
 
     internal void Add(Action give, Action take) => _registrations.Add((give, take));
     internal void Add(ContinuousEffect effect) => _effects.Add(effect);

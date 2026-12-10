@@ -141,47 +141,32 @@ public static class TokenFactory
     }
 
     /// <summary>
-    /// CR 707.2, 111.4 — the characteristics a token that's a copy of
-    /// <paramref name="token"/> is created with: not its counters, damage or
-    /// the effects on it. Name, power, toughness and colours are those the
-    /// effect that made the token gave it
-    /// (<see cref="Permanent.TokenDefinition"/>), or are read off the object
-    /// when it has none on record. Types, subtypes, supertypes and keyword
-    /// abilities are the object's own (not what continuous effects give it),
-    /// because many cards stamp them on the token after creating it ("artifact
-    /// creature token", "legendary", toxic). Other abilities are copied only
-    /// when the definition has them (<see cref="TokenSpec.Abilities"/>, #3703).
+    /// CR 707.2, 707.3 — the token creation instruction uses the same snapshot as any
+    /// other copy, including an existing copy effect, its exceptions and face-down values.
     /// </summary>
-    public static TokenSpec CopiableValuesOf(Permanent token)
-    {
-        ArgumentNullException.ThrowIfNull(token);
-        var defined = token.TokenDefinition;
-        // "Attacks this combat if able" is an effect on the token, kept as a
-        // marker ability (Legion Warboss): not a copiable value.
-        var keywords = token.Abilities.OfType<KeywordAbility>()
-            .Where(k => k.Keyword != "AttacksThisCombat")
-            .Select(k => (k.Keyword, k.Arg))
-            .Distinct()
-            .ToList();
-        var made = defined?.Abilities;
+    public static TokenSpec CopiableValuesOf(Permanent token) =>
+        AsTokenSpec(CopyEffects.CopiableValuesOf(token ?? throw new ArgumentNullException(nameof(token))));
 
-        var spec = defined ?? new TokenSpec(
-            Name: token.Name,
-            Power: token.PrintedPowerToughness?.Power ?? 0,
-            Toughness: token.PrintedPowerToughness?.Toughness ?? 0,
-            Colors: CardColors.GetColors(token).ToList(),
-            DefinedPowerToughness: token.CharacteristicPowerToughness,
-            OwnModifier: token.PowerToughnessModifier);
-        return spec with
-        {
-            Subtypes = token.PrintedSubtypes.ToList(),
-            ExtraTypes = token.PrintedCardTypes.Where(t => t != CardType.Creature).ToList(),
-            Supertypes = token.Supertypes.ToList(),
-            Keywords = null,
-            Abilities = (copy, controller) => keywords
-                .Select(k => (IAbility)new KeywordAbility(k.Keyword, copy, controller, arg: k.Arg))
-                .Concat(made?.Invoke(copy, controller).Where(a => a is not KeywordAbility) ?? []),
-        };
+    private static TokenSpec AsTokenSpec(CopyEffects.Snapshot snapshot)
+    {
+        var copied = snapshot.Spec;
+        var values = copied.Values;
+        var numbered = copied.KeywordValues.Distinct().ToArray();
+        var makeAbilities = snapshot.TokenAbilities;
+        return new TokenSpec(
+            Name: values.Name,
+            Power: values.Power ?? 0,
+            Toughness: values.Toughness ?? 0,
+            Subtypes: values.Subtypes.ToArray(),
+            Keywords: values.Keywords.Except(numbered.Select(k => k.Keyword)).ToArray(),
+            Colors: values.Colors.ToArray(),
+            DefinedPowerToughness: copied.DefinedPowerToughness,
+            OwnModifier: copied.PowerToughnessModifier,
+            ExtraTypes: values.Types.Where(t => t != CardType.Creature).ToArray(),
+            Supertypes: values.Supertypes.ToArray(),
+            Abilities: (token, controller) => numbered
+                .Select(k => (IAbility)new KeywordAbility(k.Keyword, token, controller, arg: k.Value))
+                .Concat(makeAbilities?.Invoke(token, controller).Where(a => a is not KeywordAbility) ?? []));
     }
 
     /// <summary>
@@ -211,12 +196,10 @@ public static class TokenFactory
         if (count <= 0) return Array.Empty<Permanent>();
         zones ??= controller.Game?.Services.Zones;
 
-        var copied = CopyEffects.CopiableValuesOf(source);
-        if (except is not null) copied = except.ApplyTo(copied);
+        var copied = CopyEffects.CopiableValuesOf(source, except);
 
         // What a doubler sees; the tokens themselves are made below.
-        var asSpec = CopiableValuesOf(source);
-        if (except is not null) asSpec = except.ApplyTo(asSpec);
+        var asSpec = AsTokenSpec(copied);
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
@@ -227,7 +210,7 @@ public static class TokenFactory
         var minted = new List<Permanent>(intent.Count);
         for (var i = 0; i < intent.Count; i++)
         {
-            minted.Add(MintCopy(copied, intent.Spec, intent.Controller, zones, entersTapped));
+            minted.Add(MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped));
         }
         return minted;
     }
@@ -244,17 +227,18 @@ public static class TokenFactory
     }
 
     private static Permanent MintCopy(
-        CopySpec copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
+        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
     {
-        if (controller.Game is not { } game) return Mint(spec, controller, zones, entersTapped);
-
+        var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
-        var donor = BuildDonor(copied.Origin, controller);
-        var token = donor ?? BuildToken(spec, controller);
+        var donor = BuildDonor(copied?.Spec.Origin, controller);
+        // Card construction needs a display name. The layer 1 snapshot supplies the empty
+        // rules name for a face-up copy of a face-down object (Rules 707.2, 708.2a).
+        var token = donor ?? BuildToken(spec.Name.Length == 0 ? spec with { Name = "Token" } : spec, controller);
         token.IsToken = true;
         token.HasSummoningSickness = true;
-        if (donor is not null) token.CopiedCardName = copied.Origin;
-        else copied = CopyEffects.CopiableValuesOf(token);
+        copied ??= CopyEffects.CopiableValuesOf(token);
+        if (donor is not null) token.CopiedCardName = copied.Spec.Origin;
 
         // Rules 111.4, 613.2a, 707.2: the token's initial copiable values own the build itself.
         // Its replacements and abilities must already be available during entry (Rule 614.12).

@@ -2537,7 +2537,7 @@ rule	status	mechanism	owner
 707.2a	not started		#5301; #5302; #5320
 707.2b	not started		#5301; #5302; #5320
 707.2c	not started		#5301; #5302; #5320
-707.3	proved in a game	CopyEffects; TokenFactory	
+707.3	proved in a game	TokenFactory; CopyEffects	
 707.4	not started		
 707.5	proved in a game	CopySources; EntersAsCopyBinder; EntersAsCopyReplacement	
 707.6	not started		

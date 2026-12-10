@@ -17,6 +17,102 @@ namespace Majik.Core.Tests.Effects;
 [Trait("Category", "Guard")]
 public sealed class OverlappingCopiesGuardTests
 {
+    [Fact]
+    public void CoveringATokenLeavesItsIndependentBattlefieldRegistrationAlone()
+    {
+        using var game = new TestGame();
+        var phoenix = (Permanent)game.Game.CreateCard(game.Alice, "Arclight Phoenix");
+        var bear = (Permanent)game.Game.CreateCard(game.Alice, "Runeclaw Bear");
+        var token = TokenFactory.CreateCopies(phoenix, game.Alice).Single();
+        var bus = (EventBus)game.Services.EventBus;
+        Action<CardMovedEvent> handler = _ => { };
+        var installs = 0;
+        var removals = 0;
+        token.AddBattlefieldRegistration(() =>
+        {
+            installs++;
+            bus.Subscribe(handler);
+            return () => { removals++; bus.Unsubscribe(handler); };
+        });
+
+        for (int i = 0; i < 2; i++)
+        {
+            CopyEffects.RegisterCopy(game.Services.Effects, token, bear, expiresAtEndOfTurn: true);
+            bus.TypedHandlers().Count(h => ReferenceEquals(h.Handler, handler)).Should().Be(1);
+            game.Services.Effects.ExpireEndOfTurn();
+            (installs, removals).Should().Be((1, 0));
+        }
+        game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile);
+        (installs, removals).Should().Be((1, 1));
+        bus.TypedHandlers().Should().NotContain(h => ReferenceEquals(h.Handler, handler));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CreatingATokenFromAnOverlaidTokenKeepsTheWinningSnapshot(bool faceDown)
+    {
+        using var game = new TestGame();
+        var king = (Permanent)game.Game.CreateCard(game.Alice, "Goblin King");
+        var token = TokenFactory.CreateCopies(king, game.Alice).Single();
+        var bird = TokenFactory.CreateOnBattlefield(new TokenFactory.TokenSpec("Bird", 1, 1, [CardSubtype.Bird], ["Flying"],
+            Abilities: (bearer, owner) => [new KeywordAbility("Ward", bearer, owner, arg: 2),
+                new ManaAbility(bearer, owner, Majik.Core.ValueObjects.ManaCost.Parse("C"))]),
+            game.Alice, game.Services.Zones);
+        if (faceDown) bird.MarkFaceDown();
+        CopyEffects.RegisterCopy(game.Services.Effects, token, bird, expiresAtEndOfTurn: true);
+        token.Abilities.OfType<ManaAbility>().Select(a => a.Source)
+            .Should().Equal(faceDown ? Array.Empty<object>() : [token]);
+
+        var offspring = TokenFactory.CreateCopies(token, game.Alice).Single();
+        game.Services.Effects.ExpireEndOfTurn();
+        token.GetEffectiveName().Should().Be("Goblin King");
+        offspring.GetEffectiveName().Should().Be(faceDown ? "" : "Bird");
+        game.Services.Effects.EffectiveKeywords(offspring).Contains("Flying").Should().Be(!faceDown);
+        offspring.Abilities.OfType<KeywordAbility>().Where(k => k.Keyword == "Ward").Select(k => k.Arg)
+            .Should().Equal(faceDown ? Array.Empty<int?>() : [2]);
+        offspring.Abilities.OfType<ManaAbility>().Select(a => a.Source)
+            .Should().Equal(faceDown ? Array.Empty<object>() : [offspring]);
+        var values = game.Services.Effects.Compute((Creature)offspring);
+        (values.Power, values.Toughness).Should().Be(faceDown ? (2, 2) : (1, 1));
+    }
+
+    [Fact]
+    public void ATokenCopyOfAnOverlaidTreasureKeepsItsManaAbilitiesAfterCleanup()
+    {
+        using var game = new TestGame();
+        var king = (Permanent)game.Game.CreateCard(game.Alice, "Goblin King");
+        var token = TokenFactory.CreateCopies(king, game.Alice).Single();
+        var treasure = TokenFactory.CreateTreasure(game.Alice, game.Services.Zones);
+        CopyEffects.RegisterCopy(game.Services.Effects, token, treasure, expiresAtEndOfTurn: true);
+        var offspring = TokenFactory.CreateCopies(token, game.Alice).Single();
+        game.Services.Effects.ExpireEndOfTurn();
+        offspring.GetEffectiveName().Should().Be("Treasure");
+        var mana = offspring.Abilities.OfType<ManaAbility>().ToList();
+        mana.Should().HaveCount(5).And.OnlyContain(a => ReferenceEquals(a.Source, offspring));
+        token.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AReplacedTokenCreationOwnsTheAbilitiesOfTheTokenActuallyCreated()
+    {
+        using var game = new TestGame();
+        var king = (Permanent)game.Game.CreateCard(game.Alice, "Goblin King");
+        var guide = (Creature)game.Place(game.Alice, "Goblin Guide");
+        var bird = new TokenFactory.TokenSpec("Bird", 1, 1, [CardSubtype.Bird], ["Flying"]);
+        game.Services.Replacements.Register(new LambdaReplacement<TokenCreationIntent>(
+            (intent, _) => intent.Spec.Name == "Goblin King", (intent, _) => intent with { Spec = bird }));
+
+        var token = TokenFactory.CreateCopies(king, game.Alice).Single();
+        token.GetEffectiveName().Should().Be("Bird");
+        guide.Power.Should().Be(2);
+        CopyEffects.RegisterCopy(game.Services.Effects, token, king, expiresAtEndOfTurn: true);
+        guide.Power.Should().Be(3);
+        game.Services.Effects.ExpireEndOfTurn();
+        guide.Power.Should().Be(2);
+        token.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Flying");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
