@@ -83,9 +83,7 @@ public static class IchorWellspringFactory
         // activeZones={Battlefield}: the ability resolves while the
         // artifact sits on the battlefield.
         // ----------------------------------------------------------------
-        var etbDraw = new Effect(
-            "Ichor Wellspring: draw a card on enter-the-battlefield",
-            () => Fx.DrawCards(owner, 1));
+        var etbDraw = Fx.ControllerDraws(well, 1, "Ichor Wellspring: draw a card on entry");
 
         var etbTrigger = new TriggeredAbility(
             source: well,
@@ -105,9 +103,7 @@ public static class IchorWellspringFactory
         // Graveyard} so the gate matches whether the engine evaluates pre-
         // or post-move (mirrors Chromatic Star's LTB trigger).
         // ----------------------------------------------------------------
-        var ltbDraw = Effect.WithContext(
-            "Ichor Wellspring: draw a card on LTB battlefield->graveyard",
-            rc => Fx.DrawCards(rc.You(well), 1)); // CR 603.10a, 109.5
+        var ltbDraw = Fx.ControllerDraws(well, 1, "Ichor Wellspring: draw a card on death");
 
         var ltbTrigger = new TriggeredAbility(
             source: well,

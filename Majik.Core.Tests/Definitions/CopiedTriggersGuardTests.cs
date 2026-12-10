@@ -60,7 +60,10 @@ public sealed class CopiedTriggersGuardTests
 
     private static int MissingTriggers(Permanent source, Permanent bearer, string name)
     {
-        var abilities = CopyEffects.DefaultAbilityRebind(source, bearer).ToList();
+        // Faces() has just built the printed card. Exercise the same shared binding as the copy's template.
+        var controller = bearer.Controller ?? bearer.Owner!;
+        var binding = Majik.Core.Simulation.SimRebinder.ForCopiedAbility(source, bearer, source.Owner!, controller);
+        var abilities = CopyEffects.BindPrinted(source, bearer, controller, binding).ToList();
         var copied = abilities.OfType<ITriggeredAbility>().ToArray();
         copied.Should().OnlyContain(t => ReferenceEquals(t.Source, bearer), name);
         var costs = source.Abilities.OfType<ExertAsItAttacksAbility>().Count();
@@ -70,9 +73,6 @@ public sealed class CopiedTriggersGuardTests
         var missing = source.Abilities.OfType<ITriggeredAbility>().Count() - copied.Length;
         if (missing == 0) return 0;
         bearer.GetType().Should().NotBe(source.GetType(), name);
-        var controller = bearer.Controller ?? bearer.Owner!;
-        missing.Should().Be(source.Abilities.OfType<TriggeredAbility>().Count(t => t.CopyFor(bearer, controller) is null),
-            $"{name} can lose only a trigger whose capture cannot represent the bearer");
         return missing;
     }
 

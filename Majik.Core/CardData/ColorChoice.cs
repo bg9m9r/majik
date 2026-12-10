@@ -21,7 +21,9 @@ public sealed class ColorChoice
 {
     private readonly Card _card;
 
-    private ColorChoice(Card card) => _card = card;
+    private readonly ManaColor _defaultColor;
+
+    private ColorChoice(Card card, ManaColor defaultColor) => (_card, _defaultColor) = (card, defaultColor);
 
     /// <summary>Declare that <paramref name="card"/> chooses a color as it
     /// enters, <paramref name="defaultColor"/> until one is chosen.</summary>
@@ -30,7 +32,7 @@ public sealed class ColorChoice
         ArgumentNullException.ThrowIfNull(card);
         var declaring = (Card)card;
         declaring.DefaultChosenColor = Validate(defaultColor);
-        return new ColorChoice(declaring);
+        return new ColorChoice(declaring, defaultColor);
     }
 
     /// <summary>The choice of <paramref name="card"/>, or null for a card that
@@ -38,7 +40,7 @@ public sealed class ColorChoice
     public static ColorChoice? Of(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return card is Card { DefaultChosenColor: not null } declared ? new ColorChoice(declared) : null;
+        return card is Card { DefaultChosenColor: { } fallback } declared ? new ColorChoice(declared, fallback) : null;
     }
 
     /// <summary>The five colours a "choose a color" decision may pick — only
@@ -50,7 +52,7 @@ public sealed class ColorChoice
 
     /// <summary>The color chosen as the object entered (CR 614.12), else the
     /// card's default. Always one of W/U/B/R/G.</summary>
-    public ManaColor Chosen => _card.ChoicesMade?.Color ?? _card.DefaultChosenColor!.Value;
+    public ManaColor Chosen => _card.ChoicesMade?.Color ?? _defaultColor;
 
     /// <summary>Write the chosen color (CR 614.12). Throws for a non-WUBRG
     /// colour — colourless / generic are not legal "choose a color" picks.</summary>

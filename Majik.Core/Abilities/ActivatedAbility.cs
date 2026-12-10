@@ -43,7 +43,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
 
     /// <summary>
     /// CR 602.2a — for the object put on the stack by an activation, the id of
@@ -121,7 +121,13 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     }
 
     public Player Controller { get; }
-    public DateTime Timestamp { get; }
+    public DateTime Timestamp { get; private set; }
+    internal void StartAsCopiedAbility()
+    {
+        Id = DeterministicIdScope.NewId();
+        Timestamp = LogicalClockScope.Current.NextTimestamp();
+    }
+
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<ICost> Costs => _costs.AsReadOnly();

@@ -145,6 +145,7 @@ public static class CopyEffects
         // in no game: there is nothing to bind an ability to.)
         if ((target.Controller ?? target.Owner) is not null)
         {
+            CopiedRegistrations? build = null;
             if (Majik.Core.Definitions.CopiedFace.DefinitionOf(copied.Origin) is { } definition)
             {
                 Majik.Core.Definitions.CopiedFace.Give(target, definition, effects, expiresAtEndOfTurn, tracking);
@@ -152,14 +153,15 @@ public static class CopyEffects
             else if (copied.Origin is { Length: > 0 } origin)
             {
                 // The static abilities and replacement effects its build registers, made for the copy.
-                CopiedRegistrations.Give(target, origin, effects, expiresAtEndOfTurn, tracking);
+                build = CopiedRegistrations.Build(target, origin);
             }
-            foreach (var ability in DefaultAbilityRebind(source, target))
+            foreach (var ability in BindAbilities(source, target, build))
             {
                 // CR 707.2 — an ability of the copy, which lives as long as the copy does.
                 effects.Register(AbilityEffects.Copied(
                     target, GrantedAbility.Of(ability, "a copied ability"), expiresAtEndOfTurn, tracking));
             }
+            build?.Give(effects, expiresAtEndOfTurn, tracking);
         }
 
         return copy;
@@ -247,7 +249,7 @@ public static class CopyEffects
     {
         if (source.IsFaceDown) return null;
         if (source.IsToken) return source.CopiedCardName;
-        return source.Name;
+        return source.Definition is not null || source.BuiltFromCardData ? source.Name : null;
     }
 
     /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
@@ -301,14 +303,13 @@ public static class CopyEffects
     {
         ArgumentNullException.ThrowIfNull(source);
         return source.Abilities
-            .Where(a => a is ManaAbility mana ? mana.RebuildFor is not null : a is ActivatedAbility or TriggeredAbility or ExertAsItAttacksAbility)
+            .Where(a => a is ManaAbility or ActivatedAbility or TriggeredAbility or ExertAsItAttacksAbility)
             .ToList();
     }
 
     /// <summary>
-    /// CR 707.2 — the default ability rebind: re-creates
-    /// <see cref="RebindablePrintedAbilities"/> bound to the copy through
-    /// <see cref="ActivatedAbility.RebindTo"/> / <see cref="TriggeredAbility.RebindTo"/>.
+    /// CR 707.2, 607.5 — give a copy the abilities of the same printed build.
+    /// Links among its abilities and registrations belong to the new permanent.
     /// A concrete factory capture that cannot represent the copier is inventoried (#5432).
     /// </summary>
     public static IEnumerable<IAbility> DefaultAbilityRebind(Permanent source, Permanent target)
@@ -316,36 +317,45 @@ public static class CopyEffects
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
 
+        var origin = CopiableValuesOf(source).Origin;
+        var build = Definitions.CopiedFace.DefinitionOf(origin) is null ? CopiedRegistrations.Build(target, origin) : null;
+        return BindAbilities(source, target, build);
+    }
+
+    private static IEnumerable<IAbility> BindAbilities(Permanent source, Permanent target, CopiedRegistrations? build)
+    {
         var controller = target.Controller ?? target.Owner
             ?? throw new InvalidOperationException("Copy target has no controller/owner to rebind abilities to.");
+        if (source.IsFaceDown) return [];
+        if (build is not null) return BindPrinted(build.Printed, target, controller, build.Binding);
 
-        var fromDefinition = Majik.Core.Definitions.CopiedFace.DefinitionOf(CopiableValuesOf(source).Origin) is not null;
-        // CR 707.2, 708.2a — a later grant is not a printed ability. An ability
-        // provided by a copy effect is itself copiable (CR 707.3).
-        if (source.IsFaceDown) yield break;
+        if (source.TokenDefinition?.Abilities is { } make)
+            return make(target, controller).Where(a => a is not KeywordAbility);
+
+        var printed = RebindablePrintedAbilities(source);
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source, includeCopied: false);
-        foreach (var ability in RebindablePrintedAbilities(source))
+        var fromDefinition = Definitions.CopiedFace.DefinitionOf(CopiableValuesOf(source).Origin) is not null;
+        return BindPrinted(source, target, controller,
+            Simulation.SimRebinder.ForCopiedAbility(source, target, source.Owner ?? controller, controller),
+            printed.Where(a => granted?.Contains(a) != true &&
+                !(fromDefinition && a is ActivatedAbility { Definition: Definitions.FrameDef })));
+    }
+
+    internal static IEnumerable<IAbility> BindPrinted(Permanent source, Permanent target, Players.Player controller,
+        Simulation.SimRebinder binding, IEnumerable<IAbility>? printed = null)
+    {
+        var otherKind = !source.GetType().IsInstanceOfType(target);
+        foreach (var ability in printed ?? RebindablePrintedAbilities(source))
         {
-            if (granted?.Contains(ability) == true) continue;
-            // A frame of a definition is copied as the frame, by the face it came from.
-            if (ability is ActivatedAbility { Definition: Majik.Core.Definitions.FrameDef } && fromDefinition) continue;
-            switch (ability)
+            var copy = binding.TryCopy(ability, otherKind);
+            switch (copy)
             {
-                case ManaAbility { RebuildFor: { } rebuild }:
-                    yield return rebuild(target, controller);
-                    break;
-                case ActivatedAbility aa:
-                    yield return aa.RebindTo(target, controller);
-                    break;
-                case ExertAsItAttacksAbility printed:
-                    // CR 707.2, 508.1g — static abilities include optional costs to attack.
-                    var rebinder = Simulation.SimRebinder.ForCopiedAbility(source, target, printed.Controller, controller);
-                    yield return (IAbility)rebinder.Rebind(printed)!;
-                    break;
-                case TriggeredAbility ta:
-                    if (ta.CopyFor(target, controller) is { } trigger) yield return trigger;
-                    break;
+                case TriggeredAbility trigger: trigger.StartAsCopiedAbility(); break;
+                case ActivatedAbility activated: activated.StartAsCopiedAbility(); break;
             }
+            if (copy is not null) yield return copy;
+            else if (ability is ManaAbility { RebuildFor: { } rebuild }) yield return rebuild(target, controller);
+            else if (ability is ActivatedAbility { RebindSafe: true } safe) yield return safe.RebindTo(target, controller);
         }
     }
 }

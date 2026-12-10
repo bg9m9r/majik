@@ -31,7 +31,7 @@ public class ObjectStateClassificationTests
     /// and controller, abilities, zone bookkeeping.</summary>
     private static readonly string[] TheCard =
     [
-        "Card.InstanceId", "Card.Definition", "Card.Owner", "Card._controller", "Card.PrintedName",
+        "Card.InstanceId", "Card.Definition", "Card.BuiltFromCardData", "Card.Owner", "Card._controller", "Card.PrintedName",
         "Card._abilities", "Card._abilitiesView", "Card._frontFaceAbilities", "Card._backFaceAbilities",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",

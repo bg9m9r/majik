@@ -1,7 +1,12 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Rules;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
+using Majik.Core.Effects;
+using Majik.Core.Game;
+using Majik.Core.ValueObjects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players.Agents;
@@ -26,6 +31,134 @@ public sealed class CopiedPermanentAbilitiesInAGameTests
         clone.Zone.Should().Be(ZoneType.Battlefield);
         game.Services.Effects.Compute(clone).Name.Should().Be(original.Name);
         return clone;
+    }
+
+    [Theory]
+    [Trait("Category", "Guard")]
+    [InlineData("Glass Casket", "Sculpting Steel", "Grizzly Bears", "Runeclaw Bear")]
+    [InlineData("Glass Casket", "Sculpting Steel", "Grizzly Bears", "Runeclaw Bear", true)]
+    [InlineData("Brutal Cathar", "Clone", "Grizzly Bears", "Runeclaw Bear")]
+    [InlineData("Leonin Relic-Warder", "Clone", "Darksteel Ingot", "Mind Stone")]
+    public async Task EachPermanentReturnsOnlyWhatItExiled(string name, string copier, string firstName, string secondName, bool originalLeavesFirst = false)
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var first = game.Place(game.Alice, firstName);
+        var second = game.Place(game.Bob, secondName);
+        game.Script(game.Bob).QueueTargets([first]);
+        game.Script(game.Bob).QueueYesNo(true);
+        var original = await game.EnterAsync(game.Bob, name);
+        await game.ResolveAsync();
+        first.Zone.Should().Be(ZoneType.Exile);
+
+        game.Script(game.Alice).QueueFromPile(original);
+        game.Script(game.Alice).QueueTargets([second]);
+        game.Script(game.Alice).QueueYesNo(true);
+        var copy = await game.EnterAsync(game.Alice, copier);
+        await game.ResolveAsync();
+        second.Zone.Should().Be(ZoneType.Exile);
+
+        var (leaver, staying) = originalLeavesFirst ? (original, copy) : (copy, original);
+        var (returning, held) = originalLeavesFirst ? (first, second) : (second, first);
+        game.Services.Zones.MoveCard(leaver, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        (returning.Zone, held.Zone).Should().Be((ZoneType.Battlefield, ZoneType.Exile));
+        game.Services.Zones.MoveCard(staying, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        held.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public async Task EachNeedleRestrictsItsOwnChosenName()
+    {
+        using var game = new TestGame(Deck(), Deck());
+        game.Script(game.Bob).QueueCardName("Mind Stone");
+        var needle = await game.EnterAsync(game.Bob, "Pithing Needle");
+        ActivatedAbilityRestrictions.IsNameRestricted("Mind Stone").Should().BeTrue();
+
+        game.Script(game.Alice).QueueFromPile(needle);
+        game.Script(game.Alice).QueueCardName("Expedition Map");
+        var steel = await game.EnterAsync(game.Alice, "Sculpting Steel");
+        ActivatedAbilityRestrictions.IsNameRestricted("Expedition Map").Should().BeTrue();
+        ActivatedAbilityRestrictions.IsNameRestricted("Mind Stone").Should().BeTrue();
+
+        game.Services.Zones.MoveCard(steel, ZoneType.Battlefield, ZoneType.Graveyard);
+        ActivatedAbilityRestrictions.IsNameRestricted("Expedition Map").Should().BeFalse();
+        ActivatedAbilityRestrictions.IsNameRestricted("Mind Stone").Should().BeTrue();
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public async Task EachEngineerWeakensOnlyItsControllersChosenType()
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var elf = game.Place(game.Bob, "Llanowar Elves");
+        game.Script(game.Bob).QueueChoice(c => [c.OfType<CreatureTypeOption>().Single(x => x.Name == "Bear")]);
+        var engineer = await game.EnterAsync(game.Bob, "Plague Engineer");
+        bears.GetToughness().Should().Be(1);
+
+        game.Script(game.Alice).QueueFromPile(engineer);
+        game.Script(game.Alice).QueueChoice(c => [c.OfType<CreatureTypeOption>().Single(x => x.Name == "Elf")]);
+        var clone = await game.EnterAsync(game.Alice, "Clone");
+        await game.ResolveAsync();
+        elf.Zone.Should().Be(ZoneType.Graveyard);
+        bears.GetToughness().Should().Be(1);
+        game.Services.Zones.MoveCard(engineer, ZoneType.Battlefield, ZoneType.Graveyard);
+        bears.GetToughness().Should().Be(2);
+        clone.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    private sealed class ChooseRed : StubAgent, IPlayerAgent
+    {
+        public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback, CancellationToken ct) =>
+            Task.FromResult(ManaColor.Red);
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public async Task CopiedManaAbilityReadsTheColorItsOwnReplacementChose()
+    {
+        using var game = new TestGame(Deck(), Deck());
+        game.SetAgent(game.Bob, new ChooseRed());
+        var heart = await game.EnterAsync(game.Bob, "Coldsteel Heart");
+        game.Script(game.Alice).QueueFromPile(heart);
+        var steel = await game.EnterAsync(game.Alice, "Sculpting Steel");
+
+        heart.Abilities.OfType<ManaAbility>().Single().ManaGenerated.Should().Be(ManaCost.Parse("R"));
+        steel.Abilities.OfType<ManaAbility>().Single().ManaGenerated.Should().Be(ManaCost.Parse("W"));
+    }
+
+    [Theory]
+    [InlineData("Clever Impersonator", "Ichor Wellspring")]
+    [InlineData("Copy Artifact", "Ichor Wellspring")]
+    [InlineData("Mirrormade", "Ichor Wellspring")]
+    [InlineData("Phyrexian Metamorph", "Ichor Wellspring")]
+    [InlineData("Waxen Shapethief", "Ichor Wellspring")]
+    [InlineData("Copy Artifact", "Skyscanner")]
+    [InlineData("Imposter Mech", "Skyscanner")]
+    [InlineData("Machine God's Effigy", "Skyscanner")]
+    [InlineData("Mirrormade", "Skyscanner")]
+    [InlineData("Sculpting Steel", "Skyscanner")]
+    public async Task CopiedDrawTriggerWorksAcrossPermanentClasses(string copier, string name)
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var original = await game.EnterAsync(game.Bob, name);
+        await game.ResolveAsync();
+        game.Bob.Zones.Hand.GetCards().Should().ContainSingle();
+        // Waxen Shapethief can copy only an artifact or creature its controller controls.
+        if (copier == "Waxen Shapethief") original.ChangeController(game.Alice);
+        game.Script(game.Alice).QueueFromPile(original);
+        var copy = await game.EnterAsync(game.Alice, copier);
+        await game.ResolveAsync();
+        game.Alice.Zones.Hand.GetCards().Should().ContainSingle();
+        if (name == "Ichor Wellspring")
+        {
+            game.Services.Zones.MoveCard(copy, ZoneType.Battlefield, ZoneType.Graveyard);
+            await game.ResolveAsync();
+            game.Alice.Zones.Hand.GetCards().Should().HaveCount(2);
+        }
+        game.Bob.Zones.Hand.GetCards().Should().ContainSingle();
     }
 
     [Fact]

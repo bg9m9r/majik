@@ -32,6 +32,10 @@ public partial class Card : ICard
     /// card that has one.</summary>
     public Majik.Core.Definitions.CardDefinition? Definition { get; internal set; }
 
+    /// <summary>Whether the deck builder supplied this card's printed behaviour. An
+    /// assembled object can have the same name with its own copiable abilities.</summary>
+    internal bool BuiltFromCardData { get; set; }
+
     /// <summary>CR 614.12 — what this object chose as it entered; null when it
     /// has chosen nothing.</summary>
     internal ChoiceSlots? ChoicesMade => _object?.Choices;
@@ -2653,6 +2657,7 @@ public partial class Card : ICard
         ColorIndicator = src.ColorIndicator;           // immutable list ref
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
+        BuiltFromCardData = src.BuiltFromCardData;
         Definition = src.Definition;                   // the shared immutable definition (L5)
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are

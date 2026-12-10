@@ -1160,7 +1160,7 @@ rule	status	mechanism	owner
 607.2q	not started		
 607.3	not started		
 607.4	not started		
-607.5	not started		
+607.5	implemented	CopiedRegistrations; CopyEffects	
 607.5a	not started		
 608.1	implemented	StackResolver; Stack; StackObjectDto	
 608.2	proved in a game	OracleActivatedAbilityBinder; StackResolver; CardDefRuntime; ...	

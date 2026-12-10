@@ -539,32 +539,27 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         ArgumentNullException.ThrowIfNull(newSource);
         ArgumentNullException.ThrowIfNull(newController);
-        var copy = FreshInstance();
-        copy.Timestamp = LogicalClockScope.Current.NextTimestamp();
-        copy._firingOf = null;
-        copy.Firing = default;
-        copy.SourceObject = null;
-        copy.ControllerWhenTriggered = null;
-        var rebinder = Simulation.SimRebinder.ForCopiedAbility(Source, newSource, _builtFor, newController,
-            new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [this] = copy });
-        rebinder.RebindInPlace(copy);
-        if (copy._targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
+        var binding = Simulation.SimRebinder.ForCopiedAbility(Source, newSource, _builtFor, newController);
+        var copy = (TriggeredAbility)binding.Rebind(this)!;
+        copy.StartAsCopiedAbility();
         return copy;
     }
 
-    /// <summary>A factory capture typed on another CLR kind cannot represent the
-    /// copier (#5432). Omit only that ability, with the pair accounted for by
-    /// CopiedTriggersGuardTests. Never register a closure over the original.</summary>
-    internal TriggeredAbility? CopyFor(Permanent bearer, Player controller)
+    internal void StartAsCopiedAbility()
     {
-        try
-        {
-            return RebindTo(bearer, controller);
-        }
-        catch (InvalidCastException) when (Source is Permanent source && !source.GetType().IsInstanceOfType(bearer))
-        {
-            return null;
-        }
+        Id = DeterministicIdScope.NewId();
+        Timestamp = LogicalClockScope.Current.NextTimestamp();
+        _resolutionState = ResolutionState.NotResolving();
+        _held = HeldTargets.None;
+        _chosenModes = null;
+        _chosenDamageDivision = null;
+        _firingStamps = new();
+        _entryStamps = new();
+        _firingOf = null;
+        Firing = default;
+        SourceObject = null;
+        ControllerWhenTriggered = null;
+        if (_targetRequestsFor is { } requests) TargetRequests = requests(this);
     }
 
     // #4130 — the registered ability this firing was copied from, when the

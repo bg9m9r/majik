@@ -91,13 +91,32 @@ internal sealed class SimRebinder
     /// <summary>CR 707.2 — map references in a printed ability to its new bearer
     /// and controller. Other cards and game services still belong to this game.</summary>
     internal static SimRebinder ForCopiedAbility(object source, object target, Player from, Player to,
-        Dictionary<object, object>? substitutes = null)
+        SimServices? services = null)
     {
-        substitutes ??= new(ReferenceEqualityComparer.Instance);
-        substitutes[source] = target;
-        if (from.Game is { } oldGame && to.Game is { } game) substitutes[oldGame] = game;
+        var substitutes = new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [source] = target };
+        if (from.Game is { } oldGame && to.Game is { } game)
+        {
+            substitutes[oldGame] = game;
+            substitutes[oldGame.Services.Players] = game.Services.Players;
+        }
         return new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [from] = to },
-            substitutes: substitutes, keepsOtherCards: true);
+            services, substitutes, keepsOtherCards: true);
+    }
+
+    // A factory closure typed on another kind of permanent can fail halfway
+    // through its graph (#5432). Never expose its unfinished objects to a
+    // sibling ability or registration in this same binding.
+    internal T? TryCopy<T>(T printed, bool otherKind) where T : class
+    {
+        if (!otherKind) return (T)Rebind(printed)!;
+        var before = _memo.Keys.ToHashSet(ReferenceEqualityComparer.Instance);
+        try { return (T)Rebind(printed)!; }
+        catch (InvalidCastException)
+        {
+            foreach (var key in _memo.Keys.Where(key => !before.Contains(key)).ToArray())
+                _memo.Remove(key);
+            return null;
+        }
     }
 
     /// <summary>How the copy treats an object of a type. Every type falls in
