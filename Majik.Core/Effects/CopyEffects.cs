@@ -26,6 +26,8 @@ internal sealed record CopyTypeLine(ImmutableHashSet<CardType> Types, ImmutableH
 /// <param name="AddSubtypes">The same for subtypes.</param>
 /// <param name="RemoveSupertypes">"It isn't legendary".</param>
 /// <param name="AddKeywords">"It has [keyword]" (CR 707.9a).</param>
+/// <param name="Colors">The colors the copy instruction sets, if any.</param>
+/// <param name="ManaCost">The mana cost the copy instruction sets. An empty string removes the mana cost.</param>
 public sealed record CopyExceptions(
     string? Name = null,
     (int Power, int Toughness)? PowerToughness = null,

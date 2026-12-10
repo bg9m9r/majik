@@ -26,6 +26,9 @@ public sealed class PrintedCopyInstructionsInAGameTests
         game.AddMana(game.Alice, mana);
         (await game.ActivateAsync(game.Alice, ZoneKeywords.AbilityOf(card, keyword)!)).Should().BeTrue();
         card.Zone.Should().Be(ZoneType.Exile);
+        // The exiled card becomes a different permanent before the original ability resolves.
+        game.Services.Zones.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield);
+        CopyEffects.RegisterCopy(game.Services.Effects, (Permanent)card, (Permanent)game.Place(game.Bob, "Grizzly Bears"));
         await game.ResolveAsync();
 
         var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);
@@ -98,8 +101,19 @@ public sealed class PrintedCopyInstructionsInAGameTests
                 EffectDef.Pump(new Affected.ThisObject(), QuantityDef.Of(3), QuantityDef.Of(0))).Build();
         var donor = game.Place(game.Bob, (Creature)DefinitionBuild.Build(definition, game.Bob));
         CopyEffects.RegisterCopy(game.Services.Effects, mouse, donor);
+        var parentObject = mouse.Ref;
         game.Services.Zones.MoveCard(mouse, ZoneType.Battlefield, ZoneType.Graveyard);
         game.Services.Zones.MoveCard(mouse, ZoneType.Graveyard, ZoneType.Hand);
+        var sim = Majik.Core.Simulation.GameStateCloner.Clone(game.Players);
+        var alice = sim.PlayerFor(game.Alice);
+        using (alice.Game!.EnterScope())
+        {
+            var simulatedMouse = (Permanent)sim.CardMap[mouse.InstanceId];
+            var simulatedCopy = TokenFactory.CreateCopies(simulatedMouse, alice, sourceObject: parentObject).Single();
+            simulatedCopy.Definition.Should().BeSameAs(definition);
+            simulatedCopy.Abilities.OfType<ActivatedAbility>().Single().Source.Should().BeSameAs(simulatedCopy);
+        }
+        game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty();
         await game.ResolveAsync();
 
         var token = game.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => c.IsToken);

@@ -669,8 +669,7 @@ public class Permanent : Card
         foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
-    /// <summary>CR 603.10a — the power and toughness to record as it leaves;
-    /// read while it is still on the battlefield.</summary>
+    /// <summary>Characteristics and granted triggers measured on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
         (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable);
 

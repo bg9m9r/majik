@@ -131,7 +131,7 @@ public partial class Card : ICard
     /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
     private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable)
     {
-        if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
+        if ((from is not (ZoneType.Battlefield or ZoneType.Stack) && copiable is null) || Memory is not { } memory) return;
         memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller, copiable));
     }
     private Player? _controller;
@@ -572,6 +572,9 @@ public partial class Card : ICard
                 ? this as Permanent
                 : null;
             var asItLeaves = leaving?.TakeAsItLeaves();
+            // Rules 702.128a and 702.129a: exiling the card pays for a copy of the graveyard object.
+            var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
+                && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
             var body = asItLeaves?.Body ?? default;
             var granted = asItLeaves?.Granted ?? [];
             _zone = value;
@@ -596,7 +599,7 @@ public partial class Card : ICard
                     var choices = _object?.Choices;
                     BecomeNewObject(previousZone, value);
                     var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
-                    Remember(departed, previousZone, value, gone, cast, choices, asItLeaves?.Copiable);
+                    Remember(departed, previousZone, value, gone, cast, choices, copiable);
                 }
                 // A new object's first zone (a token): it may have been created attached.
                 else (this as Permanent)?.NameAgainOnItsHost();

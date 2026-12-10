@@ -73,7 +73,7 @@ public static class Embalm
         var player = ResolvingGame.PlayerFor(ctx, controller);
         var zones = ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(player));
         // Rules 702.128a, 702.129a, 707.9b: these exceptions are themselves copiable.
-        TokenFactory.CreateCopies(card, player, zones: zones, except: new CopyExceptions(
+        TokenFactory.CreateCopies(card, player, zones: zones, sourceObject: ctx.SourceObject, except: new CopyExceptions(
             PowerToughness: eternalize ? (4, 4) : null, AddSubtypes: [CardSubtype.Zombie],
             Colors: [eternalize ? ManaColor.Black : ManaColor.White], ManaCost: ""));
     }

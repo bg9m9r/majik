@@ -5,7 +5,7 @@ namespace Majik.Core.Cards;
 /// <summary>
 /// CR 603.10a / 608.2h — the last known information of one game, by
 /// <see cref="ObjectRef"/>. The Zone setter adds an object as it leaves the
-/// battlefield or the stack. As a turn begins, what is neither of that turn nor
+/// battlefield or the stack, or as a permanent card is exiled from a graveyard. As a turn begins, what is neither of that turn nor
 /// still referred to is dropped (<see cref="KeepOnly"/>).
 /// </summary>
 internal sealed class LastKnownStore
@@ -25,7 +25,7 @@ internal sealed class LastKnownStore
         if (snapshot.Zone == ZoneType.Battlefield) _latestPermanent[snapshot.Ref.CardId] = snapshot;
         // A permanent spell that resolves is the permanent, which has its cast
         // information itself (CR 400.7d).
-        if (snapshot.Zone == ZoneType.Battlefield || snapshot.MovedTo != ZoneType.Battlefield)
+        if (snapshot.Zone == ZoneType.Battlefield || (snapshot.Zone == ZoneType.Stack && snapshot.MovedTo != ZoneType.Battlefield))
         {
             _latestCast[snapshot.Ref.CardId] = snapshot;
         }
