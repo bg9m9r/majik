@@ -90,6 +90,7 @@ public static class KeywordBinder
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (entity == null) throw new ArgumentNullException(nameof(entity));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
+        Majik.Core.Definitions.DefinitionRoute.Refuse(card, "the keyword binder");
 
         var printedKeywords = PrintedKeywords(entity);
         foreach (var kw in printedKeywords)

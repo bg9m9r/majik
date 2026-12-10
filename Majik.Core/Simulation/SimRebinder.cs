@@ -140,6 +140,8 @@ internal sealed class SimRebinder
         if (t.IsPrimitive || t.IsEnum || t.IsPointer || t == typeof(string) || t == typeof(decimal)
             || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(TimeSpan) || t == typeof(Guid))
             return Kind.Leaf;
+        // A card definition (L5): immutable data shared by every game and every copy of one.
+        if (typeof(Majik.Core.Definitions.IDefinitionData).IsAssignableFrom(t)) return Kind.Leaf;
         if (typeof(Card).IsAssignableFrom(t)) return Kind.Card;
         if (typeof(Player).IsAssignableFrom(t)) return Kind.Player;
         if (typeof(Majik.Core.Zones.IZone).IsAssignableFrom(t) || typeof(Majik.Core.Zones.ZoneManager).IsAssignableFrom(t)) return Kind.Zone;

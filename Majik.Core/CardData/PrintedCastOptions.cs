@@ -20,6 +20,7 @@ internal static class PrintedCastOptions
     /// <param name="cardRepo">The card data; nothing is recorded without it.</param>
     public static void Record(ICard built, string printedName, ICardRepository? cardRepo)
     {
+        Majik.Core.Definitions.DefinitionRoute.Refuse(built, "the printed casting options");
         // CR 702.34a — record printed flashback so the priority prompt can
         // offer a cast from the graveyard. Only a keyword line
         // ("Flashback {2}{R}") on an instant or sorcery counts; text that

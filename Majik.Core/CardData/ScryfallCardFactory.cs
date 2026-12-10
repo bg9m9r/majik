@@ -223,6 +223,10 @@ public sealed class ScryfallCardFactory
         Majik.Core.Stack.Stack? stack = null,
         ICard? card = null)
     {
+        // A definition card's spell is its SpellDef (SpellDefinitionResolverFactory asks it first).
+        if (card is not null) Majik.Core.Definitions.DefinitionRoute.Refuse(card, "the cast-time lookup by name");
+        Majik.Core.Definitions.DefinitionRoute.RefuseName(name, "the cast-time lookup by name");
+
         // CR 709.3 — one half of a split card, looked up through its stand-in
         // (SplitCards.HalfReference): that half's stage-2 definition, keyed
         // by the half's name, bound against the whole card.
