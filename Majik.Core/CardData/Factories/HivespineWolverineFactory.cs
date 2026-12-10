@@ -130,6 +130,7 @@ public static class HivespineWolverineFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB modal triggered ability (CR 603.1 / CR 603.6a / CR 700.2d).
@@ -147,7 +148,7 @@ public static class HivespineWolverineFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -157,7 +158,7 @@ public static class HivespineWolverineFactory
                         break;
 
                     case ModeFight:
-                        ExecuteFight(card, etbTrigger, ctx);
+                        ExecuteFight(abilitySource, etbTrigger, ctx);
                         break;
 
                     case ModeDestroy:
@@ -294,7 +295,7 @@ public static class HivespineWolverineFactory
     /// token must still be battlefield creatures (and the target still a token)
     /// or the fight does nothing. Routes through <see cref="Fx.Fight"/>.
     /// </summary>
-    private static void ExecuteFight(Creature self, TriggeredAbility etb, ResolutionContext ctx)
+    private static void ExecuteFight(Permanent self, TriggeredAbility etb, ResolutionContext ctx)
     {
         // #4602 — the requirement offers every creature token, an animated
         // noncreature token too (CR 205.1b, 613.1d): not a class test.

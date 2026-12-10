@@ -88,6 +88,7 @@ public static class CourserOfKruphixFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -100,13 +101,13 @@ public static class CourserOfKruphixFactory
             source: card,
             controller: owner,
             description: RevealTopDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         card.AddAbility(new StaticAbility(
             source: card,
             controller: owner,
             description: PlayLandsFromTopDescription,
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
 
         // ----------------------------------------------------------------
         // CR 614 — Landfall. "Whenever a land you control enters, you gain 1
@@ -117,7 +118,7 @@ public static class CourserOfKruphixFactory
             $"{CardName}: landfall — gain {LifeGainPerLandfall} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 if (!controller.HasLost) Fx.GainLife(controller, LifeGainPerLandfall);
             });
 

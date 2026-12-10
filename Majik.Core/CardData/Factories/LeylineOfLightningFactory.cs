@@ -80,6 +80,7 @@ public static class LeylineOfLightningFactory
             PrintedManaCost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -101,9 +102,9 @@ public static class LeylineOfLightningFactory
             {
                 // "You may pay {1}": asked through the one resolution payment
                 // (#3952, CR 605.3a), from the pool and untapped sources.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(1), card,
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(1), abilitySource,
                             "deal 1 damage to target player or planeswalker", Majik.Core.Cards.BotIntent.Burn), ctx)
                     .ConfigureAwait(false)) return;
 
@@ -123,7 +124,7 @@ public static class LeylineOfLightningFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>((e, _) =>
-                ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)),
+                ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { damageEffect },
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]

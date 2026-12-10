@@ -101,6 +101,7 @@ public static class AftermathAnalystFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -115,7 +116,7 @@ public static class AftermathAnalystFactory
             $"{CardName} ETB: mill {MillCount}",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 Fx.Mill(controller, MillCount);
                 return ValueTask.CompletedTask;
             });
@@ -142,7 +143,7 @@ public static class AftermathAnalystFactory
             $"{CardName}: return all land cards from your graveyard to the battlefield tapped",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 ReturnAllLands(controller);
                 return ValueTask.CompletedTask;
             });

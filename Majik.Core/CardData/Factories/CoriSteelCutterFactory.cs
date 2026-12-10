@@ -126,6 +126,7 @@ public static class CoriSteelCutterFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -180,7 +181,7 @@ public static class CoriSteelCutterFactory
                 // 1) Create the 1/1 white Monk token (CR 105 / CR 111.4 —
                 //    white stamped via TokenSpec.Colors). Prowess pump on
                 //    the token is deferred — see class xmldoc.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Monk",
                     Power: 1,
@@ -197,12 +198,12 @@ public static class CoriSteelCutterFactory
                 //    608.2d), through the resolving seat; no seat to ask (a
                 //    shape-only build) attaches. Only while Cori-Steel Cutter
                 //    is still on the battlefield (CR 301.5).
-                if (card.Zone == ZoneType.Battlefield
+                if (abilitySource.Zone == ZoneType.Battlefield
                     && (!rc.Decisions.IsSeated(controller)
                         || await rc.Decisions.MayAsync(controller, rc.Game, $"{CardName}: attach this Equipment to the Monk token?",
                             BotIntent.Buff, CardName, rc.Ct).ConfigureAwait(false)))
                 {
-                    card.AttachTo(token);
+                    abilitySource.AttachTo(token);
                 }
             });
 

@@ -148,9 +148,9 @@ public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>,
 {
     Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
 
-    private readonly Enchantment _source;
+    private readonly Permanent _source;
 
-    public WorshipDamageReplacement(Enchantment source)
+    public WorshipDamageReplacement(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -159,7 +159,7 @@ public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>,
     public object? Tag => this;
 
     /// <summary>The Worship instance this replacement is keyed to.</summary>
-    public Enchantment Source => _source;
+    public Permanent Source => _source;
 
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history)
     {

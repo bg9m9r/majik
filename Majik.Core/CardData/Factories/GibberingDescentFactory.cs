@@ -101,6 +101,7 @@ public static class GibberingDescentFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -123,7 +124,7 @@ public static class GibberingDescentFactory
         // controller's own upkeep is skipped, and only when the controller
         // holds no cards.
         bool HellbentSuppresses(Player p) =>
-            ReferenceEquals(p, card.Controller ?? owner)
+            ReferenceEquals(p, abilitySource.Controller ?? owner)
             && !p.Zones.Hand.GetCards().Any();
 
         var upkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, _) =>

@@ -93,6 +93,7 @@ public static class NekrataalFactory
         // on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // First strike — CR 702.7. KeywordAbility marker; the combat-damage
@@ -113,7 +114,7 @@ public static class NekrataalFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target nonartifact, nonblack creature (no regeneration)",

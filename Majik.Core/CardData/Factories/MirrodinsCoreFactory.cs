@@ -94,6 +94,7 @@ public static class MirrodinsCoreFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add {C}. (CR 605.1 — mana ability, no stack.)
@@ -105,8 +106,8 @@ public static class MirrodinsCoreFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => land.Zone == ZoneType.Battlefield
-                                    && !land.IsTapped));
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped));
 
         // ----------------------------------------------------------------
         // {T}: Put a charge counter on this land. (CR 602 — ordinary
@@ -118,8 +119,8 @@ public static class MirrodinsCoreFactory
             $"{CardName}: put a charge counter ({{T}})",
             () =>
             {
-                if (land.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(land, CounterType.Charge, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge, 1);
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -149,10 +150,10 @@ public static class MirrodinsCoreFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => land.Zone == ZoneType.Battlefield
-                                        && !land.IsTapped
-                                        && land.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(land))));
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;
@@ -163,7 +164,7 @@ public static class MirrodinsCoreFactory
     /// charge counter from the land. Defensive against an empty pool (the
     /// canActivateCheck gate makes that unreachable in practice).
     /// </summary>
-    private static void RemoveOneChargeCounter(Land land)
+    private static void RemoveOneChargeCounter(Permanent land)
     {
         if (land.Counters.Count(CounterType.Charge) <= 0) return;
         CountersService.Remove(land, CounterType.Charge, 1);

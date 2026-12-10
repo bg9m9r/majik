@@ -121,6 +121,7 @@ public static class ThoughtKnotSeerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -135,7 +136,7 @@ public static class ThoughtKnotSeerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand → controller exiles a nonland card",
@@ -158,7 +159,7 @@ public static class ThoughtKnotSeerFactory
                 // exile that card." #3795 — the controller's seat is shown
                 // the hand and chooses (the shared hand choice; a test can
                 // still supply an agent through agentSelector).
-                var chooser = ctx.You(card);
+                var chooser = ctx.You(abilitySource);
                 var resolving = agentSelector?.Invoke(chooser) is { } supplied && ctx.DecisionsOf(chooser) is null
                     ? ctx with { Agent = supplied } : ctx;
                 var pick = await RevealAndChoose.ChooseFromHandAsync(resolving, chooser, victim,
@@ -205,7 +206,7 @@ public static class ThoughtKnotSeerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? ltb = null;
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.FromZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = new Effect(
             $"{CardName}: target opponent draws a card (LTB)",

@@ -98,6 +98,7 @@ public static class WrithingChrysalisFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi, CardSubtype.Drone });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -121,13 +122,13 @@ public static class WrithingChrysalisFactory
         // No targets — pure token creation.
         // ----------------------------------------------------------------
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var castEffect = Effect.WithContext(
             $"{CardName}: create two 0/1 colourless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 for (var i = 0; i < SpawnCount; i++)
                 {
                     TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
@@ -158,14 +159,14 @@ public static class WrithingChrysalisFactory
             // "you sacrifice" — CR 109.5: the controller is the sacrificing
             // player. Re-read the live controller so a control change is
             // honoured (the source's controller at trigger time).
-            if (!ReferenceEquals(e.SacrificingPlayer, card.Controller ?? owner)) return false;
-            if (ReferenceEquals(e.SacrificedCard, card)) return false; // "another"
+            if (!ReferenceEquals(e.SacrificingPlayer, abilitySource.Controller ?? owner)) return false;
+            if (ReferenceEquals(e.SacrificedCard, abilitySource)) return false; // "another"
             return e.SacrificedCard.HasSubtype(CardSubtype.Eldrazi);
         });
 
         var counterEffect = new Effect(
             $"{CardName}: put a +1/+1 counter on this creature",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
+            () => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1));
 
         var sacTrigger = new TriggeredAbility(
             source: card,

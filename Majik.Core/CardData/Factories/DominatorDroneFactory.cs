@@ -135,6 +135,7 @@ public static class DominatorDroneFactory
         // abilities — Devoid / Ingest / the ETB drain are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.114 — Devoid. Stamp IsDevoid so CardColors.GetColors returns
         // empty regardless of the {B} pip; attach the KeywordAbility marker
@@ -177,7 +178,7 @@ public static class DominatorDroneFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false; // "to a player" only
                 capturedDamaged = e.TargetPlayer;
                 return true;
@@ -204,9 +205,9 @@ public static class DominatorDroneFactory
         // ----------------------------------------------------------------
         bool ControlsAnotherColorlessCreature()
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             return controller.Zones.Battlefield.GetCards().Any(c =>
-                !ReferenceEquals(c, card)                          // "another"
+                !ReferenceEquals(c, abilitySource)                          // "another"
                 && c.HasType(CardType.Creature)                    // colorless CREATURE
                 && CardColors.GetColors(c).Count == 0);            // colorless (CR 105.2c)
         }
@@ -219,7 +220,7 @@ public static class DominatorDroneFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, LifeLossPerOpponent);

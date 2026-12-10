@@ -82,6 +82,7 @@ public static class GemstoneMineFactory
 
         // Nonbasic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -109,10 +110,10 @@ public static class GemstoneMineFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !land.IsTapped
-                                        && land.Zone == ZoneType.Battlefield
-                                        && land.Counters.Count(CounterType.Mining) >= 1,
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Removes a mining counter"), _ => PayRemoveMiningCounterAndMaybeSacrifice(land, owner))));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
+                                        && abilitySource.Counters.Count(CounterType.Mining) >= 1,
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Removes a mining counter"), _ => PayRemoveMiningCounterAndMaybeSacrifice(abilitySource, owner))));
         }
 
         return land;
@@ -123,7 +124,7 @@ public static class GemstoneMineFactory
     /// then enforce the "If there are no mining counters on this land,
     /// sacrifice it" rider (CR 701.16). Idempotent against the zone guard.
     /// </summary>
-    private static void PayRemoveMiningCounterAndMaybeSacrifice(Land land, Player owner)
+    private static void PayRemoveMiningCounterAndMaybeSacrifice(Permanent land, Player owner)
     {
         // Remove one mining counter (the printed activation cost).
         CountersService.Remove(land, CounterType.Mining, 1);

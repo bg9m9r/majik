@@ -103,6 +103,7 @@ public static class FrenziedGoblinFactory
         // abilities — the attack trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 508.1f / CR 603.1 — "Whenever this creature attacks, you may pay
         // {R}. If you do, target creature can't block this turn."
@@ -113,14 +114,14 @@ public static class FrenziedGoblinFactory
             {
                 if (attackTrigger == null) return;
 
-                var triggerController = ctx.You(card);
+                var triggerController = ctx.You(abilitySource);
 
                 // "You may pay {R}" — consult the controller's agent. Agent-less
                 // fallback: auto-pay if able (Mentor of the Meek posture).
                 // "You may pay": asked through the one resolution payment (#3952,
                 // CR 605.3a): only when it can be paid, from the pool and untapped sources.
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        PaymentOffer.MayPay(triggerController, ManaCost.Parse(OptionalManaCost), card, "make target creature unable to block this turn", BotIntent.Removal), ctx)
+                        PaymentOffer.MayPay(triggerController, ManaCost.Parse(OptionalManaCost), abilitySource, "make target creature unable to block this turn", BotIntent.Removal), ctx)
                     .ConfigureAwait(false)) return;
 
                 // CR 115 — read the chosen target out of ChosenTargets.

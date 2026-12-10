@@ -85,6 +85,7 @@ public static class SenseisDiviningTopFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var top = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = top;
         top.SetOwner(owner);
         top.SetController(owner);
 
@@ -110,7 +111,7 @@ public static class SenseisDiviningTopFactory
         // ----------------------------------------------------------------
         var drawReturnEffect = new Effect(
             "Sensei's Divining Top: draw 1, then return to top of owner's library",
-            ctx => DrawThenReturnToTopAsync(ctx, top, owner));
+            ctx => DrawThenReturnToTopAsync(ctx, abilitySource, owner));
 
         var drawReturnAbility = new ActivatedAbility(
             source: top,
@@ -147,7 +148,7 @@ public static class SenseisDiviningTopFactory
     /// library flags the draw-from-empty SBA (CR 704.5b) via
     /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
     /// </summary>
-    private static async ValueTask DrawThenReturnToTopAsync(ResolutionContext ctx, Artifact top, Player controller)
+    private static async ValueTask DrawThenReturnToTopAsync(ResolutionContext ctx, Permanent top, Player controller)
     {
         // ----- Draw a card -----
         await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);

@@ -133,7 +133,7 @@ public static class DrakusethMawOfFlamesFactory
     /// target is routed through <see cref="Fx.DealDamageAny"/> (CR 608.2b —
     /// gated per target shape).
     /// </summary>
-    private static TriggeredAbility BuildAttackTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildAttackTrigger(Permanent card, Player owner)
     {
         TriggeredAbility? ability = null;
 
@@ -179,7 +179,7 @@ public static class DrakusethMawOfFlamesFactory
     /// was chosen. A missing / empty clause (the "up to" slack) is a clean
     /// no-op (CR 608.2b).
     /// </summary>
-    private static void DealClause(TriggeredAbility ability, int requestIndex, int amount, Creature source)
+    private static void DealClause(TriggeredAbility ability, int requestIndex, int amount, Permanent source)
     {
         if (ability.ChosenTargets.Count <= requestIndex) return;
         var picks = ability.ChosenTargets[requestIndex];

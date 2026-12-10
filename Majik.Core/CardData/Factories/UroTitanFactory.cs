@@ -124,6 +124,7 @@ public static class UroTitanFactory
             toughness: 6,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Giant });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -141,13 +142,13 @@ public static class UroTitanFactory
             rc =>
             {
                 // CR 400.7 — "sacrifice it": not an Uro that came back.
-                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
+                if (abilitySource.Zone != ZoneType.Battlefield || rc.SourceHasLeft(abilitySource)) return;
                 // CR 702.138b — "escaped" gate. Hardcast Uro is sacrificed;
                 // escaped Uro stays.
-                if (rc.SourceView(card).Cast.WasCastForEscape) return;
+                if (rc.SourceView(abilitySource).Cast.WasCastForEscape) return;
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b).
-                OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                OracleSpellBinder.MoveToGraveyard(abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
             });
 
         var sacTrigger = new TriggeredAbility(

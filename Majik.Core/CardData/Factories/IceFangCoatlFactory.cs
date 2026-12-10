@@ -129,6 +129,7 @@ public static class IceFangCoatlFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Snow },
             subtypes: new[] { CardSubtype.Snake });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -160,7 +161,7 @@ public static class IceFangCoatlFactory
             $"{CardName}: draw {DrawAmount} card (when this creature enters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, DrawAmount);
             });
 
@@ -217,12 +218,12 @@ public static class IceFangCoatlFactory
     /// </summary>
     public sealed class ConditionalDeathtouchEffect : StaticAbilityEffect
     {
-        private readonly Creature _coatl;
+        private readonly Permanent _coatl;
         private readonly Func<IEnumerable<ICard>> _snowSource;
         private readonly int _threshold;
 
         public ConditionalDeathtouchEffect(
-            Creature coatl,
+            Permanent coatl,
             Func<IEnumerable<ICard>> snowSource,
             int threshold)
         {
@@ -243,10 +244,14 @@ public static class IceFangCoatlFactory
         /// </summary>
         public override bool IsActive() => _coatl.Zone == ZoneType.Battlefield;
 
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _coatl);
 
-        public override void Apply(CreatureCharacteristics chars)
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+        public override void Apply(PermanentCharacteristics chars)
         {
             // Count the OTHER snow permanents supplied by the closure.
             // The Coatl itself must not appear in the source — the oracle

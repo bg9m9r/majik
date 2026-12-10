@@ -107,6 +107,7 @@ public static class GoblinBushwhackerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -128,7 +129,7 @@ public static class GoblinBushwhackerFactory
         // rider himself).
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: creatures you control get +{PumpPower}/+{PumpToughness} and gain {GrantedKeyword} until end of turn",
@@ -137,9 +138,9 @@ public static class GoblinBushwhackerFactory
                 // CR 603.4 — second-pass intervening-if. Defensive
                 // re-check at resolution mirrors Field of the Dead's
                 // resolution-time re-check pattern.
-                if (card is not Card concrete || !rc.SourceView(concrete).Cast.WasKicked) return;
+                if (abilitySource is not Card concrete || !rc.SourceView(concrete).Cast.WasKicked) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 ApplyPumpAndHaste(controller);
             });
 
@@ -150,7 +151,7 @@ public static class GoblinBushwhackerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. False at announce =
             // the trigger doesn't go on the stack at all.
-            interveningIfFor: firing => card is Card c && firing.SourceView(c).Cast.WasKicked,
+            interveningIfFor: firing => abilitySource is Card c && firing.SourceView(c).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

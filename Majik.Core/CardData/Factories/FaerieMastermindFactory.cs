@@ -135,7 +135,7 @@ public static class FaerieMastermindFactory
     // card." (CR 603.2 / 603.3 / 121.1.)
     // -----------------------------------------------------------------------
     private static void AddOpponentSecondDrawTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)

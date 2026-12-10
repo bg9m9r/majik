@@ -107,6 +107,7 @@ public static class AtarkaWorldRenderFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Dragon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -132,7 +133,7 @@ public static class AtarkaWorldRenderFactory
             {
                 if (attackingCreaturesSource == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
                 foreach (var atk in attackers)
@@ -153,7 +154,7 @@ public static class AtarkaWorldRenderFactory
             {
                 if (e.Attacker == null) return false;
                 if (!e.Attacker.HasSubtype(CardSubtype.Dragon)) return false;
-                return ReferenceEquals(e.Attacker.Controller, card.Controller);
+                return ReferenceEquals(e.Attacker.Controller, abilitySource.Controller);
             });
 
         var attackTrigger = new TriggeredAbility(

@@ -106,6 +106,7 @@ public static class EsperSentinelFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -147,7 +148,7 @@ public static class EsperSentinelFactory
                 // CR 608.2 — recompute X at resolve time. X = number of
                 // creatures the Sentinel's controller controls (Sentinel
                 // itself counts when on the battlefield).
-                var x = (ctx.You(card)).Zones.Battlefield.GetCards()
+                var x = (ctx.You(abilitySource)).Zones.Battlefield.GetCards()
                     .Count(c => c.HasType(CardType.Creature)
                                 && ReferenceEquals(c.Controller, owner));
 
@@ -167,7 +168,7 @@ public static class EsperSentinelFactory
                 // Asked through the one resolution payment (#3952, CR 605.3a):
                 // only when the caster can pay, from the pool and untapped sources.
                 if (await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        PaymentOffer.OpponentBenefitsUnless(caster, ManaCost.Zero.AddGenericCost(x), card,
+                        PaymentOffer.OpponentBenefitsUnless(caster, ManaCost.Zero.AddGenericCost(x), abilitySource,
                             $"{owner.Name} draws a card"), ctx).ConfigureAwait(false))
                 {
                     return;

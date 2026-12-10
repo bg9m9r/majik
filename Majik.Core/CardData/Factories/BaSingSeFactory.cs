@@ -99,6 +99,7 @@ public static class BaSingSeFactory
 
         // Base shape (name, Land, {T}: Add {G}) from the embedded JSON.
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class BaSingSeFactory
             $"{CardName}: Earthbend {EarthbendAmount} (animate target land you control)",
             rc =>
             {
-                var you = land.Controller ?? owner;
+                var you = abilitySource.Controller ?? owner;
                 var chosen = FirstChosen(ability);
                 if (chosen is not Permanent target) return;
                 // CR 608.2b — resolve-time legality recheck.

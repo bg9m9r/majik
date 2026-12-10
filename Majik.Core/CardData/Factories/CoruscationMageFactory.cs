@@ -120,6 +120,7 @@ public static class CoruscationMageFactory
         // Offspring and the cast trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Offspring {2} ETB token-copy (CR 702.169b).
         OffspringAbility.Attach(card, triggers);
@@ -138,7 +139,7 @@ public static class CoruscationMageFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             var caster = e.Spell.Controller;
-            if (caster is null || !ReferenceEquals(caster, card.Controller ?? owner))
+            if (caster is null || !ReferenceEquals(caster, abilitySource.Controller ?? owner))
                 return false;
 
             return !e.Spell.Card.HasType(CardType.Creature);
@@ -155,7 +156,7 @@ public static class CoruscationMageFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the damage INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Electrostatic Field).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, DamageAmount);

@@ -114,7 +114,7 @@ public static class RaffineSchemingSeerFactory
 
     // --- Attack trigger (CR 508.1 / 603.1) ---------------------------------
 
-    private static void BuildAttackTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void BuildAttackTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         // Capture the triggering combat so the resolve body can default the
         // target to a declared attacker (CR 603.2 — the ability is associated

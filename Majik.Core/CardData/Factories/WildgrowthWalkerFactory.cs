@@ -63,6 +63,7 @@ public static class WildgrowthWalkerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -77,19 +78,19 @@ public static class WildgrowthWalkerFactory
         // live so a control change carries the trigger).
         // --------------------------------------------------------------------
         var condition = new EventTriggerCondition<CreatureExploredEvent>(
-            (e, _) => ReferenceEquals(e.Controller, card.Controller));
+            (e, _) => ReferenceEquals(e.Controller, abilitySource.Controller));
 
         var effect = Effect.WithContext(
             $"{CardName} — +1/+1 counter on this creature and gain {LifeGain} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 122 — +1/+1 counter on Wildgrowth Walker. Routed through
                 // CountersService so replacement effects + "counter is put on"
                 // triggers observe it (event bus looked up from the registry).
                 CountersService.Add(
-                    card, CounterType.PlusOnePlusOne, 1,
+                    abilitySource, CounterType.PlusOnePlusOne, 1,
                     replacements: null,
                     eventBus: EventBusRegistry.Get(controller));
 

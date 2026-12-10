@@ -114,6 +114,7 @@ public static class BonnyPallClearcutterFactory
         // Creature — Giant Scout, {3}{G}{U}{U}, 6/5). No abilities in the JSON —
         // all three layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -127,7 +128,7 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: ETB — create Beau (legendary blue Ox, P/T = lands you control)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
@@ -151,7 +152,7 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: on attack, draw a card, then may put a land from hand or graveyard onto the battlefield",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return ResolveAttackTriggerAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 
@@ -161,7 +162,7 @@ public static class BonnyPallClearcutterFactory
             condition: new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
                 // "Whenever you attack" — only when Bonny Pall's controller is
                 // the attacking player (CR 508.1 / 109.5).
-                ReferenceEquals(e.Combat.AttackingPlayer, card.Controller ?? owner)),
+                ReferenceEquals(e.Combat.AttackingPlayer, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { attackEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

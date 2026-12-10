@@ -111,6 +111,7 @@ public static class CoalitionRelicFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var relic = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = relic;
 
         // ----------------------------------------------------------------
         // {T}: Add one mana of any color. (CR 605.1a — mana ability; doesn't
@@ -125,8 +126,8 @@ public static class CoalitionRelicFactory
                 source: relic,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => relic.Zone == ZoneType.Battlefield
-                                        && !relic.IsTapped));
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped));
         }
 
         // ----------------------------------------------------------------
@@ -139,8 +140,8 @@ public static class CoalitionRelicFactory
             $"{CardName}: put a charge counter",
             () =>
             {
-                if (relic.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(relic, CounterType.Charge, 1);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.Charge, 1);
             });
 
         relic.AddAbility(new ActivatedAbility(
@@ -160,17 +161,17 @@ public static class CoalitionRelicFactory
             $"{CardName}: remove all charge counters; add that much mana of a chosen color",
             rc =>
             {
-                if (relic.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = rc.You(relic);
+                var controller = rc.You(abilitySource);
 
-                var removed = relic.Counters.Count(CounterType.Charge);
+                var removed = abilitySource.Counters.Count(CounterType.Charge);
                 if (removed <= 0) return; // nothing banked → no mana (CR 106.6).
 
-                CountersService.Remove(relic, CounterType.Charge, removed);
+                CountersService.Remove(abilitySource, CounterType.Charge, removed);
 
                 var color = (colorSelector?.Invoke(controller)) ?? ManaColor.Green;
-                controller.AddManaToPool(ManaForColor(color, removed), rc.ManaSource(relic), Majik.Core.Mana.ManaDuration.Step);
+                controller.AddManaToPool(ManaForColor(color, removed), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var cashTrigger = new TriggeredAbility(

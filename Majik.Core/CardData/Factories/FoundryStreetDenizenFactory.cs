@@ -145,6 +145,7 @@ public static class FoundryStreetDenizenFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -178,10 +179,10 @@ public static class FoundryStreetDenizenFactory
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
-            && !ReferenceEquals(e.Card, card)
+            && !ReferenceEquals(e.Card, abilitySource)
             && e.Card.HasType(CardType.Creature)
             && CardColors.GetColors(e.Card).Contains(ManaColor.Red)
-            && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
+            && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: +1/+0 until end of turn",
@@ -193,9 +194,9 @@ public static class FoundryStreetDenizenFactory
                 // shape-only path (effects == null) the pump silently
                 // no-ops, matching Kappa Cannoneer's posture for its EOT
                 // "can't be blocked" rider.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
                 ResolvingGame.Effects(rc, effects)?.Register(PtEffects.PumpUntilEndOfTurn(
-                    card, PumpPower, PumpToughness));
+                    abilitySource, PumpPower, PumpToughness));
             });
 
         var etbTrigger = new TriggeredAbility(

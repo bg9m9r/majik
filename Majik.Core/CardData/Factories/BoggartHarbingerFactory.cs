@@ -92,6 +92,7 @@ public static class BoggartHarbingerFactory
         // tutor trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.1, CR 603.6a.
@@ -107,7 +108,7 @@ public static class BoggartHarbingerFactory
             $"{CardName}: stack a Goblin card on top of library",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(c => c.HasSubtype(CardSubtype.Goblin))

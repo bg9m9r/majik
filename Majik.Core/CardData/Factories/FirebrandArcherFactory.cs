@@ -100,6 +100,7 @@ public static class FirebrandArcherFactory
         // the burn trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever you cast a noncreature spell, this creature
         // deals 1 damage to each opponent."
@@ -121,7 +122,7 @@ public static class FirebrandArcherFactory
                 // resolver, which was null on the routed prod build and made the
                 // burn INERT in real games (resolver-null bug class; mirrors
                 // Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, DamageAmount);

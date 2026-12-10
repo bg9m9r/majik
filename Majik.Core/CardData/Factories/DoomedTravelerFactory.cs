@@ -88,6 +88,7 @@ public static class DoomedTravelerFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -105,7 +106,7 @@ public static class DoomedTravelerFactory
                 // resolves. The card is in its owner's graveyard by now, so its
                 // own controller says nothing (CR 400.3): a Doomed Traveler that
                 // was stolen makes the thief's Spirit.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 111 / 111.4 / CR 702.9 — create one 1/1 white Spirit
                 // creature token with Flying for the controller. Delegates
                 // to MidnightHauntingFactory.CreateSpiritToken so Spirit-

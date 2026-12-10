@@ -141,7 +141,7 @@ public static class GlintHornBuccaneerFactory
     // damage to each opponent." (CR 603.1 / 701.8.)
     // -----------------------------------------------------------------------
     private static void AddDiscardPingTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {
@@ -183,7 +183,7 @@ public static class GlintHornBuccaneerFactory
     // this creature is attacking." (CR 602 / 602.5c.)
     // -----------------------------------------------------------------------
     private static void AddAttackingLootAbility(
-        Creature card,
+        Permanent card,
         Player owner)
     {
         var drawEffect = new Effect(

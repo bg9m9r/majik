@@ -92,6 +92,7 @@ public static class BloodmadVampireFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -106,13 +107,13 @@ public static class BloodmadVampireFactory
         var pumpEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (dealt combat damage to a player)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, CountersPerHit, ResolvingGame.Replacements(rc, replacements)));
+                abilitySource, CounterType.PlusOnePlusOne, CountersPerHit, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
-                ReferenceEquals(e.SourceCard, card) && e.TargetPlayer != null),
+                ReferenceEquals(e.SourceCard, abilitySource) && e.TargetPlayer != null),
             effects: new IEffect[] { pumpEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

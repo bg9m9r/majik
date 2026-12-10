@@ -200,6 +200,19 @@ public class CopyCharacteristicsTests
     }
 
     [Fact]
+    public void RegisterCopy_RejectsAnUnrebindableTriggerBeforeInstallingTheCopy()
+    {
+        var land = BattlefieldLand(_alice);
+        var source = new Creature("Trigger Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        source.AddAbility(new TriggeredAbility(source, _alice, Triggers.OnEnterBattlefieldSelf(source),
+            effects: [Effect.WithContext("tap", _ => source.Tap())]));
+
+        var copy = () => CopyEffects.RegisterCopy(_game.Services.Effects, land, source);
+        copy.Should().Throw<InvalidCastException>();
+        land.GetEffectiveName().Should().Be(land.Name);
+    }
+
+    [Fact]
     public void RegisterCopy_DefaultRebind_MirrorsSourcesPrintedTriggeredAbility_BoundToTarget()
     {
         var svc = _game.Services.Effects;

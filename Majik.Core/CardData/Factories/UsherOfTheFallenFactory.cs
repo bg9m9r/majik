@@ -45,6 +45,7 @@ public static class UsherOfTheFallenFactory
         var card = new Creature(
             CardName, PrintedManaCost, Power, Toughness,
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Warrior });
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -52,7 +53,7 @@ public static class UsherOfTheFallenFactory
         // creature token."
         var boastEffect = Effect.WithContext(
             $"{CardName}: Boast — create a 1/1 white Human Warrior creature token",
-            rc => CreateHumanWarriorToken(card.Controller ?? owner, ResolvingGame.Zones(rc, null)));
+            rc => CreateHumanWarriorToken(source.Controller ?? owner, ResolvingGame.Zones(rc, null)));
 
         card.AddAbility(BoastAbility.Build(card, BoastCost, new IEffect[] { boastEffect }));
 

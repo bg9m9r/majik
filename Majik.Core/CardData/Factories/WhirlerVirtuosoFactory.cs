@@ -99,6 +99,7 @@ public static class WhirlerVirtuosoFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vedalken, CardSubtype.Artificer });
+        Permanent abilitySource = card;
 
         // Whirler Virtuoso is a plain "Creature — Human Artificer" (NOT an
         // Artifact Creature) — only the Thopter tokens it mints are artifacts.
@@ -116,7 +117,7 @@ public static class WhirlerVirtuosoFactory
             $"{CardName}: controller gains {{E}}{{E}}{{E}}",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 controller.GainEnergy(EtbEnergyGain);
             });
 
@@ -158,9 +159,9 @@ public static class WhirlerVirtuosoFactory
             $"{CardName}: create 1/1 colourless Thopter token (flying)",
             ctx =>
             {
-                var source = (ctx.Source as Permanent) ?? card;
+                var source = (ctx.Source as Permanent) ?? abilitySource;
                 // CR 113.7a — an activated ability resolves even if its source has left (#3998).
-                var controller = source.Controller ?? card.Controller ?? owner;
+                var controller = source.Controller ?? abilitySource.Controller ?? owner;
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,

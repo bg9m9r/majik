@@ -97,6 +97,7 @@ public static class StockpilingCelebrantFactory
         // Knight subtypes, {2}{W}, 3/2). The JSON carries no abilities — the
         // ETB bounce-then-scry trigger is layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // ETB triggered ability (CR 603.6a).
@@ -112,11 +113,11 @@ public static class StockpilingCelebrantFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.
-                var bounced = TryBounceChosenTarget(etbTrigger, card, ResolvingGame.Zones(ctx, zoneService));
+                var bounced = TryBounceChosenTarget(etbTrigger, abilitySource, ResolvingGame.Zones(ctx, zoneService));
                 if (!bounced) return;
 
                 // CR 603.2c — "If you do, scry 2." gated on the bounce.
@@ -166,7 +167,7 @@ public static class StockpilingCelebrantFactory
     /// </summary>
     private static bool TryBounceChosenTarget(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ZoneService? zoneService)
     {
         var chosen = trigger.ChosenTargets;

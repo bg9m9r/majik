@@ -126,6 +126,7 @@ public static class RestlessReefFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." (CR 614.1c) — unconditional.
@@ -153,12 +154,12 @@ public static class RestlessReefFactory
                 // Layer 4 — add Creature type, Shark subtype, Deathtouch.
                 // Printed Land type stays ("it's still a land").
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Shark },
                     keywords: new[] { "Deathtouch" }));
 
                 // Layer 7b — set base P/T 4/4.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

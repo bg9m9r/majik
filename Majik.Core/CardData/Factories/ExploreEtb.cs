@@ -27,7 +27,7 @@ internal static class ExploreEtb
     /// registered so the relevant <c>CardMovedEvent</c> stacks it (CR 603.3).
     /// </summary>
     public static TriggeredAbility Attach(
-        Creature card, Player owner, TriggerManager? triggers, int exploreCount = 1)
+        Permanent card, Player owner, TriggerManager? triggers, int exploreCount = 1)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);

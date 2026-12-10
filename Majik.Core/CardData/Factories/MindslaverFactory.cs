@@ -101,6 +101,7 @@ public static class MindslaverFactory
             CardName,
             Cost,
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = slaver;
         slaver.SetOwner(owner);
         slaver.SetController(owner);
 
@@ -121,17 +122,17 @@ public static class MindslaverFactory
                 // through Fx.Sacrifice so a PermanentSacrificedEvent is
                 // published; in the live activation path the cost already
                 // moved the slaver, so this no-ops (single publish either way).
-                if (slaver.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(slaver);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(slaver);
-                        owner.Zones.Graveyard.AddCard(slaver);
-                        slaver.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

@@ -79,6 +79,7 @@ public static class ArclightPhoenixFactory
             power: 3,
             toughness: 2,
             subtypes: new[] { CardSubtype.Phoenix });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -99,8 +100,8 @@ public static class ArclightPhoenixFactory
             {
                 // CR 603.6d — the ability functions from the graveyard. The
                 // Phoenix may have left it since the ability triggered.
-                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return ValueTask.CompletedTask;
-                ResolvingGame.Zones(ctx, null)?.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx.You(card));
+                if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return ValueTask.CompletedTask;
+                ResolvingGame.Zones(ctx, null)?.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, ctx.You(abilitySource));
                 return ValueTask.CompletedTask;
             });
 

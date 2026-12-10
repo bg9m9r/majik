@@ -122,6 +122,7 @@ public static class SamwiseGamgeeFactory
         // carries no abilities — both are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB-Food trigger — CR 603.6a.
@@ -137,9 +138,9 @@ public static class SamwiseGamgeeFactory
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (!e.Card.HasType(CardType.Creature)) return false;
                 // "another" — Samwise's own ETB does not fire it (CR 603.6e).
-                if (ReferenceEquals(e.Card, card)) return false;
+                if (ReferenceEquals(e.Card, abilitySource)) return false;
                 // "you control" — the entering creature is the controller's.
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (!ReferenceEquals(e.Card.Controller, controller)) return false;
                 // "nontoken" — exclude tokens (CR 111.1).
                 if (e.Card is Permanent perm && perm.IsToken) return false;
@@ -150,7 +151,7 @@ public static class SamwiseGamgeeFactory
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 111.10 — Food token.
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
             });
@@ -174,7 +175,7 @@ public static class SamwiseGamgeeFactory
 
         var returnEffect = Effect.WithContext(
             $"{CardName}: return target historic card from your graveyard to your hand",
-            ctx => ResolveHistoricReturn(card, owner, returnAbility, ResolvingGame.Zones(ctx, zoneService)));
+            ctx => ResolveHistoricReturn(abilitySource, owner, returnAbility, ResolvingGame.Zones(ctx, zoneService)));
 
         var costs = new ICost[FoodSacrificeCount];
         for (var i = 0; i < FoodSacrificeCount; i++)
@@ -236,7 +237,7 @@ public static class SamwiseGamgeeFactory
     /// then moves it Graveyard → Hand.
     /// </summary>
     private static void ResolveHistoricReturn(
-        Creature card,
+        Permanent card,
         Player owner,
         ActivatedAbility? ability,
         ZoneService? zoneService)

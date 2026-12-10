@@ -192,7 +192,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["GraveScrabblerFactory.cs"] = 1,
         ["HammerOfNazahnFactory.cs"] = 3,
         ["HivespineWolverineFactory.cs"] = 3,
-        ["IceFangCoatlFactory.cs"] = 1,
         ["IntiSeneschalOfTheSunFactory.cs"] = 1,
         ["JaceTheMindSculptorFactory.cs"] = 1,
         ["LavaCoilFactory.cs"] = 1,

@@ -26,11 +26,6 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
         [(F.Scry, P.ThreeSeats)] = "a family line's scry is \"you\"; no other player is named",
         [(F.Surveil, P.ThreeSeats)] = "a family line's surveil is \"you\"; no other player is named",
         [(F.Explore, P.ThreeSeats)] = "the permanent explores; no player is named",
-        // CR 707 — no card in the engine can make a second explore or connive
-        // from one: no spell does either, nothing copies an ability, and a copy
-        // of a permanent does not get its abilities yet (#3703, #4590).
-        [(F.Explore, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell explores",
-        [(F.Connive, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell connives",
         [(F.Connive, P.ThreeSeats)] = "the permanent connives; no player is named",
         // #4927.
         [(F.Amass, P.ThreeSeats)] = "a family line's amass is \"you\"; no other player is named",
@@ -38,7 +33,6 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
         [(F.Adapt, P.ThreeSeats)] = "the permanent adapts; no player is named",
         [(F.Populate, P.ThreeSeats)] = "a family line's populate is \"you\"; no other player is named",
         [(F.Exert, P.Replacement)] = "an exertion moves no object and puts no counter: no replacement effect in the engine applies to it",
-        [(F.Exert, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell exerts",
     };
 
     private static List<(string Test, ProvesKeywordActionAttribute Proof)> Proofs() =>

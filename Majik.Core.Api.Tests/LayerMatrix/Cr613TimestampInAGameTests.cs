@@ -128,8 +128,8 @@ public sealed class Cr613TimestampInAGameTests
         ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
             underDryad!.Subtypes.Should().Contain(EveryBasicType));
         copy!.Types.Should().BeEquivalentTo(["Enchantment"], "the Woodland is a copy of Blood Moon (CR 707.2)");
-        ExpectedFailure.Because(LayerIssues.CopyLacksRegistrations, () =>
-            after!.Subtypes.Should().BeEquivalentTo(["Mountain"], "the copy effect is later than the Dryad (CR 613.7a)"));
+        after!.Subtypes.Should().BeEquivalentTo(["Mountain"], "the copy effect is later than the Dryad (CR 613.7a)");
+        copy.Subtypes.Should().NotContain("Mountain", "the Woodland is an enchantment before Blood Moon selects lands");
     }
 
     // ---- 613.7b: an effect of a resolved spell or ability is stamped when created ----

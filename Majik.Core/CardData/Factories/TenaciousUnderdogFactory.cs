@@ -92,6 +92,7 @@ public static class TenaciousUnderdogFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Human, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -119,7 +120,7 @@ public static class TenaciousUnderdogFactory
             {
                 Effect.WithContext(
                     $"{CardName}: apply blitz enters-riders (haste + delayed sac)",
-                    rc => BlitzFactory.ApplyEntersRiders(card, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService))),
+                    rc => BlitzFactory.ApplyEntersRiders(abilitySource, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService))),
             },
             activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(etbRider);

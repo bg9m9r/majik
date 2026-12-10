@@ -100,11 +100,12 @@ public static class BloodsoakedChampionFactory
             if (ReferenceEquals(e.Attacker.Controller, owner)) attacked.Set();
         });
         var card = Build(owner, attacked);
+        Permanent source = card;
 
         // "This creature can't block." CR 509.1b, 611.3a.
         ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
-            target: card,
+            target: source,
             untilEndOfTurn: false));
         return card;
     }
@@ -122,6 +123,7 @@ public static class BloodsoakedChampionFactory
         // can't-block rider + Raid ability are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Raid activated ability — {1}{B}: Return this card from your
@@ -136,22 +138,22 @@ public static class BloodsoakedChampionFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, null);
                 // Re-check zone at resolution — only returns from the owner's
                 // graveyard (printed "from your graveyard").
-                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!ReferenceEquals(card.Owner, owner)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                if (!ReferenceEquals(abilitySource.Owner, owner)) return;
+                if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                 if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    owner.Zones.Graveyard.RemoveCard(abilitySource);
+                    owner.Zones.Battlefield.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Battlefield);
+                    abilitySource.SetController(owner);
                 }
             });
 

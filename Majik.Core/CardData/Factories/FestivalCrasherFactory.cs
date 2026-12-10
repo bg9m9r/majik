@@ -103,6 +103,7 @@ public static class FestivalCrasherFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Devil });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,7 +124,7 @@ public static class FestivalCrasherFactory
 
             var pump = Effect.WithContext(
                 $"{CardName}: +2/+0 until end of turn (cast instant or sorcery)",
-                rc => ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(card, 2, 0)));
+                rc => ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(abilitySource, 2, 0)));
 
             var trigger = new TriggeredAbility(
                 source: card,

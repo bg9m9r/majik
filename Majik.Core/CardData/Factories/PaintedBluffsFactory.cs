@@ -115,7 +115,7 @@ public sealed class PaintedBluffsManaAbility : ManaAbility
     public string ColorPip { get; }
 
     internal PaintedBluffsManaAbility(
-        Land source,
+        Permanent source,
         Player controller,
         string colorPip)
         : base(

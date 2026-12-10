@@ -38,10 +38,8 @@ namespace Majik.Core.CardData.Factories;
 ///     Fox subtype. The same predicate gates the CR 608.2b resolution re-check.
 ///     </item>
 ///   </list>
-///   The verb attaches BOTH linked triggered abilities (ETB exile + LTB return)
-///   to the card shape; the LTB return fires whenever Werefox Bodyguard leaves
-///   the battlefield, returning the exiled creature under its owner's control
-///   (CR 110.2).
+///   When Werefox Bodyguard leaves, the exiled creature returns immediately under
+///   its owner's control (CR 610.3, 610.3c).
 /// - <b>{1}{W}, Sacrifice this creature: You gain 2 life</b> (CR 602.1 /
 ///   119.3) — an <c>activated</c> ability with a <c>mana</c> + <c>sacrifice_self</c>
 ///   cost and the <c>gain_life_self</c> effect (same posture as
@@ -57,10 +55,7 @@ public static class WerefoxBodyguardFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Werefox Bodyguard owned and controlled by
-    /// <paramref name="owner"/>. Both triggered abilities (ETB exile + LTB
-    /// return), the Flash keyword marker, and the sacrifice-for-life activated
-    /// ability are attached to the card shape at build time.
+    /// Build Werefox Bodyguard with flash, its enters ability and its sacrifice ability.
     /// </summary>
     public static Creature Create(Player owner)
     {

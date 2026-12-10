@@ -138,6 +138,7 @@ public static class AmpedRaptorFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Dinosaur });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -159,7 +160,7 @@ public static class AmpedRaptorFactory
             $"≤ {MaxCastableManaValue} from among them for free",
             rc =>
             {
-                var result = ResolveEtb(rc.You(card), chooseSpell);
+                var result = ResolveEtb(rc.You(abilitySource), chooseSpell);
                 onEtbResolved?.Invoke(result);
             });
 

@@ -152,7 +152,7 @@ public static class HelgaSkittishSeerFactory
 
     // --- "Whenever you cast a creature spell with mv 4+, draw/gain/counter" ---
 
-    private static void BuildCastTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void BuildCastTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         // CR 603.1 — "Whenever you cast a creature spell with mana value 4 or
         // greater, …":
@@ -200,7 +200,7 @@ public static class HelgaSkittishSeerFactory
 
     // --- "{T}: Add X mana of any one color, where X is Helga's power" ---
 
-    private static void BuildManaAbilities(Creature card, Player owner)
+    private static void BuildManaAbilities(Permanent card, Player owner)
     {
         // CR 605.1 — mana ability (no stack); CR 107.1b — X resolves when the
         // effect determines it. Five abilities (one per WUBRG) model "any one
@@ -216,7 +216,7 @@ public static class HelgaSkittishSeerFactory
                 controller: owner,
                 manaGenerator: () =>
                 {
-                    int power = card.GetPower();
+                    int power = card.GetEffectivePower();
                     if (power <= 0) return ManaCost.Zero;
                     return ManaCost.Parse(string.Concat(Enumerable.Repeat($"{{{pip}}}", power)));
                 },

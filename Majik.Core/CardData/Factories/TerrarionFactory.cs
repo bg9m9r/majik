@@ -126,6 +126,7 @@ public static class TerrarionFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -163,10 +164,10 @@ public static class TerrarionFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(combo),
-                canActivateCheck: () => !card.IsTapped
-                                        && card.Zone == ZoneType.Battlefield
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(twoGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), _ => SacrificeAsCost(card, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), _ => SacrificeAsCost(abilitySource, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -181,7 +182,7 @@ public static class TerrarionFactory
         // CR 109.5, 603.3a, 603.10a — "you" is the controller the card had as it died.
         var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card on LTB battlefield->graveyard",
-            rc => Fx.DrawCards(rc.You(card), 1));
+            rc => Fx.DrawCards(rc.You(abilitySource), 1));
 
         var ltbTrigger = new TriggeredAbility(
             source: card,
@@ -204,7 +205,7 @@ public static class TerrarionFactory
     /// The LTB draw trigger fires off the ZoneManager-published
     /// <see cref="CardMovedEvent"/> the sacrifice produces.
     /// </summary>
-    private static void SacrificeAsCost(Artifact card, Player owner)
+    private static void SacrificeAsCost(Permanent card, Player owner)
     {
         // CR 701.16 — sacrifice: controller moves Terrarion from the
         // battlefield to its owner's graveyard. Idempotent.

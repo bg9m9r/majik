@@ -80,6 +80,7 @@ public static class SpireOfIndustryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -91,7 +92,7 @@ public static class SpireOfIndustryFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !land.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         // ------------------------------------------------------------------
         // {T}, Pay 1 life: Add one mana of any color.
@@ -111,9 +112,9 @@ public static class SpireOfIndustryFactory
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () =>
-                    !land.IsTapped
+                    !abilitySource.IsTapped
                     && Majik.Core.Rules.LifePayment.CanPay(owner, 1)
-                    && ControllerControlsAnArtifact(land, owner),
+                    && ControllerControlsAnArtifact(abilitySource, owner),
                 additionalCostPayer: ManaAbilityCosts.PayLife(1)));
         }
 
@@ -127,7 +128,7 @@ public static class SpireOfIndustryFactory
     /// Industry itself is a Land (not an Artifact) so it never counts
     /// toward its own gate.
     /// </summary>
-    private static bool ControllerControlsAnArtifact(Land land, Player owner)
+    private static bool ControllerControlsAnArtifact(Permanent land, Player owner)
     {
         var controller = land.Controller ?? owner;
         return !GlimmervoidFactory.ControlsNoArtifacts(controller);

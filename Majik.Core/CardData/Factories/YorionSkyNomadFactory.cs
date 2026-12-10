@@ -127,7 +127,7 @@ public static class YorionSkyNomadFactory
         IEventBus? eventBus,
         TriggerManager? triggers,
         ZoneService? zoneService,
-        Func<Player, Creature, IReadOnlyList<Permanent>>? pickPermanents)
+        Func<Player, Permanent, IReadOnlyList<Permanent>>? pickPermanents)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -142,6 +142,7 @@ public static class YorionSkyNomadFactory
             // subtype now and grow the enum in a follow-up that retrofits
             // every Bird Serpent / Sea Serpent / etc.
             subtypes: new[] { CardSubtype.Bird });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -159,7 +160,7 @@ public static class YorionSkyNomadFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            rc => ResolveEtb(card, rc.You(card), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
+            rc => ResolveEtb(abilitySource, rc.You(abilitySource), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -180,12 +181,12 @@ public static class YorionSkyNomadFactory
     /// supplied <see cref="TriggerManager"/>.
     /// </summary>
     public static IReadOnlyList<Permanent> ResolveEtb(
-        Creature yorion,
+        Permanent yorion,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
         ZoneService? zoneService,
-        Func<Player, Creature, IReadOnlyList<Permanent>>? pickPermanents)
+        Func<Player, Permanent, IReadOnlyList<Permanent>>? pickPermanents)
     {
         ArgumentNullException.ThrowIfNull(yorion);
         ArgumentNullException.ThrowIfNull(owner);
@@ -273,7 +274,7 @@ public static class YorionSkyNomadFactory
     /// pick): every non-Yorion nonland permanent on the controller's
     /// battlefield that the controller also owns.
     /// </summary>
-    private static IReadOnlyList<Permanent> DefaultPicker(Player you, Creature yorion) =>
+    private static IReadOnlyList<Permanent> DefaultPicker(Player you, Permanent yorion) =>
         you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p =>

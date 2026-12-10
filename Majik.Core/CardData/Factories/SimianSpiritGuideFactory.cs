@@ -66,6 +66,7 @@ public static class SimianSpiritGuideFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var guide = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = guide;
 
         // ----------------------------------------------------------------
         // Exile this card from your hand: Add {R}.
@@ -81,8 +82,8 @@ public static class SimianSpiritGuideFactory
             source: guide,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => guide.Zone == ZoneType.Hand,
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Exiles it from your hand"), _ => ExileFromHand(guide)),
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Hand,
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Exiles it from your hand"), _ => ExileFromHand(abilitySource)),
             tapsAsCost: false));
 
         return guide;
@@ -95,7 +96,7 @@ public static class SimianSpiritGuideFactory
     /// the hand (shouldn't happen given the canActivateCheck gate).
     /// Mirrors <see cref="LotusPetalFactory"/>'s inline-cost closure.
     /// </summary>
-    private static void ExileFromHand(Creature guide)
+    private static void ExileFromHand(Permanent guide)
     {
         if (guide.Zone != ZoneType.Hand) return;
 

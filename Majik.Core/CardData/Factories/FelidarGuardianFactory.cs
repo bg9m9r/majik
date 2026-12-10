@@ -103,6 +103,7 @@ public static class FelidarGuardianFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Cat, CardSubtype.Beast });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -131,14 +132,14 @@ public static class FelidarGuardianFactory
             async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "may" → declined
 
                 if (chosen[0][0] is not Permanent target) return;
                 // "another" — cannot target Felidar Guardian itself.
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!ReferenceEquals(target.Controller, you)) return;

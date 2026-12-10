@@ -111,6 +111,7 @@ public static class IfnirDeadlandsFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}, Pay 1 life: Add {B}.
@@ -125,7 +126,7 @@ public static class IfnirDeadlandsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
@@ -151,7 +152,7 @@ public static class IfnirDeadlandsFactory
                 // owner's graveyard. Performed as part of the already-paid
                 // cost; runs regardless of target legality. Mirrors the
                 // Ramunap Ruins / Barbarian Ring closure.
-                SacrificeSelf(land);
+                SacrificeSelf(abilitySource);
 
                 // Counter half — gate the chosen target (CR 608.2b — illegal
                 // target → the counter half does nothing).
@@ -164,7 +165,7 @@ public static class IfnirDeadlandsFactory
 
                 // "an opponent controls" — the controller of the target must
                 // not be this land's controller (CR 608.2b).
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (ReferenceEquals(target.Controller, controller)) return;
 
                 // CR 122 — put two -1/-1 counters on the target creature.
@@ -197,7 +198,7 @@ public static class IfnirDeadlandsFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Ramunap Ruins / Barbarian Ring.
     /// </summary>
-    private static void SacrificeSelf(Land land)
+    private static void SacrificeSelf(Permanent land)
     {
         var ownerOfSelf = land.Owner;
         if (ownerOfSelf == null) return;

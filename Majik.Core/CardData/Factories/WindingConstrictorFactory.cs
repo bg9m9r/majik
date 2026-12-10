@@ -99,6 +99,7 @@ public static class WindingConstrictorFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -106,7 +107,7 @@ public static class WindingConstrictorFactory
         // "If you would get one or more counters, you get that many plus one
         // of each of those kinds of counters instead."
         replacements?.Register<PlayerCounterAddIntent>(new ConditionalCounterAmountReplacement<PlayerCounterAddIntent>(
-            card, CounterAmountChange.PlusOne, intent => ReferenceEquals(intent.Target, card.Controller)));
+            card, CounterAmountChange.PlusOne, intent => ReferenceEquals(intent.Target, source.Controller)));
 
         return card;
     }
@@ -120,9 +121,9 @@ public static class WindingConstrictorFactory
 /// </summary>
 public sealed class WindingConstrictorAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public WindingConstrictorAddReplacement(Creature source)
+    public WindingConstrictorAddReplacement(Permanent source)
         : base(source, CounterAmountChange.PlusOne)
     {
         _source = source;

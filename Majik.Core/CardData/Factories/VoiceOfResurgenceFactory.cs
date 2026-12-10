@@ -136,6 +136,7 @@ public static class VoiceOfResurgenceFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -156,7 +157,7 @@ public static class VoiceOfResurgenceFactory
         // ----------------------------------------------------------------
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var controller = card.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
 
             // (1) Opponent-cast gate (CR 109.5 — "an opponent" reads
             //     against the trigger's controller).
@@ -185,7 +186,7 @@ public static class VoiceOfResurgenceFactory
             $"{CardName}: create a G/W Elemental creature token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -219,7 +220,7 @@ public static class VoiceOfResurgenceFactory
             ctx =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 CreateElementalToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 

@@ -185,27 +185,19 @@ public sealed class CopiedRegistrationsGuardTests
         failures.Should().BeEmpty("what a copy was given goes with the copy");
     }
 
-    /// <summary>
-    /// A registration that cannot be made for the copy leaves the copy with none of the card's: the
-    /// rebinder shares one copy of a factory's captured locals between registrations, and one that failed
-    /// part way would hand a later registration the template's card. Every listed pair, every service.
-    /// </summary>
     [Fact]
-    public void ACopyThatCannotBeGivenEveryRegistration_IsGivenNone()
+    public void AConcreteRegistrationFailsBeforeInstallingAnyOfTheBuild()
     {
-        var failures = new List<string>();
-        foreach (var row in Ratchet.Rows(Ratchet.Working.Read(OtherKindList)))
-        {
-            using var game = new TestGame();
-            var host = (Permanent)game.Place(game.Alice, Hosts[row[2]]);
-            var before = Counts(game);
-            var outcome = Give(game, host, row[0]);
-            var after = Counts(game);
-            if (outcome.Made != 0 || !after.SequenceEqual(before))
-                failures.Add($"{row[0]} as a {row[2]}: {outcome.Made} made, counts {string.Join(",", before)} -> {string.Join(",", after)}");
-        }
+        using var game = new TestGame();
+        var host = (Permanent)game.Place(game.Alice, "Mind Stone");
+        var build = CopiedRegistrations.Build(host, "Grizzly Bears")!;
+        var creature = (Creature)build.Printed;
+        creature.AddBattlefieldRegistration(() => () => creature.Tap());
+        var before = Counts(game);
 
-        failures.Should().BeEmpty("a copy is given all of a card's registrations or none of them");
+        var give = () => build.Give(new CopyGifts(host, ObjectTracking.ThisObject));
+        give.Should().Throw<InvalidOperationException>().WithMessage("*Grizzly Bears*registration*");
+        Counts(game).Should().Equal(before);
     }
 
     /// <summary>The pairs of a card and a kind of permanent it cannot be given to (what <c>copied-registrations-other-kind.tsv</c> lists).</summary>

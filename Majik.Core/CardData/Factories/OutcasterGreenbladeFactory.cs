@@ -109,6 +109,7 @@ public static class OutcasterGreenbladeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class OutcasterGreenbladeFactory
             $"{CardName}: search a basic land or Desert -> hand, then shuffle",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 return TutorBasicOrDesertToHandAsync(controller, ctx);
             });
 
@@ -230,10 +231,10 @@ public static class OutcasterGreenbladeFactory
     /// </summary>
     public sealed class DesertPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
 
-        public DesertPumpStaticEffect(Creature source, Player controller)
+        public DesertPumpStaticEffect(Permanent source, Player controller)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -249,7 +250,9 @@ public static class OutcasterGreenbladeFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Greenblade itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -266,16 +269,15 @@ public static class OutcasterGreenbladeFactory
         /// Sim-only: reconstruct an identical <see cref="DesertPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The Desert count reads clonedSource.Controller live.
-        /// preserves: nothing scalar; source → clonedSource (as Creature); controller → clonedSource.Controller.
+        /// preserves: nothing scalar; source → clonedSource; controller → clonedSource.Controller.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Permanent clonedSource,
             Func<IReadOnlyList<Player>>? clonedPlayers)
         {
-            if (clonedSource is not Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new DesertPumpStaticEffect(clonedCreature, clonedController);
+            return new DesertPumpStaticEffect(clonedSource, clonedController);
         }
     }
 
@@ -292,7 +294,7 @@ public static class OutcasterGreenbladeFactory
     /// </summary>
     private sealed class DesertPumpLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -301,7 +303,7 @@ public static class OutcasterGreenbladeFactory
         private bool _attached;
 
         public DesertPumpLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

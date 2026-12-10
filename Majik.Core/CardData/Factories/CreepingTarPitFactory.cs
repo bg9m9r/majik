@@ -100,6 +100,7 @@ public static class CreepingTarPitFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -139,13 +140,13 @@ public static class CreepingTarPitFactory
 
                 // Layer 4 — add Creature type and Elemental subtype (CR 613.1c).
                 // Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new CreepingTarPitAnimateEffect(land));
+                effectsInPlay.Register(new CreepingTarPitAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 3/2 (CR 613.7b).
-                effectsInPlay.Register(new CreepingTarPitBecomesPTEffect(land, 3, 2));
+                effectsInPlay.Register(new CreepingTarPitBecomesPTEffect(abilitySource, 3, 2));
 
                 // Layer 6 — grant Shroud keyword until EOT (CR 702.18 / CR 613.1f).
-                effectsInPlay.Register(new CreepingTarPitShroudEffect(land));
+                effectsInPlay.Register(new CreepingTarPitShroudEffect(abilitySource));
             });
 
         land.AddAbility(new ActivatedAbility(

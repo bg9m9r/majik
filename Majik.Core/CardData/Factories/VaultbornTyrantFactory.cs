@@ -125,6 +125,7 @@ public static class VaultbornTyrantFactory
         // keyword marker) comes from the embedded JSON definition.
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB power-4+ trigger — CR 603.6a / 603.2.
@@ -138,7 +139,7 @@ public static class VaultbornTyrantFactory
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
-            if (!ReferenceEquals(e.Card.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)) return false;
             if (e.Card is not Creature entering) return false;
             return entering.Power >= PowerThreshold;
         });
@@ -147,7 +148,7 @@ public static class VaultbornTyrantFactory
             $"{CardName}: gain {LifeGain} life and draw a card",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 119.3 — gain 3 life.
                 Fx.GainLife(controller, LifeGain);
                 // CR 121.1 — draw a card (routes through the replacement bus +
@@ -180,7 +181,7 @@ public static class VaultbornTyrantFactory
         {
             var diesEffect = Effect.WithContext(
                 $"{CardName}: create an artifact token copy of it",
-                rc => CreateArtifactCopyToken(rc.You(card), ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers)));
+                rc => CreateArtifactCopyToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers)));
 
             var diesTrigger = new TriggeredAbility(
                 source: card,

@@ -71,6 +71,7 @@ public static class SeaGateWreckageFactory
 
         // Plain Land — no subtype, no supertype.
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -99,7 +100,7 @@ public static class SeaGateWreckageFactory
             $"{CardName}: draw a card",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.DrawCards(controller, 1);
             });
 

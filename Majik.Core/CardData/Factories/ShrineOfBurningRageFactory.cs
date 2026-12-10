@@ -132,6 +132,7 @@ public static class ShrineOfBurningRageFactory
         // below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var shrine = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = shrine;
 
         // ----------------------------------------------------------------
         // Charge-counter accrual (CR 603.1 / CR 122.1).
@@ -144,8 +145,8 @@ public static class ShrineOfBurningRageFactory
         // ----------------------------------------------------------------
         void AddChargeCounter()
         {
-            if (shrine.Zone != ZoneType.Battlefield) return;
-            CountersService.Add(shrine, CounterType.Charge, 1);
+            if (abilitySource.Zone != ZoneType.Battlefield) return;
+            CountersService.Add(abilitySource, CounterType.Charge, 1);
         }
 
         // CR 500.4 — "At the beginning of your upkeep".
@@ -166,7 +167,7 @@ public static class ShrineOfBurningRageFactory
         // (CR 105.2a / CR 202.2 — color derived from mana cost pips +
         // color indicator).
         var redCastCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, shrine.Controller ?? owner)
+            ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)
             && CardColors.GetColors(e.Spell.Card).Contains(ManaColor.Red));
 
         var redCastTrigger = new TriggeredAbility(
@@ -202,7 +203,7 @@ public static class ShrineOfBurningRageFactory
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
                 // graveyard its Counters bag is gone (CR 121.2).
-                var damage = rc.SourceView(shrine).Status.Counters.Count(CounterType.Charge);
+                var damage = rc.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge);
 
                 // Resolve the chosen target before moving the Shrine.
                 object? target = null;
@@ -217,17 +218,17 @@ public static class ShrineOfBurningRageFactory
                 // (CR 701.16). Route through Fx.Sacrifice when a bus is wired so
                 // the resolve-only path publishes PermanentSacrificedEvent
                 // (CR 701.16a); otherwise do the raw zone move.
-                if (shrine.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(shrine))
+                if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(shrine);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(shrine);
-                        owner.Zones.Graveyard.AddCard(shrine);
-                        shrine.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

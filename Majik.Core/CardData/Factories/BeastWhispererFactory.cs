@@ -88,6 +88,7 @@ public static class BeastWhispererFactory
         // abilities — the cast trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Cast trigger — CR 603.1.
@@ -117,7 +118,7 @@ public static class BeastWhispererFactory
             $"{CardName}: draw a card (whenever you cast a creature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

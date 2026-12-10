@@ -79,6 +79,7 @@ public static class KorOutfitterFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -91,7 +92,7 @@ public static class KorOutfitterFactory
             $"{CardName}: attach an Equipment you control to a creature you control",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 603.7c — re-check legality at resolution. "target
                 // Equipment you control" → first Equipment the controller

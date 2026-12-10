@@ -79,6 +79,7 @@ public static class SramSeniorEdificerFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Dwarf, CardSubtype.Advisor });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -100,7 +101,7 @@ public static class SramSeniorEdificerFactory
             // (mirrors the Monastery Mentor pattern; the owner closure is
             // a safe fallback because Sram cannot change controller in
             // any printed effect).
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -116,7 +117,7 @@ public static class SramSeniorEdificerFactory
             $"{CardName}: draw a card (whenever you cast an Aura/Equipment/Vehicle spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

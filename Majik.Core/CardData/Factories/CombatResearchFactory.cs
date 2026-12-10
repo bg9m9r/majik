@@ -119,6 +119,7 @@ public static class CombatResearchFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -138,7 +139,7 @@ public static class CombatResearchFactory
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the enchanted creature. Fall back to the
                 // aura's controller if (somehow) detached at resolution.
-                var drawFor = rc.SourceView(card).Status.AttachedTo?.Controller ?? rc.You(card);
+                var drawFor = rc.SourceView(abilitySource).Status.AttachedTo?.Controller ?? rc.You(abilitySource);
                 DrawOne(drawFor);
             });
 
@@ -148,7 +149,7 @@ public static class CombatResearchFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var enchanted = card.AttachedTo;
+                var enchanted = abilitySource.AttachedTo;
                 if (enchanted == null) return false;
                 return ReferenceEquals(e.Source, enchanted);
             }),

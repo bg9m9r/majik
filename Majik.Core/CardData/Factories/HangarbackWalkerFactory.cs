@@ -159,6 +159,7 @@ public static class HangarbackWalkerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Construct });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: stamp the Artifact type
         // additively so HasType-based lookups + colour identity see both
@@ -219,10 +220,10 @@ public static class HangarbackWalkerFactory
             $"{CardName}: create N Thopter tokens (N = +1/+1 counters at dies)",
             rc =>
             {
-                var n = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
+                var n = rc.SourceView(abilitySource).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
-                var controller = rc.You(card); // CR 603.10a, 109.5
+                var controller = rc.You(abilitySource); // CR 603.10a, 109.5
                 for (var i = 0; i < n; i++)
                 {
                     var spec = new TokenFactory.TokenSpec(
@@ -270,8 +271,8 @@ public static class HangarbackWalkerFactory
             $"{CardName}: put a +1/+1 counter on self",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var activatedAbility = new ActivatedAbility(

@@ -102,6 +102,7 @@ public static class TransguildPromenadeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." — CR 614.1c. Unconditional. Shape-only
@@ -125,21 +126,21 @@ public static class TransguildPromenadeFactory
             $"{CardName}: when this enters, sacrifice it unless you pay {{1}}",
             async ctx =>
             {
-                if (!ctx.SourceIsStillThatPermanent(land)) return;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 var cost = ManaCost.Parse(SacrificeTax);
 
                 // Asked through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(controller, cost, land), ctx)
-                        .ConfigureAwait(false) && ctx.SourceIsStillThatPermanent(land))
+                        Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(controller, cost, abilitySource), ctx)
+                        .ConfigureAwait(false) && ctx.SourceIsStillThatPermanent(abilitySource))
                 {
                     // Sacrifice — Battlefield → Graveyard (CR 701.17). Raw
                     // zone move, same shape as StasisFactory's sacrifice tail.
-                    controller.Zones.Battlefield.RemoveCard(land);
-                    controller.Zones.Graveyard.AddCard(land);
-                    land.SetZone(ZoneType.Graveyard);
+                    controller.Zones.Battlefield.RemoveCard(abilitySource);
+                    controller.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
             });
 

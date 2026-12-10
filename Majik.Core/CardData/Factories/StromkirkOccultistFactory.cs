@@ -94,6 +94,7 @@ public static class StromkirkOccultistFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class StromkirkOccultistFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // Exile the top card of the controller's own library.
                 // Empty-library is a no-op (CR 120.3 — SBAs handle the
@@ -144,7 +145,7 @@ public static class StromkirkOccultistFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
-                ReferenceEquals(e.Source, card) && e.TargetPlayer != null),
+                ReferenceEquals(e.Source, abilitySource) && e.TargetPlayer != null),
             effects: new IEffect[] { impulseEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

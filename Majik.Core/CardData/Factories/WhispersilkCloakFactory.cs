@@ -107,6 +107,7 @@ public static class WhispersilkCloakFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         if (continuousEffects != null)
         {
@@ -123,7 +124,7 @@ public static class WhispersilkCloakFactory
             continuousEffects.Register(RuleEffects.StaticCant(
                 card,
                 CombatRestriction.CannotBeBlocked,
-                c => ReferenceEquals(card.AttachedTo, c)));
+                c => ReferenceEquals(abilitySource.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------

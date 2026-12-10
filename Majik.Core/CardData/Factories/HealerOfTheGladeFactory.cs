@@ -69,6 +69,7 @@ public static class HealerOfTheGladeFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -87,7 +88,7 @@ public static class HealerOfTheGladeFactory
             $"{CardName}: you gain {LifeGainAmount} life (when this creature enters)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

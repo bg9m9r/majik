@@ -96,6 +96,7 @@ public static class CivicWayfinderFactory
         // abilities — the ETB basic-land tutor is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -114,7 +115,7 @@ public static class CivicWayfinderFactory
             $"{CardName}: search library for a basic land card, put it into hand, then shuffle",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TypedCyclingFactory.TutorTypedCardAsync(
                     ctx: ctx,
                     owner: controller,

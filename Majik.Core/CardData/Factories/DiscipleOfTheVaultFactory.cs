@@ -101,6 +101,7 @@ public static class DiscipleOfTheVaultFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Cleric });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,7 +138,7 @@ public static class DiscipleOfTheVaultFactory
                 // controller (the trigger reads "target opponent") and
                 // skip players already at <= 0 life (they'll be removed
                 // by SBAs anyway).
-                if (ReferenceEquals(chosen, rc.You(card))) return;
+                if (ReferenceEquals(chosen, rc.You(abilitySource))) return;
                 Fx.LoseLife(chosen, 1);
             });
 

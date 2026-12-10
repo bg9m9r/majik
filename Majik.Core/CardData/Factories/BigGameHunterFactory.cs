@@ -86,6 +86,7 @@ public static class BigGameHunterFactory
         // is intrinsic (MadnessCatalog + Fx.DiscardCard).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB destroy trigger — CR 603.6a.
@@ -97,7 +98,7 @@ public static class BigGameHunterFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target creature with power 4 or greater (no regeneration)",

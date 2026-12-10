@@ -328,7 +328,9 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
                 if (id.Parent is MemberAccessExpressionSyntax ma && ma.Name == id) continue;
                 if (id.Parent is NameColonSyntax) continue;
                 var decl = Bind(id);
-                if (decl is not null && ReferenceEquals(decl, source))
+                if (decl is not null && (ReferenceEquals(decl, source) ||
+                    decl is VariableDeclaratorSyntax { Initializer.Value: IdentifierNameSyntax alias } &&
+                    source is not null && ReferenceEquals(Bind(alias), source)))
                 {
                     if (trigger && id.Parent is MemberAccessExpressionSyntax read && read.Expression == id
                         && read.Name.Identifier.Text == "Controller")

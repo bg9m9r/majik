@@ -26,39 +26,36 @@ internal sealed class CopiedRegistrations(GameServices services)
     private readonly List<ContinuousEffect> _effectsBefore = [.. services.Effects.RegisteredEffects];
     private readonly IReadOnlyList<(Type Event, Delegate Handler)> _handlersBefore = Handlers(services);
 
-    /// <summary>
-    /// Give <paramref name="target"/> what the build of the card named <paramref name="origin"/> registers.
-    /// </summary>
-    /// <returns>What the build registered, what was made for the permanent, and what could not be: a
-    /// registration whose code is typed on another kind of card than the copy is (a creature's effect on
-    /// a land, #5432). When one cannot be made, none is (a part made from a half-rebound capture would
-    /// hold the template's card). The guard (CopiedRegistrationsGuardTests) holds the pool to it.</returns>
-    internal static Outcome Give(
-        Permanent target, string origin, CopyGifts gifts)
+    internal sealed record BoundBuild(Permanent Printed, SimRebinder Binding, CopiedRegistrations Registrations, Game.Game Game)
+    {
+        internal Outcome Give(CopyGifts gifts)
+        {
+            var result = Registrations.Collect(Printed, Game, gifts, Binding);
+            if (result.NotCarried.Count > 0)
+                throw new InvalidOperationException($"Cannot bind {Printed.Name}'s copied registrations: {string.Join("; ", result.NotCarried)}");
+            return result;
+        }
+    }
+
+    // CR 607.5, 707.2 — every ability and registration shares one fresh binding.
+    internal static BoundBuild? Build(Permanent target, string? origin)
     {
         var controller = target.Controller ?? target.Owner;
-        if (controller?.Game is not { } game || game.Services.Cards is not { } cards || cards.GetByName(origin) is null)
-            return new Outcome(0, 0, []);
-
-        var (template, seat) = GameBuilder.BuildTemplate(cards, "template");
-        var build = new CopiedRegistrations(template.Services);
-
-        Card made;
-        // The template has its own clock and registries; its ids must not use the live game's sequence.
+        if (origin is null || controller?.Game is not { } game || game.Services.Cards is not { } cards
+            || cards.GetByName(origin) is null) return null;
+        var (template, seat) = GameBuilder.BuildTemplate(cards, "template", game.Options);
+        var registrations = new CopiedRegistrations(template.Services);
+        Permanent printed;
         using (DeterministicIdScope.Push(DeterministicIdSource.ForACopyOfNoSource()))
         {
-            made = (Card)template.CreateCard(seat, origin);
+            printed = (Permanent)template.CreateCard(seat, origin);
         }
-
-        var rebinder = new SimRebinder(
-            new Dictionary<Guid, ICard> { [made.InstanceId] = target },
-            new Dictionary<Player, Player> { [seat] = controller },
-            new SimServices(game.Services),
-            new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [template] = game },
-            keepsOtherCards: true);
-
-        return build.Collect(made, game, gifts, rebinder);
+        var binding = SimRebinder.ForCopiedAbility(printed, target, seat, controller, new SimServices(game.Services));
+        return new BoundBuild(printed, binding, registrations, game);
     }
+
+    internal static Outcome Give(Permanent target, string origin, CopyGifts gifts) =>
+        Build(target, origin)?.Give(gifts) ?? new Outcome(0, 0, []);
 
     /// <summary>The registrations made by one card build. A token owns the originals. A permanent
     /// copying another card gets the same inventory rebound from the template game.</summary>

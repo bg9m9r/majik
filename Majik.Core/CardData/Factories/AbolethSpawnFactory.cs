@@ -99,6 +99,7 @@ public static class AbolethSpawnFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Fish, CardSubtype.Horror });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -139,7 +140,7 @@ public static class AbolethSpawnFactory
                 // resolution. If the target's controller is now the same as
                 // Aboleth Spawn's, the printed text no longer applies (and
                 // gaining control of your own creature is a no-op anyway).
-                var myController = rc.You(card);
+                var myController = rc.You(abilitySource);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.20 — Untap. The "Untap that creature" half is

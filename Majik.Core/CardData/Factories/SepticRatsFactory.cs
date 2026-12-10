@@ -111,6 +111,7 @@ public static class SepticRatsFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -149,7 +150,7 @@ public static class SepticRatsFactory
 
                 // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
                 effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(
-                    card, PumpPower, PumpToughness));
+                    abilitySource, PumpPower, PumpToughness));
             });
 
         var attackTrigger = new TriggeredAbility(

@@ -89,6 +89,7 @@ public static class BottleGnomesFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -101,8 +102,8 @@ public static class BottleGnomesFactory
             $"{CardName}: sacrifice self + gain {LifeGain} life",
             rc =>
             {
-                var controller = card.Controller ?? owner;
-                SacrificeSelf(card, controller, ResolvingGame.EventBus(rc, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, controller, ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 119.3 — lifegain fired unconditionally per the printed
                 // "You gain 3 life". The gnomes is already gone (sacrifice
@@ -133,7 +134,7 @@ public static class BottleGnomesFactory
     /// guarded so a cost-already-paid re-entry is a no-op (the cost-seam publish
     /// and this resolve publish never both fire).
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player controller, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player controller, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         if (eventBus != null) Primitives.Fx.Sacrifice(card);

@@ -86,6 +86,7 @@ public static class MortuaryMireFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // Enters-tapped — CR 614.1c. Unconditional "This land enters tapped."
         // Shape-only path (no ReplacementBus) skips registration; same posture
@@ -119,7 +120,7 @@ public static class MortuaryMireFactory
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(abilitySource))) return;
                 if (!target.HasType(CardType.Creature)) return;
 
                 target.Owner.Zones.Graveyard.RemoveCard(target);

@@ -64,6 +64,7 @@ public static class SolitudeFactory
             power: 3,
             toughness: 2,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -94,7 +95,7 @@ public static class SolitudeFactory
         // ----------------------------------------------------------------
         TriggeredAbility? exileTrigger = null;
         var exileCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var exileEffect = new Effect(
             "Solitude — exile up to one other target creature; that creature's controller gains life equal to its power",
@@ -107,7 +108,7 @@ public static class SolitudeFactory
                 var raw = chosen[0][0];
                 if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 // "other" — cannot target Solitude itself even if somehow legal.
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
                 if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
 
                 // Snapshot power BEFORE moving the creature (CR 112.7a — last

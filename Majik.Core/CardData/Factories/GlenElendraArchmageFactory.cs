@@ -106,6 +106,7 @@ public static class GlenElendraArchmageFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Faerie, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -131,11 +132,11 @@ public static class GlenElendraArchmageFactory
                 // CR 701.16a — route through the bus-aware Fx.Sacrifice overload
                 // when a bus is wired so PermanentSacrificedEvent fires; bus-less
                 // = move only. Idempotent guard against stale activations.
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(card);
-                    else Fx.Sacrifice(card);
+                    var controller = abilitySource.Controller ?? owner;
+                    if (eventBusInPlay != null) Fx.Sacrifice(abilitySource);
+                    else Fx.Sacrifice(abilitySource);
                 }
 
                 // ---- Counter target noncreature spell ----

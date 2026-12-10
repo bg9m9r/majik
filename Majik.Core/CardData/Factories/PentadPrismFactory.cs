@@ -88,6 +88,7 @@ public static class PentadPrismFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var prism = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = prism;
         prism.SetOwner(owner);
         prism.SetController(owner);
 
@@ -117,9 +118,9 @@ public static class PentadPrismFactory
                 source: prism,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => prism.Zone == ZoneType.Battlefield
-                                        && prism.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(prism)),
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource)),
                 tapsAsCost: false));
         }
 
@@ -131,7 +132,7 @@ public static class PentadPrismFactory
     /// counter from the prism. Defensive against an empty pool (the
     /// canActivateCheck gate makes that unreachable in practice).
     /// </summary>
-    private static void RemoveOneChargeCounter(Artifact prism)
+    private static void RemoveOneChargeCounter(Permanent prism)
     {
         if (prism.Counters.Count(CounterType.Charge) <= 0) return;
         CountersService.Remove(prism, CounterType.Charge, 1);

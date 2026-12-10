@@ -107,6 +107,7 @@ public static class NobleHierarchFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,21 +125,21 @@ public static class NobleHierarchFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         // {T}: Add {W}
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{W}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         // {T}: Add {U}
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{U}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         // CR 702.83a — Exalted, built by the one shared builder (#4218):
         // it triggers only when exactly one creature you control is

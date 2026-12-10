@@ -88,6 +88,7 @@ public static class SplitskinDollFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability (CR 603.1 / 603.6a):
@@ -101,7 +102,7 @@ public static class SplitskinDollFactory
             + "creature with power 2 or less",
             async rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 121.1 — always draw one card first.
                 Fx.DrawCards(controller, 1);
@@ -113,7 +114,7 @@ public static class SplitskinDollFactory
                 var controlsAnotherSmallCreature = controller.Zones.Battlefield
                     .GetCards()
                     .OfType<Creature>()
-                    .Any(c => !ReferenceEquals(c, card)
+                    .Any(c => !ReferenceEquals(c, abilitySource)
                               && c.Power <= SmallCreaturePowerCap);
 
                 if (!controlsAnotherSmallCreature)

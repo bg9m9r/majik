@@ -117,6 +117,7 @@ public static class OverlordOfTheHauntwoodsFactory
         // enters-or-attacks trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Impending 4 — marker keyword (mechanic deferred; see class
         // remarks). Arg carries the printed counter count.
@@ -130,7 +131,7 @@ public static class OverlordOfTheHauntwoodsFactory
         // card and read card.Controller inside the effect.
         // ----------------------------------------------------------------
         IEffect BuildTriggerEffect(string label) =>
-            new Effect(label, _ => CreateEverywhereTokenAsync(card));
+            new Effect(label, _ => CreateEverywhereTokenAsync(abilitySource));
 
         // ETB trigger — CR 603.1.
         var etbTrigger = new TriggeredAbility(
@@ -161,7 +162,7 @@ public static class OverlordOfTheHauntwoodsFactory
     /// (CR 111 / CR 305.6). The token enters tapped (CR 110.6b — it's
     /// created already tapped, not via an enters-tapped replacement).
     /// </summary>
-    public static ValueTask CreateEverywhereTokenAsync(Creature overlord)
+    public static ValueTask CreateEverywhereTokenAsync(Permanent overlord)
     {
         ArgumentNullException.ThrowIfNull(overlord);
         var controller = overlord.Controller

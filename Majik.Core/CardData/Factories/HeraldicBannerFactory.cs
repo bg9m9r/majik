@@ -93,6 +93,7 @@ public static class HeraldicBannerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var artifact = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = artifact;
         artifact.SetOwner(owner);
         artifact.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class HeraldicBannerFactory
             source: artifact,
             controller: owner,
             manaGenerator: () => choice.SinglePip(),
-            canActivateCheck: () => !artifact.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             printedManaGenerated: choice.SinglePip(),
             spendRestriction: null,
             livePreview: () => choice.SinglePip()));

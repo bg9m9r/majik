@@ -96,6 +96,7 @@ public static class CruelCelebrantFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vampire });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +125,7 @@ public static class CruelCelebrantFactory
             // live read is stale for a creature controlled via a control-change
             // effect (Act of Treason / Threaten).
             // "you" is its controller now (CR 603.2, 109.5); for its own death the one it had as it left (CR 603.10a).
-            var you = ReferenceEquals(e.DepartedCard, card) ? e.LkiController ?? owner : Triggers.You(ability, owner);
+            var you = ReferenceEquals(e.DepartedCard, abilitySource) ? e.LkiController ?? owner : Triggers.You(ability, owner);
             return ReferenceEquals(e.LkiController, you);
         });
 
@@ -137,7 +138,7 @@ public static class CruelCelebrantFactory
             $"{CardName}: each opponent loses 1 life + controller gains 1 life",
             ctx =>
             {
-                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
+                var controller = ctx.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

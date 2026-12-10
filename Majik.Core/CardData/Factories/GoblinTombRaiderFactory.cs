@@ -145,9 +145,9 @@ public static class GoblinTombRaiderFactory
     /// </summary>
     public sealed class ArtifactSelfPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public ArtifactSelfPumpStaticEffect(Creature source)
+        public ArtifactSelfPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -162,7 +162,9 @@ public static class GoblinTombRaiderFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Goblin Tomb Raider itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
@@ -184,14 +186,12 @@ public static class GoblinTombRaiderFactory
         /// Sim-only: reconstruct an identical <see cref="ArtifactSelfPumpStaticEffect"/>
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// The artifact-controls predicate reads clonedSource.Controller live.
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new ArtifactSelfPumpStaticEffect(clonedCreature)
-                : null;
+            => new ArtifactSelfPumpStaticEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -213,9 +213,9 @@ public static class GoblinTombRaiderFactory
     /// </summary>
     public sealed class ArtifactHasteStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public ArtifactHasteStaticEffect(Creature source)
+        public ArtifactHasteStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -230,14 +230,18 @@ public static class GoblinTombRaiderFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Goblin Tomb Raider itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>
         /// Grant Haste (CR 702.10) only while the controller controls an
         /// artifact. Reads <see cref="Permanent.Controller"/> live (CR 109.5).
         /// </summary>
-        public override void Apply(CreatureCharacteristics chars)
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+        public override void Apply(PermanentCharacteristics chars)
         {
             var controller = _source.Controller;
             if (controller == null) return;
@@ -261,7 +265,7 @@ public static class GoblinTombRaiderFactory
     /// </summary>
     private sealed class ArtifactConditionLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -270,7 +274,7 @@ public static class GoblinTombRaiderFactory
         private bool _attached;
 
         public ArtifactConditionLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

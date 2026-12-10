@@ -96,6 +96,7 @@ public static class RecklessLackeyFactory
         // 1/2 at {R}, intrinsic First strike + Haste keyword markers).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {2}{R}, Sacrifice this creature: Draw a card and create a Treasure
@@ -109,7 +110,7 @@ public static class RecklessLackeyFactory
             $"{CardName}: draw a card and create a Treasure token.",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 121.1 — draw a card. Replacement bus per-draw; an empty
                 // library stamps the SBA loss flag (CR 704.5b) without

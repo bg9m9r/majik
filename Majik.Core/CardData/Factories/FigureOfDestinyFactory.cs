@@ -98,6 +98,7 @@ public static class FigureOfDestinyFactory
         // layered on below — none is expressible in the JSON ability schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {R/W}: becomes a Kithkin Spirit, base P/T 2/2.  (No gate.)
@@ -111,7 +112,7 @@ public static class FigureOfDestinyFactory
                 Effect.WithContext(
                     $"{CardName}: becomes a Kithkin Spirit with base P/T 2/2 (CR 613.1d / 613.7b)",
                     rc => ApplyLevel(
-                        ResolvingGame.Effects(rc, effects), card,
+                        ResolvingGame.Effects(rc, effects), abilitySource,
                         requiredSubtype: null,
                         addedSubtype: CardSubtype.Spirit,
                         power: 2, toughness: 2,
@@ -131,7 +132,7 @@ public static class FigureOfDestinyFactory
                 Effect.WithContext(
                     $"{CardName}: if a Spirit, becomes a Kithkin Spirit Warrior with base P/T 4/4 (CR 608.2c)",
                     ctx => ApplyLevel(
-                        ResolvingGame.Effects(ctx, effects), card,
+                        ResolvingGame.Effects(ctx, effects), abilitySource,
                         requiredSubtype: CardSubtype.Spirit,
                         addedSubtype: CardSubtype.Warrior,
                         power: 4, toughness: 4,
@@ -155,7 +156,7 @@ public static class FigureOfDestinyFactory
                 Effect.WithContext(
                     $"{CardName}: if a Warrior, becomes a Kithkin Spirit Warrior Avatar with base P/T 8/8, flying, first strike (CR 608.2c / 702.9 / 702.7)",
                     resolving => ApplyLevel(
-                        ResolvingGame.Effects(resolving, effects), card,
+                        ResolvingGame.Effects(resolving, effects), abilitySource,
                         requiredSubtype: CardSubtype.Warrior,
                         addedSubtype: CardSubtype.Avatar,
                         power: 8, toughness: 8,
@@ -177,7 +178,7 @@ public static class FigureOfDestinyFactory
     /// </summary>
     private static void ApplyLevel(
         ContinuousEffectsService? effects,
-        Creature card,
+        Permanent card,
         CardSubtype? requiredSubtype,
         CardSubtype addedSubtype,
         int power,

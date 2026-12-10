@@ -142,6 +142,7 @@ public static class WardenOfTheInnerSkyFactory
         // counter-threshold static + tap-three activation are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -158,13 +159,13 @@ public static class WardenOfTheInnerSkyFactory
             $"{CardName}: put a +1/+1 counter on self, then scry {ScryAmount}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 614 — route through CountersService.Add so Hardened Scales
                 // / Doubling Season rewrite the count, the post-commit
                 // CounterAddedEvent fires, and the Flying/Vigilance static's
                 // live threshold read picks up the new total.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
 
                 // CR 701.20 — scry 1. Standard ScryAction pipeline, agent-driven
                 // when an agent is registered, all-bottom default otherwise
@@ -233,9 +234,9 @@ public static class WardenOfTheInnerSkyFactory
 /// </summary>
 public sealed class WardenOfTheInnerSkyFlyingVigilanceEffect : StaticAbilityEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
 
-    public WardenOfTheInnerSkyFlyingVigilanceEffect(Creature source)
+    public WardenOfTheInnerSkyFlyingVigilanceEffect(Permanent source)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
@@ -254,10 +255,14 @@ public sealed class WardenOfTheInnerSkyFlyingVigilanceEffect : StaticAbilityEffe
             >= WardenOfTheInnerSkyFactory.KeywordCounterThreshold;
 
     /// <summary>The static grants the keywords to its own source only.</summary>
-    public override bool AppliesTo(Creature creature) =>
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature) =>
         ReferenceEquals(creature, _source);
 
-    public override void Apply(CreatureCharacteristics chars)
+    public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars)
     {
         chars.Keywords.Add("Flying");
         chars.Keywords.Add("Vigilance");

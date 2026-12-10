@@ -92,6 +92,7 @@ public static class BorosReckonerFactory
             toughness: 3,
             supertypes: null,
             subtypes: new[] { CardSubtype.Minotaur, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -116,7 +117,7 @@ public static class BorosReckonerFactory
                 // No-op when unset or when the amount is 0.
                 if (rc.TriggeringAmount is not (> 0 and var amount)) return;
 
-                var trig = card.Abilities.OfType<BorosReckonerTrigger>().FirstOrDefault();
+                var trig = abilitySource.Abilities.OfType<BorosReckonerTrigger>().FirstOrDefault();
                 var target = trig?.RedirectTarget;
                 if (target == null) return;
 
@@ -125,7 +126,7 @@ public static class BorosReckonerFactory
                 ICard? targetCard = target as ICard;
 
                 // Mutate state through the shared damage primitive.
-                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: ResolvingGame.EventBus(rc, eventBus));
+                Majik.Core.Effects.DamageFunnel.Deal(target, amount, abilitySource, events: ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new BorosReckonerTrigger(
@@ -134,7 +135,7 @@ public static class BorosReckonerFactory
             condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
-                if (!ReferenceEquals(recv, card)) return false;
+                if (!ReferenceEquals(recv, abilitySource)) return false;
                 if (e.Amount <= 0) return false;
                 (ability as TriggeredAbility)?.SetTriggeringAmount(e.Amount);
                 return true;

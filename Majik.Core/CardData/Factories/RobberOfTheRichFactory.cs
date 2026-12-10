@@ -140,7 +140,7 @@ public static class RobberOfTheRichFactory
     /// that card …" (CR 508.1f + CR 603.4 intervening-if + CR 118.9 grant.)
     /// </summary>
     private static void AttachAttackExileTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService,
         TriggerManager? triggers,

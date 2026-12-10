@@ -125,6 +125,7 @@ public static class KikiJikiMirrorBreakerFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -166,7 +167,7 @@ public static class KikiJikiMirrorBreakerFactory
 
                 // The live source after a RebindTo (= the bearer); the captured
                 // `card` is the ctx-less legacy Execute() fallback only.
-                var self = (ctx.Source as Permanent) ?? card;
+                var self = (ctx.Source as Permanent) ?? abilitySource;
                 var controller = ctx.Controller ?? self.Controller ?? owner;
 
                 // CR 608.2b — resolve-time legality recheck. The printed

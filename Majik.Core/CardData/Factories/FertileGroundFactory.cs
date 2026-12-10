@@ -102,6 +102,7 @@ public static class FertileGroundFactory
         // Build identity directly (NOT via Create(owner), which now delegates
         // here — that would recurse).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // "Whenever enchanted land is tapped for mana, its controller adds
         // an additional one mana of any color." (CR 605.1b / 603.2.)
@@ -113,7 +114,7 @@ public static class FertileGroundFactory
         {
             // The bonus only fires for THIS Aura's enchanted land. AttachedTo
             // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = card.AttachedTo;
+            var enchanted = abilitySource.AttachedTo;
             if (enchanted is null) return false;
             if (!ReferenceEquals(e.Source, enchanted)) return false;
             pendingController = e.Player;
@@ -129,7 +130,7 @@ public static class FertileGroundFactory
                 // CR 106.1b — "any color" means a WUBRG colour. Colour chosen
                 // on resolution; defaults to Green (Lotus Cobra deferral).
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
-                controller?.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller?.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

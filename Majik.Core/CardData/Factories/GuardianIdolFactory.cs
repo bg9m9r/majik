@@ -112,6 +112,7 @@ public static class GuardianIdolFactory
         // current JSON AbilityDefinition schema (same posture as Restless Spire).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var idol = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = idol;
 
         // ----------------------------------------------------------------
         // "This artifact enters tapped." — unconditional ETB-tapped
@@ -142,12 +143,12 @@ public static class GuardianIdolFactory
                 // Layer 4 — add Creature type + Golem subtype. No extra type:
                 // the permanent is already an Artifact.
                 effectsInPlay.Register(TypeEffects.Animation(
-                    idol,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Golem }));
 
                 // Layer 7b — set base P/T 2/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    idol, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         idol.AddAbility(new ActivatedAbility(

@@ -104,6 +104,7 @@ public static class VoldarenEpicureFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Vampire });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -131,7 +132,7 @@ public static class VoldarenEpicureFactory
                 // target-side helper doesn't yet thread the source through,
                 // matching Creeping Chill's shape (deferred at the primitive
                 // level).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, EtbDamageAmount);

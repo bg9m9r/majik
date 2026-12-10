@@ -75,6 +75,7 @@ public static class ChampionOfTheParishFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -94,7 +95,7 @@ public static class ChampionOfTheParishFactory
         // ----------------------------------------------------------------
         var counterEffect = Effect.WithContext(
             "Champion of the Parish: put a +1/+1 counter on it (another Human entered)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var humanEtbTrigger = new TriggeredAbility(
             source: card,
@@ -104,7 +105,7 @@ public static class ChampionOfTheParishFactory
                 && e.Card.HasType(CardType.Creature)
                 && e.Card.HasSubtype(CardSubtype.Human)
                 && ReferenceEquals(e.Card.Controller, owner)
-                && !ReferenceEquals(e.Card, card)),
+                && !ReferenceEquals(e.Card, abilitySource)),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

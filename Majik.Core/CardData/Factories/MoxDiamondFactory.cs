@@ -91,6 +91,7 @@ public static class MoxDiamondFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var mox = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class MoxDiamondFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(code),
-                canActivateCheck: () => !mox.IsTapped));
+                canActivateCheck: () => !abilitySource.IsTapped));
         }
 
         // ----------------------------------------------------------------

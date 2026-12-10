@@ -91,6 +91,7 @@ public static class StinkweedImpFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Imp });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -133,7 +134,7 @@ public static class StinkweedImpFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.Target is not Creature victim) return false;
                 capturedVictim = victim;
                 return true;

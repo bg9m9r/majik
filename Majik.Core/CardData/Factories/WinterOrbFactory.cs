@@ -57,6 +57,7 @@ public static class WinterOrbFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -71,7 +72,7 @@ public static class WinterOrbFactory
                 // "As long as Winter Orb is untapped" — re-checked at cap
                 // consultation time so mid-game tap/untap of the orb itself
                 // toggles the restriction.
-                isActive: () => !card.IsTapped,
+                isActive: () => !abilitySource.IsTapped,
                 eventBus: eventBus).Attach();
         }
 

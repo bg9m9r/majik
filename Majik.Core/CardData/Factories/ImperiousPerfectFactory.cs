@@ -38,10 +38,11 @@ public static class ImperiousPerfectFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
         var card = (Creature)CardDefinitionFactory.Build(CardDefinitionLoader.FromEmbeddedResource(Slug), owner);
+        Permanent abilitySource = card;
 
         var token = Effect.WithContext(
             $"{CardName}: create a 1/1 green Elf Warrior creature token",
-            rc => CreateElfWarriorToken(rc.You(card), ResolvingGame.Zones(rc, null)));
+            rc => CreateElfWarriorToken(rc.You(abilitySource), ResolvingGame.Zones(rc, null)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

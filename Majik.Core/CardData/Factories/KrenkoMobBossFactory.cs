@@ -114,6 +114,7 @@ public static class KrenkoMobBossFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -152,8 +153,8 @@ public static class KrenkoMobBossFactory
             $"{CardName}: create X 1/1 red Goblin tokens (X = Goblins you control)",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
-                var controller = subject.Controller ?? card.Controller ?? owner;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
+                var controller = subject.Controller ?? abilitySource.Controller ?? owner;
 
                 // CR 608.2 — snapshot the count at resolution. Includes the
                 // source (no "other" qualifier on the oracle text).

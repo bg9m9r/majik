@@ -119,6 +119,7 @@ public static class SvyelunOfSeaAndSkyFactory
         // three are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Svyelun has indestructible as long as you control at least two
@@ -140,9 +141,9 @@ public static class SvyelunOfSeaAndSkyFactory
         var indestructible = new IndestructibleGrantStaticEffect(
             source: card,
             eventBus: eventBus,
-            predicate: c => ReferenceEquals(c, card)
-                && card.Zone == ZoneType.Battlefield
-                && CountOtherControllerMerfolk(card)
+            predicate: c => ReferenceEquals(c, abilitySource)
+                && abilitySource.Zone == ZoneType.Battlefield
+                && CountOtherControllerMerfolk(abilitySource)
                     >= IndestructibleMerfolkThreshold);
         indestructible.Attach();
 
@@ -156,7 +157,7 @@ public static class SvyelunOfSeaAndSkyFactory
             $"{CardName}: draw a card (attack trigger, CR 508.1f / 120.2)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 
@@ -199,7 +200,7 @@ public static class SvyelunOfSeaAndSkyFactory
                 eventBus,
                 ObjectFilter.Other & ObjectFilter.Is(CardSubtype.Merfolk) & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
                 GrantedAbility.Keyword("Ward", WardAmount),
-                () => ControllerBattlefield(card));
+                () => ControllerBattlefield(abilitySource));
             wardGrant.Attach();
         }
 
@@ -212,7 +213,7 @@ public static class SvyelunOfSeaAndSkyFactory
     /// Merfolk"). Keys off each candidate's live controller so control-change
     /// effects re-evaluate naturally.
     /// </summary>
-    private static int CountOtherControllerMerfolk(Creature source)
+    private static int CountOtherControllerMerfolk(Permanent source)
     {
         var controller = source.Controller;
         if (controller == null) return 0;
@@ -228,7 +229,7 @@ public static class SvyelunOfSeaAndSkyFactory
     /// controller's battlefield. The <c>scope</c> predicate further filters
     /// to OTHER Merfolk the controller controls.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Creature source)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent source)
     {
         var controller = source.Controller;
         if (controller == null) return Array.Empty<Permanent>();

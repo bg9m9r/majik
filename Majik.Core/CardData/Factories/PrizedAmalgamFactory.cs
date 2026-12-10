@@ -115,6 +115,7 @@ public static class PrizedAmalgamFactory
             power: 3,
             toughness: 3,
             subtypes: new[] { CardSubtype.Zombie });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class PrizedAmalgamFactory
         // class check. (The old shape fired on any creature you control.)
         var anotherCreatureEtbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.Card.HasType(CardType.Creature)
-            && !ReferenceEquals(e.Card, card)
+            && !ReferenceEquals(e.Card, abilitySource)
             && Triggers.EnteredFromYourGraveyardOrCastFromIt(e, owner));
 
         var registerDelayedEffect = Effect.WithContext(
@@ -164,17 +165,17 @@ public static class PrizedAmalgamFactory
                         // requirement — and short-circuits the duplicate-
                         // registration case where multiple ETB triggers
                         // queued multiple delayed triggers).
-                        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                        if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                        if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
+                        if (!owner.Zones.Graveyard.GetCards().Contains(abilitySource)) return;
 
                         // "tapped": the status it enters with (CR 110.5b).
-                        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(card, owner, zoneServiceInPlay);
+                        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(abilitySource, owner, zoneServiceInPlay);
                     });
 
                 var delayed = new DelayedTriggeredAbility(
-                    source: card,
+                    source: abilitySource,
                     controller: owner,
-                    about: About.Objects(card),
+                    about: About.Objects(abilitySource),
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End
                                   && e.Timestamp > registeredAt),
@@ -192,8 +193,8 @@ public static class PrizedAmalgamFactory
             // graveyard". ActiveZones already enforces this; the explicit
             // interveningIf is a belt-and-braces re-check at trigger
             // evaluation time (matches Bridge from Below's posture).
-            interveningIf: () => card.Zone == ZoneType.Graveyard
-                                 && owner.Zones.Graveyard.GetCards().Contains(card),
+            interveningIf: () => abilitySource.Zone == ZoneType.Graveyard
+                                 && owner.Zones.Graveyard.GetCards().Contains(abilitySource),
             // CR 603.6d — ActiveZones = {Graveyard}.
             activeZones: new[] { ZoneType.Graveyard });
 

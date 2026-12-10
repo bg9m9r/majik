@@ -118,6 +118,7 @@ public static class CaveOfTheFrostDragonFactory
         // in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // Conditional ETB-tapped (CR 614.1c) — "If you control two or more
@@ -150,10 +151,10 @@ public static class CaveOfTheFrostDragonFactory
 
                 // Layer 4 — add Creature type, Dragon subtype, Flying.
                 // Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new CaveOfTheFrostDragonAnimateEffect(land));
+                effectsInPlay.Register(new CaveOfTheFrostDragonAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 3/4.
-                effectsInPlay.Register(new CaveOfTheFrostDragonBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new CaveOfTheFrostDragonBecomesPTEffect(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

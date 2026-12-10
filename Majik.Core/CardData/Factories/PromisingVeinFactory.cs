@@ -77,6 +77,7 @@ public static class PromisingVeinFactory
         // Base shape from the embedded JSON definition: Land — Cave + the
         // {T}: Add {C} mana ability (CR 605.1 — a mana ability, no stack).
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}, {T}, Sacrifice this land:
@@ -95,13 +96,13 @@ public static class PromisingVeinFactory
             {
                 if (fetchAbility == null) return;
 
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 // Self-sacrifice — battlefield → owner's graveyard (CR 701.16).
                 // Must happen before the library search so the land is not in
                 // the library when we search.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -127,7 +128,7 @@ public static class PromisingVeinFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Terramorphic Expanse / Cave of Temptation.
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

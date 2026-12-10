@@ -55,6 +55,7 @@ public static class GriefFactory
             power: 3,
             toughness: 2,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -85,7 +86,7 @@ public static class GriefFactory
         // ----------------------------------------------------------------
         TriggeredAbility? discardTrigger = null;
         var discardCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var discardEffect = new Effect(
             "Grief — target opponent reveals their hand; you choose a nonland card; that player discards it",

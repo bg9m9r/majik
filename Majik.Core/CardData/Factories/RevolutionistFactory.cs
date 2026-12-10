@@ -93,6 +93,7 @@ public static class RevolutionistFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -110,7 +111,7 @@ public static class RevolutionistFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: return target instant or sorcery card from your graveyard to your hand (ETB)",
@@ -127,7 +128,7 @@ public static class RevolutionistFactory
                 // still be (a) in the controller's graveyard and (b) an
                 // instant or sorcery card.
                 if (target.Zone != ZoneType.Graveyard) return;
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 if (!ReferenceEquals(target.Owner, controller)) return;
                 if (!IsInstantOrSorcery(target)) return;
 

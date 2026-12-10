@@ -88,6 +88,7 @@ public static class SnapcasterMageFactory
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -102,7 +103,7 @@ public static class SnapcasterMageFactory
         // chosen card's printed mana cost.
         TriggeredAbility? etb = null;
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Snapcaster Mage — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",

@@ -150,6 +150,7 @@ public static class MagesAttendantFactory
         // the ETB token trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 111 (Token).
@@ -159,13 +160,13 @@ public static class MagesAttendantFactory
         // No targets — pure token-creation.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Wizard creature token with a sac-to-counter ability",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateWizardToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Stack(rc, stack), ResolvingGame.EventBus(rc, eventBus));
             });
 

@@ -128,6 +128,7 @@ public static class MoggWarMarshalFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -163,7 +164,7 @@ public static class MoggWarMarshalFactory
                 // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability
                 // as it resolves: for the dies trigger, the controller the card had as
                 // it died, not its owner or its controller in the graveyard.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

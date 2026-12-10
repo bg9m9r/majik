@@ -99,6 +99,7 @@ public static class NettleSentinelFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -130,7 +131,7 @@ public static class NettleSentinelFactory
                 if (e?.Spell == null) return false;
                 var caster = e.Spell.Controller;
                 if (caster == null) return false;
-                if (!ReferenceEquals(caster, card.Controller ?? owner)) return false;
+                if (!ReferenceEquals(caster, abilitySource.Controller ?? owner)) return false;
                 var spellCard = e.Spell.Card;
                 if (spellCard == null) return false;
                 return CardColors.GetColors(spellCard).Contains(ManaColor.Green);
@@ -144,7 +145,7 @@ public static class NettleSentinelFactory
                         // CR 701.20 — "untap an untapped permanent" is a no-op
                         // by intent. Permanent.Untap() throws when not tapped,
                         // so guard with IsTapped before calling.
-                        Majik.Core.Primitives.Fx.Untap(card);
+                        Majik.Core.Primitives.Fx.Untap(abilitySource);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });

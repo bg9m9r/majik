@@ -99,6 +99,7 @@ public static class PhoenixChickFactory
         // behavioural is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. CR 702.10 — Haste. KeywordAbility markers.
         card.AddAbility(new KeywordAbility("Flying", card, owner));
@@ -118,13 +119,13 @@ public static class PhoenixChickFactory
         // counter on it." Graveyard-resident attack-declared trigger.
         var returnEffect = new Effect(
             $"{CardName}: return from graveyard tapped & attacking with a +1/+1 counter (CR 508.1f)",
-            ctx => ResolveReturnAsync(ctx, card, owner));
+            ctx => ResolveReturnAsync(ctx, abilitySource, owner));
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<AttackersDeclaredEvent>(
-                (e, _) => IsAttackMatch(e, card, owner)),
+                (e, _) => IsAttackMatch(e, abilitySource, owner)),
             effects: new IEffect[] { returnEffect },
             activeZones: new[] { ZoneType.Graveyard });
 
@@ -143,7 +144,7 @@ public static class PhoenixChickFactory
     /// being declared as attackers. The Chick itself is in the graveyard, so
     /// — unlike Battalion — it is NOT required to be among the attackers.
     /// </summary>
-    private static bool IsAttackMatch(AttackersDeclaredEvent e, Creature card, Player owner)
+    private static bool IsAttackMatch(AttackersDeclaredEvent e, Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
 
@@ -168,7 +169,7 @@ public static class PhoenixChickFactory
     /// at resolution (CR 603.6d / CR 608.2) and no-ops if the Chick has moved.
     /// The "you may pay {R}{R}" cost is auto-paid at v1 (see class remarks).
     /// </summary>
-    private static async ValueTask ResolveReturnAsync(ResolutionContext ctx, Creature card, Player owner)
+    private static async ValueTask ResolveReturnAsync(ResolutionContext ctx, Permanent card, Player owner)
     {
         var controller = ctx.You(card);
 

@@ -78,6 +78,7 @@ public static class PestermiteFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Faerie, CardSubtype.Rogue });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -117,7 +118,7 @@ public static class PestermiteFactory
                 // un-taps the original Pestermite so the next Twin
                 // activation can re-tap it.
                 if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
-                else Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
+                else Majik.Core.Primitives.Fx.Tap(target, rc.You(abilitySource));
             });
 
         etbTrigger = new TriggeredAbility(

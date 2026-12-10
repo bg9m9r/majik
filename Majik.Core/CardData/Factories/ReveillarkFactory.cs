@@ -127,6 +127,7 @@ public static class ReveillarkFactory
         // the keyword markers + the LTB reanimation are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Keyword markers — CR 702.9 (Flying), CR 702.74 (Evoke). Attach
@@ -161,13 +162,13 @@ public static class ReveillarkFactory
         // ----------------------------------------------------------------
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return up to two target creature cards with power 2 or less from your graveyard to the battlefield",
-            rc => ResolveReanimate(card, rc, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveReanimate(abilitySource, rc, ResolvingGame.Zones(rc, zones)));
 
         var ltb = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, card)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.FromZone == ZoneType.Battlefield),
             effects: new IEffect[] { ltbEffect },
             interveningIf: null,
@@ -197,7 +198,7 @@ public static class ReveillarkFactory
     /// 601.2c; #4921) — there is no auto-picked card.
     /// </summary>
     private static void ResolveReanimate(
-        Creature reveillark,
+        Permanent reveillark,
         ResolutionContext rc,
         ZoneService? zones)
     {

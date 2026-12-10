@@ -78,6 +78,7 @@ public static class FaunaShamanFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class FaunaShamanFactory
             ctx =>
             {
                 var controller = (ctx.Source as Permanent)?.Controller
-                    ?? card.Controller ?? owner;
+                    ?? abilitySource.Controller ?? owner;
                 return TutorOneCreatureToHandAsync(controller, ctx);
             });
 

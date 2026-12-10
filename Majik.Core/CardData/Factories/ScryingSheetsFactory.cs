@@ -93,6 +93,7 @@ public static class ScryingSheetsFactory
         // Snow nonbasic Land — Snow supertype, no land subtype (Scrying
         // Sheets is not a basic land type; its mana ability produces {C}).
         var land = new Land(CardName, supertypes: new[] { CardSupertype.Snow }, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -113,7 +114,7 @@ public static class ScryingSheetsFactory
         // ----------------------------------------------------------------
         var lookAndRevealEffect = Effect.WithContext(
             $"{CardName}: look at top card; if snow, may reveal + put into hand",
-            rc => LookAndReveal(land.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus)));
+            rc => LookAndReveal(abilitySource.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

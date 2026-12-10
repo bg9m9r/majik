@@ -116,6 +116,7 @@ public static class ShefetDunesFactory
         // is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}, Pay 1 life: Add {W}.  (CR 605.1 — mana ability, no stack.)
@@ -128,7 +129,7 @@ public static class ShefetDunesFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("W"),
-            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(land.Controller ?? owner, 1),
+            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(abilitySource.Controller ?? owner, 1),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
@@ -157,7 +158,7 @@ public static class ShefetDunesFactory
             rc =>
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // Snapshot the creatures BEFORE the sacrifice so ordering is
                 // irrelevant (the sac'd land is never a creature, so it's not
@@ -168,7 +169,7 @@ public static class ShefetDunesFactory
 
                 // "Sacrifice a Desert" — sacrifice this land (itself a Desert).
                 // CR 701.16 — battlefield → owner's graveyard.
-                SacrificeSelf(land, owner);
+                SacrificeSelf(abilitySource, owner);
 
                 if (effectsInPlay == null) return; // shape-only path — no pump recorded
 
@@ -200,7 +201,7 @@ public static class ShefetDunesFactory
     /// no-op if already off the battlefield. Mirrors the closure used by
     /// <see cref="BarbarianRingFactory"/> / Cephalid Coliseum.
     /// </summary>
-    private static void SacrificeSelf(Land land, Player owner)
+    private static void SacrificeSelf(Permanent land, Player owner)
     {
         if (land.Zone != ZoneType.Battlefield) return;
         var holder = land.Controller ?? owner;

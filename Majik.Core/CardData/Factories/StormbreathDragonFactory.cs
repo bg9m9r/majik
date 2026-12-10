@@ -125,6 +125,7 @@ public static class StormbreathDragonFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Dragon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -155,7 +156,7 @@ public static class StormbreathDragonFactory
             $"{CardName}: deal each opponent damage equal to that opponent's hand size (becomes monstrous)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 603.1 — read opponents from the live game at resolution.
                 // No game context (shape-only Resolve/Execute) ⇒ no opponents
@@ -171,7 +172,7 @@ public static class StormbreathDragonFactory
                     // player's hand (per-opponent variable). Empty hand ⇒ 0.
                     var damage = opp.Zones.Hand.GetCards().Count();
                     if (damage <= 0) continue;
-                    Majik.Core.Primitives.Fx.DealDamageFrom(card, opp, damage); // CR 120.3, #3991
+                    Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, opp, damage); // CR 120.3, #3991
                 }
 
                 return ValueTask.CompletedTask;
@@ -200,7 +201,7 @@ public static class StormbreathDragonFactory
                 if (monstrosity.IsMonstrous) return; // CR 702.95b — self-gate
 
                 // CR 702.95a — place +1/+1 counters and mark monstrous.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, MonstrosityCounters);
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, MonstrosityCounters);
                 monstrosity.IsMonstrous = true;
 
                 // CR 603.1 — the becomes-monstrous trigger fires. There is no

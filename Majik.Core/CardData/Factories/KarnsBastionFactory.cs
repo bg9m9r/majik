@@ -49,6 +49,7 @@ public static class KarnsBastionFactory
             CardName,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -66,7 +67,7 @@ public static class KarnsBastionFactory
         // ----------------------------------------------------------------
         var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
             $"{CardName}: proliferate (CR 701.34)",
-            () => land.Controller ?? owner);
+            () => abilitySource.Controller ?? owner);
 
         land.AddAbility(new ActivatedAbility(
             source: land,

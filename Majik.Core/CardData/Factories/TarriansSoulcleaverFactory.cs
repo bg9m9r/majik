@@ -138,6 +138,7 @@ public static class TarriansSoulcleaverFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------
         // "Equipped creature has vigilance." Layer-6 ability-adding grant
@@ -185,7 +186,7 @@ public static class TarriansSoulcleaverFactory
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "another" — exclude the Soulcleaver itself (CR 109.5).
-            if (ReferenceEquals(e.DepartedCard, card)) return false;
+            if (ReferenceEquals(e.DepartedCard, abilitySource)) return false;
             return e.LkiHasType(CardType.Artifact)
                 || e.LkiHasType(CardType.Creature);
         });
@@ -197,7 +198,7 @@ public static class TarriansSoulcleaverFactory
                 // CR 608.2 — read the equipped creature as the ability
                 // resolves. No equipped creature ⇒ nothing happens (safe
                 // no-op while unequipped).
-                if (rc.SourceView(card).Status.AttachedTo is not Creature equipped) return;
+                if (rc.SourceView(abilitySource).Status.AttachedTo is not Creature equipped) return;
 
                 // CR 614 — route through the replacement bus when supplied
                 // so Hardened Scales / Doubling Season can rewrite the

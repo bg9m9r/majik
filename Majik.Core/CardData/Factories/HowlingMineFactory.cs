@@ -82,6 +82,7 @@ public static class HowlingMineFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // CR 603.1 — "At the beginning of each player's draw step …". A single
@@ -121,7 +122,7 @@ public static class HowlingMineFactory
             // CR 603.4 — intervening-if "if this artifact is untapped". Gates
             // BOTH stack entry (CanBePutOnStack) and resolution. Re-checked
             // live so a mid-step tap of the mine cancels the draw.
-            interveningIf: () => !card.IsTapped && card.Zone == ZoneType.Battlefield,
+            interveningIf: () => !abilitySource.IsTapped && abilitySource.Zone == ZoneType.Battlefield,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(trigger);

@@ -94,10 +94,11 @@ public static class ThreeTreeCityFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var land = Create(ctx.Owner);
+        Permanent source = land;
         var choice = Majik.Core.Effects.CreatureTypeChoice.AskAsItEnters(ctx, land);
         foreach (var color in new[] { ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green })
         {
-            land.AddAbility(ColorAbility(land, () => Majik.Core.CardData.CardBuildContext.ControllerOf(land), color, () => choice.Subtype));
+            land.AddAbility(ColorAbility(land, () => Majik.Core.CardData.CardBuildContext.ControllerOf(source), color, () => choice.Subtype));
         }
         return land;
     }
@@ -156,7 +157,7 @@ public static class ThreeTreeCityFactory
     /// <summary>"{2}, {T}: Add an amount of mana of <paramref name="color"/> equal
     /// to the number of creatures you control of the chosen type" (CR 605.1a),
     /// counted when the ability resolves.</summary>
-    private static ManaAbility ColorAbility(Land land, Func<Player> controller, ManaColor color, Func<CardSubtype?> chosenType) =>
+    private static ManaAbility ColorAbility(Permanent land, Func<Player> controller, ManaColor color, Func<CardSubtype?> chosenType) =>
         new(
             source: land,
             controller: controller(),

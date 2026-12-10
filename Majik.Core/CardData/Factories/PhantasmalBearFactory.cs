@@ -89,6 +89,7 @@ public static class PhantasmalBearFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Bear, CardSubtype.Illusion });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -110,7 +111,7 @@ public static class PhantasmalBearFactory
             return e.Targets.Any(t =>
                 (t.TargetType == TargetType.Permanent || t.TargetType == TargetType.Card)
                 && t is Target concrete
-                && ReferenceEquals(concrete.TargetObject, card));
+                && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
         var sacEffect = Effect.WithContext(
@@ -121,13 +122,13 @@ public static class PhantasmalBearFactory
                 // battlefield (another trigger this turn already
                 // sacrificed it, removal moved it, etc.) the sacrifice
                 // is a no-op.
-                if (!ctx.SourceIsStillThatPermanent(card)) return;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 701.16 — sacrifice bypasses Indestructible
                 // (CR 702.12b) / regeneration (CR 701.15c). Pass the
                 // Sacrifice reason so OracleSpellBinder doesn't gate.
                 OracleSpellBinder.MoveToGraveyard(
-                    card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                    abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
             });
 
         var trigger = new TriggeredAbility(

@@ -85,10 +85,11 @@ public static class CuriosityFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
-        Player You() => card.Controller ?? owner;
+        Player You() => abilitySource.Controller ?? owner;
 
         // CR 119.1: "deals damage", not "combat damage", so the parent
         // DamageDealtEvent.
@@ -103,7 +104,7 @@ public static class CuriosityFactory
             {
                 var targetPlayer = e.TargetPlayer;
                 if (targetPlayer == null) return false;
-                var enchanted = card.AttachedTo;
+                var enchanted = abilitySource.AttachedTo;
                 if (enchanted == null || !ReferenceEquals(e.SourceCard, enchanted)) return false;
                 // CR 102.2: an opponent of Curiosity's controller.
                 return !ReferenceEquals(targetPlayer, You());

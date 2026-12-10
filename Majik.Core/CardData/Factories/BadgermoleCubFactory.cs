@@ -84,12 +84,13 @@ public static class BadgermoleCubFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefRuntime.Build(Define(), owner);
+        Permanent abilitySource = card;
         card.SetController(owner);
 
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Badgermole Cub — earthbend 1 (animate target land you control)",
@@ -110,12 +111,12 @@ public static class BadgermoleCubFactory
                 // controls on the battlefield at resolution.
                 if (land.Zone != ZoneType.Battlefield) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // Earthbend 1 (CR 701.59). The live CES drives the animate
                 // continuous effect; EarthbendAction falls back to the land's
                 // ActiveEffects when card.ActiveEffects is null.
-                EarthbendAction.Apply(land, controller, 1, card.ActiveEffects);
+                EarthbendAction.Apply(land, controller, 1, abilitySource.ActiveEffects);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -175,7 +176,7 @@ public static class BadgermoleCubFactory
             {
                 var controller = pendingController;
                 pendingController = null;
-                controller?.AddManaToPool(bonusGreen, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                controller?.AddManaToPool(bonusGreen, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var tapTrigger = new TriggeredAbility(

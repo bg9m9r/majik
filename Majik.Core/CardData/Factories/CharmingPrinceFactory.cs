@@ -140,6 +140,7 @@ public static class CharmingPrinceFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Noble });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -168,7 +169,7 @@ public static class CharmingPrinceFactory
                 if (etbTrigger == null) return;
 
                 // CR 109.5, 603.3a — "you" is the ability's controller, as in the target spec.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -182,7 +183,7 @@ public static class CharmingPrinceFactory
                         break;
 
                     case ModeBlink:
-                        ExecuteBlink(etbTrigger, card, controller, ResolvingGame.Triggers(ctx, triggers));
+                        ExecuteBlink(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(ctx, triggers));
                         break;
                 }
             });
@@ -323,13 +324,14 @@ public static class CharmingPrinceFactory
     /// </summary>
     private static void ExecuteBlink(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         Player controller,
         TriggerManager? triggers)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
         if (chosen[0][0] is not Creature target) return;
+        Permanent abilitySource = target;
 
         // CR 608.2b — resolution-time legality re-checks.
         if (target.Zone != ZoneType.Battlefield) return;
@@ -360,15 +362,15 @@ public static class CharmingPrinceFactory
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; defensively skip if the card has already
                 // moved out of exile (e.g. second exile, SBA token cleanup).
-                if (target.Zone != ZoneType.Exile) return;
+                if (abilitySource.Zone != ZoneType.Exile) return;
 
                 // "under your control" — return routes through the
                 // controller (caster's) zone. Because "you own" was
                 // enforced at exile time, controller == owner here.
-                targetOwner.Zones.Exile.RemoveCard(target);
-                targetOwner.Zones.Battlefield.AddCard(target);
-                target.SetZone(ZoneType.Battlefield);
-                target.SetController(controller);
+                targetOwner.Zones.Exile.RemoveCard(abilitySource);
+                targetOwner.Zones.Battlefield.AddCard(abilitySource);
+                abilitySource.SetZone(ZoneType.Battlefield);
+                abilitySource.SetController(controller);
             });
 
         var delayed = new DelayedTriggeredAbility(

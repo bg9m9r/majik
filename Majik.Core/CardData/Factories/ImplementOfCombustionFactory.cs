@@ -109,6 +109,7 @@ public static class ImplementOfCombustionFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var impl = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = impl;
         impl.SetOwner(owner);
         impl.SetController(owner);
 
@@ -134,7 +135,7 @@ public static class ImplementOfCombustionFactory
                     Fx.DealDamageAny(target, 1);
                 }
 
-                SacrificeSelf(impl, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         damageAbility = new ActivatedAbility(
@@ -166,7 +167,7 @@ public static class ImplementOfCombustionFactory
         // ----------------------------------------------------------------
         var drawEffect = Effect.WithContext(
             "Implement of Combustion: draw a card on LTB battlefield->graveyard",
-            rc => Fx.DrawCards(rc.You(impl), 1)); // CR 603.10a, 109.5
+            rc => Fx.DrawCards(rc.You(abilitySource), 1)); // CR 603.10a, 109.5
 
         var diesTrigger = new TriggeredAbility(
             source: impl,
@@ -198,7 +199,7 @@ public static class ImplementOfCombustionFactory
     /// publish-nothing direct-zone-move posture.
     /// </para>
     /// </summary>
-    private static void SacrificeSelf(Artifact impl, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent impl, Player owner, IEventBus? eventBus)
     {
         if (impl.Zone != ZoneType.Battlefield) return;
 

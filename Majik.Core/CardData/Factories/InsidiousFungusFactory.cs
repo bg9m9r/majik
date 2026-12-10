@@ -135,7 +135,7 @@ public static class InsidiousFungusFactory
     /// on the battlefield (CR 608.2b), then the source is sacrificed.
     /// </summary>
     private static void AttachMode(
-        Creature card, Player owner, IEventBus? eventBus,
+        Permanent card, Player owner, IEventBus? eventBus,
         CardType requiredType, string targetDescription)
     {
         ActivatedAbility? ability = null;
@@ -182,7 +182,7 @@ public static class InsidiousFungusFactory
     /// target. Draws one card (CR 121.1), runs the optional land play, then
     /// sacrifices the source.
     /// </summary>
-    private static void AttachDrawLandMode(Creature card, Player owner, IEventBus? eventBus)
+    private static void AttachDrawLandMode(Permanent card, Player owner, IEventBus? eventBus)
     {
         var effect = new Effect(
             $"{CardName} — draw a card, may put a land from hand tapped + sac self",
@@ -266,7 +266,7 @@ public static class InsidiousFungusFactory
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops.
     /// </summary>
-    private static void SacrificeSelf(Creature fungus, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent fungus, Player owner, IEventBus? eventBus)
     {
         if (fungus.Zone != ZoneType.Battlefield) return;
 

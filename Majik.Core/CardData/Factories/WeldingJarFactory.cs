@@ -90,6 +90,7 @@ public static class WeldingJarFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var jar = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = jar;
         jar.SetOwner(owner);
         jar.SetController(owner);
 
@@ -127,18 +128,18 @@ public static class WeldingJarFactory
                 // off the battlefield, so the on-battlefield guard makes this
                 // resolve-leg sacrifice a no-op (single publish either way).
                 // Bus-less builds keep the publish-nothing direct-zone-move.
-                if (jar.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    var controller = jar.Controller ?? owner;
+                    var controller = abilitySource.Controller ?? owner;
                     if (eventBusInPlay != null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(jar);
+                        Majik.Core.Primitives.Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(jar);
-                        owner.Zones.Graveyard.AddCard(jar);
-                        jar.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

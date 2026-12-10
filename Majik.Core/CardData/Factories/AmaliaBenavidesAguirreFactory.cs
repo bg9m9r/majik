@@ -94,6 +94,7 @@ public static class AmaliaBenavidesAguirreFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vampire, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -108,12 +109,12 @@ public static class AmaliaBenavidesAguirreFactory
             $"{CardName}: explore, then destroy all other creatures if power is exactly {WipePowerThreshold} (whenever you gain life)",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 701.40 — Amalia explores herself; a non-land top puts the
                 // +1/+1 counter on Amalia (raising her power before the check).
                 await ExploreAction.ExploreAsync(
-                    creature: card,
+                    creature: abilitySource,
                     controller: controller,
                     decisions: ctx.Decisions,
                     game: ctx.Game,
@@ -121,11 +122,11 @@ public static class AmaliaBenavidesAguirreFactory
                     eventBus: null,
                     zones: ZoneServiceRegistry.Get(controller),
                     ct: ctx.Ct,
-                    permanentHasLeft: ctx.SourceHasLeft(card)).ConfigureAwait(false);
+                    permanentHasLeft: ctx.SourceHasLeft(abilitySource)).ConfigureAwait(false);
 
                 // "Then destroy all OTHER creatures if its power is exactly 20."
                 // CR 711 — read Amalia's CURRENT power (post-explore counter).
-                if (ctx.SourceView(card).Power != WipePowerThreshold) return;
+                if (ctx.SourceView(abilitySource).Power != WipePowerThreshold) return;
 
                 // CR 701.7 — destroy every other creature. Enumerate players
                 // from the live game snapshot; fall back to the controller's
@@ -137,7 +138,7 @@ public static class AmaliaBenavidesAguirreFactory
                 {
                     var others = pl.Zones.Battlefield.GetCards()
                         .Creatures()
-                        .Where(c => !ReferenceEquals(c, card))
+                        .Where(c => !ReferenceEquals(c, abilitySource))
                         .ToList();
                     foreach (var c in others)
                     {

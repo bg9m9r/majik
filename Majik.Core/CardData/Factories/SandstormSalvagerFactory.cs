@@ -127,6 +127,7 @@ public static class SandstormSalvagerFactory
         // ETB token + {2},{T} group-pump are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 111 (Token).
@@ -134,13 +135,13 @@ public static class SandstormSalvagerFactory
         //    creature token." No targets — pure token-creation.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 3/3 colourless Golem artifact creature token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateGolemToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -165,7 +166,7 @@ public static class SandstormSalvagerFactory
             "they gain trample until end of turn",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 608.2 — snapshot the affected set before mutating
                 // (a fresh token can't be created mid-iteration here, but the

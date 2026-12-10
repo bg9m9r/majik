@@ -132,7 +132,7 @@ public static class HugsGrislyGuardianFactory
     // (CR 603.1 / 603.6a.)
     // -----------------------------------------------------------------------
     private static void AddEtbTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -154,7 +154,7 @@ public static class HugsGrislyGuardianFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
     }
 
-    private static void ResolveEtb(Creature card, int x, Player owner, IEventBus? eventBus)
+    private static void ResolveEtb(Permanent card, int x, Player owner, IEventBus? eventBus)
     {
         var controller = card.Controller ?? owner;
 

@@ -60,6 +60,7 @@ public static class KavuPredatorFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Kavu });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -85,7 +86,7 @@ public static class KavuPredatorFactory
             {
                 var amount = punishTrigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null));
             });
 
         punishTrigger = new TriggeredAbility(

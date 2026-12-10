@@ -127,6 +127,7 @@ public static class SorinImperiousBloodlordFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var sorin = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = sorin;
 
         // -- +1: Target creature you control gains deathtouch and lifelink
         //    until end of turn. If it's a Vampire, put a +1/+1 counter on it.
@@ -164,7 +165,7 @@ public static class SorinImperiousBloodlordFactory
         {
             Fx.Inline("You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life.", async rc =>
             {
-                var controller = sorin.Controller ?? owner;
+                var controller = source.Controller ?? owner;
                 static bool IsVampire(Permanent p) => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Vampire);
                 if (SacrificeChoice.Eligible(controller, IsVampire).Count == 0) return;
                 await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
@@ -180,7 +181,7 @@ public static class SorinImperiousBloodlordFactory
                         Fx.Sacrifice(vampire); // CR 701.21
                         return true;
                     },
-                    trigger: () => ReflexiveTrigger.Create(sorin, controller,
+                    trigger: () => ReflexiveTrigger.Create(source, controller,
                         "Sorin deals 3 damage to any target and you gain 3 life",
                         new[]
                         {
@@ -205,7 +206,7 @@ public static class SorinImperiousBloodlordFactory
         // — a null resolver / no Vampire declines; loyalty change still applies.
         sorin.AddAbility(new LoyaltyAbility(sorin, -3, () =>
         {
-            var controller = sorin.Controller ?? owner;
+            var controller = source.Controller ?? owner;
 
             var card = handVampireResolver?.Invoke();
             if (card == null) return;                    // declined

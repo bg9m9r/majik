@@ -87,11 +87,12 @@ public static class PatchworkBannerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        Permanent abilitySource = card;
         var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+            var lord = PtEffects.Lord(source: abilitySource, matchingSubtype: chosen, power: 1, toughness: 1,
                 grantedKeywords: null, includeSelf: true, opponentsOnly: false, allPlayers: false);
             s.Effects.Register(lord);
             return () => s.Effects.Unregister(lord);

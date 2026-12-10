@@ -120,6 +120,7 @@ public static class InsidiousRootsFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever one or more creature cards leave your graveyard, create a
@@ -138,7 +139,7 @@ public static class InsidiousRootsFactory
             {
                 if (e.FromZone != ZoneType.Graveyard) return false;
                 // "Your graveyard" — the controller of this trigger's source.
-                var triggerController = card.Controller;
+                var triggerController = abilitySource.Controller;
                 if (triggerController is null
                     || !ReferenceEquals(e.Card.Owner, triggerController))
                 {
@@ -150,7 +151,7 @@ public static class InsidiousRootsFactory
             {
                 Fx.Inline(
                     $"{CardName}: create a 0/1 green Plant, then +1/+1 on each Plant you control",
-                    () => CreatePlantThenCounterPlants(card)),
+                    () => CreatePlantThenCounterPlants(abilitySource)),
             },
             // CR 603.6d / 700.4 — the trigger lives on the enchantment, which
             // stays on the battlefield, so battlefield-only active zone is
@@ -180,14 +181,14 @@ public static class InsidiousRootsFactory
             var players = effects.PlayersProvider;
             var membership = players != null
                 ? BattlefieldGroupGatherer.WholeBattlefield(players)
-                : (Func<IEnumerable<Permanent>>)(() => ControllerBattlefield(card));
+                : (Func<IEnumerable<Permanent>>)(() => ControllerBattlefield(abilitySource));
 
             var lifecycle = new GrantAbilityToGroupLifecycle(
                 card,
                 effects,
                 effects.EventBus,
                 ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & ObjectFilter.Token,
-                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, card)),
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, abilitySource)),
                 membership);
             lifecycle.Attach();
         }
@@ -202,7 +203,7 @@ public static class InsidiousRootsFactory
     /// just-created token, matching the card's "then" ordering. Exposed for
     /// direct invocation by tests.
     /// </summary>
-    public static void CreatePlantThenCounterPlants(Enchantment card)
+    public static void CreatePlantThenCounterPlants(Permanent card)
     {
         ArgumentNullException.ThrowIfNull(card);
 
@@ -242,7 +243,7 @@ public static class InsidiousRootsFactory
     /// <paramref name="member"/> and controlled by Insidious Roots' current
     /// controller, with the implicit {T} self-tap baked into the cost.
     /// </summary>
-    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Enchantment source)
+    private static IReadOnlyList<IAbility> BuildAnyColorMana(Permanent member, Permanent source)
     {
         var controller = member.Controller ?? source.Controller
             ?? throw new InvalidOperationException(
@@ -262,7 +263,7 @@ public static class InsidiousRootsFactory
     /// Roots' controller's battlefield. The <c>scope</c> predicate further
     /// filters to creature tokens the controller controls.
     /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Enchantment source)
+    private static IEnumerable<Permanent> ControllerBattlefield(Permanent source)
     {
         var controller = source.Controller;
         if (controller is null) return Array.Empty<Permanent>();

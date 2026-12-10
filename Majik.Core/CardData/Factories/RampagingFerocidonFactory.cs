@@ -93,7 +93,8 @@ public static class RampagingFerocidonFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, triggers: null, replacements: null);
-        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, source));
         return card;
     }
 
@@ -129,6 +130,7 @@ public static class RampagingFerocidonFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // CR 702.111 — Menace marker, read by the combat declaration rules.
         card.AddAbility(new KeywordAbility(Menace, card, owner));
@@ -150,7 +152,7 @@ public static class RampagingFerocidonFactory
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
-            if (ReferenceEquals(e.Card, card)) return false; // "another" — exclude self
+            if (ReferenceEquals(e.Card, abilitySource)) return false; // "another" — exclude self
             enteringController = e.Card.Controller;
             return true;
         });
@@ -166,7 +168,7 @@ public static class RampagingFerocidonFactory
                 if (target.HasLost) return;
                 // CR 119.3 — damage to a player is life loss. Source-aware so
                 // any future source-keyed rider observes the Ferocidon.
-                Fx.DealDamageAny(target, PingDamage, card);
+                Fx.DealDamageAny(target, PingDamage, abilitySource);
             });
 
         var pingTrigger = new TriggeredAbility(

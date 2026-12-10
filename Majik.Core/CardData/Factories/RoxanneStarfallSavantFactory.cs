@@ -138,6 +138,7 @@ public static class RoxanneStarfallSavantFactory
         // schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever Roxanne enters or attacks, create a tapped colorless
@@ -148,7 +149,7 @@ public static class RoxanneStarfallSavantFactory
             $"{CardName}: create a tapped colorless Meteorite artifact token",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateMeteorite(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers));
             });
 
@@ -185,7 +186,7 @@ public static class RoxanneStarfallSavantFactory
         {
             // "you tap" — the activator must be Roxanne's current controller
             // (CR 109.5).
-            var you = card.Controller ?? owner;
+            var you = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Player, you)) return false;
             // "an artifact token … for mana" — the tapped source must be an
             // artifact permanent that is a token (CR 111). The Meteorite the
@@ -211,7 +212,7 @@ public static class RoxanneStarfallSavantFactory
                 pendingBonus = null;
                 if (controller != null && bonus != null)
                 {
-                    controller.AddManaToPool(bonus, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                    controller.AddManaToPool(bonus, rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 
@@ -256,6 +257,7 @@ public static class RoxanneStarfallSavantFactory
             Controller = controller,
             IsToken = true,
         };
+        Permanent abilitySource = token;
         // CR 111.10 — Meteorite tokens are colourless artifacts.
         token.SetTokenColors(Array.Empty<ManaColor>());
 
@@ -269,8 +271,8 @@ public static class RoxanneStarfallSavantFactory
                 source: token,
                 controller: controller,
                 manaGenerated: ManaCost.Parse(pip),
-                canActivateCheck: () => !token.IsTapped
-                                        && token.Zone == ZoneType.Battlefield));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield));
         }
 
         // "When this token enters, it deals 2 damage to any target." CR 603.6a

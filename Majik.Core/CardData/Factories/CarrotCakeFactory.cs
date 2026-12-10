@@ -125,6 +125,7 @@ public static class CarrotCakeFactory
             CardName, PrintedManaCost,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Food });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -170,7 +171,7 @@ public static class CarrotCakeFactory
             $"{CardName}: you gain {LifeGain} life",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.GainLife(controller, LifeGain);
             });
 
@@ -198,7 +199,7 @@ public static class CarrotCakeFactory
     /// of <see cref="Triggers.OnAnyPlayerSacrifices"/> /
     /// <see cref="Triggers.OnOpponentSacrifices"/>.
     /// </summary>
-    private static ITriggerCondition OnYouSacrificeThis(Artifact card) =>
+    private static ITriggerCondition OnYouSacrificeThis(Permanent card) =>
         new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
             ReferenceEquals(e.SacrificedCard, card)
             && ReferenceEquals(e.SacrificingPlayer, card.Controller ?? card.Owner));
@@ -210,7 +211,7 @@ public static class CarrotCakeFactory
     /// independent.
     /// </summary>
     private static IEffect BuildEnterOrSacrificeEffect(
-        Artifact card, ZoneService? zoneService) =>
+        Permanent card, ZoneService? zoneService) =>
         new Effect(
             $"{CardName}: create a 1/1 white Rabbit creature token and scry {ScryAmount}",
             async ctx =>

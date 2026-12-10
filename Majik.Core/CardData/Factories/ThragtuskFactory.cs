@@ -105,6 +105,7 @@ public static class ThragtuskFactory
         // ETB life-gain and LTB token are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 119.3.
@@ -113,7 +114,7 @@ public static class ThragtuskFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName} — you gain {LifeGain} life (CR 119.3)",
-            ctx => Fx.GainLife(ctx.You(card), LifeGain));
+            ctx => Fx.GainLife(ctx.You(abilitySource), LifeGain));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -135,7 +136,7 @@ public static class ThragtuskFactory
         // Battlefield shape as Skyclave Apparition's LTB.
         // ----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
@@ -143,7 +144,7 @@ public static class ThragtuskFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it left.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Beast",
                     Power: TokenPower,

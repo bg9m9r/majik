@@ -128,7 +128,7 @@ public static class IridescentVinelasherFactory
     // --- Landfall — deal 1 damage to target opponent (CR 603.6a / 119.3) -----
 
     private static void BuildLandfallTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         TriggerManager? triggers)
     {

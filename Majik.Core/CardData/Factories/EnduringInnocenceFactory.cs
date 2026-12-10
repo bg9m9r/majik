@@ -139,6 +139,7 @@ public static class EnduringInnocenceFactory
         // carries no abilities — Lifelink + the two triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.15 — Lifelink. Marker keyword read by the damage path.
         card.AddAbility(new KeywordAbility("Lifelink", card, owner));
@@ -163,8 +164,8 @@ public static class EnduringInnocenceFactory
             if (firedThisTurn) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
-            if (!ReferenceEquals(e.Card.Controller, card.Controller ?? owner)) return false;
-            if (ReferenceEquals(e.Card, card)) return false; // CR 109.5 — "other"
+            if (!ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)) return false;
+            if (ReferenceEquals(e.Card, abilitySource)) return false; // CR 109.5 — "other"
             if (e.Card is not Creature entering) return false;
             return entering.BasePower <= MaxTriggeringPower;
         });
@@ -184,7 +185,7 @@ public static class EnduringInnocenceFactory
                         // Set even before drawing so a same-turn re-entry can't
                         // re-arm it. Reset on TurnStartedEvent below.
                         firedThisTurn = true;
-                        Fx.DrawCards(card.Controller ?? owner, DrawCount);
+                        Fx.DrawCards(abilitySource.Controller ?? owner, DrawCount);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -213,8 +214,8 @@ public static class EnduringInnocenceFactory
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
                     rc =>
                     {
-                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
-                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
+                        if (rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
+                            ReturnAsEnchantment(abilitySource, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
@@ -235,7 +236,7 @@ public static class EnduringInnocenceFactory
     /// control as an enchantment. Exposed for direct invocation by tests.
     /// </summary>
     public static void ReturnAsEnchantment(
-        Creature card,
+        Permanent card,
         ZoneService? zoneService,
         ContinuousEffectsService? effects)
     {

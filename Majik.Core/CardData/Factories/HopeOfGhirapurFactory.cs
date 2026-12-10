@@ -143,14 +143,15 @@ public static class HopeOfGhirapurFactory
         var built = Build(ctx.Owner, ctx.Services.Effects, ctx.Services.EventBus);
         // The damage tracker is subscribed while Hope is on the battlefield; the set outlives the
         // sacrifice (the ability reads it as it resolves).
-        ctx.WhileOnBattlefield(built.Card, () =>
+        var (card, onDamage, onTurn) = built;
+        ctx.WhileOnBattlefield(card, () =>
         {
-            ctx.Services.EventBus.Subscribe(built.OnDamage);
-            ctx.Services.EventBus.Subscribe(built.OnTurn);
+            ctx.Services.EventBus.Subscribe(onDamage);
+            ctx.Services.EventBus.Subscribe(onTurn);
             return () =>
             {
-                ctx.Services.EventBus.Unsubscribe(built.OnDamage);
-                ctx.Services.EventBus.Unsubscribe(built.OnTurn);
+                ctx.Services.EventBus.Unsubscribe(onDamage);
+                ctx.Services.EventBus.Unsubscribe(onTurn);
             };
         });
         return built.Card;
@@ -188,6 +189,7 @@ public static class HopeOfGhirapurFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Thopter });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Hope of Ghirapur is an Artifact Creature.
         card.AddCardType(CardType.Artifact);
@@ -211,7 +213,7 @@ public static class HopeOfGhirapurFactory
         Action<CombatDamageDealtEvent> onDamage = e =>
         {
             if (e.TargetPlayer == null) return;
-            if (!ReferenceEquals(e.Source, card)) return;
+            if (!ReferenceEquals(e.Source, abilitySource)) return;
             damagedThisTurn.Add(e.TargetPlayer.Id);
         };
         // CR 514.x — "this turn" set is per-turn. Clear at the start
@@ -231,12 +233,12 @@ public static class HopeOfGhirapurFactory
             rc =>
             {
                 // ---- Sacrifice self (CR 701.16) ----
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(card);
-                    var sacOwner = card.Owner ?? owner;
-                    sacOwner.Zones.Graveyard.AddCard(card);
-                    card.SetZone(ZoneType.Graveyard);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    var sacOwner = abilitySource.Owner ?? owner;
+                    sacOwner.Zones.Graveyard.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Graveyard);
                 }
 
                 // ---- Register the per-player noncreature restriction ----
@@ -254,7 +256,7 @@ public static class HopeOfGhirapurFactory
                 CastingRestrictions.AddNoncreatureSpellRestriction(chosen);
                 // CR 611.2b — until its controller's next turn begins.
                 ResolvingGame.Effects(rc, effects)?.Register(RuleEffects.WhenItEnds(
-                    () => CastingRestrictions.RemoveNoncreatureSpellRestriction(chosen)).UntilNextTurnOf(card.Controller ?? owner));
+                    () => CastingRestrictions.RemoveNoncreatureSpellRestriction(chosen)).UntilNextTurnOf(abilitySource.Controller ?? owner));
             });
 
         sacAbility = new ActivatedAbility(

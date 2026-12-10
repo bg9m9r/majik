@@ -155,6 +155,7 @@ public static class WerewolfPackLeaderFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Pack tactics — "Whenever Werewolf Pack Leader attacks, if you
@@ -178,7 +179,7 @@ public static class WerewolfPackLeaderFactory
             foreach (var atk in attackers)
             {
                 if (atk == null) continue;
-                if (!ReferenceEquals(atk.Controller, card.Controller)) continue;
+                if (!ReferenceEquals(atk.Controller, abilitySource.Controller)) continue;
                 total += atk.GetEffectivePower();
             }
 
@@ -193,7 +194,7 @@ public static class WerewolfPackLeaderFactory
                 // condition is no longer met (attackers removed in response),
                 // the ability does nothing.
                 if (!PackTacticsConditionMet()) return;
-                Fx.DrawCards(ctx.You(card), 1);
+                Fx.DrawCards(ctx.You(abilitySource), 1);
             });
 
         var packTacticsTrigger = new TriggeredAbility(
@@ -224,15 +225,15 @@ public static class WerewolfPackLeaderFactory
 
                 // Layer 7b — set base P/T 5/3 (CR 613.7b).
                 effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(
-                    card, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
 
                 // Layer 6 — gains trample (CR 702.19).
-                effectsInPlay.Register(AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
+                effectsInPlay.Register(AbilityEffects.GrantUntilEndOfTurn(abilitySource, "Trample"));
 
                 // Layer 4 — isn't a Human (CR 613.1d / CR 205.3). Werewolf
                 // subtype is left intact.
                 effectsInPlay.Register(new RemoveSubtypeUntilEndOfTurnEffect(
-                    card, CardSubtype.Human));
+                    abilitySource, CardSubtype.Human));
             });
 
         card.AddAbility(new ActivatedAbility(

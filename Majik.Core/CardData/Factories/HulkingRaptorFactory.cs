@@ -99,6 +99,7 @@ public static class HulkingRaptorFactory
         // behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Ward {2} (CR 702.21) — marker keyword PLUS the real battlefield-
@@ -124,8 +125,8 @@ public static class HulkingRaptorFactory
             ctx =>
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
-                var controller = ctx.You(card);
-                Fx.AddMana(controller, ManaProduced, ctx.ManaSource(card));
+                var controller = ctx.You(abilitySource);
+                Fx.AddMana(controller, ManaProduced, ctx.ManaSource(abilitySource));
                 return ValueTask.CompletedTask;
             });
 

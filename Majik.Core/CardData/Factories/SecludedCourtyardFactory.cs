@@ -96,7 +96,7 @@ public static class SecludedCourtyardFactory
         return land;
     }
 
-    private static bool IsOfChosenType(ICard card, Land land) =>
+    private static bool IsOfChosenType(ICard card, Permanent land) =>
         Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
             ? card.HasSubtype(written)
             : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
@@ -123,6 +123,7 @@ public static class SecludedCourtyardFactory
         // JSON ManaAbilityDefinition schema expresses neither.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         if (typeChooser != null)
         {
@@ -159,9 +160,9 @@ public static class SecludedCourtyardFactory
         // activated ability of a creature source of that type.
         var restriction = new SpendRestriction(
             "creature spell of the chosen type, or an ability of a creature source of that type",
-            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land),
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, abilitySource),
             spend => spend.AbilitySource is { } source && source.HasType(CardType.Creature)
-                     && IsOfChosenType(source, land));
+                     && IsOfChosenType(source, abilitySource));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {

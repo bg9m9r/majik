@@ -50,6 +50,8 @@ public class EntersEffectSourceGuardTests
             var lines = text.Split('\n');
             var sources = Declared.Matches(text).Concat(Typed.Matches(text)).Concat(NamedSource.Matches(text))
                 .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+            foreach (Match alias in Regex.Matches(text, @"\bPermanent\s+(\w+)\s*=\s*(\w+)\s*;"))
+                if (sources.Contains(alias.Groups[2].Value)) sources.Add(alias.Groups[1].Value);
             if (Regex.IsMatch(text, @"\b_source\.Zone")) sources.Add("_source");
             var checks = sources.Select(CheckOf).ToList();
             for (var i = 0; i < lines.Length; i++)

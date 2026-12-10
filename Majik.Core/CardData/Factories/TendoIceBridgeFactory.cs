@@ -84,6 +84,7 @@ public static class TendoIceBridgeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // #4050 — "enters with a charge counter on it." is a replacement (CR 122.6, 614.1c), registered
         // from the oracle text by EntersWithCountersBinder: it enters with the
@@ -111,10 +112,10 @@ public static class TendoIceBridgeFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => land.Zone == ZoneType.Battlefield
-                                        && !land.IsTapped
-                                        && land.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(land))));
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;
@@ -126,7 +127,7 @@ public static class TendoIceBridgeFactory
     /// empty pool (the canActivateCheck gate makes that unreachable in
     /// practice).
     /// </summary>
-    private static void RemoveOneChargeCounter(Land land)
+    private static void RemoveOneChargeCounter(Permanent land)
     {
         if (land.Counters.Count(CounterType.Charge) <= 0) return;
         CountersService.Remove(land, CounterType.Charge, 1);

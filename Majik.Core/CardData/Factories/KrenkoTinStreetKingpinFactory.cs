@@ -131,6 +131,7 @@ public static class KrenkoTinStreetKingpinFactory
         // no abilities — the attack trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         if (effects != null)
         {
@@ -144,18 +145,18 @@ public static class KrenkoTinStreetKingpinFactory
             $"{CardName}: +1/+1 counter, then create 1/1 red Goblins = Krenko's power",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 608.2 — left-to-right. Step 1: put a +1/+1 counter on
                 // Krenko. With ActiveEffects bound this raises power (a 1/2
                 // becomes a 2/3) BEFORE the token count is read.
                 // None goes on a Krenko that has left (CR 400.7).
-                if (!rc.SourceHasLeft(card)) CountersService.Add(card, CounterType.PlusOnePlusOne); // CR 122
+                if (!rc.SourceHasLeft(abilitySource)) CountersService.Add(abilitySource, CounterType.PlusOnePlusOne); // CR 122
 
                 // CR 608.2 — Step 2: "a number of ... tokens equal to
                 // Krenko's power". Read CURRENT power (post-counter), snapshot
                 // once so token-ETB side effects don't bump the count.
-                int count = rc.SourceView(card).Power; // CR 608.2h
+                int count = rc.SourceView(abilitySource).Power; // CR 608.2h
                 if (count <= 0) return;
 
                 for (int i = 0; i < count; i++)

@@ -112,7 +112,7 @@ public static class MarwynTheNurturerFactory
 
     // --- "Whenever another Elf you control enters, +1/+1 counter" (CR 603.1) ---
 
-    private static void BuildCounterTrigger(Creature card, Player owner, TriggerManager? triggers)
+    private static void BuildCounterTrigger(Permanent card, Player owner, TriggerManager? triggers)
     {
         // CR 603.1 — "Whenever ANOTHER Elf YOU control enters, put a +1/+1
         // counter on Marwyn."
@@ -151,7 +151,7 @@ public static class MarwynTheNurturerFactory
 
     // --- "{T}: Add an amount of {G} equal to Marwyn's power" (CR 605.1) ---
 
-    private static void BuildManaAbility(Creature card, Player owner)
+    private static void BuildManaAbility(Permanent card, Player owner)
     {
         // CR 605.1 — mana ability (no stack); CR 107.1b — X resolves at the
         // moment the effect determines it. Wired via the Func<ManaCost>
@@ -163,7 +163,7 @@ public static class MarwynTheNurturerFactory
             controller: owner,
             manaGenerator: () =>
             {
-                int power = card.GetPower();
+                int power = card.GetEffectivePower();
                 if (power <= 0) return ManaCost.Zero;
 
                 // Build "{G}{G}...{G}" with `power` green pips.

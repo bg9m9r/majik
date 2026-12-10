@@ -92,6 +92,7 @@ public static class SpriteDragonFactory
             power: 1,
             toughness: 1,
             subtypes: new[] { CardSubtype.Faerie, CardSubtype.Dragon });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -112,7 +113,7 @@ public static class SpriteDragonFactory
         // ----------------------------------------------------------------
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (cast noncreature spell)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

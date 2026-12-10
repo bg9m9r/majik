@@ -97,6 +97,7 @@ public static class AetherHubFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -111,9 +112,9 @@ public static class AetherHubFactory
             "Aether Hub: enters with an energy counter (player gains {E})",
             rc =>
             {
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 controller.GainEnergy(1);
-                CountersService.Add(land, CounterType.Energy);
+                CountersService.Add(abilitySource, CounterType.Energy);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -154,8 +155,8 @@ public static class AetherHubFactory
                 manaGenerated: mana,
                 canActivateCheck: () =>
                 {
-                    if (land.IsTapped) return false;
-                    var controller = land.Controller ?? owner;
+                    if (abilitySource.IsTapped) return false;
+                    var controller = abilitySource.Controller ?? owner;
                     return controller.EnergyCounters >= 1;
                 },
                 additionalCostPayer: ManaAbilityCosts.PayEnergy(1)));

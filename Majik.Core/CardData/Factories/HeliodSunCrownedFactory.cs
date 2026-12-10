@@ -58,6 +58,7 @@ public static class HeliodSunCrownedFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.God });
+        Permanent abilitySource = card;
 
         // Multi-type: Heliod is both an Enchantment AND a Creature.
         // CR 301.1 / 302.1 — additive type via Card.AddCardType (same
@@ -96,7 +97,7 @@ public static class HeliodSunCrownedFactory
                 var raw = chosen[0][0];
                 if (raw is not Permanent target) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask; // CR 608.2b
-                if (!ReferenceEquals(target.Controller, ctx.You(card))) return ValueTask.CompletedTask;
+                if (!ReferenceEquals(target.Controller, ctx.You(abilitySource))) return ValueTask.CompletedTask;
                 if (!CurrentTypes.HasType(target, CardType.Creature)
                     && !CurrentTypes.HasType(target, CardType.Enchantment)) return ValueTask.CompletedTask;
 
@@ -153,7 +154,7 @@ public static class HeliodSunCrownedFactory
                 // "Another target creature" to mean "another than the BEARER"
                 // (CR 707.2 / 613.1f). Falls back to the captured `card` only on
                 // the ctx-less legacy Execute() path.
-                var self = (ctx.Source as ICard) ?? card;
+                var self = (ctx.Source as ICard) ?? abilitySource;
                 if (ReferenceEquals(target, self)) return ValueTask.CompletedTask; // "Another"
                 if (target.ActiveEffects == null) return ValueTask.CompletedTask;  // shape-only no-op
 

@@ -112,6 +112,7 @@ public static class FieldOfTheDeadFactory
         // supertype. Its own ETB DOES satisfy the trigger predicate per
         // printed text ("this land or another land").
         var card = new Land(CardName);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -147,7 +148,7 @@ public static class FieldOfTheDeadFactory
             {
                 if (trigger == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // Defensive re-check — CR 603.4 second-pass: at
                 // resolution, if the intervening-if is false the
@@ -174,7 +175,7 @@ public static class FieldOfTheDeadFactory
             condition: Triggers.OnLandEntersUnderControl(owner),
             effects: new IEffect[] { spawnEffect },
             interveningIf: () =>
-                CountDistinctlyNamedLands(card.Controller ?? owner)
+                CountDistinctlyNamedLands(abilitySource.Controller ?? owner)
                     >= DistinctNameThreshold,
             activeZones: new[] { ZoneType.Battlefield });
 

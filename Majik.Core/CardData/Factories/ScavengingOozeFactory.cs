@@ -43,6 +43,7 @@ public static class ScavengingOozeFactory
             power: 2,
             toughness: 2,
             subtypes: new[] { CardSubtype.Ooze });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -73,7 +74,7 @@ public static class ScavengingOozeFactory
                 Fx.MoveToExile(target);
                 if (!wasCreature) return ValueTask.CompletedTask;
 
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 Fx.GainLife(ctx.Controller ?? subject.Controller ?? owner, 1);
                 return ValueTask.CompletedTask;

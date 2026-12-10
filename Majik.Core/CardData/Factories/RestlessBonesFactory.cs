@@ -107,6 +107,7 @@ public static class RestlessBonesFactory
         // AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {3}{B}, {T}: Target creature gains swampwalk until end of turn.
@@ -158,7 +159,7 @@ public static class RestlessBonesFactory
         // ----------------------------------------------------------------
         var regenerateEffect = new Effect(
             $"{CardName}: regenerate self",
-            () => card.AddRegenerationShield());
+            () => abilitySource.AddRegenerationShield());
 
         card.AddAbility(new ActivatedAbility(
             source: card,

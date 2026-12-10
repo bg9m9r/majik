@@ -109,6 +109,7 @@ public static class BastionOfRemembranceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -119,7 +120,7 @@ public static class BastionOfRemembranceFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Human Soldier creature token",
-            rc => CreateHumanSoldierToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateHumanSoldierToken(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -156,7 +157,7 @@ public static class BastionOfRemembranceFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549). The
                 // lifegain side always fires.
-                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
+                var controller = ctx.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

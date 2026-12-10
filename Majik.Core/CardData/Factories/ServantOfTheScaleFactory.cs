@@ -94,6 +94,7 @@ public static class ServantOfTheScaleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -140,7 +141,7 @@ public static class ServantOfTheScaleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 608.2g — last-known-information count off the dying card.
-                var x = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
+                var x = rc.SourceView(abilitySource).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (x <= 0) return;
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, x);

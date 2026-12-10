@@ -166,7 +166,7 @@ public static class MurmuringBoskFactory
     /// damage). No life-floor gate (CR 119.4 governs "pay life" costs, not
     /// damage) — the painland can deal lethal damage to you.
     /// </summary>
-    private static void AttachPainColouredMana(Land land, Player controller, string colour)
+    private static void AttachPainColouredMana(Permanent land, Player controller, string colour)
     {
         var mana = ManaCost.Parse(colour);
         land.AddAbility(new ManaAbility(

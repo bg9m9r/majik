@@ -92,6 +92,7 @@ public static class UnderworldBreachFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -117,7 +118,7 @@ public static class UnderworldBreachFactory
             Action<CardMovedEvent>? etbHandler = null;
             etbHandler = (e) =>
             {
-                if (!ReferenceEquals(e.Card, card)) return;
+                if (!ReferenceEquals(e.Card, abilitySource)) return;
                 if (e.ToZone != ZoneType.Battlefield) return;
                 ApplyGraveyardGrants(owner);
                 // Self-unsubscribe — the grant is a one-shot ETB stamp.
@@ -131,14 +132,14 @@ public static class UnderworldBreachFactory
             // including one that escaped before: it is a new object there.
             eventBus.Subscribe<CardMovedEvent>(e =>
             {
-                if (card.Zone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return;
+                if (abilitySource.Zone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return;
                 if (ReferenceEquals(e.ArrivedCard.Owner, owner)) GrantEscape(e.ArrivedCard);
             });
 
             Action<CardMovedEvent>? ltbHandler = null;
             ltbHandler = (e) =>
             {
-                if (!ReferenceEquals(e.Card, card)) return;
+                if (!ReferenceEquals(e.Card, abilitySource)) return;
                 if (e.FromZone != ZoneType.Battlefield) return;
                 ClearGraveyardGrants(owner);
                 if (ltbHandler != null) eventBus.Unsubscribe(ltbHandler);
@@ -156,7 +157,7 @@ public static class UnderworldBreachFactory
             {
                 // CR 701.21a — the ability's controller sacrifices it only if
                 // they still control it; bypasses indestructible (CR 702.12b).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, rc.You(card));
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, rc.You(abilitySource));
             });
 
         var endStepSac = new TriggeredAbility(

@@ -222,29 +222,12 @@ public class TriggerManager
     /// <summary>
     /// Queue a triggered ability that has just triggered. CR 400.7 — its
     /// source's current object is stamped first, so the ability can tell at
-    /// resolution whether that object is still the one it triggered for. CR
-    /// 610.3 — an "until" duration's return (<see cref="TriggeredAbility.ResolvesAtOnce"/>)
-    /// is not queued: it happens at once, without the stack. If the event
-    /// happened while a spell or ability is resolving, it happens right after
-    /// that object finishes resolving, before anyone gets priority (an Oblivion
-    /// Stone destroying a Banishing Light does not return the exiled card into
-    /// its own unfinished "destroy each nonland permanent"). Returns whether
-    /// the ability was queued.
+    /// resolution whether that object is still the one it triggered for.
     /// </summary>
-    private bool Queue(ITriggeredAbility ability, GameEvent? triggeredBy = null)
+    private void Queue(ITriggeredAbility ability)
     {
-        if (ability is TriggeredAbility stamped)
-        {
-            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
-            if (stamped.ResolvesAtOnce)
-            {
-                if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
-                else stamped.ResolveAtOnce();
-                return false;
-            }
-        }
+        (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true);
         _pending.Add(ability);
-        return true;
     }
 
     /// <summary>
@@ -270,19 +253,17 @@ public class TriggerManager
     /// <summary>The abilities that have triggered and are not on the stack yet,
     /// and the delayed ones still to trigger.</summary>
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
-        _pending.Concat(_atOnceAfterResolution).Concat(_abilities.OfType<DelayedTriggeredAbility>());
+        _pending.Concat(_abilities.OfType<DelayedTriggeredAbility>());
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
-    private readonly List<TriggeredAbility> _atOnceAfterResolution = new();
+    private readonly Queue<Action> _atOnceAfterResolution = new();
 
     private void MakeReturnsAfterResolution()
     {
         while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
         {
-            var next = _atOnceAfterResolution[0];
-            _atOnceAfterResolution.RemoveAt(0);
-            next.ResolveAtOnce();
+            _atOnceAfterResolution.Dequeue()();
         }
     }
 
@@ -494,7 +475,7 @@ public class TriggerManager
                 RestoreEarlier();
                 firing = copy;
             }
-            if (!Queue(firing, gameEvent)) continue;
+            Queue(firing);
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -610,7 +591,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (!Queue(ability)) continue;
+            Queue(ability);
         }
     }
 
@@ -890,6 +871,14 @@ public class TriggerManager
         {
             if (_onAnotherTriggering > 0) EvaluateTriggers(e);
             return;
+        }
+
+        // CR 610.3: a resolved exile ends when its source object leaves, independently
+        // of the abilities it had when the move was announced.
+        if (e is CardMovedEvent { LastKnown: { ReturnsOnDeparture: { } returns } departed })
+        {
+            departed.ReturnsOnDeparture = null;
+            _atOnceAfterResolution.Enqueue(returns);
         }
 
         // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent

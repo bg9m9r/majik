@@ -118,6 +118,7 @@ public static class FavoredHopliteFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -132,8 +133,8 @@ public static class FavoredHopliteFactory
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            if (!ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)) return false;
-            return SpellTargetsCreature(e.Spell.Targets, card);
+            if (!ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)) return false;
+            return SpellTargetsCreature(e.Spell.Targets, abilitySource);
         });
 
         var heroicEffect = Effect.WithContext(
@@ -143,12 +144,12 @@ public static class FavoredHopliteFactory
             {
                 // CR 615 — register a per-turn damage-prevention shield
                 // for Hoplite. Drops at cleanup via IEndOfTurnExpirable.
-                ResolvingGame.Replacements(rc, replacements)?.Register(new PreventAllDamageToCreatureShield(card));
+                ResolvingGame.Replacements(rc, replacements)?.Register(new PreventAllDamageToCreatureShield(abilitySource));
 
                 // CR 122.1c — place a +1/+1 counter. Route through the
                 // replacement bus so Hardened Scales / Doubling Season can
                 // rewrite the amount (CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
             });
 
         var heroicTrigger = new TriggeredAbility(
@@ -177,7 +178,7 @@ public static class FavoredHopliteFactory
     /// happen to be permanents on the battlefield) classify as
     /// <see cref="TargetType.Card"/> rather than Permanent.
     /// </summary>
-    public static bool SpellTargetsCreature(IReadOnlyList<ITarget> targets, Creature creature)
+    public static bool SpellTargetsCreature(IReadOnlyList<ITarget> targets, Permanent creature)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(creature);

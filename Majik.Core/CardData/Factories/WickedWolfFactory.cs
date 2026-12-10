@@ -117,6 +117,7 @@ public static class WickedWolfFactory
         // layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB fight trigger — CR 603.6a + CR 701.12.
@@ -133,11 +134,11 @@ public static class WickedWolfFactory
             $"{CardName}: fight up to one target creature you don't control",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 701.12c — both fighters must be on the battlefield;
                 // if Wicked Wolf already left, the fight does nothing.
-                if (card.Zone != ZoneType.Battlefield)
+                if (abilitySource.Zone != ZoneType.Battlefield)
                     return ValueTask.CompletedTask;
 
                 // Deterministic v1 picker — first creature any opponent
@@ -151,7 +152,7 @@ public static class WickedWolfFactory
                 // "up to one" — no opposing creature means a clean no-op.
                 if (foe != null)
                 {
-                    Fx.Fight(card, foe);
+                    Fx.Fight(abilitySource, foe);
                 }
 
                 return ValueTask.CompletedTask;
@@ -177,17 +178,17 @@ public static class WickedWolfFactory
             () =>
             {
                 // CR 122.1 — put a +1/+1 counter on Wicked Wolf.
-                CountersService.Add(card, CounterType.PlusOnePlusOne);
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne);
 
                 // CR 702.12 / CR 613.1f Layer 6 — gains indestructible until
                 // end of turn (cleanup expiry, CR 514.2). Registered on the
                 // card's own layer stack so it survives lethal fight damage.
-                card.ActiveEffects?.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedKeyword));
+                abilitySource.ActiveEffects?.Register(
+                    AbilityEffects.GrantUntilEndOfTurn(abilitySource, GrantedKeyword));
 
                 // CR 701.21a — "Tap it." The printed drawback taps Wicked
                 // Wolf regardless of combat. Idempotent if already tapped.
-                Majik.Core.Primitives.Fx.Tap(card, card.Controller ?? owner);
+                Majik.Core.Primitives.Fx.Tap(abilitySource, abilitySource.Controller ?? owner);
             });
 
         var pumpAbility = new ActivatedAbility(

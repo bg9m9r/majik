@@ -93,6 +93,7 @@ public static class TinybonesThePickpocketFactory
             toughness: 1,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Skeleton, CardSubtype.Rogue });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -158,7 +159,7 @@ public static class TinybonesThePickpocketFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
+                if (!ReferenceEquals(e.Source, abilitySource)) return false;
                 if (e.TargetPlayer == null) return false;
                 capturedDamaged = e.TargetPlayer;
                 return true;

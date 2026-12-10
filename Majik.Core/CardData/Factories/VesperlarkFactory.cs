@@ -122,6 +122,7 @@ public static class VesperlarkFactory
         // the keyword markers + the LTB reanimation are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Keyword markers — CR 702.9 (Flying), CR 702.74 (Evoke). Attach
@@ -159,13 +160,13 @@ public static class VesperlarkFactory
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return target creature card with power 1 or less from your graveyard to the battlefield",
             // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
-            rc => ResolveReanimate(card, rc.You(card), ltb, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveReanimate(abilitySource, rc.You(abilitySource), ltb, ResolvingGame.Zones(rc, zones)));
 
         ltb = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, card)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.FromZone == ZoneType.Battlefield),
             effects: new IEffect[] { ltbEffect },
             interveningIf: null,
@@ -208,7 +209,7 @@ public static class VesperlarkFactory
     /// <see cref="Fx.ReturnFromGraveyardToBattlefield"/>.
     /// </summary>
     private static void ResolveReanimate(
-        Creature vesperlark,
+        Permanent vesperlark,
         Player controller,
         TriggeredAbility? ltb,
         ZoneService? zones)
