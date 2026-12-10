@@ -21,7 +21,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 
     /// <summary>What the families read today, as a floor: it only rises. The unread lines are each a node of their own
     /// (attached host, snow mana, a rider on a target, an ability word, a duration, a choice) and are printed by the test.</summary>
-    public const double Floor = 0.83;
+    public const double Floor = 0.829;
 
     private static readonly Grammar Engine = Grammar.Engine;
 
@@ -108,6 +108,8 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("{R}: ~ gains flying, first strike until end of turn.")]       // a list of two takes "and"
     [InlineData("{R}: ~ gains flying and first strike and haste until end of turn.")]
     [InlineData("{R}: Target creature you control with power 5 or greater gains haste, until end of turn.")]
+    [InlineData("{B}: Target green creature blocking this creature gets -1/-1 until end of turn.")] // Barbed-Back Wurm: the engine reads "blocking" alone
+    [InlineData("{T}: Target Pilot Probe creature gets +1/+1 until end of turn.")] // Assembly-Worker: its name as a subtype is the mark, no word
     public void ALineThatIsNotTheWholeOfAReading_IsNotRead(string line)
     {
         var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
@@ -132,6 +134,15 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
             tree.Should().NotBeNull(line);
             session.Render(NodeKind.Ability, tree!).Should().Be(SelfReference.Normalise(line, card));
         }
+    }
+
+    [Fact]
+    public void TheCardsOwnName_IsReadAsAWholeName_NotInsideAWord()
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Ral, Pilot Probe", TypeLine = "Legendary Creature — Human" };
+
+        SelfReference.Normalise("{R}: Ral gets +1/+0 until end of turn.", card).Should().Be("{R}: ~ gets +1/+0 until end of turn.");
+        SelfReference.Normalise("Rally behind Ral.", card).Should().Be("Rally behind ~.");
     }
 
     [Fact]

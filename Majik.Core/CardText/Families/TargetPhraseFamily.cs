@@ -29,6 +29,9 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         var text = SliceInfo.Lower(phrase.Text);
         if (!text.StartsWith("target ", StringComparison.Ordinal) && !text.StartsWith("another target ", StringComparison.Ordinal)) return null;
         if (text.Contains(" gets ") || text.Contains(" gains ") || text.Contains('.') || text.Contains(',')) return null;
+        // The engine's target reader reads words; the card's own mark is no word to it, so "target green creature blocking ~"
+        // would offer every blocking green creature and "target ~ creature" (Assembly-Worker) every creature (CR 115.1).
+        if (text.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
         if (TargetCandidateService.UnreadRestriction(text) is not null) return null;
         return TargetSpec.Target(text);
     }

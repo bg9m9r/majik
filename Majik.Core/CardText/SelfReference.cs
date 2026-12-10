@@ -20,8 +20,9 @@ public static class SelfReference
     {
         ArgumentNullException.ThrowIfNull(card);
         var text = line;
+        // A whole name only: "Ral" is not read inside "Rally".
         foreach (var name in Names(card).OrderByDescending(n => n.Length).ThenBy(n => n, StringComparer.Ordinal))
-            text = text.Replace(name, Mark, StringComparison.Ordinal);
+            text = Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", Mark, RegexOptions.CultureInvariant);
         var words = string.Join('|', Nouns(card).Select(Regex.Escape));
         return words.Length == 0
             ? text
