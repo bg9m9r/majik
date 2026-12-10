@@ -42,6 +42,12 @@ internal sealed class SimRebinder
     private readonly SimServices? _services;
     private readonly Dictionary<object, object> _memo = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Objects that stand for others in the copy (a copy effect's own game for the template's); null for a simulated game.</summary>
+    private readonly IReadOnlyDictionary<object, object>? _substitutes;
+
+    /// <summary>A card the map does not name stays the object it is, instead of being copied as a card of no zone (a copy effect's rebind, never a simulated game's).</summary>
+    private readonly bool _keepsOtherCards;
+
     /// <summary>
     /// Every zone and zone manager of the live players and of the copy's own
     /// players, to the copy's: a card's zone pointer (<c>HeldBy</c>), set by
@@ -62,8 +68,10 @@ internal sealed class SimRebinder
     /// run, only copied again): services are left as they are, and the copy
     /// that runs maps them.</param>
     internal SimRebinder(IReadOnlyDictionary<Guid, ICard> cards, IReadOnlyDictionary<Player, Player> players,
-        SimServices? services = null)
+        SimServices? services = null, IReadOnlyDictionary<object, object>? substitutes = null, bool keepsOtherCards = false)
     {
+        _substitutes = substitutes;
+        _keepsOtherCards = keepsOtherCards;
         _cards = cards;
         _players = players;
         _services = services;
@@ -253,6 +261,7 @@ internal sealed class SimRebinder
     internal object? Rebind(object? o)
     {
         if (o is null) return null;
+        if (_substitutes is not null && _substitutes.TryGetValue(o, out var substitute)) return substitute;
         var t = o.GetType();
         var kind = Classify(t);
         switch (kind)
@@ -263,7 +272,7 @@ internal sealed class SimRebinder
             case Kind.Service:
                 return _services?.Map(o) ?? o;
             case Kind.Card:
-                return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : CopyOfACardInNoZone((Card)o);
+                return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : _keepsOtherCards ? o : CopyOfACardInNoZone((Card)o);
             case Kind.Player:
                 return _players.TryGetValue((Player)o, out var cp) ? cp : o;
             case Kind.Zone:
