@@ -38,6 +38,10 @@ public sealed class LineFamily(
 
     public string Name => name;
 
+    /// <summary>The parameters of the citation when <paramref name="line"/> of <paramref name="card"/> is
+    /// wholly the family's, else null.</summary>
+    public string? Read(CardEntity card, string line) => read(card, line);
+
     public IReadOnlyDictionary<string, string> NotYet => notYet;
 
     /// <summary>Every line of a card with a definition that the family reads.</summary>
