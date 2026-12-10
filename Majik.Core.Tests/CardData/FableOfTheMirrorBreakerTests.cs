@@ -187,32 +187,22 @@ public class FableOfTheMirrorBreakerTests
     [Fact]
     public void ChapterIII_TransformsToReflectionOfKikiJiki()
     {
-        var fable = (Enchantment)_game.Game.CreateCard(_alice, "Fable of the Mirror-Breaker");
-        _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var fable = (Enchantment)_game.Enter(_alice, "Fable of the Mirror-Breaker");
 
         fable.SagaState!.AdvanceAndChapter(); // I
         fable.SagaState.AdvanceAndChapter();  // II
         fable.SagaState.AdvanceAndChapter();  // III → transform
 
-        // The Saga (Fable front) is gone from the battlefield (exiled).
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(fable);
-        fable.Zone.Should().Be(ZoneType.Exile);
-
-        // The transformed permanent — Reflection of Kiki-Jiki — is on the
-        // battlefield as a 2/2 Enchantment Creature — Goblin Shaman.
-        var reflection = _alice.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .SingleOrDefault(c => c.Name == "Reflection of Kiki-Jiki");
-
-        reflection.Should().NotBeNull("chapter III returns the Saga transformed");
-        reflection!.BasePower.Should().Be(2);
-        reflection.BaseToughness.Should().Be(2);
-        reflection.HasType(CardType.Creature).Should().BeTrue();
-        reflection.HasType(CardType.Enchantment).Should().BeTrue();
-        reflection.HasSubtype(CardSubtype.Goblin).Should().BeTrue();
-        reflection.HasSubtype(CardSubtype.Shaman).Should().BeTrue();
-        reflection.HasSubtype(CardSubtype.Saga).Should().BeFalse("Saga is gone");
-        reflection.SagaState.Should().BeNull("transformed permanent is no longer a Saga");
+        var reflection = fable;
+        _alice.Zones.Exile.GetCards().Should().BeEmpty();
+        _alice.Zones.Battlefield.GetCards().Should().Contain(reflection);
+        reflection.GetEffectivePower().Should().Be(2);
+        reflection.GetEffectiveToughness().Should().Be(2);
+        CurrentTypes.HasType(reflection, CardType.Creature).Should().BeTrue();
+        CurrentTypes.HasType(reflection, CardType.Enchantment).Should().BeTrue();
+        reflection.GetEffectiveSubtypes().Should().Contain([CardSubtype.Goblin, CardSubtype.Shaman])
+            .And.NotContain(CardSubtype.Saga);
+        reflection.SagaState.Should().BeNull();
         reflection.MdfcState.Should().NotBeNull();
         reflection.MdfcState!.IsBackFace.Should().BeTrue("transformed onto the back face");
         reflection.MdfcState.ActiveFaceName.Should().Be("Reflection of Kiki-Jiki");

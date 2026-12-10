@@ -7,6 +7,7 @@ using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Simulation;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData;
 
@@ -21,7 +22,18 @@ internal static class LegacyPermanentFaces
             MdfcState.CastableBackFace.IsLand: true }
         && !print.Faces[0].Printed.Types.Any(t => t is CardType.Instant or CardType.Sorcery);
 
-    internal static void Bind(ICard built, ReplacementBus replacements, int firstReplacement)
+    // Standalone named factories use the same physical print and face bindings as deck construction.
+    internal static void BindTransformingFront(Permanent card, string backName, ZoneService? zones, TriggerManager? triggers)
+    {
+        var name = $"{card.PrintedName} // {backName}";
+        card.PrintedDefinition = EmbeddedCardRepository.Shared.GetByName(name)?.Print
+            ?? throw new InvalidOperationException($"Missing transforming print {name}.");
+        var replacements = card.Owner?.Replacements;
+        Bind(card, replacements, replacements?.Count ?? 0, zones, triggers);
+    }
+
+    internal static void Bind(ICard built, ReplacementBus? replacements, int firstReplacement,
+        ZoneService? zones = null, TriggerManager? triggers = null)
     {
         if (built is not Permanent { Owner: { } owner, PrintedDefinition: { Faces.Count: 2 } print } card)
             return;
@@ -53,13 +65,13 @@ internal static class LegacyPermanentFaces
                 entry = new PayLifeOrEntersTappedReplacement(card, int.Parse(pay.Groups[1].Value));
             else if (EntersTappedBinder.HasUnconditionalEntersTapped(face.OracleText))
                 entry = new EntersTappedReplacement(card);
-            if (entry is not null) replacements.Register(new FaceReplacement<ZoneMoveIntent>(card, other, entry));
+            if (entry is not null) replacements?.Register(new FaceReplacement<ZoneMoveIntent>(card, other, entry));
         }
         else if (other == 1 && bindBack is not null)
         {
             var start = card.AbilitiesOfEveryFace.Count;
-            var replacementsBeforeBack = replacements.Count;
-            bindBack(card, owner, owner.Game?.Services.Zones, owner.Game?.Services.Triggers);
+            var replacementsBeforeBack = replacements?.Count ?? 0;
+            bindBack(card, owner, zones ?? owner.Game?.Services.Zones, triggers ?? owner.Game?.Services.Triggers);
             ScopeBuiltFace(card, other, replacements, replacementsBeforeBack, start);
         }
     }

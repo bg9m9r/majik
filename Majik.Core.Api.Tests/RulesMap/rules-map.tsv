@@ -2492,7 +2492,7 @@ rule	status	mechanism	owner
 704.5n	proved in a game	AttachmentLegalityCheck; BattleState; Permanent; ...	
 704.5p	not started		#5303; #5333
 704.5q	proved in a game	InfectDamageReplacement; ContinuousEffectsService; CounterCancellationCheck; ...	
-704.5r	implemented	SagaBinder; SagaState; Permanent; ...	#5303; #5333
+704.5r	implemented	SagaState; SagaBinder; Permanent; ...	#5303; #5333
 704.5s	not started		#5303; #5333
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
@@ -2627,7 +2627,7 @@ rule	status	mechanism	owner
 712.3a	not started		
 712.3b	not started		
 712.3c	not started		
-712.4	proved in a game	SagaBinder; MdfcState; MdfcCastFlow; ...	
+712.4	proved in a game	MdfcState; MdfcCastFlow; SagaBinder; ...	
 712.5	cited elsewhere		
 712.6	implemented	FuseAlternativeCost	
 712.6a	not started		

@@ -44,8 +44,7 @@ namespace Majik.Core.CardData;
 ///     (CR 701.7 — the controller's agent picks which cards to discard, or
 ///     declines to honour the "you may"; the supplied chooser overrides it);
 ///     III → exile this Saga and return it transformed into Reflection of
-///     Kiki-Jiki (CR 714.4 / 712.4) by name (Reflection of Kiki-Jiki), then
-///     clear SagaState so the sacrifice SBA does not fire.
+///     Kiki-Jiki (CR 714.4 / 712.4) on the same physical card.
 ///   - The Legend of Roku (// Avatar Roku): I → exile top 3 of library and
 ///     grant a runtime exile-cast on each (Card.GrantRuntimeExileCast) so the
 ///     controller may play them; the grant clears at the end of the
@@ -53,8 +52,7 @@ namespace Majik.Core.CardData;
 ///     Cleanup-counting shape as Light Up the Stage). II → add one mana of any
 ///     color (chosen via the supplied color chooser; default {R}). III →
 ///     exile this Saga and return it transformed into Avatar Roku
-///     (CR 714.4 / 712.4) by name (Avatar Roku), then clear SagaState so the
-///     sacrifice SBA does not fire.
+///     (CR 714.4 / 712.4) on the same physical card.
 ///   - All other Sagas: chapter callback is a no-op (per-card effect
 ///     parsing is a future cut). The state still ticks so SBA
 ///     sacrifices the Saga after the final chapter.
@@ -92,21 +90,21 @@ public static class SagaBinder
         var finalChapter = ParseFinalChapter(text);
         if (finalChapter < 1) finalChapter = 3; // safe default
 
-        Func<int, ValueTask> onChapter = card.Name switch
+        Func<int, ResolutionContext, ValueTask> onChapter = card.Name switch
         {
-            "Urza's Saga" => SagaState.Immediate(MakeUrzasSagaChapterHandler(perm, effects, zones)),
+            "Urza's Saga" => MakeUrzasSagaChapterHandler(effects, zones),
             "Fable of the Mirror-Breaker"
                 or "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
                 => MakeFableChapterHandler(perm, zones, triggers, eventBus, fableRummageChoice),
             "The Legend of Roku"
                 or "The Legend of Roku // Avatar Roku"
-                => SagaState.Immediate(MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice)),
+                => MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice),
             "The Restoration of Eiganjo"
                 or "The Restoration of Eiganjo // Architect of Restoration"
                 => MakeEiganjoChapterHandler(perm, zones, triggers, eventBus),
             "The Huntsman's Redemption"
-                => MakeHuntsmansRedemptionChapterHandler(perm, zones, effects),
-            _ => _ => ValueTask.CompletedTask, // generic saga: no effect, the state still ticks
+                => MakeHuntsmansRedemptionChapterHandler(zones, effects),
+            _ => (_, _) => ValueTask.CompletedTask, // generic saga: no effect, the state still ticks
         };
 
         // CR 714.2b — when a TriggerManager is supplied, the chapter ability
@@ -144,12 +142,11 @@ public static class SagaBinder
     /// posture as <c>ChordOfCallingFactory</c>'s GSZ-style tutor when
     /// no agent is registered.
     /// </summary>
-    private static Action<int> MakeUrzasSagaChapterHandler(
-        Permanent perm,
+    private static Func<int, ResolutionContext, ValueTask> MakeUrzasSagaChapterHandler(
         ContinuousEffectsService? effects,
-        ZoneService? zones) => chapter =>
+        ZoneService? zones) => (chapter, rc) =>
     {
-        var controller = perm.Controller ?? perm.Owner!;
+        var controller = rc.Controller;
         switch (chapter)
         {
             case 1:
@@ -160,6 +157,7 @@ public static class SagaBinder
                 UrzasSagaTutorArtifact(controller, zones);
                 break;
         }
+        return ValueTask.CompletedTask;
     };
 
     /// <summary>
@@ -209,22 +207,16 @@ public static class SagaBinder
     ///     <paramref name="rummageChoice"/> (clamped to [0, 2] and to the
     ///     hand size); the default deterministic policy discards as many as
     ///     possible (up to two) — i.e. always rummages.
-    /// III — Exile this Saga, then return it transformed (Reflection of
-    ///     Kiki-Jiki, CR 714.4 / 712.4). Modelled by exiling the Fable
-    ///     Enchantment and minting the Reflection-of-Kiki-Jiki Enchantment
-    ///     Creature (back face) on the battlefield under the same
-    ///     controller via the name registry (Reflection of Kiki-Jiki). The
-    ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice
-    ///     SBA (CR 704.5r) does not fire on the transformed permanent.
+    /// III — Exile this Saga and return it back face up (CR 712.14a).
     /// </summary>
-    private static Func<int, ValueTask> MakeFableChapterHandler(
+    private static Func<int, ResolutionContext, ValueTask> MakeFableChapterHandler(
         Permanent perm,
         ZoneService? zones,
         Majik.Core.Abilities.TriggerManager? triggers,
         IEventBus? eventBus,
-        Func<int>? rummageChoice) => async chapter =>
+        Func<int>? rummageChoice) => async (chapter, rc) =>
     {
-        var controller = perm.Controller ?? perm.Owner!;
+        var controller = rc.Controller;
         switch (chapter)
         {
             case 1:
@@ -234,7 +226,7 @@ public static class SagaBinder
                 await FableRummageAsync(controller, rummageChoice).ConfigureAwait(false);
                 break;
             case 3:
-                ReturnTransformed(perm, controller, zones, "Reflection of Kiki-Jiki");
+                await ReturnTransformed.ExileThenReturnAsync(rc, perm, zones, controller).ConfigureAwait(false);
                 break;
         }
     };
@@ -384,19 +376,16 @@ public static class SagaBinder
     ///     same Cleanup-counting shape as <see cref="LightUpTheStageFactory"/>.
     /// II — Add one mana of any color (CR 106.1). Color chosen via
     ///     <paramref name="colorChoice"/>; default {R}.
-    /// III — Exile this Saga, then return it transformed (Avatar Roku,
-    ///     CR 714.4 / 712.4) via the name registry (Avatar Roku); the
-    ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice SBA
-    ///     (CR 704.5r) does not fire on the transformed creature.
+    /// III — Exile this Saga and return it back face up (CR 712.14a).
     /// </summary>
-    private static Action<int> MakeRokuChapterHandler(
+    private static Func<int, ResolutionContext, ValueTask> MakeRokuChapterHandler(
         Permanent perm,
         ZoneService? zones,
         Majik.Core.Abilities.TriggerManager? triggers,
         IEventBus? eventBus,
-        Func<ManaColor>? colorChoice) => chapter =>
+        Func<ManaColor>? colorChoice) => async (chapter, rc) =>
     {
-        var controller = perm.Controller ?? perm.Owner!;
+        var controller = rc.Controller;
         switch (chapter)
         {
             case 1:
@@ -407,7 +396,7 @@ public static class SagaBinder
                 controller.AddManaToPool(ManaCost.Parse(ManaLetterFor(color)), perm.Ref, Majik.Core.Mana.ManaDuration.Step);
                 break;
             case 3:
-                ReturnTransformed(perm, controller, zones, "Avatar Roku");
+                await ReturnTransformed.ExileThenReturnAsync(rc, perm, zones, controller).ConfigureAwait(false);
                 break;
         }
     };
@@ -468,19 +457,15 @@ public static class SagaBinder
     ///     tapped (CR 701.7 discard + reflexive "when you do"). The discard is
     ///     agent-driven; declining honours the "you may" and the reflexive
     ///     reanimation never fires.
-    /// III — Exile this Saga, then return it transformed (Architect of
-    ///     Restoration, CR 714.4 / 712.4) via
-    ///     the name registry (Architect of Restoration); the
-    ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice SBA
-    ///     (CR 704.5r) does not fire on the transformed creature.
+    /// III — Exile this Saga and return it back face up (CR 712.14a).
     /// </summary>
-    private static Func<int, ValueTask> MakeEiganjoChapterHandler(
+    private static Func<int, ResolutionContext, ValueTask> MakeEiganjoChapterHandler(
         Permanent perm,
         ZoneService? zones,
         Majik.Core.Abilities.TriggerManager? triggers,
-        IEventBus? eventBus) => async chapter =>
+        IEventBus? eventBus) => async (chapter, rc) =>
     {
-        var controller = perm.Controller ?? perm.Owner!;
+        var controller = rc.Controller;
         switch (chapter)
         {
             case 1:
@@ -490,7 +475,7 @@ public static class SagaBinder
                 await EiganjoDiscardThenReanimateAsync(controller, zones).ConfigureAwait(false);
                 break;
             case 3:
-                ReturnTransformed(perm, controller, zones, "Architect of Restoration");
+                await ReturnTransformed.ExileThenReturnAsync(rc, perm, zones, controller).ConfigureAwait(false);
                 break;
         }
     };
@@ -607,12 +592,11 @@ public static class SagaBinder
     /// Saga-sacrifice SBA (CR 714.5 / 704.5r) — it does NOT transform, so
     /// <see cref="SagaState"/> is left intact for the SBA to consume.
     /// </summary>
-    private static Func<int, ValueTask> MakeHuntsmansRedemptionChapterHandler(
-        Permanent perm,
+    private static Func<int, ResolutionContext, ValueTask> MakeHuntsmansRedemptionChapterHandler(
         ZoneService? zones,
-        ContinuousEffectsService? effects) => async chapter =>
+        ContinuousEffectsService? effects) => async (chapter, rc) =>
     {
-        var controller = perm.Controller ?? perm.Owner!;
+        var controller = rc.Controller;
         switch (chapter)
         {
             case 1:
@@ -745,36 +729,6 @@ public static class SagaBinder
             // CR 613.1f — Layer 6 ability grant (Trample) until end of turn.
             effects.Register(AbilityEffects.GrantUntilEndOfTurn(creature, "Trample"));
         }
-    }
-
-    /// <summary>CR 712.14a and 714.4. Exile the Saga and return it transformed.</summary>
-    private static void ReturnTransformed(Permanent saga, Player controller, ZoneService? zones, string backName)
-    {
-        var moves = zones ?? controller.Game?.Services.Zones ?? Game.GameBuilder.BuildDetached().Services.Zones;
-        moves.MoveCardTo(saga, ZoneType.Exile, controller);
-        if (saga.Zone != ZoneType.Exile) return;
-
-        if (saga.PrintedDefinition is { Layout: Majik.Core.Definitions.Layout.Transform }
-            && saga.MdfcState is { } faces && saga.HasAbilitiesOnFace(1))
-        {
-            // CR 712.14a. Return the exiled card with its other face up. Its next
-            // blink returns the same printing front-up with the original chapters.
-            faces.TurnBackFaceUpToEnter();
-            try
-            {
-                moves.MoveCardTo(saga, ZoneType.Battlefield, controller);
-            }
-            finally
-            {
-                if (saga.Zone != ZoneType.Battlefield) faces.ReturnToFrontFace();
-            }
-            return;
-        }
-
-        // A standalone factory can supply only the front template.
-        saga.SagaState = null;
-        var back = (Card)NamedCardFactory.Create(backName, controller);
-        ZoneService.PutNewObjectOntoBattlefield(back, controller, zones);
     }
 
     /// <summary>Single-pip mana letter for <paramref name="color"/>

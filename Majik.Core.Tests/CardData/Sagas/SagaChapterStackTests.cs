@@ -147,12 +147,8 @@ public class SagaChapterStackTests
 
             // After the loop fully resolves the stack, the transform completed.
             _stack.IsEmpty.Should().BeTrue();
-            _alice.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .Any(c => c.Name == "Reflection of Kiki-Jiki")
-                .Should().BeTrue("chapter III ultimately transforms the Saga");
-            _alice.Zones.Battlefield.GetCards().Should().NotContain(fable,
-                "the Fable front face was exiled by the transform");
+            _alice.Zones.Battlefield.GetCards().Should().Contain(fable);
+            fable.GetEffectiveName().Should().Be("Reflection of Kiki-Jiki");
         });
     }
 

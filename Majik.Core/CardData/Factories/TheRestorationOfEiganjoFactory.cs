@@ -38,15 +38,11 @@ namespace Majik.Core.CardData.Factories;
 ///       battlefield tapped" (CR 701.7 discard + CR 701.x reanimation). The
 ///       optional discard is agent-driven (declining honours the "you may" and
 ///       the reflexive "when you do" never fires).
-///     * <b>III</b> — exile this Saga, return it transformed into Architect of
-///       Restoration (CR 714.4 / 712.4) via
-///       <see cref="ArchitectOfRestorationFactory"/>; the
-///       <see cref="Majik.Core.CardData.Sagas.SagaState"/> is cleared so the
-///       generic Saga-sacrifice SBA (CR 704.5r) does not fire on the
-///       transformed creature.
+///     * <b>III</b> — exile the Saga and return the same card with its
+///       creature face up under the chapter controller's control (CR 712.14a).
 ///
 /// ## Chapter abilities on the stack (CR 714.2b)
-/// When a <see cref="TriggerManager"/> is supplied (the production path), the
+/// When a <see cref="TriggerManager"/> is supplied, the
 /// chapter ability is enqueued as a triggered ability and resolves off the
 /// stack, so an opponent gets a priority window to respond before it resolves —
 /// chapter III's transform is responded-to-able. See
@@ -105,10 +101,6 @@ public static class TheRestorationOfEiganjoFactory
         saga.SetOwner(owner);
         saga.SetController(owner);
 
-        // CR 712 — attach the DFC face tracker so the transform target is
-        // observable. Starts on the front face (The Restoration of Eiganjo).
-        saga.MdfcState = new MdfcState(CardName, BackName);
-
         var entity = new CardEntity
         {
             // PLAN 08 — deterministic (cosmetic) id; reproducible on replay.
@@ -123,6 +115,7 @@ public static class TheRestorationOfEiganjoFactory
         SagaBinder.Bind(saga, entity, effects: null, zones: zoneService,
             triggers: triggers, eventBus: eventBus);
 
+        LegacyPermanentFaces.BindTransformingFront(saga, BackName, zoneService, triggers);
         return saga;
     }
 

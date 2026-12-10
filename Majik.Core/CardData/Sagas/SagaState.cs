@@ -35,6 +35,7 @@ public sealed class SagaState
 {
     private readonly Majik.Core.Cards.Permanent _source;
     private readonly int _finalChapter;
+    private readonly Func<int, ResolutionContext, ValueTask>? _resolveChapter;
     private readonly Func<int, ValueTask>? _onChapter;
     private readonly TriggerManager? _triggers;
     private int _chaptersOnStack;
@@ -57,8 +58,18 @@ public sealed class SagaState
         _triggers = triggers;
     }
 
+    internal SagaState(Majik.Core.Cards.Permanent source, int finalChapter,
+        Func<int, ResolutionContext, ValueTask> resolveChapter, TriggerManager? triggers)
+        : this(source, finalChapter, triggers: triggers)
+    {
+        _resolveChapter = resolveChapter;
+    }
+
+    private ValueTask RunChapter(int chapter, ResolutionContext rc) =>
+        _resolveChapter?.Invoke(chapter, rc) ?? _onChapter?.Invoke(chapter) ?? ValueTask.CompletedTask;
+
     /// <summary>A chapter body that asks nobody, in the shape the state runs.</summary>
-    internal static Func<int, ValueTask> Immediate(Action<int> onChapter)
+    private static Func<int, ValueTask> Immediate(Action<int> onChapter)
     {
         ArgumentNullException.ThrowIfNull(onChapter);
         return chapter =>
@@ -97,15 +108,20 @@ public sealed class SagaState
         CountersService.Add(_source, CounterType.Loyalty, 1, byEffect: byEffect);
         var after = LoreCounters;
 
+        // All chapters crossed by this placement trigger for the same object and controller.
+        var inlineContext = _triggers is null
+            ? ResolutionContext.For(_source.Controller ?? _source.Owner!, null, null, null, source: _source)
+                with { SourceObject = _source.Ref }
+            : null;
         for (var chapter = before + 1; chapter <= after; chapter++)
         {
-            if (_triggers != null)
+            if (inlineContext is null)
             {
                 EnqueueChapterTrigger(chapter);
             }
-            else if (_onChapter is not null)
+            else
             {
-                await _onChapter(chapter).ConfigureAwait(false);
+                await RunChapter(chapter, inlineContext).ConfigureAwait(false);
             }
         }
 
@@ -125,14 +141,11 @@ public sealed class SagaState
 
         var effect = new Effect(
             $"Saga chapter {chapter} ({_source.Name})",
-            async _ =>
+            async rc =>
             {
-                if (_onChapter is not null) await _onChapter(chapter).ConfigureAwait(false);
+                await RunChapter(chapter, rc).ConfigureAwait(false);
                 // CR 714.5 — chapter resolved; release the SBA defer so a
-                // completed Saga can now be sacrificed (CR 704.5r). For a
-                // transforming Saga the chapter handler already cleared
-                // SagaState, so this assignment lands on a detached state and
-                // is harmless.
+                // completed Saga can now be sacrificed (CR 704.5r).
                 if (_chaptersOnStack > 0) _chaptersOnStack--;
             });
 
