@@ -84,6 +84,15 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         service.RegisteredEffects.OfType<DefinedEffect>()
             .Where(e => e.Layer == Layer.Copy && ReferenceEquals(e.Anchor, permanent));
 
+    internal static void AbandonEntry(Permanent permanent)
+    {
+        if (permanent.ActiveEffects is not { } service) return;
+        foreach (var effect in On(service, permanent).Where(e => e.Copy?.AwaitsEntry == true).ToArray())
+            service.Unregister(effect);
+    }
+
+    private bool AwaitsEntry => tracking == ObjectTracking.NextBattlefieldObject && target.Zone != Zones.ZoneType.Battlefield;
+
     internal void Begin(ContinuousEffectsService service)
     {
         var winner = Latest(service, target, asEntering: true)?.Copy;

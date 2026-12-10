@@ -87,6 +87,9 @@ public static partial class TargetCandidateService
         // Forest", "another target Elf", "target attacking Assembly-Worker")
         // is a permanent with that subtype (SubtypeRider).
         if (SubtypeRider(d) != null) return TargetCategory.Permanent;
+        // CR 111.1. A token named without a card type is a permanent; the
+        // characteristic filter checks its token status.
+        if (d.Contains("target token")) return TargetCategory.Permanent;
         return TargetCategory.None;
     }
 }

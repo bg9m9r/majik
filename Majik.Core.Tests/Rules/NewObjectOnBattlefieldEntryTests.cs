@@ -132,7 +132,7 @@ public class NewObjectOnBattlefieldEntryTests
         // object; the Aura and Equipment were attached to the old one, so
         // they are attached to nothing (and SBA 704.5m/n deal with them).
         var bear = OnBattlefield();
-        var aura = Put(new Enchantment("Rancor", "{G}"));
+        var aura = (Permanent)_game.Enter(_alice, "Rancor");
         var sword = Put(new Artifact("Sword", "{2}"));
         aura.AttachTo(bear); sword.AttachTo(bear);
 
@@ -196,7 +196,7 @@ public class NewObjectOnBattlefieldEntryTests
         _zones.MoveCard(troll, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var aura = Majik.Core.Effects.ReturnAsAuraOnDeathEffect.Apply(
-            troll, "Old-Growth Troll", "{G}{G}{G}", p => ReferenceEquals(p, host),
+            troll, "Old-Growth Troll", "{G}{G}{G}", "Enchant creature you control",
             Array.Empty<Majik.Core.Effects.GrantedAbility>(), null, _zones);
         RunSbasTwice();
 
@@ -219,10 +219,10 @@ public class NewObjectOnBattlefieldEntryTests
     }
 
     [Fact]
-    public void AFlickeredAura_ComesBackAttachedToNothing()
+    public void AFlickeredAura_ChoosesALegalHostAsANewObject()
     {
         var bear = OnBattlefield();
-        var aura = Put(new Enchantment("Rancor", "{G}"));
+        var aura = (Permanent)_game.Enter(_alice, "Rancor");
         aura.AttachTo(bear);
 
         _zones.MoveCard(aura, ZoneType.Battlefield, ZoneType.Exile);
@@ -231,8 +231,8 @@ public class NewObjectOnBattlefieldEntryTests
         aura.AsItLeft()!.AttachedTo.Should().BeSameAs(bear, "last known information (CR 603.10a)");
         _zones.MoveCard(aura, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
-        aura.AttachedTo.Should().BeNull("an Aura entering not cast is attached by the effect that returns it (CR 303.4f)");
-        bear.Attachments.Should().BeEmpty();
+        aura.AttachedTo.Should().BeSameAs(bear);
+        bear.Attachments.Should().ContainSingle().Which.Should().BeSameAs(aura);
     }
 
     [Fact]

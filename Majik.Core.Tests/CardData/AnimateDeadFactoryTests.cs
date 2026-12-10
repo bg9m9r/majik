@@ -94,35 +94,22 @@ public class AnimateDeadFactoryTests
     }
 
     [Fact]
-    public void AnimateDead_Resolve_ReanimatesChosenCard_AndAttachesAuraToIt()
+    public async Task AnimateDead_EntersEnchantingTheGraveyardCard_ThenReanimatesIt()
     {
-        var alice = _game.Alice;
-        var bus = _game.Services.EventBus;
-        var zones = _game.Services.Zones;
-
-        var giant = new Creature("Hill Giant", "{3}{R}", 3, 3);
-        _game.Place(alice, giant, ZoneType.Graveyard);
-
-        var aura = AnimateDeadFactory.Create(
-            alice, continuousEffects: null, zoneService: zones, eventBus: bus, triggers: null);
-
-        var def = AnimateDeadFactory.BuildSpellDefinition(
-            aura, new[] { alice }, zoneService: zones);
-
-        var chosen = new ChosenSpellParams(
-            ModeIndex: null,
-            X: null,
-            Targets: new[] { new object[] { giant } },
-            Mana: PaymentPlan.Empty);
-
-        foreach (var e in def.EffectFactory(chosen)) e.Execute();
-
-        giant.Zone.Should().Be(ZoneType.Battlefield,
-            "the chosen creature card was reanimated to the caster's battlefield");
-        giant.Controller.Should().BeSameAs(alice,
-            "reanimated under the caster's control (CR 110.2)");
-        aura.AttachedTo.Should().BeSameAs(giant,
-            "Animate Dead auto-attaches to the creature it reanimates (CR 303.4f)");
+        var giant = _game.Place(_game.Bob, "Hill Giant", ZoneType.Graveyard);
+        var aura = (Permanent)_game.Place(_game.Alice, "Animate Dead", ZoneType.Hand);
+        object? enchantedAtEntry = null;
+        _game.Services.EventBus.Subscribe<CardMovedEvent>(move =>
+        {
+            if (move.Card == aura && move.ToZone == ZoneType.Battlefield) enchantedAtEntry = aura.Enchanted;
+        });
+        _game.Services.Zones.MoveCardTo(aura, ZoneType.Battlefield);
+        enchantedAtEntry.Should().BeSameAs(giant);
+        await _game.ResolveAsync();
+        giant.Zone.Should().Be(ZoneType.Battlefield);
+        giant.Controller.Should().BeSameAs(_game.Alice);
+        aura.Enchanted.Should().BeSameAs(giant);
+        aura.Zone.Should().Be(ZoneType.Battlefield);
     }
 
     [Fact]
@@ -150,33 +137,15 @@ public class AnimateDeadFactoryTests
     }
 
     [Fact]
-    public void AnimateDead_LTB_SacrificesAttachedCreature_OnLeaveBattlefield()
+    public async Task AnimateDead_LTB_SacrificesTheCreatureItReturned()
     {
-        var alice = _game.Alice;
-        var bus = _game.Services.EventBus;
-        var zones = _game.Services.Zones;
-
-        // Put a creature directly on the battlefield.
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        _game.Place(alice, bear);
-
-        var aura = AnimateDeadFactory.Create(
-            alice, continuousEffects: null, zoneService: zones, eventBus: bus, triggers: null);
-
-        // Place aura on the battlefield and attach to bear.
-        _game.Place(alice, aura);
-        aura.AttachTo(bear);
-
-        // Resolve the LTB effect directly: AnimateDead leaves the
-        // battlefield → attached creature is sacrificed (moved to its
-        // owner's graveyard).
-        var ltb = aura.Abilities.OfType<TriggeredAbility>().Single();
-
-        foreach (var effect in ltb.Effects) effect.Execute();
-
-        bear.Zone.Should().Be(ZoneType.Graveyard,
-            "the attached creature is sacrificed when Animate Dead leaves the battlefield (CR 701.16)");
-        alice.Zones.Battlefield.GetCards().Should().NotContain(bear);
-        alice.Zones.Graveyard.GetCards().Should().Contain(bear);
+        var host = _game.Place(_game.Bob, "Grizzly Bears", ZoneType.Graveyard);
+        var aura = _game.Enter(_game.Alice, "Animate Dead");
+        await _game.ResolveAsync();
+        aura.Zone.Should().Be(ZoneType.Battlefield);
+        host.Zone.Should().Be(ZoneType.Battlefield);
+        _game.Services.Zones.MoveCardTo(aura, ZoneType.Exile);
+        await _game.ResolveAsync();
+        host.Zone.Should().Be(ZoneType.Graveyard);
     }
 }

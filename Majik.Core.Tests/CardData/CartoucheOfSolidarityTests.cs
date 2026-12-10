@@ -140,8 +140,10 @@ public class CartoucheOfSolidarityTests
 
         // Move the Aura onto the battlefield via ZoneService so the ETB
         // CardMovedEvent fires (CR 603.6a / 603.6d).
+        var host = NewCreatureOnBattlefield("Bear", _alice);
         _game.Place(_alice, cartouche, ZoneType.Hand);
         zones.MoveCard(cartouche, ZoneType.Hand, ZoneType.Battlefield, _alice);
+        cartouche.AttachedTo.Should().BeSameAs(host);
 
         triggers.PendingCount.Should().Be(1,
             "the ETB trigger must queue when the Aura enters the battlefield");

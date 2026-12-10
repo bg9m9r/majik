@@ -79,17 +79,13 @@ public class SplinterTwinTests
     public void AttachedToCreature_GrantsActivatedAbility_OnBearer()
     {
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, bears);
 
         var preAttachAbilityCount = bears.Abilities.OfType<ActivatedAbility>().Count();
 
         var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
-        // Bypass cast-time targeting: attach BEFORE moving onto the
-        // battlefield so the lifecycle Sync sees AttachedTo populated.
-        st.AttachTo(bears);
-        _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, st);
+        st.AttachedTo.Should().BeSameAs(bears);
         _effects.SyncAbilityGrants();
 
         var granted = bears.Abilities.OfType<ActivatedAbility>().ToList();
@@ -114,16 +110,14 @@ public class SplinterTwinTests
     public void Activate_CreatesHasteTokenCopy_AndTapsBearer()
     {
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
         // Bears need to be untapped + summoning-sick-cleared to activate
         // (mirrors what a real game would have).
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, bears);
         bears.HasSummoningSickness = false;
 
         var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
-        st.AttachTo(bears);
-        _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, st);
+        st.AttachedTo.Should().BeSameAs(bears);
         _effects.SyncAbilityGrants();
 
         var ability = bears.Abilities.OfType<ActivatedAbility>().Single();
@@ -168,17 +162,15 @@ public class SplinterTwinTests
     public void Activate_RegistersDelayedEndStepExile_ForSpawnedToken()
     {
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, bears);
         bears.HasSummoningSickness = false;
 
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
 
         var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers, _effects);
-        st.AttachTo(bears);
-        _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, st);
+        st.AttachedTo.Should().BeSameAs(bears);
         _effects.SyncAbilityGrants();
 
         var ability = bears.Abilities.OfType<ActivatedAbility>().Single();
@@ -222,15 +214,13 @@ public class SplinterTwinTests
     public void AuraLeavesBattlefield_RevokesGrantedAbility()
     {
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, bears);
 
         var preAttachAbilityCount = bears.Abilities.OfType<ActivatedAbility>().Count();
 
         var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
-        st.AttachTo(bears);
-        _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Enter(_alice, st);
+        st.AttachedTo.Should().BeSameAs(bears);
         _effects.SyncAbilityGrants();
 
         bears.Abilities.OfType<ActivatedAbility>().Should().HaveCount(preAttachAbilityCount + 1,

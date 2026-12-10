@@ -1449,6 +1449,9 @@ public sealed class ContinuousEffectsService
     internal static bool SeedHasSupertype(Card card, Majik.Core.Cards.Types.CardSupertype supertype) =>
         card is not Permanent { IsFaceDown: true }
         && (CopyLayerValues(card)?.Supertypes.Contains(supertype) ?? card.Supertypes.Contains(supertype));
+    internal bool ForbidsEnchanting(Permanent host, bool entering) =>
+        _effects.Any(effect => DefinedEffects.RuleOf(effect) is Majik.Core.Layers.RuleChange.CantBeEnchanted rule
+            && (entering || !rule.KeepsExisting) && effect.IsLive() && effect.AppliesTo(host));
 
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered

@@ -253,6 +253,8 @@ public static class CopyEffects
                 .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
+            Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
+                ? "Enchant " + enchant.Description["target ".Length..] : null,
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
         var build = source.PrintedBuild;

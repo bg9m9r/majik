@@ -276,6 +276,7 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
+    public string? Enchant { get; init; }
     /// <summary>Rule 712.4: the starting loyalty of a visible planeswalker back face.</summary>
     internal int? BackFaceLoyalty { get; init; }
 
@@ -528,6 +529,8 @@ public abstract record RuleChange
 
     /// <summary>CR 508.1c.</summary>
     internal sealed record CantAttack : RuleChange;
+
+    internal sealed record CantBeEnchanted(bool KeepsExisting) : RuleChange;
 
     /// <summary>CR 509.1b.</summary>
     internal sealed record CantBlock : RuleChange;

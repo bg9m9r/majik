@@ -548,87 +548,94 @@ public partial class Card : ICard
     public ZoneType Zone
     {
         get => _zone;
-        internal set
+        internal set => ChangeZone(value, null);
+    }
+
+    internal void ChangeZone(ZoneType value, object? enchant, bool deferEntryNotification = false)
+    {
+        var previousZone = _zone;
+        if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
+        if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
+            && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
         {
-            var previousZone = _zone;
-            if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
-            if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
-                && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
-            {
-                // #3929 / #3933 — in a live game a move into a graveyard,
-                // exile, the battlefield or a library is made by the zone service (Zones.Zone): the
-                // card's zone is where the list holding it is. A caller's own
-                // "its zone is now X" is not a zone change: set before the
-                // add, the add makes the move; set after a replacement sent
-                // the card elsewhere (or while another zone's list still
-                // holds it), it would pull the card out of the zone it is in.
-                // Only a list of that zone placing the card sets it here.
-                if (Zones.Zone.IsFunnelled(value, this) && HeldBy?.Type != value) return;
-                live.NoteZoneChangeOutsideCommit(this, previousZone, value);
-            }
-            // CR 603.10a — a permanent's power and toughness as it last existed
-            // are read before it is anywhere else.
-            var leaving = !_keepsIdentity && previousZone == ZoneType.Battlefield && value != ZoneType.Battlefield
-                ? this as Permanent
-                : null;
-            var asItLeaves = leaving?.TakeAsItLeaves();
-            // Rules 702.128a and 702.129a: exiling the card pays for a copy of the graveyard object.
-            var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
-                && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
-            var body = asItLeaves?.Body ?? default;
-            var granted = asItLeaves?.Granted ?? [];
-            _zone = value;
-            // CR 400.7 — an object that changes zones is a new object. This is
-            // the one place that ends the old one: every move funnels through
-            // here (ZoneService.CommitMove, the binder/factory direct-move
-            // paths, sacrifice costs, fetch effects, …). A card's first
-            // placement (a new card, or a board being set up) is not a change
-            // from an earlier object. The simulation copy constructor assigns
-            // the backing field, so a copy keeps its state.
-            if (previousZone != value && !_keepsIdentity)
-            {
-                var departed = Ref;
-                ZoneChangeCount++;
-                // CR 613.7d — an object receives a timestamp as it enters a
-                // zone: here, so no move can enter one without it.
-                Timestamp = Majik.Core.Game.TimestampAuthority.For(this).ForAnObjectEntering(this);
-                if (ZoneChangeCount > 1)
-                {
-                    var was = _object?.Permanent;
-                    var cast = _object?.Cast;
-                    var choices = _object?.Choices;
-                    BecomeNewObject(previousZone, value);
-                    var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
-                    Remember(departed, previousZone, value, gone, cast, choices, copiable);
-                }
-                // A new object's first zone (a token): it may have been created attached.
-                else (this as Permanent)?.NameAgainOnItsHost();
-            }
-            // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
-            // new object with no damage marked on it, including a card set up
-            // with damage before its first placement.
-            if (!_keepsIdentity && this is Permanent entering
-                && previousZone != ZoneType.Battlefield
-                && value == ZoneType.Battlefield)
-            {
-                entering.ClearMarkedDamage();
-                // Put there outside a zone-service move (a board built by
-                // hand, no game): it still has its printed loyalty (CR 306.5b).
-                if (_commitDepth == 0) Services.EntryCounters.PlaceOnSetUpBoard(entering);
-            }
-            // CR 613 — a permanent's battlefield presence is an input to the
-            // layer system: lords/anthems/CDAs scoped to "permanents you
-            // control" change as ANY permanent enters/leaves play, and an
-            // effect's own IsActive() battlefield gate keys off its source's
-            // zone. Because the continuous-effects service is shared across
-            // every permanent in a game, bumping its generation here
-            // invalidates the whole memoization cache on any zone change.
-            if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
-            // CR 611.3a / 400.7 — what the card registered while on the
-            // battlefield is undone as it leaves and made as it enters.
-            _battlefieldRegistrations?.OnZoneChanged(previousZone, value);
-            if (previousZone != value) ZoneChanged?.Invoke(previousZone, value);
+            // #3929 / #3933 — in a live game a move into a graveyard,
+            // exile, the battlefield or a library is made by the zone service (Zones.Zone): the
+            // card's zone is where the list holding it is. A caller's own
+            // "its zone is now X" is not a zone change: set before the
+            // add, the add makes the move; set after a replacement sent
+            // the card elsewhere (or while another zone's list still
+            // holds it), it would pull the card out of the zone it is in.
+            // Only a list of that zone placing the card sets it here.
+            if (Zones.Zone.IsFunnelled(value, this) && HeldBy?.Type != value) return;
+            live.NoteZoneChangeOutsideCommit(this, previousZone, value);
         }
+        // CR 603.10a — a permanent's power and toughness as it last existed
+        // are read before it is anywhere else.
+        var leaving = !_keepsIdentity && previousZone == ZoneType.Battlefield && value != ZoneType.Battlefield
+            ? this as Permanent
+            : null;
+        var asItLeaves = leaving?.TakeAsItLeaves();
+        var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
+            && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
+        var body = asItLeaves?.Body ?? default;
+        var granted = asItLeaves?.Granted ?? [];
+        _zone = value;
+        // CR 400.7 — an object that changes zones is a new object. This is
+        // the one place that ends the old one: every move funnels through
+        // here (ZoneService.CommitMove, the binder/factory direct-move
+        // paths, sacrifice costs, fetch effects, …). A card's first
+        // placement (a new card, or a board being set up) is not a change
+        // from an earlier object. The simulation copy constructor assigns
+        // the backing field, so a copy keeps its state.
+        if (previousZone != value && !_keepsIdentity)
+        {
+            var departed = Ref;
+            ZoneChangeCount++;
+            // CR 613.7d — an object receives a timestamp as it enters a
+            // zone: here, so no move can enter one without it.
+            Timestamp = Majik.Core.Game.TimestampAuthority.For(this).ForAnObjectEntering(this);
+            if (ZoneChangeCount > 1)
+            {
+                var was = _object?.Permanent;
+                var cast = _object?.Cast;
+                var choices = _object?.Choices;
+                BecomeNewObject(previousZone, value);
+                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
+                Remember(departed, previousZone, value, gone, cast, choices, copiable);
+            }
+            // A new object's first zone (a token): it may have been created attached.
+            else (this as Permanent)?.NameAgainOnItsHost();
+        }
+        // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
+        // new object with no damage marked on it, including a card set up
+        // with damage before its first placement.
+        if (!_keepsIdentity && this is Permanent entering
+            && previousZone != ZoneType.Battlefield
+            && value == ZoneType.Battlefield)
+        {
+            entering.ClearMarkedDamage();
+            // Put there outside a zone-service move (a board built by
+            // hand, no game): it still has its printed loyalty (CR 306.5b).
+            if (_commitDepth == 0) Services.EntryCounters.PlaceOnSetUpBoard(entering);
+        }
+        // CR 613 — a permanent's battlefield presence is an input to the
+        // layer system: lords/anthems/CDAs scoped to "permanents you
+        // control" change as ANY permanent enters/leaves play, and an
+        // effect's own IsActive() battlefield gate keys off its source's
+        // zone. Because the continuous-effects service is shared across
+        // every permanent in a game, bumping its generation here
+        // invalidates the whole memoization cache on any zone change.
+        if (enchant is not null && this is Permanent aura) aura.AttachAura(enchant);
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+        // CR 611.3a / 400.7 — what the card registered while on the
+        // battlefield is undone as it leaves and made as it enters.
+        if (!deferEntryNotification && previousZone != value) NotifyZoneChange(previousZone, value);
+    }
+
+    internal void NotifyZoneChange(ZoneType from, ZoneType to)
+    {
+        _battlefieldRegistrations?.OnZoneChanged(from, to);
+        ZoneChanged?.Invoke(from, to);
     }
 
     private BattlefieldRegistrations? _battlefieldRegistrations;
@@ -639,6 +646,9 @@ public partial class Card : ICard
     /// places it, cleared as that list removes it); null while it is in no
     /// list (taken out by a caller, on the stack, a new object).</summary>
     internal Zones.IZone? HeldBy { get; set; }
+
+    // Rule 303.4g. A direct add can follow a list removal before the move is offered.
+    internal (Zones.Zone Zone, int Index)? RemovedFrom { get; set; }
 
     /// <summary>
     /// CR 712.8a — the double-faced card this object is the back face of; null

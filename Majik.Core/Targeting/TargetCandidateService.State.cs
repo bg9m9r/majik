@@ -31,6 +31,13 @@ public static partial class TargetCandidateService
 
         if (p is not null)
         {
+            if (words.Contains("snow") && !p.GetEffectiveSupertypes().Contains(CardSupertype.Snow)) return false;
+            if (words.Contains("noncommander") && p.Owner?.Game?.Commanders.IsCommander(p) == true) return false;
+            if (words.Contains("modified") && !p.Counters.HasAny && !p.Attachments.Any(a =>
+                CurrentTypes.HasSubtype(a, CardSubtype.Equipment) || (CurrentTypes.HasSubtype(a, CardSubtype.Aura)
+                    && ReferenceEquals(a.Controller, p.Controller)))) return false;
+            if (description?.Contains("with another Aura attached to it", StringComparison.OrdinalIgnoreCase) == true
+                && !p.Attachments.Any(a => CurrentTypes.HasSubtype(a, CardSubtype.Aura))) return false;
             if (words.Contains("tapped") && !p.IsTapped) return false;
             if (words.Contains("untapped") && p.IsTapped) return false;
             if (words.Contains("face-down") && !p.IsFaceDown) return false;
