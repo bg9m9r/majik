@@ -192,6 +192,7 @@ public static class DeckCardBuilder
             };
             if (built is Permanent permanent && (Route != Route.Binder || Entity is not null))
                 permanent.PrintedBuild = this;
+            LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
             return FinishSplitCard(built);
         }

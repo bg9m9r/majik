@@ -51,9 +51,9 @@ namespace Majik.Core.CardData.Factories;
 ///   continuous-effects service when present; without it the emblem is the
 ///   observable surface).
 /// - <b>0: Surveil 2. Then draw a card for each opponent who lost life this
-///   turn.</b> (CR 606 + CR 701.42 surveil + CR 121 draw.) Surveils 2 (v1
+///   turn.</b> (CR 606 + CR 701.25 surveil + CR 121 draw.) Surveils 2 (v1
 ///   deterministic decision: keep both cards on top in their seen order — the
-///   "look at top N" peek is published via <see cref="Fx.Surveil"/> so an
+///   "look at top N" peek is published via <see cref="SurveilAction.RunAsync"/> so an
 ///   agent / log can observe it), then draws one card per opponent whose
 ///   <see cref="Player.LifeLostThisTurn"/> is &gt; 0 (the same source of
 ///   truth Spectacle reads). No opponents resolver ⇒ no draw.
@@ -229,21 +229,15 @@ public static class KaitoBaneOfNightmaresFactory
 
         // -- 0: Surveil 2. Then draw a card for each opponent who lost life
         //    this turn. ------------------------------------------------------
-        // CR 606 + CR 701.42 (surveil) + CR 121 (draw).
+        // CR 606 + CR 701.25 (surveil) + CR 121 (draw).
         kaito.AddAbility(new LoyaltyAbility(kaito, ZeroLoyalty, new[]
         {
-            Fx.Inline($"Loyalty 0: surveil {SurveilCount}, draw for each opponent who lost life this turn", rc =>
+            Fx.Inline($"Loyalty 0: surveil {SurveilCount}, draw for each opponent who lost life this turn", async rc =>
             {
-                var controller = source.Controller ?? owner;
+                var controller = rc.You(source);
 
-                // "Surveil 2" — v1 deterministic decision: keep both peeked
-                // cards on top in their seen order (no graveyard). The peek is
-                // published via the SurveilEvent so an agent / log observes it.
-                var peeked = SurveilAction.Peek(controller, SurveilCount);
-                var decision = new SurveilAction.SurveilDecision(
-                    ToGraveyard: Array.Empty<ICard>(),
-                    TopOrder: peeked);
-                Fx.Surveil(controller, SurveilCount, decision, ResolvingGame.EventBus(rc, eventBus));
+                await SurveilAction.RunAsync(controller, SurveilCount, rc, keepUnasked: true,
+                    eventBus: ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
 
                 // "Then draw a card for each opponent who lost life this turn."
                 // CR 121 — count opponents whose LifeLostThisTurn > 0 (the same
@@ -256,9 +250,8 @@ public static class KaitoBaneOfNightmaresFactory
                     .Count(p => p.LifeLostThisTurn > 0);
                 if (lostLifeCount > 0)
                 {
-                    Fx.DrawCards(controller, lostLifeCount);
+                    await Fx.DrawCardsAsync(controller, lostLifeCount, rc).ConfigureAwait(false);
                 }
-                return default;
             }),
         }));
 

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   supply a deterministic mode without registering a full agent.
 ///
 /// ## Modes
-/// - <b>Mode 0 — Scry 2</b> (CR 701.20): runs the standard
+/// - <b>Mode 0 — Scry 2</b> (CR 701.22): runs the standard
 ///   <see cref="ScryAction"/> pipeline for N=2 (same as
 ///   <see cref="PreordainFactory"/>). Agent's
 ///   <see cref="IPlayerAgent.ChooseScryDecisionAsync"/> is consulted when
@@ -175,7 +175,7 @@ public static class CharmingPrinceFactory
                 switch (chosenMode)
                 {
                     case ModeScry:
-                        await ExecuteScryAsync(controller, ctx).ConfigureAwait(false);
+                        await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
                         break;
 
                     case ModeGainLife:
@@ -276,32 +276,6 @@ public static class CharmingPrinceFactory
         }
 
         return defaultMode;
-    }
-
-    /// <summary>
-    /// Mode 0 — Scry 2 (CR 701.20). Identical to
-    /// <see cref="PreordainFactory"/>'s scry body (N=2) without the draw.
-    /// </summary>
-    private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: all peeked cards to bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
     }
 
     /// <summary>

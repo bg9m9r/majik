@@ -2207,7 +2207,7 @@ public static class OracleActivatedAbilityBinder
 
     /// <summary>
     /// Build a scry-self ability: "{cost}: Scry N." (CR 701.20.) Re-homed so the
-    /// scry is over the BEARER's CONTROLLER's own library (<see cref="Fx.Scry"/>
+    /// scry is over the BEARER's CONTROLLER's own library (<see cref="Keywords.ScryAction.RunAsync"/>
     /// / <see cref="Majik.Core.Keywords.ScryAction"/>, CR 613.1f) — never the
     /// exiled imprinted card. Like draw / gain-life this has no "this creature" /
     /// source reference, so re-homing is a clean controller-scoped operation; it
@@ -2243,26 +2243,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 701.20 / 613.1f — peek the top N of the library of the
                 // controller of the ability as it resolves (CR 109.5, 603.3a).
                 var you = ctx.YouOf(controller);
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, count);
-                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, count, peeked)) return;
-
-                // Prompt the live agent off the resolution context; fall back to
-                // the registry, then to the deterministic all-to-bottom default
-                // (the SAME posture as the declarative scry_self verb).
-                var decisions = ctx.DecisionsOf(you);
-                Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                Fx.Scry(you, count, decision);
+                await Majik.Core.Keywords.ScryAction.RunAsync(you, count, ctx).ConfigureAwait(false);
             });
 
         return new ActivatedAbility(
@@ -2306,26 +2287,7 @@ public static class OracleActivatedAbilityBinder
                 // captured controller (legacy sync path).
                 var surveiller = rc.Controller ?? controller;
 
-                var peeked = Keywords.SurveilAction.Peek(surveiller, amount);
-                if (Keywords.SurveilAction.NothingToSee(surveiller, amount, peeked)) return;
-
-                // Prompt the live agent off the resolution context; fall back to
-                // the registry, then the all-to-graveyard default — the SAME
-                // posture as CardDefRuntime.BuildSurveilSelfEffect.
-                var decisions = rc.DecisionsOf(surveiller);
-                Keywords.SurveilAction.SurveilDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, surveiller, rc.Game, peeked, rc.Ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new Keywords.SurveilAction.SurveilDecision(
-                        ToGraveyard: peeked.ToList(),
-                        TopOrder: Array.Empty<Cards.ICard>());
-                }
-                Keywords.SurveilAction.Apply(surveiller, amount, decision);
+                await Majik.Core.Keywords.SurveilAction.RunAsync(surveiller, amount, rc).ConfigureAwait(false);
             });
 
         return new ActivatedAbility(

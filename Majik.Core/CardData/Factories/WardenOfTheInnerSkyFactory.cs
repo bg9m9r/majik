@@ -153,13 +153,13 @@ public static class WardenOfTheInnerSkyFactory
         // CR 602.1 — activated ability with a printed-word tap-as-cost
         // (CR 118.12) for three artifacts/creatures and a sorcery-speed rider
         // (CR 117.1a / 307.5). No target. Resolution places a +1/+1 counter
-        // (CR 614 — via CountersService.Add) then scries 1 (CR 701.20).
+        // (CR 614 — via CountersService.Add) then scries 1 (CR 701.22).
         // ----------------------------------------------------------------
         var activatedEffect = new Effect(
             $"{CardName}: put a +1/+1 counter on self, then scry {ScryAmount}",
             async ctx =>
             {
-                var controller = abilitySource.Controller ?? owner;
+                var controller = ctx.You(abilitySource);
 
                 // CR 614 — route through CountersService.Add so Hardened Scales
                 // / Doubling Season rewrite the count, the post-commit
@@ -167,27 +167,10 @@ public static class WardenOfTheInnerSkyFactory
                 // live threshold read picks up the new total.
                 CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
 
-                // CR 701.20 — scry 1. Standard ScryAction pipeline, agent-driven
+                // CR 701.22 — scry 1. Standard ScryAction pipeline, agent-driven
                 // when an agent is registered, all-bottom default otherwise
                 // (same body as Stormwing Entity's ETB scry).
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(controller))
-                {
-                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default: all peeked cards to bottom.
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-
-                ScryAction.Apply(controller, ScryAmount, decision);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var activated = new ActivatedAbility(

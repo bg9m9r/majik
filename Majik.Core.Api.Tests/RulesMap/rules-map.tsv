@@ -443,8 +443,8 @@ rule	status	mechanism	owner
 120.9	not started		
 120.10	cited elsewhere		
 121.1	proved in a game	Fx; OracleActivatedAbilityBinder; CardDefRuntime; ...	
-121.2	proved in a game	Fx; PersistFactory; RevealAndChoose; ...	
-121.2a	not started		
+121.2	proved in a game	Fx; LibraryKeywordAction; PersistFactory; ...	
+121.2a	implemented	LibraryKeywordAction	
 121.2b	not started		
 121.2c	tested only		
 121.2d	not started		
@@ -824,7 +824,7 @@ rule	status	mechanism	owner
 401.4	proved in a game	EffectQuestions; DecisionReason; OracleTriggeredAbilityBinder	
 401.5	proved in a game	LibraryTopPlayPermissions; ZonePlayPermission	
 401.6	not started		
-401.7	proved in a game	EffectQuestions; EventPayloadBuilder; LookAt; ...	
+401.7	proved in a game	EffectQuestions; EventPayloadBuilder; Fx; ...	
 402.1	not started		
 402.2	proved in a game	Player; DeckCardBuilder; MaximumHandSize; ...	
 402.3	not started		
@@ -1285,7 +1285,7 @@ rule	status	mechanism	owner
 614.2	not started		
 614.3	not started		
 614.4	not started		
-614.5	proved in a game	CommanderReturnReplacement; IReplacementEffect; ReplacementBus	
+614.5	proved in a game	CommanderReturnReplacement; IReplacementEffect; LibraryActionReplacement; ...	
 614.6	proved in a game	MoxDiamondEntersReplacementEffect; DredgeFactory; Fx; ...	
 614.7	not started		
 614.7a	not started		
@@ -1305,7 +1305,7 @@ rule	status	mechanism	owner
 614.13a	not started		
 614.13b	not started		
 614.14	not started		
-614.15	not started		
+614.15	implemented	OracleTriggeredAbilityBinder	
 614.16	proved in a game	AddCounterCost; CounterAddIntent; Permanent	
 614.17	proved in a game	ReplacementBus; CantGainLife; CounterAmountReplacement; ...	
 614.17a	not started		#5318
@@ -1328,12 +1328,12 @@ rule	status	mechanism	owner
 615.12a	not started		
 615.13	not started		
 616.1	proved in a game	ReplacementBus; SpelunkingLandsEnterUntappedEffect; ZoneService; ...	
-616.1a	not started		#5313; #5318
+616.1a	implemented	OracleTriggeredAbilityBinder	#5313; #5318
 616.1b	not started		#5313; #5318
 616.1c	proved in a game	DamageDoubleReplacement; DamageHalveRoundedUpReplacement; DamageIncreaseReplacement; ...	
 616.1d	not started		#5313; #5318
 616.1e	not started		#5313; #5318
-616.1f	implemented	ReplacementBus; CounterAmountReplacement	#5313; #5318
+616.1f	implemented	ReplacementBus; CounterAmountReplacement; LibraryActionReplacement	#5313; #5318
 616.1g	not started		#5313; #5318
 616.2	not started		
 700.1	cited elsewhere		
@@ -1459,11 +1459,11 @@ rule	status	mechanism	owner
 701.20e	proved in a game	DecisionReason; EffectQuestions; PromptDto; ...	
 701.21	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; Permanent; ...	
 701.21a	proved in a game	OracleActivatedAbilityBinder; ZoneService; CostDef; ...	
-701.22	proved in a game	EffectQuestions; OracleTriggeredAbilityBinder; ScryAction; ...	
+701.22	proved in a game	OracleTriggeredAbilityBinder; DecisionReason; EffectQuestions; ...	
 701.22a	tested only		
-701.22b	proved in a game	ScryAction; KeywordActionEvent	
-701.22c	not started		
-701.22d	proved in a game	ScryAction; KeywordActionEvent	
+701.22b	proved in a game	KeywordActionEvent; LibraryKeywordAction	
+701.22c	implemented	LibraryKeywordAction	
+701.22d	proved in a game	KeywordActionEvent; LibraryKeywordAction	
 701.23	proved in a game	FetchLandFamily; SacrificeForABasicLandFamily; LandActivatedAbilityBinder; ...	
 701.23a	proved in a game	PromptDto; CardDefRuntime; DecisionReason; ...	
 701.23b	proved in a game	EffectQuestions; IPlayerAgent; LandSearchRider; ...	
@@ -1483,11 +1483,11 @@ rule	status	mechanism	owner
 701.24e	not started		
 701.24f	not started		
 701.24g	not started		
-701.25	proved in a game	EffectQuestions; KeywordActionFamilies; SurveilAction	
-701.25a	tested only		
-701.25b	not started		
-701.25c	proved in a game	KeywordActionEvent; SurveilAction	
-701.25d	proved in a game	SurveilAction; KeywordActionEvent	
+701.25	proved in a game	KeywordActionFamilies; LibraryActionIntent; SurveilAction	
+701.25a	proved in a game	LibraryKeywordAction; SurveilEvent	
+701.25b	implemented	SurveilEvent	
+701.25c	proved in a game	KeywordActionEvent; LibraryKeywordAction; SurveilEvent	
+701.25d	proved in a game	KeywordActionEvent; LibraryKeywordAction; SurveilEvent	
 701.26	proved in a game	Fx; UntapAllOtherCreaturesYouControlEffect	
 701.26a	proved in a game	Fx; ITapChoiceCost; PermanentTappedPayload; ...	
 701.26b	proved in a game	Fx; Permanent; PermanentUntappedEvent	
@@ -1560,8 +1560,8 @@ rule	status	mechanism	owner
 701.40h	not started		
 701.41	cited elsewhere		
 701.41a	not started		
-701.42	proved in a game	OracleActivatedAbilityBinder; RemoteAgent; Fx; ...	
-701.42a	proved in a game	ChooseSurveilCommand; EventPayloadBuilder; SurveilEvent	
+701.42	proved in a game	OracleActivatedAbilityBinder; RemoteAgent; ChoiceKind; ...	
+701.42a	implemented	ChooseSurveilCommand; EventPayloadBuilder	
 701.42b	implemented	ChooseSurveilCommand	
 701.42c	not started		
 701.43	proved in a game	ExertAction; KeywordActionFamilies; Permanent; ...	
@@ -2206,7 +2206,7 @@ rule	status	mechanism	owner
 702.128b	implemented	Embalm	
 702.129	proved in a game	UnimplementedCards	
 702.129a	proved in a game	Embalm	
-702.130	implemented	Fx	
+702.130	cited elsewhere		
 702.130a	not started		
 702.130b	not started		
 702.131	proved in a game	MechanicPrimitiveRegistry; Player; GainedCitysBlessingEvent	

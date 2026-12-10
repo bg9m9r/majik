@@ -528,7 +528,6 @@ set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
 set-after-add	Keywords/PersistFactory.cs	1
-set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
 set-after-add	Primitives/Fx.cs	2
 set-unpaired	CardData/OracleActivatedAbilityBinder.cs	1

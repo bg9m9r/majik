@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// up front. A land can only attack while it is the animated 2/1 creature
 /// (CR 508.1a), so the trigger is unreachable until the controller activates
 /// the {U}{R} ability the same turn. Resolution scries the controller's
-/// library by 1 (CR 701.20) via <see cref="ScryAction"/> — agent-driven when
+/// library by 1 (CR 701.22) via <see cref="ScryAction"/> — agent-driven when
 /// an <see cref="IPlayerAgent"/> is registered, default-to-bottom otherwise
 /// (mirrors <see cref="CuratorOfMysteriesFactory"/>).
 ///
@@ -194,24 +194,7 @@ public static class RestlessSpireFactory
             async ctx =>
             {
                 var controller = ctx.You(abilitySource);
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(controller))
-                {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default: send to bottom (matches Curator of
-                    // Mysteries / PreordainFactory / LibrarySpellFactory).
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                ScryAction.Apply(controller, ScryAmount, decision);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var attackTrigger = new TriggeredAbility(

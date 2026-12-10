@@ -100,8 +100,8 @@ public static class KeywordActionFamilies
     /// its amounts test plays 1, the largest, and more than the library holds.</summary>
     public static readonly IReadOnlyList<KeywordActionFamily> All =
     [
-        new(Scry, "CR 701.22", "ScryAction.Apply", "Scry", Proved: true, MaxAmount: 20),
-        new(Surveil, "CR 701.25", "SurveilAction.Apply", "Surveil", Proved: true, MaxAmount: 20),
+        new(Scry, "CR 701.22", "ScryAction.RunAsync", "Scry", Proved: true, MaxAmount: 20),
+        new(Surveil, "CR 701.25", "SurveilAction.RunAsync", "Surveil", Proved: true, MaxAmount: 20),
         new(Mill, "CR 701.17", "MillAction.Apply", "Mill", Proved: true, MaxAmount: 20),
         new(Fight, "CR 701.14", "Fx.Fight", "Fight", Proved: true),
         new(Investigate, "CR 701.16", "Fx.Investigate", "Investigate", Proved: true),

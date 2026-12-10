@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   enters, scry 2." Unconditional self-ETB via
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> — no intervening-if clause
 ///   (CR 603.4 does not apply). Resolution runs the standard
-///   <see cref="ScryAction"/> pipeline for N=2 (CR 701.20), consulting the
+///   <see cref="ScryAction"/> pipeline for N=2 (CR 701.22), consulting the
 ///   registered <see cref="IPlayerAgent"/> via
 ///   <see cref="IPlayerAgent.ChooseScryDecisionAsync"/> when one is present;
 ///   otherwise it falls back to all-bottom — identical scry body to
@@ -101,7 +101,7 @@ public static class FaerieSeerFactory
             ctx =>
             {
                 var controller = ctx.You(abilitySource);
-                return ExecuteScryAsync(controller, ctx);
+                return ScryAction.RunAsync(controller, ScryAmount, ctx);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -116,35 +116,5 @@ public static class FaerieSeerFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// Scry 2 (CR 701.20). Look at the top two cards of the library; the
-    /// registered agent (when present) decides how many go to the bottom and
-    /// the order of the rest. Pre-agent default: all peeked cards to the
-    /// bottom (same fallback as <see cref="CharmingPrinceFactory"/> mode 0 and
-    /// <c>LibrarySpellFactory.ScryNSpell</c>). An empty / short library peeks
-    /// up to N cards and is a clean no-op.
-    /// </summary>
-    private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: all peeked cards to the bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

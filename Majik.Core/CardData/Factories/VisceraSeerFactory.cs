@@ -79,7 +79,7 @@ public static class VisceraSeerFactory
 
         // ----------------------------------------------------------------
         // Sacrifice a creature: Scry 1.
-        // CR 602 (activated abilities) + CR 701.20 (scry).
+        // CR 602 (activated abilities) + CR 701.22 (scry).
         // ----------------------------------------------------------------
         var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
 
@@ -91,30 +91,8 @@ public static class VisceraSeerFactory
                 "Viscera Seer: scry 1",
                 async ctx =>
                 {
-                    // RE-SOURCE-SAFE: "you" is the controller of the ability's
-                    // live source (the bearer after Agatha's Soul Cauldron
-                    // re-homes it), falling back to the owner when no context.
-                    var you = (ctx.Source as Permanent)?.Controller ?? owner;
-                    var peeked = ScryAction.Peek(you, 1);
-                    if (ScryAction.NothingToSee(you, 1, peeked)) return;
-
-                    // Consult the registered agent when available; default
-                    // to all-to-bottom otherwise (same posture as
-                    // LibrarySpellFactory.ScryNSpell).
-                    // TODO: remove sync-over-async once IEffect.Execute
-                    // becomes async.
-                    ScryAction.ScryDecision decision;
-                    if (ctx.Decisions.IsSeated(you))
-                    {
-                        decision = await ctx.Decisions.ScryAsync(you, ctx.Game, peeked).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: Array.Empty<ICard>());
-                    }
-                    ScryAction.Apply(you, 1, decision);
+                    var you = ctx.YouOf(owner);
+                    await ScryAction.RunAsync(you, 1, ctx).ConfigureAwait(false);
                 }));
 
         card.AddAbility(ability);

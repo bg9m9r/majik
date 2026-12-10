@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZealousPersecutionFactory"/>. Tokens or creatures entering
 ///   after resolution do NOT pick up the rider (one-shot snapshot, CR 608.2).
 /// - <b>Conditional scry 2 rider</b>: "If you control a Rabbit, scry 2."
-///   (CR 701.20 — scry). The intervening-if condition is checked at
+///   (CR 701.22 — scry). The intervening-if condition is checked at
 ///   RESOLUTION (CR 608.2 — effects act on current game state): the effect
 ///   reads whether the controller controls a creature with the Rabbit subtype
 ///   (CR 205.3m) AT THE MOMENT IT RUNS. If so it scries 2 via the same path as
@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   prompt the controller's live agent (off the
 ///   <see cref="ResolutionContext"/>, falling back to the
 ///   <see cref="AgentRegistry"/>, then all-to-bottom), then commit via
-///   <see cref="Fx.Scry"/>. No Rabbit controlled → the scry is skipped (the
+///   <see cref="ScryAction.RunAsync"/>. No Rabbit controlled → the scry is skipped (the
 ///   spell still resolves, just without the rider).
 ///
 /// ## Why a named factory
@@ -72,7 +72,7 @@ public static class RabbitResponseFactory
     /// <summary>+T magnitude on each creature you control — +2/+1.</summary>
     public const int PumpToughness = 1;
 
-    /// <summary>Scry amount on the Rabbit-gated rider (CR 701.20).</summary>
+    /// <summary>Scry amount on the Rabbit-gated rider (CR 701.22).</summary>
     public const int ScryAmount = 2;
 
     /// <summary>
@@ -164,24 +164,6 @@ public static class RabbitResponseFactory
             .Any(c => c.HasSubtype(CardSubtype.Rabbit));
         if (!controlsRabbit) return;
 
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        // Prompt the live agent off the resolution context; fall back to the
-        // registry, then all-to-bottom (same posture as BuildScrySelfEffect).
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked, ctx.Ct)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        Fx.Scry(controller, ScryAmount, decision);
+        await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
     }
 }
