@@ -128,6 +128,17 @@ public abstract record Quantity
         internal override CharacteristicSet Reads => ReadsOf(Selector) | CharacteristicSet.Types;
     }
 
+    /// <summary>The unspent mana of one type, or of all types.</summary>
+    public static Quantity Unspent(ValueObjects.ManaColor? color = null) => new UnspentMana(color);
+
+    internal sealed record UnspentMana(ValueObjects.ManaColor? Color) : Quantity
+    {
+        internal int Count(ValueObjects.ManaCounts pool) => Color is { } c ? pool[c] : pool.Total;
+        public override int Evaluate(EffectScope scope, ObjectRef affected) =>
+            Count(scope.View.Board.Find(scope.You)?.Unspent ?? default);
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
     internal sealed record LifeOfYou : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>

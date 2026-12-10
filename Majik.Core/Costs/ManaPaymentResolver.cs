@@ -66,7 +66,7 @@ public sealed partial class ManaPaymentResolver
     /// untapped sources (<see cref="TryAutoSelectSources"/>). Probes only.
     /// </summary>
     public bool CanAfford(Player payer, ManaCost cost) =>
-        payer.ManaPool.CanPay(cost) || TryAutoSelectSources(payer, cost, out _);
+        payer.ManaPool.CanPay(cost.ForPaymentBy(payer)) || TryAutoSelectSources(payer, cost, out _);
 
     /// <summary>
     /// <see cref="CanAfford(Player, ManaCost)"/> for casting <paramref name="spell"/>:
@@ -80,7 +80,7 @@ public sealed partial class ManaPaymentResolver
     /// <paramref name="spend"/>, which may also withhold sources the same
     /// cast uses another way (<see cref="ManaSpendContext.Withholds"/>).</summary>
     public bool CanAfford(Player payer, ManaCost cost, ManaSpendContext spend) =>
-        payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
+        payer.SpendablePool(spend).CanPay(cost.ForPaymentBy(payer)) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
 
     /// <summary>The mana ability each source in <paramref name="payment"/>
     /// activates to pay <paramref name="matchCost"/>, or null when the sources
@@ -100,7 +100,10 @@ public sealed partial class ManaPaymentResolver
         {
             // CR 107.4e — a hybrid pip is paid by one of its halves: the sources
             // pay the cost when they pay one of its plain resolutions.
-            foreach (var plain in matchCost.PayPhyrexian(split).HybridResolutions())
+            var spellCost = matchCost.PayPhyrexian(split);
+            var permitted = spellCost.ForPaymentBy(payer);
+            IEnumerable<ManaCost> alternatives = permitted.HasSpendColors ? [permitted] : spellCost.HybridResolutions();
+            foreach (var plain in alternatives)
             {
                 if (PickAbilitiesPlain(payer, plain, payment, spend) is { } picked)
                 {
@@ -167,7 +170,7 @@ public sealed partial class ManaPaymentResolver
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
             var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivate(o))
-                .SelectMany(o => ProjectedManaAbility.For(o, spend, includeFeeders: true))
+                .SelectMany(o => ProjectedManaAbility.For(o, spend, includeFeeders: true, demand: matchCost.MaximumManaPayment))
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
@@ -318,6 +321,7 @@ public sealed partial class ManaPaymentResolver
             return false;
         }
 
+        cost = cost.ForPaymentBy(payer);
         var pool = payer.ManaPool;
 
         // Candidate untapped mana sources the player controls.
@@ -342,7 +346,7 @@ public sealed partial class ManaPaymentResolver
             bool Allowed(IManaAbility a) => (spend is null || !spend.Value.Withholds(a))
                 && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
             var abilities = all.Where(a => Allowed(a) && CouldActivate(a))
-                .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true)).ToList();
+                .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true, demand: cost.MaximumManaPayment)).ToList();
             if (abilities.Count == 0) continue;
 
             // A source that also has such an ability (Phyrexian Tower's
@@ -614,6 +618,7 @@ public sealed partial class ManaPaymentResolver
             lifePips = choice.PhyrexianLife ?? [];
             var plain = cost.PayPhyrexian(lifePips);
             match = spendAsAnyColor ? plain.WithColoredFoldedToGeneric() : plain;
+            match = match.ForPaymentBy(payer);
             return steps.ToList();
         }
         if (cost.PhyrexianPips.Count > 0)
@@ -628,6 +633,7 @@ public sealed partial class ManaPaymentResolver
         // source with restricted and unrestricted abilities (Delighted
         // Halfling's {C} beside its legendary-only colours) pays a generic
         // symbol with the unrestricted one (#3673).
+        match = match.ForPaymentBy(payer);
         var abilities = PickAbilities(payer, match, choice, spend);
         if (abilities is null) return null;
         // CR 106.6: an activation can deposit units with different spend restrictions.

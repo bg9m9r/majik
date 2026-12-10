@@ -176,6 +176,7 @@ public sealed class ReplacementOrderingTests
     /// is its own preview.</summary>
     private static readonly HashSet<string> PureRewrites = new(StringComparer.Ordinal)
     {
+        nameof(ReplaceColoredMana),
         // damage
         "DamageDoubleReplacement", "DamageIncreaseReplacement", "DamageHalveRoundedUpReplacement",
         "WorshipDamageReplacement", "ProtectionDamagePrevention", "PreventAllCombatDamageShield",

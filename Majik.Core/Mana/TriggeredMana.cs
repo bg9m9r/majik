@@ -7,7 +7,7 @@ using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Mana;
 
-internal sealed record ManaSelection(ObjectRef Source, Player Chooser, ManaCost Output);
+internal sealed record ManaSelection(ObjectRef Source, Player Chooser, ManaCost Output, int? ReplacementOrder = null);
 internal sealed record ManaBundle(IReadOnlyList<ManaUnit> Units, IReadOnlyList<ManaSelection> Choices)
 {
     internal ManaCost Output(ManaSpendContext? spend) =>
@@ -18,164 +18,107 @@ internal sealed record ManaBundle(IReadOnlyList<ManaUnit> Units, IReadOnlyList<M
 /// use the same firings. Only the live path asks players or applies effects.</summary>
 internal static class TriggeredMana
 {
-    // A dry run does not apply effects. A repeated addition on this path cannot
-    // certify a payment, but sibling choices can still have terminating outputs.
-    private sealed record ProjectionPath(ManaProduction Addition, ProjectionPath? Parent)
+    internal static ManaAddedEvent Added(Player player, object? source, ManaCost mana) =>
+        new(player.Id, source is Card card ? card.Ref : default, (source as ICard)?.Controller?.Id,
+            source is ICard c && CurrentTypes.HasType(c, Cards.Types.CardType.Land),
+            new ManaCounts(mana.White, mana.Blue, mana.Black, mana.Red, mana.Green, mana.Generic));
+
+    internal static IReadOnlyList<ManaFiring> OnAdded(Player player, object? source, ManaCost mana, TriggerManager? manager = null)
     {
-        public bool Contains(ManaProduction addition)
+        manager ??= player.Game?.Services.Triggers;
+        return manager?.HasManaAdded == true && !mana.IsZero ? manager.ManaFirings(Added(player, source, mana)) : [];
+    }
+
+    internal static IReadOnlyList<ManaFiring> ForProduction(IManaAbility ability, Player player, ManaCost mana, TriggerManager? manager = null)
+    {
+        manager ??= player.Game?.Services.Triggers;
+        if (mana.IsZero || manager == null) return [];
+        var tap = ability.TapsAsCost ? manager.ManaFirings(new ManaProduction(player, ability.Source, mana, ability)) : [];
+        return manager.HasManaAdded ? [..OnAdded(player, ability.Source, mana, manager), ..tap] : tap;
+    }
+
+    internal static int MaximumTotal(IManaAbility ability) =>
+        Project(ability, compact: true).Select(b => b.Units.Count).DefaultIfEmpty().Max();
+
+    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact, int demand = 1)
+    {
+        var player = ability.Controller;
+        var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
+        var services = player.Game?.Services;
+        var readers = services?.Effects.ManaReaders();
+        // With a live comparison even a simple activation could give a source a new type.
+        // The player can float the mana, then cast using the actual pool. No projection
+        // across an unverified change of characteristics can become an automatic proposal.
+        var conditional = services?.Triggers.HasManaAdded == true && readers?.Values.Any(r => r.Threshold != null) == true;
+        var orders = ManaEventGraph.Outcomes(player, ability.Source, raw);
+        for (var i = 0; i < orders.Count; i++)
         {
-            for (var ancestor = this; ancestor != null; ancestor = ancestor.Parent)
-                if (ancestor.Addition == addition) return true;
-            return false;
-        }
-    }
-
-    internal static IReadOnlyList<ManaFiring> Match(ManaProduction production, TriggerManager? manager = null) =>
-        (manager ?? production.Player.Game?.Services.Triggers)?.ManaFirings(production) ?? [];
-
-    internal static ManaProduction Added(Player player, object? source, ManaCost mana) =>
-        new(ManaTriggerEvent.Added, player, source, mana);
-
-    internal static IReadOnlyList<ManaFiring> ForActivation(IManaAbility ability, Player player, ManaCost mana, TriggerManager? manager = null)
-    {
-        var resolution = new ManaProduction(ManaTriggerEvent.Resolved, player, ability.Source, mana, ability);
-        return [.. Match(resolution with { Event = ManaTriggerEvent.Activated, Mana = ManaCost.Zero }, manager),
-            .. Match(resolution, manager),
-            .. (ability.TapsAsCost && !mana.IsZero ? Match(resolution with { Event = ManaTriggerEvent.TappedForMana }, manager) : [])];
-    }
-
-    private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) ReadActivation(IManaAbility ability)
-    {
-        var payer = ability.Controller;
-        var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
-        if (payer.Game is null) return (mana, []);
-
-        var firings = ForActivation(ability, payer, mana);
-        if (!mana.IsZero) firings = [.. Match(Added(payer, ability.Source, mana)), .. firings];
-        return (mana, firings);
-    }
-
-    // Build the causal tree once. Siblings are independent and a child
-    // group is shared by all combinations of its preceding siblings.
-    private sealed class Group(IReadOnlyList<ManaFiring> firings)
-    {
-        public IReadOnlyList<ManaFiring> Firings { get; } = firings;
-        public Group?[][] Children { get; } = new Group?[firings.Count][];
-        public int[] Previous { get; } = new int[firings.Count];
-        public int? Maximum { get; set; } = 0;
-    }
-
-    private static Group ProjectFirings(IReadOnlyList<ManaFiring> firings, Player payer, bool compact)
-    {
-        var root = new Group(firings);
-        var groups = new List<Group> { root };
-        var unfinished = new Group([]) { Maximum = null };
-        var work = new Stack<(Group Group, ProjectionPath? Path)>();
-        work.Push((root, null));
-        while (work.TryPop(out var item))
-        {
-            var group = item.Group;
-            for (var i = 0; i < group.Firings.Count; i++)
+            var mana = orders[i].Final;
+            var choices = orders.Count == 1 ? Array.Empty<ManaSelection>() :
+                [new ManaSelection(ManaUnit.SourceOf(ability), player, mana, i)];
+            var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), choices);
+            var firings = ForProduction(ability, player, mana);
+            if (firings.Count == 0)
             {
-                var firing = group.Firings[i];
-                var children = group.Children[i] = new Group?[firing.Options.Count];
-                for (var j = 0; j < children.Length; j++)
-                {
-                    var output = firing.Options[j];
-                    var next = AfterAddition(firing, output);
-                    if (next.Count == 0) continue;
-                    var addition = Added(firing.Recipient, firing.Card, output);
-                    if (item.Path?.Contains(addition) == true || groups.Count >= LoopSafetyNet.MaxManaFiringsPerResolution)
-                    {
-                        children[j] = unfinished;
-                        continue;
-                    }
-                    var child = new Group(next);
-                    children[j] = child;
-                    groups.Add(child);
-                    work.Push((child, new ProjectionPath(addition, item.Path)));
-                }
-                group.Previous[i] = -1;
-                if (!compact || children.Length == 1 || firing.Rider != null || children.Any(c => c != null)) continue;
-                for (var j = i - 1; j >= 0; j--)
-                {
-                    if (!Interchangeable(firing, group.Firings[j]) || group.Children[j].Any(c => c != null)) continue;
-                    group.Previous[i] = j;
-                    break;
-                }
-            }
-        }
-        for (var g = groups.Count - 1; g >= 0; g--)
-        {
-            var group = groups[g];
-            for (var i = 0; i < group.Firings.Count; i++)
-            {
-                var firing = group.Firings[i];
-                // A null child is a leaf (zero further mana). A child with a
-                // null maximum has no complete payment route through it.
-                var best = firing.Options.Select((output, j) =>
-                    (group.Children[i][j] is { } child ? child.Maximum : 0)
-                    + (ReferenceEquals(firing.Recipient, payer) ? output.TotalValue : 0)).Max();
-                group.Maximum += best;
-            }
-        }
-        return root;
-    }
-
-    internal static int MaximumTotal(IManaAbility ability)
-    {
-        var (mana, firings) = ReadActivation(ability);
-        if (firings.Count == 0) return mana.TotalValue;
-        return (mana.TotalValue + ProjectFirings(firings, ability.Controller, compact: false).Maximum) ?? 0;
-    }
-
-    private sealed record Cursor(Group Group, int Index, int[] Selected, Cursor? Next)
-    {
-        public static Cursor Start(Group group, Cursor? next = null) => new(group, 0, new int[group.Firings.Count], next);
-    }
-
-    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact)
-    {
-        var (mana, firings) = ReadActivation(ability);
-        var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), []);
-        if (firings.Count == 0)
-        {
-            yield return initial;
-            yield break;
-        }
-        var work = new Stack<(Cursor? Cursor, ManaBundle Bundle)>();
-        var root = ProjectFirings(firings, ability.Controller, compact);
-        if (root.Maximum is null) yield break;
-        work.Push((Cursor.Start(root), initial));
-        while (work.TryPop(out var entry))
-        {
-            var (cursor, bundle) = entry;
-            if (cursor is null)
-            {
-                yield return bundle;
+                // A previously nonland source could be a land after the deposit. Only
+                // claim the output across a threshold if even that event has no listener.
+                var possible = conditional && !mana.IsZero &&
+                    services!.Triggers.CouldStartManaChain(ManaCounts.Of(mana), ability.TapsAsCost);
+                if (!possible) yield return initial;
                 continue;
             }
-            var (group, i, selected, next) = cursor;
-            var firing = group.Firings[i];
-            var previous = group.Previous[i];
-            var first = previous < 0 ? 0 : selected[previous];
-            // Stack order preserves the output numbers in recorded games.
-            for (var j = firing.Options.Count - 1; j >= first; j--)
+            // A live reader can change land types or trigger ownership during the chain. Only
+            // offer floating mana and independent sources; manual activation still resolves in full.
+            if (services?.Triggers.HasManaAdded == true && readers != null) continue;
+            if (services != null && (services.Triggers.HasManaAdded || services.Replacements.Has<Effects.ManaAddition>()))
             {
-                if (group.Children[i][j] is { Maximum: null }) continue;
-                var rest = next;
-                if (i + 1 < group.Firings.Count)
-                {
-                    var choices = (int[])selected.Clone();
-                    choices[i] = j;
-                    rest = new Cursor(group, i + 1, choices, next);
-                }
-                if (group.Children[i][j] is { } child) rest = Cursor.Start(child, rest);
-                var output = firing.Options[j];
-                var units = ReferenceEquals(firing.Recipient, ability.Controller) ? firing.Units(output) : [];
-                work.Push((rest, new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
-                    ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)])));
+                // A later filter activation may need some of the same mana before the final payment.
+                var fees = player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped)
+                    .Sum(p => p.Abilities.OfType<IManaAbility>().Select(a => a.ExtraCost?.Mana?.MaximumManaPayment ?? 0).DefaultIfEmpty().Max());
+                foreach (var bonus in new ManaEventGraph(firings).Payments(player, Math.Max(1, demand + fees)))
+                    yield return new ManaBundle([..initial.Units, ..bonus.Units], [..choices, ..bonus.Choices]);
+                continue;
             }
+            foreach (var bundle in TapOutputs(ability, compact, initial, firings)) yield return bundle;
+        }
+    }
+
+    private static IEnumerable<ManaBundle> TapOutputs(IManaAbility ability, bool compact, ManaBundle initial,
+        IReadOnlyList<ManaFiring> firings)
+    {
+        var previous = new int[firings.Count];
+        Array.Fill(previous, -1);
+        for (var i = 0; compact && i < firings.Count; ++i)
+        {
+            if (firings[i].Options.Count == 1 || firings[i].Rider != null) continue;
+            for (var j = i - 1; j >= 0; j--)
+                if (Interchangeable(firings[i], firings[j])) { previous[i] = j; break; }
+        }
+        var selected = new int[firings.Count];
+        var prefixes = new ManaBundle[firings.Count + 1];
+        prefixes[0] = initial;
+        int depth = 0;
+        while (depth >= 0)
+        {
+            if (depth == firings.Count)
+            {
+                yield return prefixes[depth];
+                --depth;
+                ++selected[depth];
+                continue;
+            }
+            var firing = firings[depth];
+            if (selected[depth] >= firing.Options.Count)
+            {
+                if (--depth >= 0) ++selected[depth];
+                continue;
+            }
+            var output = firing.Options[selected[depth]];
+            var prefix = prefixes[depth];
+            prefixes[++depth] = new ManaBundle(firing.Recipient == ability.Controller
+                ? [..prefix.Units, ..firing.Units(output)] : prefix.Units, firing.Options.Count == 1
+                ? prefix.Choices : [..prefix.Choices, new ManaSelection(firing.Source, firing.Chooser, output)]);
+            if (depth < selected.Length) selected[depth] = previous[depth] < 0 ? 0 : selected[previous[depth]];
         }
     }
 
@@ -184,11 +127,11 @@ internal static class TriggeredMana
         && a.Restriction == b.Restriction && a.Duration == b.Duration && a.Options.SequenceEqual(b.Options);
 
     private static IReadOnlyList<ManaFiring> AfterAddition(ManaFiring firing, ManaCost output) =>
-        output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));
+        output.IsZero ? [] : OnAdded(firing.Recipient, firing.Card, output);
 
     internal static ValueTask ResolveAddedAsync(Player player, object? source, ManaCost mana,
         Queue<ManaSelection>? choices = null, GameContext? view = null, CancellationToken ct = default) =>
-        mana.IsZero ? ValueTask.CompletedTask : ResolveAsync(Match(Added(player, source, mana)), choices, view, ct);
+        mana.IsZero ? ValueTask.CompletedTask : ResolveAsync(OnAdded(player, source, mana), choices, view, ct);
 
     internal static async ValueTask ResolveAsync(IReadOnlyList<ManaFiring> firings, Queue<ManaSelection>? choices,
         GameContext? view, CancellationToken ct, Player? payer = null, Action? retain = null)
@@ -214,7 +157,7 @@ internal static class TriggeredMana
                     output = planned;
             }
 
-            pending.ApplyOutput(firing, output, retain);
+            pending.ApplyOutput(firing, output, retain, choices);
         }
     }
 
@@ -233,33 +176,78 @@ internal static class TriggeredMana
 
     private sealed class Resolution
     {
-        private readonly Stack<ManaFiring> pending = new();
-        private int firings;
+        private readonly Stack<(ManaFiring Firing, Dictionary<ManaAddedEvent, Visit>? Ancestors, bool Repeated, object? Choices)> pending = new();
+        private Dictionary<ManaAddedEvent, Visit>? ancestors;
 
-        internal Resolution(IReadOnlyList<ManaFiring> roots) => Push(roots);
+        private sealed record Visit(ManaReadSnapshot? Readers, object? LastChoice);
+        private object? lastChoice;
+        private bool repeated;
 
-        internal bool Next(out ManaFiring firing) => pending.TryPop(out firing!);
+        internal Resolution(IReadOnlyList<ManaFiring> roots) => Push(roots, null, false);
 
-        internal void ApplyOutput(ManaFiring firing, ManaCost output, Action? retain)
+        internal bool Next(out ManaFiring firing)
         {
-            var children = Apply(firing, output, retain);
-            // A condition or a rider may change at every firing. Only trip the
-            // safety net if the live resolution still produces more firings.
-            if (++firings >= LoopSafetyNet.MaxManaFiringsPerResolution && children.Count > 0
-                && firing.Recipient.Game is { } game)
+            while (pending.TryPop(out var entry))
             {
-                pending.Clear();
-                LoopSafetyNet.EndAsDraw(game.Players, game.Services.EventBus, $"turn {game.TurnNumber}",
-                    $"triggered mana from {firing.Card?.Name} continued after {firings} firings in one resolution",
-                    0, game.Services.Stack.Count);
-                return;
+                (firing, ancestors, repeated, lastChoice) = entry;
+                var game = firing.Recipient.Game;
+                if (game?.HasPendingConcession == true) game.TakeUpConcessions();
+                if (firing.Recipient.HasLost || firing.Controller.HasLost) continue;
+                return true;
             }
-            Push(children);
+            firing = null!;
+            return false;
         }
 
-        private void Push(IReadOnlyList<ManaFiring> children)
+        internal void ApplyOutput(ManaFiring firing, ManaCost output, Action? retain, Queue<ManaSelection>? plan = null)
         {
-            for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
+            var orders = ManaEventGraph.Outcomes(firing.Recipient, firing.Card, output, firing.Controller);
+            var game = firing.Recipient.Game;
+            var bot = game?.Services.Decisions.KindOf(firing.Recipient) == SeatKind.Bot;
+            var graph = bot && repeated && orders.Count > 1 ? new ManaEventGraph([firing]) : null;
+            if (orders.Count > 1 || firing.Options.Count > 1) lastChoice = new object();
+            if (graph != null && plan is not { Count: > 0 } && graph.Roots[0].Edges.All(e => graph.Distance(e) == null))
+            {
+                // A bot has repeated its own choice with no known exit. Leave through the
+                // ordinary on-game-flow concession, including multiplayer seating/standings.
+                game!.Leave(firing.Recipient, LeaveReason.Conceded);
+                pending.Clear();
+                return;
+            }
+            var index = ManaEventGraph.ChooseOrder(firing.Recipient, orders, plan, firing.Source, graph != null,
+                e => e.Final.IsZero ? System.Numerics.BigInteger.Zero : graph!.Distance(e with { Next = Added(firing.Recipient, firing.Card, e.Final) }));
+            if (game?.HasPendingConcession == true) game.TakeUpConcessions();
+            if (firing.Recipient.HasLost || firing.Controller.HasLost) return;
+            output = ManaEventGraph.Commit(firing.Recipient, firing.Card, orders[index], firing.Controller);
+            var children = Apply(firing, output, retain);
+            if (children.Count == 0) return;
+            var addition = Added(firing.Recipient, firing.Card, output);
+            Visit? prior = null;
+            var seen = ancestors?.TryGetValue(addition, out prior) == true;
+            var readers = game?.Services.Effects.ManaReaders();
+            var proved = readers == null || prior?.Readers is { } old && prior.LastChoice == lastChoice
+                && readers.CyclesUntilStable(old) == 0;
+            if (seen && proved && game != null)
+            {
+                var continuation = new ManaEventGraph(children);
+                if (continuation.Roots.Any(f => f.Edges.All(e => continuation.Distance(e) == null))
+                    && (prior!.LastChoice == lastChoice || continuation.AllChoicesReturnTo(addition)))
+                {
+                    pending.Clear();
+                    LoopSafetyNet.EndAsDraw(game.Players, game.Services.EventBus, $"turn {game.TurnNumber}",
+                        $"triggered mana from {firing.Card?.Name} repeated with no finite resolution",
+                        0, game.Services.Stack.Count);
+                    return;
+                }
+            }
+            var path = ancestors == null ? new Dictionary<ManaAddedEvent, Visit>() : new(ancestors);
+            path[addition] = new Visit(readers, lastChoice);
+            Push(children, path, seen || repeated);
+        }
+
+        private void Push(IReadOnlyList<ManaFiring> children, Dictionary<ManaAddedEvent, Visit>? path, bool seen)
+        {
+            for (var i = children.Count - 1; i >= 0; i--) pending.Push((children[i], path, seen, lastChoice));
         }
     }
 
@@ -287,6 +275,6 @@ internal static class TriggeredMana
 
     private static ManaCost? Planned(ManaFiring firing, Queue<ManaSelection>? choices) =>
         choices is not null && choices.TryPeek(out var choice) && choice.Source == firing.Source
-            && ReferenceEquals(choice.Chooser, firing.Chooser) && firing.Options.Contains(choice.Output)
+            && choice.ReplacementOrder == null && ReferenceEquals(choice.Chooser, firing.Chooser) && firing.Options.Contains(choice.Output)
             ? choices.Dequeue().Output : null;
 }

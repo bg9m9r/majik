@@ -49,14 +49,14 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal static IReadOnlyList<ManaUnit> UnitsOf(IManaAbility ability) => ability is ProjectedManaAbility projected
         ? projected.Bundle.Units : ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
 
-    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null, bool includeFeeders = false)
+    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null, bool includeFeeders = false, int demand = 1)
     {
         var original = ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
         // Nonnegative IDs in earlier recordings indexed the full product.
         // Keep that order when reading them; new IDs index color distributions.
         var compact = selectedOutput is not >= 0;
         var index = 0;
-        foreach (var bundle in TriggeredMana.Project(ability, compact))
+        foreach (var bundle in TriggeredMana.Project(ability, compact, demand))
         {
             var output = compact ? ~index : index;
             index++;

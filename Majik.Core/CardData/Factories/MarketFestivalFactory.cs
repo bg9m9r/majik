@@ -13,7 +13,7 @@ public static class MarketFestivalFactory
         var card = new Enchantment("Market Festival", "{3}{G}", subtypes: [CardSubtype.Aura]);
         card.SetOwner(owner);
         card.SetController(owner);
-        card.AddAbility(new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+        card.AddAbility(new TappedForManaAbility(card, owner,
             TriggeredManaAbility.AttachedLand, static (_, _) => TriggeredManaAbility.TwoOfAnyColors));
         return card;
     }

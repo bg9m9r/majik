@@ -139,7 +139,7 @@ public static class UtopiaSprawlFactory
         // enters. Stashed so ChooseColorPermanentBinder can find it.
         var choice = ColorChoice.Declare(card, chosenColor);
 
-        var trigger = new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+        var trigger = new TappedForManaAbility(card, owner,
             TriggeredManaAbility.AttachedLand, (_, _) => [choice.SinglePip()]);
 
         card.AddAbility(trigger);

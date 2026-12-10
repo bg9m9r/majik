@@ -85,24 +85,25 @@ public class ManaAbilityActivator
         IReadOnlyList<ManaSelection>? selections = null, GameContext? view = null, CancellationToken ct = default,
         Action? retain = null, IReadOnlyList<ManaUnit>? activationPayment = null)
     {
-        var (mana, firings) = ProduceBase(ability, player, eventBus, activationPayment: activationPayment);
         var choices = selections is null ? null : new Queue<ManaSelection>(selections);
+        var (mana, firings) = ProduceBase(ability, player, eventBus, activationPayment: activationPayment, choices: choices);
         await TriggeredMana.ResolveAsync(firings, choices, view, ct, player, retain).ConfigureAwait(false);
         return mana;
     }
 
     private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) ProduceBase(
         IManaAbility ability, Player player, IEventBus? eventBus, TriggerManager? triggers = null,
-        IReadOnlyList<ManaUnit>? activationPayment = null)
+        IReadOnlyList<ManaUnit>? activationPayment = null, Queue<ManaSelection>? choices = null)
     {
         // A sacrifice cost moves the source to a new zone object. The unit
         // belongs to the object whose ability was activated (CR 106.3, 400.7).
         var source = ManaUnit.SourceOf(ability);
         var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ActivateWithPayment(activationPayment));
+        var orders = ManaEventGraph.Outcomes(player, ability.Source, mana);
+        var order = ManaEventGraph.ChooseOrder(player, orders, choices, source, false);
+        mana = ManaEventGraph.Commit(player, ability.Source, orders[order]);
         player.DepositMana(mana, source, ManaDuration.Step, ability.SpendRestriction, ability.Rider);
-        var firings = TriggeredMana.ForActivation(ability, player, mana, triggers);
-        if (!mana.IsZero)
-            firings = [.. TriggeredMana.Match(TriggeredMana.Added(player, ability.Source, mana), triggers), .. firings];
+        var firings = TriggeredMana.ForProduction(ability, player, mana, triggers);
         eventBus?.Publish(new ManaAbilityActivatedEvent(ability, player, mana));
         return (mana, firings);
     }

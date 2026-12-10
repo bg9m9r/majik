@@ -812,18 +812,30 @@ public class Player
         Mana.SpendRestriction? restriction = null,
         Mana.ManaRider? rider = null)
     {
+        mana = ReplaceMana(mana, source);
         var units = DepositMana(mana, source, lasts, restriction, rider);
         if (!mana.IsZero)
-            Mana.TriggeredMana.ResolveNow(Mana.TriggeredMana.Match(Mana.TriggeredMana.Added(this, Game?.TryGet(source), mana)));
+            Mana.TriggeredMana.ResolveNow(Mana.TriggeredMana.OnAdded(this, Game?.TryGet(source), mana));
         return units;
     }
 
     internal async ValueTask AddManaToPoolAsync(ValueObjects.ManaCost mana, Cards.ObjectRef source,
         Mana.ManaDuration lasts, Abilities.ResolutionContext context)
     {
+        mana = ReplaceMana(mana, source);
         DepositMana(mana, source, lasts);
         await Mana.TriggeredMana.ResolveAddedAsync(this, Game?.TryGet(source), mana, view: context.Game, ct: context.Ct)
             .ConfigureAwait(false);
+    }
+
+    private ValueObjects.ManaCost ReplaceMana(ValueObjects.ManaCost mana, Cards.ObjectRef source)
+    {
+        if (Game?.Services.Replacements.Has<Effects.ManaAddition>() != true) return mana;
+        var producer = Game.TryGet(source);
+        var controller = producer?.Controller ?? producer?.Owner;
+        var orders = Mana.ManaEventGraph.Outcomes(this, producer, mana, controller);
+        var index = Mana.ManaEventGraph.ChooseOrder(this, orders, null, source, false);
+        return Mana.ManaEventGraph.Commit(this, producer, orders[index], controller);
     }
 
     internal IReadOnlyList<Mana.ManaUnit> DepositMana(ValueObjects.ManaCost mana, Cards.ObjectRef source,
@@ -841,6 +853,7 @@ public class Player
 
         var units = Mana.ManaUnit.Of(mana, source, lasts, restriction, rider);
         _manaPool = _manaPool.Add(units);
+        Game?.Services.Effects.PoolChanged();
         return units;
     }
 
@@ -852,6 +865,7 @@ public class Player
     public void TakeBackMana(IEnumerable<Mana.ManaUnit> units)
     {
         _manaPool = _manaPool.Remove(units);
+        Game?.Services.Effects.PoolChanged();
     }
 
     /// <summary>
@@ -935,6 +949,7 @@ public class Player
     private void Spend(IReadOnlyList<Mana.ManaUnit> units, Cards.ICard? spentOn)
     {
         _manaPool = _manaPool.Remove(units);
+        Game?.Services.Effects.PoolChanged();
         foreach (var unit in units)
         {
             unit.Rider?.Spent(spentOn);
@@ -954,6 +969,7 @@ public class Player
     public void EmptyManaPool(Mana.ManaDuration ending = Mana.ManaDuration.Turn)
     {
         _manaPool = _manaPool.Where(unit => unit.Lasts > ending);
+        Game?.Services.Effects.PoolChanged();
     }
 
     // ── Simulation support ────────────────────────────────────────────────────

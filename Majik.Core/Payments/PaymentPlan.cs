@@ -22,6 +22,9 @@ public sealed record ManaAbilityUse(ObjectRef Source, int Ability)
 
     // A planner witness. Earlier recordings and client answers omit it:
     // their final assignments constrain which inputs may be spent.
+    // The output number identifies this sequence in recorded games and on the wire.
+    internal IReadOnlyList<ManaSelection>? Choices { get; init; }
+
     internal IReadOnlyList<ManaUnit>? ActivationPayment { get; init; }
 
     /// <summary>The use of mana ability number <paramref name="ability"/> of

@@ -45,7 +45,8 @@ public class TriggerManager
     // `_abilities.ToList()` snapshot-per-call semantics with zero allocation
     // on the steady-state hot path (snapshot reused while membership is
     // stable).
-    private TriggeredManaAbility[] _manaAbilities = [];
+    private TappedForManaAbility[] _tappedMana = [];
+    private ManaAddedAbility[] _addedMana = [];
 
     internal Func<ManaFiring, ValueObjects.ManaCost>? ChooseManaForSynchronousEffect { get; set; }
     private ITriggeredAbility[] _abilitiesSnapshot = Array.Empty<ITriggeredAbility>();
@@ -144,7 +145,8 @@ public class TriggerManager
             _abilitiesSnapshot = _abilities.Count == 0
                 ? Array.Empty<ITriggeredAbility>()
                 : _abilities.ToArray();
-            _manaAbilities = _abilitiesSnapshot.OfType<TriggeredManaAbility>().ToArray();
+            _tappedMana = _abilitiesSnapshot.OfType<TappedForManaAbility>().ToArray();
+            _addedMana = _abilitiesSnapshot.OfType<ManaAddedAbility>().ToArray();
             _abilitiesDirty = false;
         }
         return _abilitiesSnapshot;
@@ -420,14 +422,31 @@ public class TriggerManager
     // CR 603.3b — registered abilities whose trigger condition is another
     // ability triggering: while there are none, an ability triggering is
     // evaluated against nothing.
-    internal IReadOnlyList<ManaFiring> ManaFirings(ManaProduction production)
+    internal bool HasManaAdded { get { AbilitiesSnapshot(); return _addedMana.Length != 0; } }
+
+    // When a reader can change a permanent's characteristics during the deposit,
+    // consider even currently suppressed listeners and all prospective controllers.
+    internal bool CouldStartManaChain(ValueObjects.ManaCounts output, bool tapped)
     {
         AbilitiesSnapshot();
-        if (_manaAbilities.Length == 0) return [];
-        return _manaAbilities
-            .Where(a => !a.Controller.HasLost && !_sourceSuppressions.Any(s => s.Suppressed(a.Source)))
-            .Select(a => a.Match(production)).OfType<ManaFiring>().ToArray();
+        return _addedMana.Length != 0 && ((tapped && _tappedMana.Length != 0) ||
+            _addedMana.Any(a => a.Chosen is { } color && output[color] != 0));
     }
+
+    internal IReadOnlyList<ManaFiring> ManaFirings(ManaProduction tap)
+    {
+        AbilitiesSnapshot();
+        return _tappedMana.Length == 0 ? [] : _tappedMana.Where(ActiveMana).Select(a => a.Match(tap)).OfType<ManaFiring>().ToArray();
+    }
+
+    internal IReadOnlyList<ManaFiring> ManaFirings(ManaAddedEvent added)
+    {
+        AbilitiesSnapshot();
+        return _addedMana.Length == 0 ? [] : _addedMana.Where(ActiveMana).Select(a => a.Match(added)).OfType<ManaFiring>().ToArray();
+    }
+
+    private bool ActiveMana(TriggeredManaAbility a) => a.Active && !a.Controller.HasLost
+        && !_sourceSuppressions.Any(s => s.Suppressed(a.Source));
 
     private int _onAnotherTriggering;
     private int _triggeringDepth;

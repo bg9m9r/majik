@@ -96,7 +96,7 @@ public sealed partial class ManaPaymentResolver
         var listed = new List<ManaSourceOption>();
         var candidates = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Where(p => !p.IsTapped && !ReferenceEquals(p, exclude))
-            .Select(p => (Card: p, Abilities: ManualAbilities(p, spend))).Where(c => c.Abilities.Count != 0).ToList();
+            .Select(p => (Card: p, Abilities: ManualAbilities(p, spend, cost))).Where(c => c.Abilities.Count != 0).ToList();
         var options = candidates.Select(c => c.Abilities).ToList();
         var costed = options.Any(group => group.Any(a => a.ExtraCost?.Mana != null));
         // Free sources commute: one successful plan with every helpful source
@@ -159,9 +159,9 @@ public sealed partial class ManaPaymentResolver
         return notes;
     }
 
-    private IReadOnlyList<IManaAbility> ManualAbilities(Permanent source, ManaSpendContext? spend) =>
+    private IReadOnlyList<IManaAbility> ManualAbilities(Permanent source, ManaSpendContext? spend, ManaCost cost) =>
         EffectiveManaAbilities.For(source, _layers).Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
-            .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true)).ToList();
+            .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true, demand: cost.MaximumManaPayment)).ToList();
 
     private static List<IManaAbility>? ManualPlan(Player payer, ManaCost cost, IReadOnlyList<IReadOnlyList<IManaAbility>> options,
         ManaSpendContext? spend, bool everySource, int required = -1)
@@ -196,7 +196,7 @@ public sealed partial class ManaPaymentResolver
         var controlled = payer.Zones.Battlefield.GetCards().OfType<Permanent>().ToHashSet();
         if (named.Distinct().Count() == named.Count && named.All(s => s is Permanent p && !p.IsTapped && controlled.Contains(p)))
         {
-            var options = named.Cast<Permanent>().Select(p => ManualAbilities(p, spend)).ToList();
+            var options = named.Cast<Permanent>().Select(p => ManualAbilities(p, spend, cost)).ToList();
             if (options.All(o => o.Count > 0) && ManualPlan(payer, cost, options, spend, everySource: true) != null) return null;
         }
         foreach (var source in named)
@@ -232,7 +232,7 @@ public sealed partial class ManaPaymentResolver
     private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaCounts pool, ManaSpendContext? spend) =>
         EffectiveManaAbilities.For(perm, _layers)
             .Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
-            .SelectMany(a => ProjectedManaAbility.For(a, spend))
+            .SelectMany(a => ProjectedManaAbility.For(a, spend, demand: cost.MaximumManaPayment))
             .Where(a => cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();
 

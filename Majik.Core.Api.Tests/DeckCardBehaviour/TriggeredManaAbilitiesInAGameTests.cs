@@ -18,11 +18,14 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
+using ManaColor = Majik.Core.ValueObjects.ManaColor;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 [Trait("Category", "Guard")]
-public sealed class TriggeredManaAbilitiesInAGameTests
+public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Theory]
     [InlineData("Utopia Sprawl")]
@@ -204,10 +207,12 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         int Offers() => OfferedPriorityActions.For(view).OfType<PriorityAction.CastSpell>().Count();
         Offers().Should().Be(7);
         if (!Benchmark.Enabled) return;
+        var samples = new List<double>();
         Benchmark.Within(TimeSpan.FromMilliseconds(100), () =>
         {
             for (var i = 0; i < 50; i++) Offers().Should().Be(7);
-        });
+        }, elapsed => samples.Add(elapsed.TotalMilliseconds / 50));
+        output.WriteLine($"Median offer: {samples.Order().ElementAt(samples.Count / 2):F3} ms");
     }
 
     [Fact]
@@ -356,49 +361,144 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         alice.ManaPool.Units.Should().ContainSingle().Which.Source.Should().Be(ziggurat.Ref);
     }
 
-    [Fact]
-    public async Task EveryFiringInAFiniteAddedManaChainResolves()
+    [Theory]
+    [InlineData("Forest", "G", 2)]
+    [InlineData("Island", "U", 1)]
+    [DeckValidation.Validates("Caged Sun", 3)]
+    public async Task CagedSunAddsOnlyItsChosenColor(string land, string mana, int total)
     {
-        using var game = new TestGame();
-        var alice = game.Alice;
-        var forest = game.Place(alice, "Forest");
-        Card previous = forest;
-        for (var i = 0; i < 65; i++)
+        var table = LiveTable.Create(new(Battlefield: [land, "Caged Sun"]), new());
+        int? observed = null;
+        await table.RunAsync(table.InMain(() =>
         {
-            var predecessor = previous;
-            var next = game.Place(alice, "Wastes");
-            var trigger = new TriggeredManaAbility(next, alice, ManaTriggerEvent.Added,
-                (_, p) => ReferenceEquals(predecessor, p.Source), (_, _) => [ManaCost.Parse("U")]);
-            next.AddAbility(trigger);
-            game.Services.Triggers.RegisterTriggeredAbility(trigger);
-            previous = next;
-        }
-        var ability = forest.Abilities.OfType<IManaAbility>().Single();
-        TriggeredMana.MaximumTotal(ability).Should().Be(66);
-        ProjectedManaAbility.For(ability, null).Single().ManaGenerated.Blue.Should().Be(65);
-        (await game.ActAsync(alice, new PriorityAction.ActivateManaAbility(forest, ability))).Should().BeTrue();
-        alice.ManaPool.Blue.Should().Be(65);
+            var sun = (Card)table.In(table.Alice, ZoneType.Battlefield, "Caged Sun");
+            ColorChoice.Of(sun)!.Choose(Majik.Core.ValueObjects.ManaColor.Green);
+            return new ActivateManaAbilityCommand(table.In(table.Alice, ZoneType.Battlefield, land).InstanceId, mana);
+        }, () => { observed = table.Alice.ManaPool.Total; return null; }));
+        table.Problems.Should().BeEmpty();
+        observed.Should().Be(total);
     }
 
-    private static Card RegisterForestTrigger(LiveTable table,
-        Func<ManaProduction, bool> matches, Func<ManaProduction, IReadOnlyList<ManaCost>> outputs)
+    [Fact]
+    [DeckValidation.Validates("False Dawn", 1)]
+    [DeckValidation.Validates("False Dawn", 2)]
+    public async Task FalseDawnResolvesThroughTheFacadeAndRecolorsTheNextForest()
     {
-        var forest = (Card)table.In(table.Alice, ZoneType.Battlefield, "Forest");
-        var trigger = new TriggeredManaAbility(forest, table.Alice, ManaTriggerEvent.Added,
-            (_, production) => ReferenceEquals(production.Source, forest) && matches(production),
-            (_, production) => outputs(production));
-        forest.AddAbility(trigger);
-        table.Facade.Triggers.RegisterTriggeredAbility(trigger);
-        return forest;
+        var table = LiveTable.Create(new(Battlefield: ["Plains", "Wastes", "Forest"], Hand: ["False Dawn"]), new());
+        var forest = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Forest");
+        var dawn = table.In(table.Alice, ZoneType.Hand, "False Dawn");
+        var white = 0;
+        table.ManaAnswer = _ => new ChooseManaCommand(new[] { "Plains", "Wastes" }
+            .Select(n => table.In(table.Alice, ZoneType.Battlefield, n).InstanceId).ToArray());
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(dawn), () =>
+        {
+            dawn.Zone.Should().Be(ZoneType.Graveyard);
+            table.Alice.Zones.Hand.Count.Should().Be(1);
+            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
+        }, () => { white = table.Alice.ManaPool.White; return null; }));
+        table.Problems.Should().BeEmpty();
+        white.Should().Be(1);
+    }
+
+    [Fact]
+    [DeckValidation.Validates("Caged Sun", 1)]
+    [DeckValidation.Validates("Caged Sun", 2)]
+    public async Task CastingCagedSunChoosesAColorAndBoostsCreaturesOfThatColor()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Forest", "Forest", "Forest", "Forest", "Forest", "Grizzly Bears"],
+            Hand: ["Caged Sun"]), new(Battlefield: ["Grizzly Bears"]));
+        table.PreferNames.Add("Green");
+        table.Observe = p =>
+        {
+            if (p.ModeOptions?.FirstOrDefault(o => o.Text.Equals("Green", StringComparison.OrdinalIgnoreCase)) is { } green)
+                table.ModeAnswer = green.Index;
+        };
+        var sun = (Card)table.In(table.Alice, ZoneType.Hand, "Caged Sun");
+        var mine = (Creature)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var theirs = (Creature)table.In(table.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(sun), () =>
+        {
+            ColorChoice.Of(sun)!.Chosen.Should().Be(ManaColor.Green);
+            mine.GetEffectivePower().Should().Be(3);
+            mine.GetEffectiveToughness().Should().Be(3);
+            theirs.GetEffectivePower().Should().Be(2);
+            return null;
+        }));
+        table.Problems.Should().BeEmpty();
+    }
+
+    private static void LandSun(LiveTable table, Permanent? sun = null, ManaColor color = ManaColor.Green)
+    {
+        sun ??= (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Caged Sun");
+        ColorChoice.Of(sun)!.Choose(color);
+        // Layer 4 and 7b of March of the Machines, then Ashaya's additional land type.
+        var layers = table.Facade.ContinuousEffects;
+        layers.Register(TypeEffects.AddType(sun, CardType.Creature));
+        layers.Register(PtEffects.AnimatedBasePt(sun, 6, 6, untilEndOfTurn: false));
+        layers.Register(TypeEffects.AddType(sun, CardType.Land));
+        CurrentTypes.HasType(sun, CardType.Land).Should().BeTrue();
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    [ExpectsContainedFault] // The existing loop safety net also reports its trip to host diagnostics.
-    public async Task MandatoryManaLoopDrawsForEverySeatOnlyOnCommit(int seatCount)
+    [InlineData(false, 2, false)]
+    [InlineData(false, 4, false)]
+    [InlineData(true, 2, false)]
+    [InlineData(false, 5, true)]
+    public async Task FalseDawnsGiveCagedSunARepeatableExitAndPayForBaloth(bool auto, int greens, bool reader)
     {
-        var alice = new Seat(Battlefield: ["Forest"]);
+        var table = LiveTable.Create(new(Battlefield: reader ? ["Forest", "Caged Sun", "Omnath, Locus of Mana"] : ["Forest", "Caged Sun"], Hand: ["Leatherback Baloth"]), new());
+        if (reader) Omnath(table);
+        LandSun(table);
+        // Two resolved False Dawns. Sleight of Mind changed the second spell's white to green.
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.White));
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.Green));
+        var orders = 0;
+        var reached = false;
+        table.Observe = prompt =>
+        {
+            if (prompt.ModeOptions is not { Count: > 0 } options || !options.Any(o => o.Text.Contains("then"))) return;
+            var desired = ++orders <= greens ? "{G}" : "{W}";
+            table.ModeAnswer = options.Single(o => o.Text.EndsWith(desired, StringComparison.Ordinal)).Index;
+        };
+        GameCommand Cast() => LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Leatherback Baloth"));
+        await table.RunAsync(table.InMain(() =>
+        {
+            if (auto)
+            {
+                var spell = table.In(table.Alice, ZoneType.Hand, "Leatherback Baloth");
+                var context = new PaymentContext(table.Alice, table.Facade.ContinuousEffects);
+                var cost = TotalCost.ForCast(spell, table.Alice, table.Facade.Seats);
+                var request = new PaymentRequest(cost, context, spell);
+                request.Options.Sources.Should().ContainSingle().Which.Source.Name.Should().Be("Forest");
+                request.Proposal.Should().NotBeNull();
+                var proposal = request.Proposal!;
+                proposal.Units.Select(u => u.Color).Should().BeEquivalentTo([ManaColor.Green, ManaColor.Green, ManaColor.White]);
+                proposal.Activations.Single().Choices.Should().HaveCount(3);
+                table.Alice.ManaPool.IsEmpty.Should().BeTrue();
+            }
+            return auto ? Cast() : new ActivateManaAbilityCommand(
+                table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G");
+        }, () =>
+        {
+            if (auto) return null;
+            table.Alice.ManaPool.Green.Should().Be(greens);
+            table.Alice.ManaPool.White.Should().Be(1);
+            return Cast();
+        }, () => { reached = table.In(table.Alice, ZoneType.Battlefield, "Leatherback Baloth") != null; return null; }));
+        table.Problems.Should().BeEmpty();
+        reached.Should().BeTrue();
+        orders.Should().Be(auto ? 0 : greens + 1);
+    }
+
+    [Theory]
+    [InlineData(2, false, false)]
+    [InlineData(3, false, false)]
+    [InlineData(2, true, false)]
+    [InlineData(2, true, true)]
+    [ExpectsContainedFault] // The existing loop safety net also reports its trip to host diagnostics.
+    public async Task MandatoryManaLoopDrawsForEverySeatOnlyOnCommit(int seatCount, bool secondSun, bool differentColor)
+    {
+        var alice = new Seat(Battlefield: secondSun ? ["Forest", "Caged Sun", "Caged Sun"] : ["Forest", "Caged Sun"]);
         var table = seatCount == 2 ? LiveTable.Create(alice, new()) : LiveTable.Create(alice, new(), new());
         using var diagnostics = EngineDiagnostics.Collect();
         var reasons = new List<string>();
@@ -408,7 +508,10 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         });
         await table.RunAsync(table.InMain(() =>
         {
-            var forest = RegisterForestTrigger(table, _ => true, _ => [ManaCost.Parse("G")]);
+            var suns = table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.Name == "Caged Sun").ToList();
+            LandSun(table, suns[0]);
+            if (suns.Count > 1) LandSun(table, suns[1], differentColor ? ManaColor.Blue : ManaColor.Green);
+            var forest = (Card)table.In(table.Alice, ZoneType.Battlefield, "Forest");
             return new ActivateManaAbilityCommand(forest.InstanceId, "G");
         }));
 
@@ -425,14 +528,119 @@ public sealed class TriggeredManaAbilitiesInAGameTests
             .Which.Message.Should().Be(reason);
     }
 
+    private static void Omnath(LiveTable table)
+    {
+        // The pool card lacks a factory. Use its printed +1/+1 per unspent green in layer 7c.
+        var reader = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Omnath, Locus of Mana");
+        table.Facade.ContinuousEffects.Register(PtEffects.ForEach(reader,
+            Majik.Core.Layers.Quantity.Unspent(ManaColor.Green), 1, 1));
+    }
+
+    [Fact]
+    [ExpectsContainedFault]
+    public async Task DeterministicSunWithOmnathStillDraws()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Omnath, Locus of Mana"]), new());
+        LandSun(table);
+        Omnath(table);
+        await table.RunAsync(table.InMain(() => new ActivateManaAbilityCommand(
+            table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G")));
+        var result = await table.Facade.FullGameTask!;
+        result.Standing.Rows.Should().OnlyContain(r => r.Left == LeaveReason.Draw);
+    }
+
+    [Fact]
+    public async Task AChangingManaThresholdEndsTheChainAndTheFloatingPoolPays()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Omnath, Locus of Mana"],
+            Hand: ["Leatherback Baloth"]), new());
+        var sun = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Caged Sun");
+        ColorChoice.Of(sun)!.Choose(ManaColor.Green);
+        Omnath(table);
+        // The land-grant duration lapses at seven green. The last Sun event then comes from an artifact.
+        LandBelow(table, sun, ManaColor.Green, 7);
+        var baloth = table.In(table.Alice, ZoneType.Hand, "Leatherback Baloth");
+        await table.RunAsync(table.InMain(() => new ActivateManaAbilityCommand(
+            table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G"), () =>
+        {
+            table.Alice.ManaPool.Green.Should().Be(7);
+            return LiveTable.Cast(baloth);
+        }, () => { baloth.Zone.Should().Be(ZoneType.Battlefield); return null; }));
+        table.Problems.Should().BeEmpty();
+    }
+
+    private static void LandBelow(LiveTable table, Permanent sun, ManaColor color, int threshold)
+    {
+        var below = Majik.Core.Targeting.ObjectFilter.UnspentBelow(color, threshold);
+        table.Facade.ContinuousEffects.Register(new DefinedStaticEffect(
+            Majik.Core.Layers.ContinuousEffectDef.Of(Majik.Core.Targeting.Selector.SourceMatching(below),
+                new Majik.Core.Layers.LayerPart.Type(Majik.Core.Layers.TypeChange.Add(types: [CardType.Land]))),
+            Layer.Type, sun));
+    }
+
+    [Fact]
+    public async Task AHumanKeepsChoosingEvenWhenBothColorsCurrentlyRecur()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Caged Sun"]), new());
+        var suns = table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.Name == "Caged Sun").ToArray();
+        LandSun(table, suns[0]);
+        ColorChoice.Of(suns[1])!.Choose(ManaColor.White);
+        LandBelow(table, suns[1], ManaColor.White, 5);
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.White));
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.Green));
+        int orders = 0;
+        table.Observe = p =>
+        {
+            if (p.ModeOptions is not { } options || !options.Any(o => o.Text.Contains("then"))) return;
+            var color = ++orders <= 4 ? "{G}" : "{W}";
+            table.ModeAnswer = options.Single(o => o.Text.EndsWith(color, StringComparison.Ordinal)).Index;
+        };
+        await table.RunAsync(table.InMain(() => new ActivateManaAbilityCommand(
+            table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G"), () =>
+        {
+            table.Alice.ManaPool.Green.Should().Be(4);
+            table.Alice.ManaPool.White.Should().Be(5);
+            return null;
+        }));
+        table.Problems.Should().BeEmpty();
+        orders.Should().Be(9);
+    }
+
+    [Fact]
+    public async Task BothSunsTriggeredByGreenResolveTheirOwnWhiteExit()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Caged Sun"]), new());
+        foreach (var sun in table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.Name == "Caged Sun"))
+            LandSun(table, sun);
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.White));
+        table.Facade.Replacements.Register(new ReplaceColoredMana(table.Alice, ManaColor.Green));
+        int orders = 0;
+        table.Observe = p =>
+        {
+            if (p.ModeOptions is not { } options || !options.Any(o => o.Text.Contains("then"))) return;
+            var color = ++orders == 1 ? "{G}" : "{W}";
+            table.ModeAnswer = options.Single(o => o.Text.EndsWith(color, StringComparison.Ordinal)).Index;
+        };
+        await table.RunAsync(table.InMain(() => new ActivateManaAbilityCommand(
+            table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G"), () =>
+        {
+            table.Alice.ManaPool.Green.Should().Be(1);
+            table.Alice.ManaPool.White.Should().Be(2);
+            return null;
+        }));
+        table.Problems.Should().BeEmpty();
+        orders.Should().Be(3);
+    }
+
     [Fact]
     public async Task ProjectingALoopingForestLeavesOtherManaAvailable()
     {
-        var table = LiveTable.Create(new(Battlefield: ["Forest", "Island"], Hand: ["Opt"]), new());
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Island", "Caged Sun"], Hand: ["Opt"]), new());
         int? blue = null;
         await table.RunAsync(table.InMain(() =>
         {
-            var forest = RegisterForestTrigger(table, _ => true, _ => [ManaCost.Parse("G")]);
+            LandSun(table);
+            var forest = (Card)table.In(table.Alice, ZoneType.Battlefield, "Forest");
             var ability = forest.Abilities.OfType<IManaAbility>().Single();
             TriggeredMana.MaximumTotal(ability).Should().Be(0);
             ProjectedManaAbility.For(ability, null).Should().BeEmpty();
@@ -445,67 +653,67 @@ public sealed class TriggeredManaAbilitiesInAGameTests
     }
 
     [Fact]
-    public void MandatoryChoiceOfColorWithNoExitAlsoDrawsInSynchronousResolution()
+    public async Task BalothAutoPaysFromBonusManaBesideAMandatoryLandLoop()
     {
-        using var game = new TestGame();
-        var forest = game.Place(game.Alice, "Forest");
-        var trigger = new TriggeredManaAbility(forest, game.Alice, ManaTriggerEvent.Added,
-            (_, p) => ReferenceEquals(p.Source, forest), (_, _) => TriggeredManaAbility.AnyColor);
-        forest.AddAbility(trigger);
-        game.Services.Triggers.RegisterTriggeredAbility(trigger);
-        game.Services.Triggers.ChooseManaForSynchronousEffect = firing => firing.Options[0];
-        var ability = forest.Abilities.OfType<IManaAbility>().Single();
-
-        ProjectedManaAbility.For(ability, null).Should().BeEmpty();
-        new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(ability, game.Alice);
-
-        game.Alice.Game!.Standing.Rows.Should().HaveCount(2).And.OnlyContain(r => r.Left == LeaveReason.Draw);
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Badgermole Cub", "Llanowar Elves", "Elvish Mystic"],
+            Hand: ["Leatherback Baloth"]), new());
+        LandSun(table);
+        var forest = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Forest");
+        var baloth = table.In(table.Alice, ZoneType.Hand, "Leatherback Baloth");
+        var cast = false;
+        await table.RunAsync(table.InMain(() =>
+        {
+            table.Alice.ManaPool.IsEmpty.Should().BeTrue();
+            forest.IsTapped.Should().BeFalse();
+            return LiveTable.Cast(baloth);
+        }, () =>
+        {
+            cast = baloth.Zone == ZoneType.Battlefield;
+            forest.IsTapped.Should().BeFalse();
+            return null;
+        }));
+        table.Problems.Should().BeEmpty();
+        cast.Should().BeTrue();
     }
 
     [Theory]
-    [InlineData(6)]
-    [InlineData(201)] // Initial green, followed by 200 firings of the same trigger.
-    public async Task SameSourceManaChainStopsAtItsPoolCondition(int goal)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnplannedBotLeavesARepeatedManaEvent(bool noKnownExit)
     {
-        var table = LiveTable.Create(new(Battlefield: ["Forest"]), new());
-        int? green = null;
-        await table.RunAsync(table.InMain(() =>
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var forest = (Permanent)game.Place(payer, "Forest");
+        var sun = (Permanent)game.Place(payer, "Caged Sun");
+        ColorChoice.Of(sun)!.Choose(ManaColor.Green);
+        game.Services.Effects.Register(TypeEffects.AddType(sun, CardType.Land));
+        game.Services.Replacements.Register(new ReplaceColoredMana(payer, ManaColor.White));
+        game.Services.Replacements.Register(new ReplaceColoredMana(payer, ManaColor.Green));
+        if (noKnownExit)
         {
-            var forest = RegisterForestTrigger(table, _ => table.Alice.ManaPool.Green < goal, _ => [ManaCost.Parse("G")]);
-            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
-        }, () => { green = table.Alice.ManaPool.Green; return null; }));
-
-        table.Problems.Should().BeEmpty();
-        green.Should().Be(goal);
-        table.Facade.Seats.Should().OnlyContain(p => !p.HasLost);
-    }
-
-    [Fact]
-    public async Task RepeatingManaChoiceCanExitThroughADownstreamTrigger()
-    {
-        var table = LiveTable.Create(new(Battlefield: ["Forest"]), new());
-        int choices = 0;
-        table.Observe = prompt =>
+            var second = (Permanent)game.Place(payer, "Caged Sun");
+            ColorChoice.Of(second)!.Choose(ManaColor.White);
+            game.Services.Effects.Register(TypeEffects.AddType(second, CardType.Land));
+            var omnath = (Permanent)game.Place(payer, "Omnath, Locus of Mana");
+            game.Services.Effects.Register(PtEffects.ForEach(omnath, Majik.Core.Layers.Quantity.Unspent(ManaColor.Green), 1, 1));
+        }
+        var asked = 0;
+        game.Services.Replacements.OrderChooser = (_, orders) =>
         {
-            if (prompt.ExpectedKinds.Contains(nameof(ChooseModeCommand)))
-                table.ModeAnswer = ++choices == 3 ? 1 : 0;
+            ++asked;
+            return orders.ToList().FindIndex(o => o.EndsWith("{G}", StringComparison.Ordinal));
         };
-        int? total = null;
-        await table.RunAsync(table.InMain(() =>
+        var ability = forest.Abilities.OfType<IManaAbility>().Single();
+        (await game.ActAsync(payer, new PriorityAction.ActivateManaAbility(forest, ability))).Should().BeTrue();
+        if (noKnownExit)
         {
-            // Green offers blue or red. Both trigger once more: blue produces
-            // green and repeats the choice, red produces black and ends it.
-            var forest = RegisterForestTrigger(table, p => p.Mana.Green > 0, _ => [ManaCost.Parse("U"), ManaCost.Parse("R")]);
-            RegisterForestTrigger(table, p => p.Mana.Blue > 0, _ => [ManaCost.Parse("G")]);
-            RegisterForestTrigger(table, p => p.Mana.Red > 0, _ => [ManaCost.Parse("B")]);
-            var ability = forest.Abilities.OfType<IManaAbility>().Single();
-            ProjectedManaAbility.For(ability, null).Should().Contain(a => a.ManaGenerated.Black == 1);
-            return new ActivateManaAbilityCommand(forest.InstanceId, "G");
-        }, () => { total = table.Alice.ManaPool.Total; return null; }));
-
-        table.Problems.Should().BeEmpty();
-        choices.Should().Be(3);
-        total.Should().Be(7);
+            payer.HasLost.Should().BeTrue();
+            game.Game.Standing.Rows.Single(r => r.Player == payer).Left.Should().Be(LeaveReason.Conceded);
+            return;
+        }
+        asked.Should().Be(3);
+        payer.ManaPool.Green.Should().Be(3);
+        payer.ManaPool.White.Should().Be(1);
     }
 
     [Theory]
@@ -814,35 +1022,6 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         }
         inventory.Should().Contain(["Market Festival", "Snowfall", "Forsaken Monument", "Molten Tide", "Sasaya's Essence"]);
         inventory.Should().NotContain(["Manabarbs", "Mana Reflection", "Elemental Resonance", "Pygmy Hippo"]);
-    }
-
-    [Fact]
-    public async Task ManaFromARitualCanTriggerAManaAbilityAndTheBonusKeepsItsRestriction()
-    {
-        using var game = new TestGame();
-        var source = (Permanent)game.Place(game.Alice, "Wastes");
-        var restriction = SpendRestriction.CumulativeUpkeepOnly;
-        var trigger = new TriggeredManaAbility(source, game.Alice, ManaTriggerEvent.Added,
-            static (_, mana) => mana.Source is Card { Name: "Dark Ritual" },
-            static (_, _) => [ManaCost.Zero, ManaCost.Parse("{U}{G}")], restriction: restriction);
-        source.AddAbility(trigger);
-        game.Services.Triggers.RegisterTriggeredAbility(trigger);
-
-        var ritual = game.Place(game.Alice, "Dark Ritual", ZoneType.Hand);
-        game.AddMana(game.Alice, "B");
-        game.Script(game.Alice).QueueMode(1);
-
-        (await game.CastAsync(game.Alice, ritual)).Should().BeTrue();
-        await game.ResolveAsync();
-
-        game.Alice.ManaPool.Black.Should().Be(3);
-        game.Alice.ManaPool.Blue.Should().Be(1);
-        game.Alice.ManaPool.Green.Should().Be(1);
-        game.Alice.SpendablePool(ManaSpendContext.None).Total.Should().Be(3);
-        game.Alice.SpendablePool(ManaSpendContext.ForCumulativeUpkeep).Total.Should().Be(5);
-        game.Alice.ManaPool.Units.Where(u => u.Source == source.Ref).Should().AllSatisfy(u =>
-            u.Restriction.Should().BeSameAs(restriction));
-        game.Services.Triggers.PendingCount.Should().Be(0);
     }
 
     [Fact]

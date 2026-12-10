@@ -127,7 +127,7 @@ public static class Payment
         var named = plan.Units.ToList();
         var spent = payer.SpendUnits(named, cost.Spend.Spell?.Card)
             ? named
-            : payer.SpendFor(cost.MatchWith(plan.LifePips), cost.Spend);
+            : payer.SpendFor(cost.MatchWith(plan.LifePips).ForPaymentBy(payer), cost.Spend);
         if (spent is null) return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
 
         // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
@@ -198,7 +198,7 @@ public static class Payment
     internal static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context, IReadOnlyList<ManaUnit>? units)
     {
         var plan = units is null ? PlanWith(cost, context, [])
-            : new PaymentPlan([], Assign(units, cost.Match) ?? [], []);
+            : new PaymentPlan([], Assign(units, cost.Match.ForPaymentBy(context.Payer)) ?? [], []);
         var check = Validate(cost, plan, context);
         return check.IsValid ? PayActivated(cost, plan, context, ProducedMana.None)
             : Failed(ManaFailure(cost), check, ProducedMana.None);
@@ -217,7 +217,7 @@ public static class Payment
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
-        if (UnpayablePart(cost, context.Payer) is not null || context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match))
+        if (UnpayablePart(cost, context.Payer) is not null || context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match.ForPaymentBy(context.Payer)))
             return PlanWith(cost, context, []);
         var request = new PaymentRequest(cost, context, source);
         // A source the engine does not propose (one whose cost sacrifices,
@@ -310,8 +310,8 @@ public static class Payment
             if (use.Ability < 0 || use.Ability >= options.Count) return plan;
             abilities.Add(options[use.Ability]);
         }
-        var match = cost.MatchWith(life);
-        return PickProjection(context.Payer, abilities, activations, cost.Spend,
+        var match = cost.MatchWith(life).ForPaymentBy(context.Payer);
+        return PickProjection(context.Payer, abilities, activations, cost.Spend, cost.Match.MaximumManaPayment,
             pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
                 ? Assign(units, match) : null) is { } selected
             ? plan with { Assignments = selected.Result, Activations = selected.Abilities.Select((a, i) => activations[i] with
@@ -338,7 +338,7 @@ public static class Payment
             {
                 var ability = abilities[i];
                 if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
-                foreach (var output in ProjectedManaAbility.For(ability, spend: null))
+                foreach (var output in ProjectedManaAbility.For(ability, spend: null, demand: cost.Match.MaximumManaPayment))
                     offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i) with
                         { Output = (output as ProjectedManaAbility)?.ChoiceIndex }, output,
                         ProjectedManaAbility.UnitsOf(output)));
@@ -487,7 +487,7 @@ public static class Payment
         // The pool once the abilities have made their mana, each one's own
         // mana cost paid from what was made before it (#3949).
         var units = plan.Units.ToList();
-        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, spend: null,
+        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, spend: null, cost.Match.MaximumManaPayment,
             pool => pool.Remove(units).Total == pool.Total - units.Count ? (bool?)true : null);
         if (selected is null)
             return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
@@ -505,7 +505,7 @@ public static class Payment
 
         // CR 107.4e — the symbols paid are one way to pay the cost's.
         var paid = SymbolCounts(plan.Assignments.Select(a => a.Pays));
-        foreach (var plain in cost.MatchWith(life).HybridResolutions())
+        foreach (var plain in cost.MatchWith(life).ForPaymentBy(payer).HybridResolutions())
         {
             if (paid.SequenceEqual(SymbolCounts(plain))) return null;
         }
@@ -574,7 +574,7 @@ public static class Payment
 
         // No source named: the floating mana when it pays, else the sources
         // the search selects (CR 601.2g).
-        if (choice.Sources.Count == 0 && !payer.SpendablePool(cost.Spend).CanPay(cost.Match))
+        if (choice.Sources.Count == 0 && !payer.SpendablePool(cost.Spend).CanPay(cost.Match.ForPaymentBy(context.Payer)))
         {
             if (search.TryAutoSelectSources(payer, cost.Match, choice, out var selected, context.Exclude, cost.Spend))
                 choice = selected;
@@ -650,11 +650,11 @@ public static class Payment
         if (named != null)
         {
             var rest = pool.Remove(named);
-            if (rest.Total == pool.Total - named.Count && named.All(u => u.CanSpendOn(spend)) && Assign(named, price) != null)
+            if (rest.Total == pool.Total - named.Count && named.All(u => u.CanSpendOn(spend)) && Assign(named, price.ForPaymentBy(ability.Controller)) != null)
                 yield return (ProjectedManaAbility.Funded(ability, named), rest.Add(makes));
             yield break;
         }
-        foreach (var paid in ManaUnitSelection.Payments(pool, price, spend))
+        foreach (var paid in ManaUnitSelection.Payments(pool, price.ForPaymentBy(ability.Controller), spend))
             yield return (ProjectedManaAbility.Funded(ability, paid), pool.Remove(paid).Add(makes));
     }
 
@@ -682,9 +682,10 @@ public static class Payment
     // the pool. Legacy plans with no choice infer it from the units spent.
     private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
-        ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
+        ManaSpendContext? spend, int demand, Func<ManaPool, T?> accept) where T : struct
     {
-        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true).ToArray()).ToArray();
+        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true, demand: demand)
+            .Where(p => uses[i].Choices is not { Count: > 0 } || p is ProjectedManaAbility projected && projected.Bundle.Choices.SequenceEqual(uses[i].Choices!)).ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = new IManaAbility[options.Length];
         return Pick(0, payer.ManaPool);
@@ -758,7 +759,7 @@ public static class Payment
         }
         return Use(0);
 
-        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, ActivationPayment = projected?.ActivationPayment };
+        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, Choices = projected?.Bundle.Choices, ActivationPayment = projected?.ActivationPayment };
     }
 
     private static IManaAbility Underlying(IManaAbility ability) =>

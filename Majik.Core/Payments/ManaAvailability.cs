@@ -40,12 +40,14 @@ internal sealed class ManaAvailability
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
-        public Source? For(ManaSpendContext spend)
+        public Source? For(ManaSpendContext spend, int demand)
         {
             // This snapshot prices all spells at one priority. The firings
             // belong to the board, while spending restrictions belong to a cost.
-            _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
-            var permitted = _outputs.Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
+            var outputs = Permanent.Controller?.Game?.Services.Triggers.HasManaAdded == true
+                ? Abilities.SelectMany(a => ProjectedManaAbility.For(a, null, demand: demand)).ToArray()
+                : _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
+            var permitted = outputs.Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
             return permitted.Count == 0 ? null : new Source(Permanent, permitted);
         }
     }
@@ -99,11 +101,12 @@ internal sealed class ManaAvailability
         IReadOnlySet<Permanent>? without = null)
     {
         ArgumentNullException.ThrowIfNull(cost);
+        cost = cost.ForPaymentBy(_payer);
         var pool = _payer.SpendablePool(spend);
         if (pool.CanPay(cost)) return true;
         var sources = Sources
             .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude) && without?.Contains(s.Permanent) != true)
-            .Select(s => s.For(spend)).OfType<Source>().ToList();
+            .Select(s => s.For(spend, cost.MaximumManaPayment)).OfType<Source>().ToList();
         var maxTotal = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
         return CanPayFrom(pool, sources, cost, maxTotal, spend);
     }

@@ -15838,7 +15838,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 7b51cb953fce	Sandman can't be blocked by creatures with power N or less.	unique	static		1	1	0	0	Sandman, Shifting Scoundrel	not started		
 7b52ead9650e	Whenever another creature you control dies, put a +N/+N counter on this creature. It gains haste until end of turn if it exploited that creature.	unique	triggered		1	1	0	0	Silumgar Scavenger	not started		
 7b532a8412b5	When you cast this spell, destroy target permanent.	unique	triggered		1	1	0	0	Ulamog, the Infinite Gyre	not started		
-7b534e51a7b9	Creatures you control of the chosen color get +N/+N.	candidate:7b534e51a7b9	static		3	3	1	0	Caged Sun | Hall of Triumph | Heraldic Banner	implemented	unowned	
+7b534e51a7b9	Creatures you control of the chosen color get +N/+N.	candidate:7b534e51a7b9	static		3	3	2	1	Caged Sun | Hall of Triumph | Heraldic Banner	proved (own test)	unowned	
 7b55914228ee	{M}: Counter target enchantment spell.	candidate:7b55914228ee	activated		2	2	0	0	Arenson's Aura | Teferi's Care	not started	unowned	
 7b56c1b88ad7	{T}, Untap a tapped land an opponent controls: Add N mana of any type that land could produce.	unique	mana		1	1	0	0	Benthic Explorers	not started		
 7b58728c658b	Search your library for up to N enchantment cards, reveal them, put them into your hand, then shuffle.	unique	spell		1	1	0	0	Plea for Guidance	not started		
@@ -18092,7 +18092,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 8cce649a9c94	When the seventh plan counter is put on this enchantment, sacrifice it. When you do, you control target opponent during their next turn.	unique	triggered		1	1	0	0	Construct a Cosmic Cube	not started		
 8cd099316afb	I, II, III, IV, V, VI — Note a creature type that hasn't been noted for this Saga. When you next cast a creature spell of that type this turn, that creature enters with an additional +N/+N counter on it.	unique	triggered		1	1	0	0	Long List of the Ents	not started		
 8cd5fe7e76cd	At the beginning of your end step, if you have the initiative, draw a card. Draw another card if you've completed a dungeon.	unique	triggered		1	1	0	0	Imoen, Mystic Trickster	not started		
-8cd691f03234	Until end of turn, spells and abilities you control that would add colored mana instead add that much white mana. Until end of turn, you may spend white mana as though it were mana of any color.	unique	replacement		1	1	0	0	False Dawn	not started		
+8cd691f03234	Until end of turn, spells and abilities you control that would add colored mana instead add that much white mana. Until end of turn, you may spend white mana as though it were mana of any color.	unique	replacement		1	1	1	1	False Dawn	proved (own test)		
 8cdb0a8d5424	When Staff of Eden enters, put target legendary permanent card not named ~ from a graveyard onto the battlefield under your control.	unique	triggered		1	1	0	0	Staff of Eden, Vault's Key	not started		
 8cdc064ceb71	Whenever a nontoken creature you control dies, mill N cards. Then return a creature card with lesser mana value than the creature that died from your graveyard to your hand.	unique	triggered		1	1	0	0	Death's Oasis	not started		
 8cdd8eb2bc72	When this creature enters, mill N cards.	mill	triggered		23	23	5	1	Aftermath Analyst | Armored Skaab | Billowing Shriekmass	per-card games	unowned	
@@ -23705,7 +23705,7 @@ b7fa17a18a3d	Create N N/N colorless Wizard Soldier creature tokens named Cadet. 
 b7fae155a850	Draw a card for each tapped creature target opponent controls.	candidate:b7fae155a850	spell		2	2	0	0	Borrowing 100,000 Arrows | Theft of Dreams	not started	unowned	
 b7fb810f5715	[level N+] At the beginning of each end step, if it's not your turn, take an extra turn after this N.	unique	triggered		1	1	0	0	Lighthouse Chronologist	not started		
 b7fbd844a947	Whenever this Spacecraft attacks, you may put a creature card from your hand onto the battlefield.	unique	triggered		1	1	0	0	Sledge-Class Seedship	not started		
-b7fed35cf1c8	Whenever a land's ability causes you to add N or more mana of the chosen color, add an additional N mana of that color.	unique	triggered		1	1	0	0	Caged Sun	not started		
+b7fed35cf1c8	Whenever a land's ability causes you to add N or more mana of the chosen color, add an additional N mana of that color.	unique	triggered		1	1	1	1	Caged Sun	proved (own test)		
 b8001bf20c2a	Whenever you become the monarch, target player sacrifices a creature of their choice.	unique	triggered		1	1	0	0	Custodi Lich	not started		
 b8018bd3bb80	[mode] Destroy target Vampire.	unique	spell		1	1	0	0	Cleansing Ray	not started		
 b802ebd92129	You can't sacrifice Treasure tokens.	unique	static		1	1	0	0	Quark, Humble Proprietor	not started		
@@ -25548,7 +25548,7 @@ c5f1850909a8	Create a N/N white and blue Sphinx creature token with flying and v
 c5f2dab47d0a	−N: Gain control of all nonland permanents until end of turn. Untap them. They gain haste until end of turn.	unique	activated		1	1	0	0	Dihada, Binder of Wills	not started		
 c5f43c3fda89	[mode] Roll to visit your Attractions.	unique	spell		1	1	0	0	Command Performance	not started		
 c5f532bd3b9e	A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn.	unique	static		1	1	0	0	Damping Engine	not started		
-c5f636b84c2b	As this artifact enters, choose a color.	candidate:c5f636b84c2b	replacement		8	8	2	0	Caged Sun | Coldsteel Heart | Gauntlet of Power	implemented	unowned	
+c5f636b84c2b	As this artifact enters, choose a color.	candidate:c5f636b84c2b	replacement		8	8	3	1	Caged Sun | Coldsteel Heart | Gauntlet of Power	proved (own test)	unowned	
 c5f6ec17475a	At the beginning of your end step, remove a hope counter from this enchantment. If you do, draw a card. Then if this enchantment has no hope counters on it, sacrifice it and you gain N life.	unique	triggered		1	1	0	0	Dawn of a New Age	not started		
 c5fd47a6a3da	~ deals N damage to target player or planeswalker and N damage to each creature that player or that planeswalker's controller controls.	unique	spell		1	1	0	0	Chandra's Fury	not started		
 c5ff945ea3a9	All creatures have "At the beginning of your upkeep, sacrifice this creature unless you pay N life."	unique	static		1	1	0	0	Vile Consumption	not started		
@@ -27416,7 +27416,7 @@ d3f740408360	III — Put up to N non-Saga permanent cards from your hand onto th
 d3f9a5370dea	White creatures get +N/+N.	unique	static		1	1	0	0	Divine Sacrament	not started		
 d4000a0f87ec	Choose target Wall creature. At this turn's next end of combat, destroy all creatures that were blocked by that creature this turn.	unique	spell		1	1	0	0	Glyph of Doom	not started		
 d400cfeada50	Whenever this creature attacks, defending player exiles N permanents they control.	unique	triggered		1	1	1	0	Bane of Bala Ged	implemented		
-d401a9f9c403	Draw a card.	draw-cards	spell		264	264	23	5	Aang's Defense | Abeyance | Accelerate	per-card games	unowned	
+d401a9f9c403	Draw a card.	draw-cards	spell		264	264	24	6	Aang's Defense | Abeyance | Accelerate	per-card games	unowned	
 d404c921f856	When this Aura enters, exile target creature an opponent controls until this Aura leaves the battlefield.	candidate:d404c921f856	triggered		5	5	0	0	Chained to the Rocks | Dimensional Exile | Faith Unbroken	not started	unowned	
 d4060349f96b	~'s power is equal to the number of Swamps you control.	unique	static		1	1	0	0	Dakmor Sorceress	not started		
 d4086e10aff9	When this creature enters, learn.	candidate:d4086e10aff9	triggered		2	2	0	0	Gnarled Professor | Professor of Symbology	not started	unowned	

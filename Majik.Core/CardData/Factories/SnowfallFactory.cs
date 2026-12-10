@@ -18,7 +18,7 @@ public static class SnowfallFactory
         var card = new Enchantment("Snowfall", "{2}{U}");
         card.SetOwner(owner);
         card.SetController(owner);
-        card.AddAbility(new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+        card.AddAbility(new TappedForManaAbility(card, owner,
             static (_, production) => production.Source is Permanent land
                 && CurrentTypes.HasType(land, CardType.Land) && CurrentTypes.HasSubtype(land, CardSubtype.Island),
             static (_, production) => production.Source is Permanent land && land.HasSupertype(CardSupertype.Snow)

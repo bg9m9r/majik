@@ -80,7 +80,7 @@ public static class FertileGroundFactory
         // here — that would recurse).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
 
-        var trigger = new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+        var trigger = new TappedForManaAbility(card, owner,
             TriggeredManaAbility.AttachedLand,
             (_, _) => colorPicker is null ? TriggeredManaAbility.AnyColor
                 : [ManaCost.OneOf(colorPicker())]);

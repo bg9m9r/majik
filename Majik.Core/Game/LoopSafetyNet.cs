@@ -39,9 +39,6 @@ public static class LoopSafetyNet
     /// 12; this is about 83 times that.</summary>
     public const int MaxStackDepth = 1_000;
 
-    // Mana triggers resolve inside one action, before priority can count another action.
-    internal const int MaxManaFiringsPerResolution = 4096;
-
     internal static void EndAsDraw(IReadOnlyList<Player> players, IEventBus? bus, string position,
         string reason, int actions, int stackDepth)
     {

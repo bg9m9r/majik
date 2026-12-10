@@ -15,7 +15,7 @@ public static class OverabundanceFactory
         var card = new Enchantment("Overabundance", "{1}{R}{G}");
         card.SetOwner(owner);
         card.SetController(owner);
-        card.AddAbility(new TriggeredManaAbility(card, owner, ManaTriggerEvent.TappedForMana,
+        card.AddAbility(new TappedForManaAbility(card, owner,
             static (_, mana) => mana.Source is Permanent p && CurrentTypes.HasType(p, CardType.Land),
             static (_, mana) => TriggeredManaAbility.OneOfProduced(mana),
             rider: static (trigger, mana) =>

@@ -25,8 +25,13 @@ public sealed partial class ManaPaymentResolver
             var selected = new List<IManaAbility>();
             for (var i = 0; i < picks.Length; i++)
                 if (picks[i] >= 0) selected.Add(free[i][picks[i]]);
-            if (best is null || selected.Count < best.Count) best = selected;
+            if (best is null || selected.Count < best.Count
+                || (cost.HasSpendColors && selected.Count == best.Count
+                    && ChoiceCount(selected) < ChoiceCount(best))) best = selected;
         }
+        static int ChoiceCount(IEnumerable<IManaAbility> steps) =>
+            steps.OfType<ProjectedManaAbility>().Sum(a => a.Bundle.Choices.Count);
+
         if (best != null || !options.Any(group => group.Any(a => a.ExtraCost?.Mana is not null))) return best;
 
         // Ignoring activation prices gives an upper bound on spell mana.

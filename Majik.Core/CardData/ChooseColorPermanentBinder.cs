@@ -32,7 +32,7 @@ public static class ChooseColorPermanentBinder
 
         if (ChooseColorLandBinder.Covers(card)) return false;
         var choice = ColorChoice.Of(card);
-        if (choice is null) return false;
+        if (choice is null || replacements.Registered<ZoneMoveIntent>().OfType<ChooseColorReplacement>().Any(r => r.IsFor(card))) return false;
 
         replacements.Register(new ChooseColorReplacement(card, choice));
         return true;
