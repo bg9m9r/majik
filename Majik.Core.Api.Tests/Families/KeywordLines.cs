@@ -17,19 +17,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 internal static class KeywordLines
 {
-    private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);
-
     private static readonly Regex Symbol = new(@"\{([^{}]+)\}", RegexOptions.CultureInvariant);
-
-    /// <summary>The line without its reminder text, which is not rules text (CR 207.2).</summary>
-    public static string Bare(string text) => Reminder.Replace(text, "").Trim();
-
-    /// <summary>Whether the card has one face (no split, adventure, transforming or modal card).</summary>
-    public static bool HasOneFace(CardEntity row) => !row.TypeLine.Contains("//", StringComparison.Ordinal);
-
-    /// <summary>Whether the card's type line, before the dash, names the card type.</summary>
-    public static bool IsA(CardEntity row, string cardType) =>
-        row.TypeLine.Split('—')[0].Contains(cardType, StringComparison.Ordinal);
 
     /// <summary>The symbols of a printed cost: "{1}{U/B}" is ["1", "U/B"].</summary>
     public static IReadOnlyList<string> Symbols(string? cost) =>

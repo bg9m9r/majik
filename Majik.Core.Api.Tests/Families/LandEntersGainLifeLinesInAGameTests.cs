@@ -1,3 +1,4 @@
+using Majik.Core.CardText;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -30,12 +31,7 @@ public sealed class LandEntersGainLifeLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("land-enters-gain-life", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex Shape = new(@"^When this land enters, you gain ([1-9][0-9]?) life\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>"1" for "When this land enters, you gain 1 life."; null for any other line.</summary>
-    public static string? Read(string text) => Shape.Match(text) is { Success: true } m ? m.Groups[1].Value : null;
+    public static readonly LineFamily Family = new(new LandEntersGainLifeFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

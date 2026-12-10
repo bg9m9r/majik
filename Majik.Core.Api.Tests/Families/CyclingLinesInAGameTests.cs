@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Events;
@@ -44,20 +45,7 @@ public sealed class CyclingLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("cycling", (_, text) => Read(text), NotYet);
-
-    private static readonly Regex ForMana = new(@"^Cycling ((?:\{[^{}]+\})+)$", RegexOptions.CultureInvariant);
-
-    private static readonly Regex ForLife = new(@"^Cycling—Pay (\d+) life\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>The cost of a line that is wholly "Cycling [cost]": the mana
-    /// as printed ("{1}{U}"), or "pay 2 life"; else null.</summary>
-    public static string? Read(string text)
-    {
-        var bare = KeywordLines.Bare(text);
-        if (ForMana.Match(bare) is { Success: true } mana) return mana.Groups[1].Value;
-        return ForLife.Match(bare) is { Success: true } life ? $"pay {life.Groups[1].Value} life" : null;
-    }
+    public static readonly LineFamily Family = new(new CyclingFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
@@ -133,7 +121,7 @@ public sealed class CyclingLinesInAGameTests
 
         // Cycling works only from the hand (CR 702.29a, 113.6).
         var elsewhere = new List<ZoneType> { ZoneType.Graveyard };
-        if (!KeywordLines.IsA(row, "Instant") && !KeywordLines.IsA(row, "Sorcery")) elsewhere.Add(ZoneType.Battlefield);
+        if (!LineText.IsA(row, "Instant") && !LineText.IsA(row, "Sorcery")) elsewhere.Add(ZoneType.Battlefield);
         foreach (var zone in elsewhere)
         {
             using var game = NewGame();

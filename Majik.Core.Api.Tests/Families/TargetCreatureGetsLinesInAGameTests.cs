@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players.Agents;
@@ -43,19 +44,7 @@ public sealed class TargetCreatureGetsLinesInAGameTests
         ["Seeds of Strength"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
     };
 
-    public static readonly LineFamily Family = new("target-creature-gets", Read, NotYet);
-
-    private static readonly Regex Shape = new(
-        @"^Target creature gets ([+-]\d+)/([+-]\d+) until end of turn\.$", RegexOptions.CultureInvariant);
-
-    /// <summary>"+3/+3" for a line that is wholly "Target creature gets
-    /// +3/+3 until end of turn." on an instant or sorcery card with one face;
-    /// else null. The printed minus sign (U+2212) is read as '-'.</summary>
-    public static string? Read(CardEntity row, string text) =>
-        KeywordLines.HasOneFace(row) && (KeywordLines.IsA(row, "Instant") || KeywordLines.IsA(row, "Sorcery"))
-        && Shape.Match(KeywordLines.Bare(text).Replace('−', '-')) is { Success: true } m
-            ? $"{m.Groups[1].Value}/{m.Groups[2].Value}"
-            : null;
+    public static readonly LineFamily Family = new(new TargetCreatureGetsFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

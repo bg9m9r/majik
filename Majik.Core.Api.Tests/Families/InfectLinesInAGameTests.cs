@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Zones;
@@ -31,12 +32,7 @@ public sealed class InfectLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("infect", Read, NotYet);
-
-    /// <summary>"this" for a line that is wholly "Infect" on a creature card
-    /// with one face; else null.</summary>
-    public static string? Read(CardEntity row, string text) =>
-        KeywordLines.HasOneFace(row) && KeywordLines.IsA(row, "Creature") && KeywordLines.Bare(text) == "Infect" ? "this" : null;
+    public static readonly LineFamily Family = new(new InfectFamily(), NotYet);
 
     public static TheoryData<string> Cards() => Family.Cards();
 

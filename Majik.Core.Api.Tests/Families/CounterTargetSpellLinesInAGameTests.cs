@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.StateMachine;
@@ -29,18 +30,7 @@ public sealed class CounterTargetSpellLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new("counter-target-spell", Read, NotYet);
-
-    private static readonly string[] Kinds = ["", "creature", "noncreature", "instant", "instant or sorcery", "artifact or enchantment"];
-
-    /// <summary>The kind of spell ("any" when none is printed); null when the line is not the family's.</summary>
-    public static string? Read(CardEntity row, string text)
-    {
-        if (!SpellLines.IsInstantOrSorcery(row)) return null;
-        var m = Regex.Match(text, @"^Counter target (?:([a-z ]+) )?spell\.$", RegexOptions.CultureInvariant);
-        if (!m.Success || !Kinds.Contains(m.Groups[1].Value)) return null;
-        return m.Groups[1].Value.Length == 0 ? "any" : m.Groups[1].Value;
-    }
+    public static readonly LineFamily Family = new(new CounterTargetSpellFamily(), NotYet);
 
     /// <summary>An opponent's spell of each card type, with the mana that casts it.</summary>
     private static readonly (string Card, string Mana, string[] Types)[] Spells =
