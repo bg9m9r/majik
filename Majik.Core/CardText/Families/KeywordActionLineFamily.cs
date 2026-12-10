@@ -76,7 +76,7 @@ public abstract class KeywordActionLineFamily : WholeLineFamily
     private static IReadOnlyList<ScenarioExclusion> ExclusionsOf(string action) => action switch
     {
         KeywordActionFamilies.Exert =>
-            [new(Scenario.Replacement, "CR 701.43a: exerting is a choice that the creature will not untap during its controller's next untap step; no event happens for a replacement effect (CR 614.1) to replace")],
+            [new(Scenario.Replacement, "CR 701.43a–b: exertion creates an untap restriction for the exerting player's next untap step. Exertion itself does not tap or untap the permanent (CR 508.1f, 614.1)")],
         _ => [],
     };
 

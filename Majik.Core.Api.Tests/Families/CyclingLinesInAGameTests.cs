@@ -5,8 +5,10 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardText;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Costs;
 using Majik.Core.Events;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -136,13 +138,18 @@ public sealed class CyclingLinesInAGameTests
 
         // Cycling works only from the hand (CR 702.29a, 113.6).
         var elsewhere = new List<ZoneType> { ZoneType.Graveyard };
-        // A creature that enters as a copy of something is not on the battlefield with nothing to copy (CR 707.9).
-        if (!LineText.IsA(row, "Instant") && !LineText.IsA(row, "Sorcery")
-            && !(row.OracleText ?? "").Contains("enter as a copy", StringComparison.Ordinal)) elsewhere.Add(ZoneType.Battlefield);
+        if (!LineText.IsA(row, "Instant") && !LineText.IsA(row, "Sorcery")) elsewhere.Add(ZoneType.Battlefield);
         foreach (var zone in elsewhere)
         {
             using var game = NewGame();
             var card = game.Place(game.Alice, name, zone);
+            // Start a printed 0/0 with a counter so it stays on the battlefield with its printed abilities (CR 704.5f).
+            if (zone == ZoneType.Battlefield && card is Creature creature && row.Toughness == "0")
+            {
+                using var scope = game.Game.EnterScope();
+                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
+            }
+            card.Zone.Should().Be(zone);
             KeywordLines.Give(game, game.Alice, ways[0] + extra);
             if (hasX) game.Script(game.Alice).QueueX(2);
             var cycled = game.Record<CardCycledEvent>();
