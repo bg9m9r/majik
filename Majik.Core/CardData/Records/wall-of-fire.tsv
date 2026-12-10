@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wall of Fire	hash	d5d1130085839ea1	
-Wall of Fire	0	-	{1}{R}{R} Creature — Wall 0/5
+Wall of Fire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Wall 0/5
 Wall of Fire	1	family:combat-keyword(defender)	Defender
-Wall of Fire	2	-	{R}: This creature gets +1/+0 until end of turn.
+Wall of Fire	2	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{R}: This creature gets +1/+0 until end of turn.

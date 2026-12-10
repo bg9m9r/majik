@@ -124,18 +124,45 @@ public class DefinitionBuildTests
         resolver(card, Alice, null).Should().BeNull("a creature has no spell ability; the old lookup by name is never asked");
     }
 
+    /// <summary>The 20 cards of the L5 pilot: the guard below must reach every one of them, so it can
+    /// never pass with none (the generated registry of a build with no definition card is empty).</summary>
+    internal static readonly string[] PilotCards =
+    [
+        "Fiery Hellhound", "Wall of Fire", "Char-Rumbler", "Dreadwing", "Viscid Lemures", "Relentless Hunter",
+        "Boa Constrictor", "Ghost Warden", "Akki Drillmaster", "Kabuto Moth", "Atog", "Megatog",
+        "Bloodthrone Vampire", "Dross Hopper", "Aven Trooper", "Fledgling Imp", "Krosan Archer",
+        "Cackling Witch", "Dauntless Bodyguard", "Buccaneer's Bravado",
+    ];
+
     [Fact]
     public void EveryDefinitionCardTheGameKnows_IsBuiltByNameThroughTheOneRoute()
     {
+        NamedCardFactory.GeneratedDefinitionNames.Should().NotBeEmpty("a guard over no card proves nothing");
+        NamedCardFactory.GeneratedDefinitionNames.Should().Contain(PilotCards, "each pilot card is a definition card");
+
         foreach (var name in NamedCardFactory.GeneratedDefinitionNames)
         {
             var definition = NamedCardFactory.DefinitionOf(name)!;
+            var replacementsBefore = _game.Services.Replacements.Count;
+
+            // The route a deck card takes in a game: DeckCardBuilder.BuildForGame, the generated
+            // by-name arm and nothing else (an old route would throw: DefinitionRoute).
             var built = (Card)_game.Game.CreateCard(Alice, name);
 
             built.Definition.Should().BeSameAs(definition, name);
-            var frames = built.Abilities.OfType<ActivatedAbility>().Select(a => (AbilityDef?)a.Definition).ToList();
-            frames.Should().Equal(definition.Faces[0].Abilities.OfType<FrameDef>().Cast<AbilityDef?>(), name);
+            built.Name.Should().Be(name);
+            var frames = definition.Faces[0].Abilities.OfType<FrameDef>().ToList();
+            built.Abilities.OfType<ActivatedAbility>().Select(a => (AbilityDef?)a.Definition)
+                .Should().Equal(frames.OfType<ActivatedAbilityDef>().Cast<AbilityDef?>(), name);
+            built.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
+                .Should().Equal(definition.Faces[0].Abilities.OfType<AbilityDef.Keyword>().Select(k => k.Name), name);
             built.Abilities.Should().OnlyContain(a => a is KeywordAbility || a is ActivatedAbility, name);
+            (_game.Services.Replacements.Count - replacementsBefore)
+                .Should().Be(frames.OfType<AsEntersChoiceDef>().Count(), $"{name}: only the replacements its records made");
+
+            // The other arms of the one route make the same card.
+            NamedCardFactory.Create(name, Alice)!.Name.Should().Be(name);
+            ((Card)DefinitionBuild.Build(definition, Alice)).Definition.Should().BeSameAs(definition, name);
         }
     }
 

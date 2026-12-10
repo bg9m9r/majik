@@ -1,4 +1,4 @@
 card	line	proved by	text
 Atog	hash	74c39125ec356c79	
-Atog	0	-	{1}{R} Creature — Atog 1/2
-Atog	1	-	Sacrifice an artifact: This creature gets +2/+2 until end of turn.
+Atog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Atog 1/2
+Atog	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	Sacrifice an artifact: This creature gets +2/+2 until end of turn.

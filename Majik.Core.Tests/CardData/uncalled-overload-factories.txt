@@ -199,7 +199,6 @@ DarkmossBridgeFactory
 DarkslickShoresFactory
 DarksteelForgeFactory
 DarksteelReactorFactory
-DauntlessBodyguardFactory
 DauntlessVeteranFactory
 DeadshotMinotaurFactory
 DeathcapGladeFactory
