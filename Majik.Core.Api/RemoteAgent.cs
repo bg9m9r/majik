@@ -790,6 +790,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         return _cardLookup?.Invoke(id);
     }
 
+    internal IEnumerable<(Guid Id, ITriggeredAbility Ability)> ReplayTriggerOptions() =>
+        _pendingTriggerOrder is { } triggers ? TriggerEntryIds(triggers).Zip(triggers) : [];
+
     private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player) == id,

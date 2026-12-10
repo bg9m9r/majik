@@ -1028,7 +1028,15 @@ public sealed partial class GameFacade : IDisposable
         // sees a registered prompt instead of "Agent has no pending prompt".
         var settled = _nextPromptSignal.Task;
 
-        agent.Submit(command, selected => _log.Append(command, BindOperands(command, agent, selected)));
+        agent.Submit(command, selected =>
+        {
+            if (command is OrderTriggersCommand order)
+            {
+                var entries = ReplayTriggerOptions(agent).ToDictionary(option => option.Id, option => option.Entry);
+                _log.Append(command, [], order.StackObjectIdsInOrder.Select(id => entries[id]).ToArray());
+            }
+            else _log.Append(command, BindOperands(command, agent, selected));
+        });
 
         var loop = _run?.Ended;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
