@@ -191,7 +191,7 @@ public sealed class CopiedRegistrationsGuardTests
         using var game = new TestGame();
         var host = (Permanent)game.Place(game.Alice, "Mind Stone");
         var donor = (Permanent)game.Game.CreateCard(game.Alice, "Grizzly Bears");
-        var build = CopiedRegistrations.Build(host, donor.PrintedBuild!);
+        var build = CopiedRegistrations.Build(host, donor.PrintedBuild!)!;
         var creature = (Creature)build.Printed;
         creature.AddBattlefieldRegistration(() => () => creature.Tap());
         var before = Counts(game);

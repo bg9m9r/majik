@@ -95,8 +95,10 @@ public class CopiedDefinitionCardsGuardTests
         next.Definition.Should().BeSameAs(definition);
     }
 
-    [Fact]
-    public void BothCopiersKeepTheOriginalBinderRowEvenWhenTheGameHasANamedFactory()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BothCopiersKeepTheOriginalBinderRowEvenWhenTheGameHasANamedFactory(bool directBinder)
     {
         using var game = new TestGame();
         var row = new CardEntity
@@ -105,9 +107,10 @@ public class CopiedDefinitionCardsGuardTests
             OracleText = "{R}: This creature gets +1/+0 until end of turn."
         };
         var services = game.Services;
-        var donor = (Permanent)DeckCardBuilder.Build(row.Name, game.Bob, new FixtureCardRepository([row]),
-            services.Replacements, services.Effects, services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: false, services);
+        var rows = new FixtureCardRepository([row]);
+        var donor = (Permanent)(directBinder ? new ScryfallCardFactory(rows).Create(row.Name, game.Bob)
+            : DeckCardBuilder.Build(row.Name, game.Bob, rows, services.Replacements, services.Effects, services.Triggers,
+                services.Zones, services.EventBus, routeThroughNamedFactories: false, services));
         game.Place(game.Bob, donor);
         var token = TokenFactory.CreateCopies(donor, game.Alice).Single();
         var clone = (Permanent)game.Place(game.Alice, "Clone");
@@ -118,6 +121,19 @@ public class CopiedDefinitionCardsGuardTests
             copy.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Which.Source.Should().BeSameAs(copy);
             copy.Abilities.OfType<TriggeredAbility>().Should().BeEmpty("the factory's draw trigger was never on this donor");
         }
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 3)]
+    public void ADirectFactoryCopyKeepsTheSelectedOverloadsStaticRegistrations(bool withEffects, int expectedPower)
+    {
+        using var game = new TestGame();
+        var bear = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var wake = (Permanent)NamedCardFactory.Create("Mirari's Wake", game.Bob, withEffects ? game.Services.Effects : null);
+        game.Place(game.Bob, wake);
+        TokenFactory.CreateCopies(wake, game.Alice);
+        bear.Power.Should().Be(expectedPower);
     }
 
     [Theory]
@@ -137,7 +153,7 @@ public class CopiedDefinitionCardsGuardTests
             $"{path} must use the build carried by the source object");
         if (printedInstruction)
         {
-            code.Should().Contain("TokenFactory.CreateCopies(");
+            code.Should().Contain("TokenFactory.CreateCopies(").And.Contain("sourceObject:");
             code.Should().NotMatchRegex(@"\bIsToken\s*=\s*true|\bMarkAsToken\s*\(",
                 $"{path} delegates donor-backed token creation to TokenFactory");
         }
