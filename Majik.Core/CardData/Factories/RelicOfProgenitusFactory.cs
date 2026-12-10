@@ -119,7 +119,7 @@ public static class RelicOfProgenitusFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(tapAbility);
 
@@ -177,7 +177,7 @@ public static class RelicOfProgenitusFactory
                 new ManaCostCost("{1}"),
                 AdditionalCost.Sacrifice(relic), // models the self-exile cost; zone move in effect closure
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(sweepAbility);
 
