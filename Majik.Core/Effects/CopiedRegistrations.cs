@@ -28,7 +28,8 @@ internal static class CopiedRegistrations
     /// </summary>
     /// <returns>What the build registered, what was made for the permanent, and what could not be: a
     /// registration whose code is typed on another kind of card than the copy is (a creature's effect on
-    /// a land). The guard (CopiedDefinitionCardsGuardTests) holds the pool to it.</returns>
+    /// a land, #5432). When one cannot be made, none is (a part made from a half-rebound capture would
+    /// hold the template's card). The guard (CopiedRegistrationsGuardTests) holds the pool to it.</returns>
     internal static Outcome Give(
         Permanent target, string origin, ContinuousEffectsService effects, bool expiresAtEndOfTurn, ObjectTracking tracking)
     {
@@ -56,11 +57,12 @@ internal static class CopiedRegistrations
             new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [template] = game },
             keepsOtherCards: true);
 
-        var undo = new List<Action>();
+        // Everything is rebound first and registered only when all of it could be: the rebinder shares one
+        // copy of what several registrations hold (a factory's captured locals), and a rebind that fails part
+        // way leaves that copy with the template's card in it, which a later registration would then reach.
         var notCarried = new List<string>();
+        var registrations = new List<(Action Register, Action Undo)>();
         var found = 0;
-        // One carried thing: what the build made, rebound to the copy; false (and listed) when its code is
-        // typed on another kind of card than the copy is.
         bool Rebound<T>(string what, object? made, out T again)
         {
             found++;
@@ -71,6 +73,7 @@ internal static class CopiedRegistrations
             }
             catch (InvalidCastException cast)
             {
+                // Its code is typed on another kind of card than the copy is (#5432).
                 notCarried.Add(what + " " + cast.Message);
                 again = default!;
                 return false;
@@ -80,16 +83,18 @@ internal static class CopiedRegistrations
         foreach (var replacement in scratch.Replacements.All.Except(replacementsBefore, ReferenceEqualityComparer.Instance))
         {
             if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out object again)) continue;
-            game.Services.Replacements.RegisterAny(again);
-            undo.Add(() => game.Services.Replacements.UnregisterAny(again));
+            registrations.Add((() => game.Services.Replacements.RegisterAny(again), () => game.Services.Replacements.UnregisterAny(again)));
         }
 
         foreach (var effect in scratch.Effects.RegisteredEffects.Except(effectsBefore))
         {
             if (!Rebound($"continuous effect {effect?.GetType().Name}", effect, out ContinuousEffect again)) continue;
-            again.RenewCreationTime();
-            effects.Register(again);
-            undo.Add(() => effects.Unregister(again));
+            registrations.Add((() =>
+            {
+                // CR 613.7b — made now, in the copy's game.
+                again.RenewCreationTime(game.Timestamps);
+                effects.Register(again);
+            }, () => effects.Unregister(again)));
         }
 
         if (game.Services.EventBus is EventBus bus)
@@ -97,27 +102,30 @@ internal static class CopiedRegistrations
             foreach (var (eventType, handler) in Handlers(scratch).Where(h => !handlersBefore.Any(b => ReferenceEquals(b.Handler, h.Handler))))
             {
                 if (!Rebound($"handler for {eventType.Name}", handler, out Delegate again)) continue;
-                bus.SubscribeTyped(eventType, again);
-                undo.Add(() => bus.UnsubscribeTyped(eventType, again));
+                registrations.Add((() => bus.SubscribeTyped(eventType, again), () => bus.UnsubscribeTyped(eventType, again)));
             }
         }
 
         foreach (var (register, restrictsCasting) in made.BattlefieldRegistrationsMade)
         {
             if (!Rebound("registration while on the battlefield", register, out Func<Action> again)) continue;
-            ((Card)target).AddBattlefieldRegistration(again, restrictsCasting);
-            undo.Add(() => ((Card)target).RemoveBattlefieldRegistration(again));
+            registrations.Add((
+                () => ((Card)target).AddBattlefieldRegistration(again, restrictsCasting),
+                () => ((Card)target).RemoveBattlefieldRegistration(again)));
         }
 
-        if (undo.Count > 0)
+        if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
+
+        foreach (var (register, _) in registrations) register();
+        if (registrations.Count > 0)
         {
             effects.Register(RuleEffects.WhileCopying(target, expiresAtEndOfTurn, tracking, () =>
             {
-                foreach (var take in undo) take();
+                foreach (var (_, take) in registrations) take();
             }));
         }
 
-        return new Outcome(found, found - notCarried.Count, notCarried);
+        return new Outcome(found, found, []);
     }
 
     /// <summary>What a copy was given: <paramref name="Found"/> registrations the card's build makes, <paramref name="Made"/> of them made for the copy, and a description of each of the others.</summary>

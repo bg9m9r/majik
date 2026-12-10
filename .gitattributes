@@ -40,3 +40,4 @@ Majik.Core/CardData/Catalog/summary.tsv                      merge=majik-rows
 Majik.Core/CardData/Catalog/catalog-owners.tsv               merge=majik-rows
 Majik.Core.Api.Tests/RulesMap/rules-map.tsv                  merge=majik-rows
 Majik.Core.Api.Tests/RulesMap/rule-owners.tsv                merge=majik-rows
+Majik.Core.Tests/Definitions/copied-registrations-other-kind.tsv merge=majik-rows

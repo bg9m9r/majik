@@ -177,6 +177,29 @@ public sealed class CopiedRegistrationsGuardTests
         failures.Should().BeEmpty("what a copy was given goes with the copy");
     }
 
+    /// <summary>
+    /// A registration that cannot be made for the copy leaves the copy with none of the card's: the
+    /// rebinder shares one copy of a factory's captured locals between registrations, and one that failed
+    /// part way would hand a later registration the template's card. Every listed pair, every service.
+    /// </summary>
+    [Fact]
+    public void ACopyThatCannotBeGivenEveryRegistration_IsGivenNone()
+    {
+        var failures = new List<string>();
+        foreach (var row in Ratchet.Rows(Ratchet.Working.Read(OtherKindList)))
+        {
+            using var game = new TestGame();
+            var host = (Permanent)game.Place(game.Alice, Hosts[row[2]]);
+            var before = Counts(game);
+            var outcome = Give(game, host, row[0]);
+            var after = Counts(game);
+            if (outcome.Made != 0 || !after.SequenceEqual(before))
+                failures.Add($"{row[0]} as a {row[2]}: {outcome.Made} made, counts {string.Join(",", before)} -> {string.Join(",", after)}");
+        }
+
+        failures.Should().BeEmpty("a copy is given all of a card's registrations or none of them");
+    }
+
     /// <summary>The pairs of a card and a kind of permanent it cannot be given to (what <c>copied-registrations-other-kind.tsv</c> lists).</summary>
     internal static SortedSet<string> OtherKindPairs()
     {
@@ -203,10 +226,31 @@ public sealed class CopiedRegistrationsGuardTests
     public void ARegistrationTypedOnAnotherKindOfCard_CannotBeMadeForAPermanentOfADifferentKind_AndOnlyTheListedOnes()
     {
         var found = OtherKindPairs();
-        var listed = (Ratchet.Working.Read(OtherKindList) ?? "")
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(l => !l.StartsWith('#')).ToList();
-        found.Should().BeEquivalentTo(listed,
-            "only the listed pairs fail, and the list only shrinks: delete a line when its pair is carried, and give a new card's registration the type Permanent (card\tkind it is\tkind it was given to)");
+        var path = Path.Combine(RepoRoot(), OtherKindList);
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_COPIED_REGISTRATIONS_OTHER_KIND") == "1")
+        {
+            File.WriteAllLines(path, new[]
+            {
+                "# Pairs of a card and a kind of permanent that cannot be given the card's registrations (CopiedRegistrationsGuardTests): " +
+                "card, the kind of object the card is, the kind of the permanent that becomes its copy. Only shrinks (#5432; MAJIK_UPDATE_COPIED_REGISTRATIONS_OTHER_KIND=1).",
+            }.Concat(found));
+        }
+
+        var listed = Ratchet.Rows(Ratchet.Working.Read(OtherKindList)).Select(r => string.Join('\t', r)).ToHashSet(StringComparer.Ordinal);
+        found.Where(p => !listed.Contains(p)).Should().BeEmpty(
+            "a copy has every ability of what it copies (CR 707.2): type a new card's registration on Permanent, not on its card class (#5432)");
+        listed.Where(p => !found.Contains(p)).Should().BeEmpty(
+            $"a listed pair is carried now: the list only shrinks; {GeneratedTables.HowToRegenerate("copies")}");
+        // A main with no list yet (the change that adds it) is compared with the list as it is.
+        Ratchet.Rises("copies", tree => Ratchet.Rows(tree.Read(OtherKindList) ?? Ratchet.Working.Read(OtherKindList))
+                .ToDictionary(r => string.Join(' ', r), _ => 1))
+            .Should().BeEmpty("the list only shrinks (#5432): a pair main does not list is a new card typed on its card class");
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Majik.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Majik.sln not found above the test binaries");
     }
 }

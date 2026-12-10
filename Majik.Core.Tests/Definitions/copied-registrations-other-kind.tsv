@@ -1,4 +1,4 @@
-# Pairs of a card and a kind of permanent that cannot be given the card's registrations (CopiedRegistrationsGuardTests): card, the kind of object the card is, the kind of the permanent that becomes its copy. Only shrinks.
+# Pairs of a card and a kind of permanent that cannot be given the card's registrations (CopiedRegistrationsGuardTests): card, the kind of object the card is, the kind of the permanent that becomes its copy. Only shrinks (#5432; MAJIK_UPDATE_COPIED_REGISTRATIONS_OTHER_KIND=1).
 Abzan Falconer	Creature	Artifact
 Abzan Falconer	Creature	Enchantment
 Abzan Falconer	Creature	Land
