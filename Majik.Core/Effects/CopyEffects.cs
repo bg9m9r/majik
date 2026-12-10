@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Keywords;
 using Majik.Core.Layers;
 using Majik.Core.Layers.Legacy;
 using Majik.Core.Targeting;
@@ -292,7 +293,7 @@ public static class CopyEffects
         source is not Planeswalker && source.UpBackFace is { Loyalty: not null } back ? back : null;
 
     /// <summary>
-    /// CR 707.2 — the source's printed non-keyword activated and triggered
+    /// CR 707.2 — the source's printed activated, triggered and optional attack-cost
     /// abilities, the input a rebind maps over. They are still bound to
     /// <paramref name="source"/>: a rebind re-creates them bound to the copy.
     /// </summary>
@@ -300,7 +301,7 @@ public static class CopyEffects
     {
         ArgumentNullException.ThrowIfNull(source);
         return source.Abilities
-            .Where(a => a is ManaAbility mana ? mana.RebuildFor is not null : a is ActivatedAbility or TriggeredAbility)
+            .Where(a => a is ManaAbility mana ? mana.RebuildFor is not null : a is ActivatedAbility or TriggeredAbility or ExertAsItAttacksAbility)
             .ToList();
     }
 
@@ -308,8 +309,7 @@ public static class CopyEffects
     /// CR 707.2 — the default ability rebind: re-creates
     /// <see cref="RebindablePrintedAbilities"/> bound to the copy through
     /// <see cref="ActivatedAbility.RebindTo"/> / <see cref="TriggeredAbility.RebindTo"/>.
-    /// Correct for an ability that refers only to its own source and controller
-    /// (the boundary is on the RebindTo methods).
+    /// A concrete factory capture that cannot represent the copier is inventoried (#5432).
     /// </summary>
     public static IEnumerable<IAbility> DefaultAbilityRebind(Permanent source, Permanent target)
     {
@@ -320,8 +320,13 @@ public static class CopyEffects
             ?? throw new InvalidOperationException("Copy target has no controller/owner to rebind abilities to.");
 
         var fromDefinition = Majik.Core.Definitions.CopiedFace.DefinitionOf(CopiableValuesOf(source).Origin) is not null;
+        // CR 707.2, 708.2a — a later grant is not a printed ability. An ability
+        // provided by a copy effect is itself copiable (CR 707.3).
+        if (source.IsFaceDown) yield break;
+        var granted = source.ActiveEffects?.GrantedAbilityObjects(source, includeCopied: false);
         foreach (var ability in RebindablePrintedAbilities(source))
         {
+            if (granted?.Contains(ability) == true) continue;
             // A frame of a definition is copied as the frame, by the face it came from.
             if (ability is ActivatedAbility { Definition: Majik.Core.Definitions.FrameDef } && fromDefinition) continue;
             switch (ability)
@@ -332,8 +337,13 @@ public static class CopyEffects
                 case ActivatedAbility aa:
                     yield return aa.RebindTo(target, controller);
                     break;
+                case ExertAsItAttacksAbility printed:
+                    // CR 707.2, 508.1g — static abilities include optional costs to attack.
+                    var rebinder = Simulation.SimRebinder.ForCopiedAbility(source, target, printed.Controller, controller);
+                    yield return (IAbility)rebinder.Rebind(printed)!;
+                    break;
                 case TriggeredAbility ta:
-                    yield return ta.RebindTo(target, controller);
+                    if (ta.CopyFor(target, controller) is { } trigger) yield return trigger;
                     break;
             }
         }

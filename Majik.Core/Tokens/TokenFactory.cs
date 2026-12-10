@@ -253,12 +253,28 @@ public static class TokenFactory
         token.SetController(controller);
         token.TokenDefinition = null;
 
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
-
-        // CR 707.9b — the exceptions and the source's own copy effect are copiable values of the token;
-        // its abilities are the ones it was built with.
-        if (needsValues && controller.Game?.Services.Effects is { } effects && token.Zone == ZoneType.Battlefield)
-            CopyEffects.RegisterValues(effects, token, copied, expiresAtEndOfTurn: false, ObjectTracking.ThisObject);
+        // CR 707.5, 707.9b — the token enters with the exceptions and the
+        // source's copiable values. Entry triggers see those values immediately.
+        var effects = controller.Game?.Services.Effects;
+        var values = needsValues && effects is not null
+            ? CopyEffects.RegisterValues(effects, token, copied, expiresAtEndOfTurn: false, ObjectTracking.NextBattlefieldObject)
+            : null;
+        try
+        {
+            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
+        }
+        finally
+        {
+            // A replacement can prevent entry or redirect it. In a simultaneous
+            // move the destination is known only after the whole batch commits.
+            if (values is not null && token.Zone != ZoneType.Battlefield)
+            {
+                zones!.AfterTheseMoves(() =>
+                {
+                    if (token.Zone != ZoneType.Battlefield) effects!.Unregister(values);
+                });
+            }
+        }
         return token;
     }
 

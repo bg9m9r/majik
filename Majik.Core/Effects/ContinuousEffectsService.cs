@@ -1297,12 +1297,13 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>
-    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent)
+    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent, bool includeCopied = true)
     {
         HashSet<IAbility>? granted = null;
         foreach (var effect in _effects)
         {
-            if (DefinedEffects.GrantOf(effect)?.On(permanent) is not { Count: > 0 } abilities) continue;
+            if (DefinedEffects.GrantOf(effect) is not { } grant || (!includeCopied && grant.IsCopiedValue)) continue;
+            if (grant.On(permanent) is not { Count: > 0 } abilities) continue;
             (granted ??= new(ReferenceEqualityComparer.Instance)).UnionWith(abilities);
         }
         return granted;

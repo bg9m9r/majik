@@ -88,6 +88,18 @@ internal sealed class SimRebinder
         }
     }
 
+    /// <summary>CR 707.2 — map references in a printed ability to its new bearer
+    /// and controller. Other cards and game services still belong to this game.</summary>
+    internal static SimRebinder ForCopiedAbility(object source, object target, Player from, Player to,
+        Dictionary<object, object>? substitutes = null)
+    {
+        substitutes ??= new(ReferenceEqualityComparer.Instance);
+        substitutes[source] = target;
+        if (from.Game is { } oldGame && to.Game is { } game) substitutes[oldGame] = game;
+        return new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [from] = to },
+            substitutes: substitutes, keepsOtherCards: true);
+    }
+
     /// <summary>How the copy treats an object of a type. Every type falls in
     /// exactly one kind; <see cref="Unknown"/> is shared but fails the guard
     /// (SimulatedGamesShareNothingWithTheLiveGameTests), so a new kind of

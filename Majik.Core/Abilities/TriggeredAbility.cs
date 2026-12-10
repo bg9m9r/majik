@@ -95,7 +95,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         && Source is Card { Zone: not ZoneType.Battlefield } card && ActiveZones.Contains(ZoneType.Battlefield)
             ? card.Memory?.LatestPermanent(card.Ref.CardId)?.Controller : null;
 
-    public DateTime Timestamp { get; }
+    public DateTime Timestamp { get; private set; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
@@ -531,36 +531,41 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     }
 
     /// <summary>
-    /// CR 707.2 — re-instantiate this triggered ability bound to a new source
-    /// permanent + controller, preserving the structural fields (condition,
-    /// effects, target requests, intervening-if, active zones, active-face
-    /// gate). Used by the copy machinery to mirror a SOURCE permanent's printed
-    /// triggered abilities onto the COPY: the copy's instance gates its zone /
-    /// trigger checks on the copy (CR 711.3 / 603), and conditions that read
-    /// <c>ability.Source</c> / <c>ability.Controller</c> see the copy.
-    ///
-    /// NOTE (v1 boundary): effect closures that captured the ORIGINAL source
-    /// permanent directly (rather than reading it from the ability) still point
-    /// at the original — those abilities must be rebuilt by a bespoke per-card
-    /// rebind. This generic rebind is correct for the common case where the
-    /// ability references only its own <see cref="Source"/> / <see cref="Controller"/>.
+    /// CR 707.2, 603.6a — a copied trigger starts with its own firing state. Its
+    /// condition, target requests and effects can close over both its source and
+    /// the registered ability itself (for example to read the chosen targets).
     /// </summary>
-    public TriggeredAbility RebindTo(object newSource, Player newController) =>
-        new(
-            source: newSource ?? throw new ArgumentNullException(nameof(newSource)),
-            controller: newController ?? throw new ArgumentNullException(nameof(newController)),
-            condition: Condition,
-            targets: _targets.Count > 0 ? _targets : null,
-            effects: _effects.Count > 0 ? _effects : null,
-            interveningIf: _interveningIfFor is null ? InterveningIf : null,
-            activeZones: ActiveZones,
-            targetRequests: TargetRequests.Count > 0 ? TargetRequests : null,
-            activeWhen: ActiveWhen,
-            modeRequest: ModeRequest,
-            damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt,
-            interveningIfFor: _interveningIfFor,
-            targetRequestsFor: _targetRequestsFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+    public TriggeredAbility RebindTo(object newSource, Player newController)
+    {
+        ArgumentNullException.ThrowIfNull(newSource);
+        ArgumentNullException.ThrowIfNull(newController);
+        var copy = FreshInstance();
+        copy.Timestamp = LogicalClockScope.Current.NextTimestamp();
+        copy._firingOf = null;
+        copy.Firing = default;
+        copy.SourceObject = null;
+        copy.ControllerWhenTriggered = null;
+        var rebinder = Simulation.SimRebinder.ForCopiedAbility(Source, newSource, _builtFor, newController,
+            new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [this] = copy });
+        rebinder.RebindInPlace(copy);
+        if (copy._targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
+        return copy;
+    }
+
+    /// <summary>A factory capture typed on another CLR kind cannot represent the
+    /// copier (#5432). Omit only that ability, with the pair accounted for by
+    /// CopiedTriggersGuardTests. Never register a closure over the original.</summary>
+    internal TriggeredAbility? CopyFor(Permanent bearer, Player controller)
+    {
+        try
+        {
+            return RebindTo(bearer, controller);
+        }
+        catch (InvalidCastException) when (Source is Permanent source && !source.GetType().IsInstanceOfType(bearer))
+        {
+            return null;
+        }
+    }
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -581,8 +586,16 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     internal TriggeredAbility NewFiring()
     {
-        var copy = (TriggeredAbility)MemberwiseClone();
+        var copy = FreshInstance();
         copy._firingOf = this;
+        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
+        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
+        return copy;
+    }
+
+    private TriggeredAbility FreshInstance()
+    {
+        var copy = (TriggeredAbility)MemberwiseClone();
         copy.Id = DeterministicIdScope.NewId();
         copy._resolutionState = ResolutionState.NotResolving();
         copy._held = HeldTargets.None;
@@ -593,8 +606,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // ability's per-firing stamps (#4179).
         copy._firingStamps = new();
         copy._entryStamps = new();
-        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
-        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
         return copy;
     }
 
