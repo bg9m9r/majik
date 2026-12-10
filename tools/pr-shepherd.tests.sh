@@ -292,7 +292,7 @@ check "labelled with one comment" test "$(count_calls issues/56/comments)" == 1
 check "WAKE 56" test "${OUT##*$'\n'}" == "WAKE 56"
 shep --once
 check "and only once" test "$(count_calls issues/56/comments)" == 1
-now_is $NOW
+now_is "$NOW"
 
 # A drop whose merge_group run failed on a generated table: pr-refresh regenerates and enqueues.
 fresh
