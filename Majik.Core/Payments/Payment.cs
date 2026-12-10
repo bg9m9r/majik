@@ -656,18 +656,14 @@ public static class Payment
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
         ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
     {
-        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend)
-            .Where(option => uses[i].Output is not { } output || (option as ProjectedManaAbility)?.ChoiceIndex == output)
-            .ToArray()).ToArray();
+        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output).ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = options.Select(o => o[0]).ToArray();
         var varying = Enumerable.Range(0, options.Length).Where(i => options[i].Length > 1).ToArray();
-        var budget = ManaPaymentResolver.EffectiveSearchBudget;
         return Pick(0);
 
         (IManaAbility[], T)? Pick(int depth)
         {
-            if (--budget < 0) return null;
             if (depth == varying.Length)
                 return PoolAfter(payer, current) is { } pool && accept(pool) is { } result
                     ? (current, result) : null;

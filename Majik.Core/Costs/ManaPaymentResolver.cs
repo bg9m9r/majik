@@ -527,8 +527,10 @@ public sealed partial class ManaPaymentResolver
             // restriction; mana restricted to the spell pays the spell.
             var unrestricted = payer.SpendablePool(ManaSpendContext.None);
             var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
-            foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly))
+            foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly, unrestricted))
             {
+                // Plans arrive by increasing number of costed activations.
+                if (fewest != null && plan.Costed.Count >= fewest.Count) break;
                 if (plan.Costed.Count == 0) continue;
                 if (fewest is not null && plan.Costed.Count + plan.SpellOnly.Count >= fewest.Count) continue;
                 foreach (var target in plan.Targets)
@@ -671,14 +673,8 @@ public sealed partial class ManaPaymentResolver
     }
 
     /// <summary>
-    /// The most states <see cref="SearchPayment"/> visits for one cost before
-    /// it gives up. A state is how much of the cost the floating pool plus
-    /// the mana picked so far covers (<see cref="PaymentTarget"/>), so the
-    /// number of states per source is fixed by the cost, not by the board:
-    /// {2}{W}{U}{B}{R}{G} has at most 96, and 25 sources visit at most 25
-    /// times that.
-    /// Over budget, the search answers "no automatic payment": auto-pay then
-    /// declines and the player chooses the sources at the mana prompt.
+    /// Maximum number of previously visited states to retain. An uncached
+    /// state may be visited again. It can never change the payment verdict.
     /// </summary>
     internal const int SearchStateBudget = 100_000;
 
@@ -709,8 +705,7 @@ public sealed partial class ManaPaymentResolver
     /// CR 601.2g-h / 605.3a — choose one mana ability per source so that the
     /// floating pool plus every source's mana can pay <paramref name="cost"/>.
     /// A search, not first-fit: a W/U dual offered before a Plains must make
-    /// {U} for {W}{U} (issue 3597). Null when no assignment pays, or when the
-    /// search exceeds <see cref="SearchStateBudget"/>.
+    /// {U} for {W}{U} (issue 3597). Null when no assignment pays.
     /// </summary>
     internal static IManaAbility[]? AssignAbilities(
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCounts pool, ManaCost cost)
@@ -719,7 +714,7 @@ public sealed partial class ManaPaymentResolver
         var outputs = Outputs(options);
         foreach (var plain in cost.HybridResolutions())
         {
-            picks = SearchPayment(outputs, pool, plain, everySource: true, out _);
+            picks = SearchPayment(outputs, pool, plain, everySource: true);
             if (picks != null) break;
         }
         if (picks == null) return null;
@@ -731,8 +726,7 @@ public sealed partial class ManaPaymentResolver
     /// <summary>
     /// The smallest set of sources (indices into <paramref name="options"/>)
     /// that, with the floating pool, can pay <paramref name="cost"/>; null
-    /// when even all of them cannot, or when the search exceeds
-    /// <see cref="SearchStateBudget"/>. Used when the greedy auto-tap pick
+    /// when even all of them cannot. Used when the greedy auto-tap pick
     /// fails. It finds a payment with the fewest sources; it does not try to
     /// keep particular lands untapped.
     /// </summary>
@@ -745,7 +739,7 @@ public sealed partial class ManaPaymentResolver
         var outputs = Outputs(options);
         foreach (var plain in cost.HybridResolutions())
         {
-            var picks = SearchPayment(outputs, pool, plain, everySource: false, out _);
+            var picks = SearchPayment(outputs, pool, plain, everySource: false);
             if (picks == null) continue;
             var chosen = new List<int>();
             for (var i = 0; i < picks.Length; i++)
@@ -757,244 +751,99 @@ public sealed partial class ManaPaymentResolver
         return best;
     }
 
-    /// <summary>
-    /// Forward search over the sources, one at a time. A state is how much of
-    /// the cost the floating pool plus the outputs picked so far cover
-    /// (<see cref="PaymentTarget"/>); two different picks that cover the same
-    /// are the same state, which keeps the search small and fixed by the cost
-    /// rather than by the board. For each state the fewest sources used to
-    /// reach it is kept.
-    /// Returns, per source, the index of the chosen ability, or -1 when the
-    /// source is not used (only when <paramref name="everySource"/> is false);
-    /// null when nothing pays or the budget is exceeded.
-    /// </summary>
-    /// <summary>
-    /// CR 601.2g-h — can <paramref name="cost"/> be paid from the floating
-    /// <paramref name="pool"/> plus one output of each source (each source
-    /// listed as the outputs it can choose between)? The same bounded search
-    /// auto-pay uses; the legal-action hints call it for every card in hand.
-    /// </summary>
     internal static bool CanPayFrom(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost) =>
-        CheckPayFrom(pool, outputs, cost) == PaymentSearchAnswer.Pays;
-
-    /// <summary>
-    /// As <see cref="CanPayFrom"/>, but tells "cannot pay" apart from
-    /// "unknown": a search that exceeds its budget has not shown the cost is
-    /// unpayable, and a caller deciding whether to offer a card must not read
-    /// it as "cannot pay" (issue 3611).
-    /// </summary>
-    internal static PaymentSearchAnswer CheckPayFrom(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost)
-    {
-        if (pool.CanPay(cost)) return PaymentSearchAnswer.Pays;
-        // CR 107.4e — payable when one way to pay the hybrid pips is.
-        var unknown = false;
-        foreach (var plain in cost.HybridResolutions())
-        {
-            if (SearchPayment(outputs, pool, plain, everySource: true, out var overBudget) != null) return PaymentSearchAnswer.Pays;
-            unknown |= overBudget;
-        }
-        return unknown ? PaymentSearchAnswer.Unknown : PaymentSearchAnswer.CannotPay;
-    }
+        pool.CanPay(cost) || cost.HybridResolutions().Any(plain => SearchPayment(outputs, pool, plain, everySource: true) != null);
 
     private static IReadOnlyList<IReadOnlyList<ManaCost>> Outputs(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
         options.Select(o => (IReadOnlyList<ManaCost>)o.Select(a => a.ManaGenerated).ToList()).ToList();
 
-    private static int[]? SearchPayment(
-        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource,
-        out bool overBudget)
+    // CR 106.1c, 107.4c: a matching unit pays its typed pip first. Only
+    // the surplus can pay generic. Equal remainders have equal continuations.
+    private readonly record struct Remainder(ManaCounts Typed, int Generic)
     {
-        overBudget = false;
-        LastSearchStates = 0;
-        var budget = EffectiveSearchBudget;
-        var target = new PaymentTarget(cost);
-        var start = target.Start(pool);
+        public int Total => Typed.Total + Generic;
 
-        // Infeasible at a glance: even every source at its largest output
-        // cannot reach the total, or a colour's (or {C}'s) pips.
-        if (!target.Reachable(pool, options)) return null;
-
-        var current = new Dictionary<long, int> { [start] = 0 };
-        var parents = new List<Dictionary<long, (long Prev, int Option)>>(options.Count);
-        var visited = 1;
-        for (var i = 0; i < options.Count; i++)
+        public Remainder After(ManaCounts output)
         {
-            var next = new Dictionary<long, int>();
-            var parent = new Dictionary<long, (long, int)>();
-            foreach (var (state, used) in current)
-            {
-                var seen = new HashSet<long>();
-                for (var o = 0; o < options[i].Count; o++)
-                {
-                    var reached = target.Add(state, options[i][o]);
-                    if (!seen.Add(reached)) continue;
-                    Relax(reached, used + 1, state, o);
-                }
-                if (!everySource) Relax(state, used, state, -1);
-            }
-            next = target.Frontier(next);
-            visited += next.Count;
-            LastSearchStates = visited;
-            if (visited > budget)
-            {
-                overBudget = true;
-                return null;
-            }
-            parents.Add(parent);
-            current = next;
-
-            void Relax(long reached, int count, long from, int option)
-            {
-                if (next.TryGetValue(reached, out var best) && best <= count) return;
-                next[reached] = count;
-                parent[reached] = (from, option);
-            }
+            var left = Typed.Remove(output);
+            var surplus = output.Total - (Typed.Total - left.Total);
+            return new(left, Math.Max(0, Generic - surplus));
         }
-
-        long? end = null;
-        var fewest = int.MaxValue;
-        foreach (var (state, used) in current)
-        {
-            if (used < fewest && target.Pays(state))
-            {
-                end = state;
-                fewest = used;
-            }
-        }
-        if (end is not { } at) return null;
-
-        var picks = new int[options.Count];
-        for (var i = options.Count - 1; i >= 0; i--)
-        {
-            var (prev, option) = parents[i][at];
-            picks[i] = option;
-            at = prev;
-        }
-        return picks;
     }
 
-    /// <summary>
-    /// The mana a cost needs, and a compact form of "mana available" for it:
-    /// how many of each pip (W, U, B, R, G, {C}) are already covered, plus how
-    /// much other mana is left for the generic part, packed into a long. Mana
-    /// of a colour first covers that colour's pips and only the rest counts
-    /// toward generic; that is never worse (CR 106.1c: any mana pays generic;
-    /// CR 107.4c: only colorless pays {C}). Every counter is capped at what
-    /// the cost can use, so the number of states depends on the cost alone:
-    /// at most (pips of each kind + 1) multiplied together, times (generic + 1).
-    /// </summary>
-    private sealed class PaymentTarget
+    private static ManaCounts MaxByType(ManaCounts a, ManaCounts b) => new(
+        Math.Max(a.White, b.White), Math.Max(a.Blue, b.Blue), Math.Max(a.Black, b.Black),
+        Math.Max(a.Red, b.Red), Math.Max(a.Green, b.Green), Math.Max(a.Colorless, b.Colorless));
+
+    // Depth-first branch and bound. The remaining sources' total and per-type
+    // maxima rule out impossible prefixes. The largest single output bounds
+    // the fewest further sources needed. Only the memo is budgeted: a miss
+    // always explores a real option and a success retains its exact witnesses.
+    private static int[]? SearchPayment(
+        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource)
     {
-        private const int Pips = 6;
-        private readonly int[] _need;
-        private readonly int _generic;
-
-        public PaymentTarget(ManaCost cost)
+        LastSearchStates = 0;
+        var remaining = new Remainder(new ManaCounts(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, cost.Colorless),
+            cost.Generic - cost.Colorless).After(pool);
+        var outputs = options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray();
+        var count = outputs.Length;
+        var capacity = new (ManaCounts Types, int Total, int Largest)[count + 1];
+        for (var i = count - 1; i >= 0; i--)
         {
-            _need = new[] { cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, cost.Colorless };
-            _generic = cost.Generic - cost.Colorless;
-        }
-
-        // Mana by type (CR 106.1b). The last counter is mana of no listed
-        // type, which there is none of: a number a source writes as generic
-        // is colorless mana (ManaCounts.Of).
-        private static int[] Counters(ManaCounts p) =>
-            new[] { p.White, p.Blue, p.Black, p.Red, p.Green, p.Colorless, 0 };
-
-        public long Start(ManaCounts pool) => Add(0, Counters(pool));
-
-        public long Add(long state, ManaCost mana) => Add(state, Counters(ManaCounts.Of(mana)));
-
-        private long Add(long state, int[] mana)
-        {
-            var covered = Unpack(state, out var spare);
-            for (var k = 0; k < Pips; k++)
+            if (everySource && outputs[i].Length == 0) return null;
+            var types = ManaCounts.None;
+            var largest = 0;
+            foreach (var output in outputs[i])
             {
-                var credit = Math.Min(_need[k] - covered[k], mana[k]);
-                covered[k] += credit;
-                spare += mana[k] - credit;
+                types = MaxByType(types, output);
+                largest = Math.Max(largest, output.Total);
             }
-            spare += mana[Pips];
-            return Pack(covered, Math.Min(spare, _generic));
+            var suffix = capacity[i + 1];
+            capacity[i] = (types.Add(suffix.Types), largest + suffix.Total, Math.Max(largest, suffix.Largest));
         }
 
-        private static long Pack(int[] covered, int spare)
-        {
-            long key = spare;
-            for (var k = 0; k < Pips; k++) key |= (long)covered[k] << (8 * (k + 1));
-            return key;
-        }
+        int[]? best = null;
+        var bestCount = int.MaxValue;
+        var path = new int[count];
+        var memo = new Dictionary<(int Index, Remainder Left), int>();
+        var budget = EffectiveSearchBudget;
+        Visit(0, remaining, 0);
+        return best;
 
-        private static int[] Unpack(long key, out int spare)
+        void Visit(int index, Remainder left, int used)
         {
-            spare = (int)(key & 0xFF);
-            var covered = new int[Pips];
-            for (var k = 0; k < Pips; k++) covered[k] = (int)((key >> (8 * (k + 1))) & 0xFF);
-            return covered;
-        }
-
-        /// <summary>
-        /// Drop every state another state beats: covers at least as much of
-        /// every pip and of the generic part, with no more sources. Whatever
-        /// the dropped state can still reach, the better one can too, with no
-        /// more sources, so the answer and the fewest-sources count are
-        /// unchanged while the search stays small.
-        /// </summary>
-        public Dictionary<long, int> Frontier(Dictionary<long, int> states)
-        {
-            if (states.Count <= 1) return states;
-            var ordered = states
-                .Select(kv => (Key: kv.Key, Used: kv.Value, Covered: Unpack(kv.Key, out var spare), Spare: spare))
-                .OrderBy(s => s.Used)
-                .ThenByDescending(s => s.Covered.Sum() + s.Spare)
-                .ToList();
-            var kept = new List<(long Key, int Used, int[] Covered, int Spare)>();
-            foreach (var s in ordered)
+            if (left.Total == 0)
             {
-                var beaten = false;
-                foreach (var k in kept)
-                {
-                    if (k.Used > s.Used || k.Spare < s.Spare) continue;
-                    var all = true;
-                    for (var i = 0; i < Pips && all; i++) all = k.Covered[i] >= s.Covered[i];
-                    if (all) { beaten = true; break; }
-                }
-                if (!beaten) kept.Add(s);
+                if (used >= bestCount) return;
+                bestCount = used;
+                best = (int[])path.Clone();
+                Array.Fill(best, everySource ? 0 : -1, index, count - index);
+                return;
             }
-            if (kept.Count == states.Count) return states;
-            var frontier = new Dictionary<long, int>(kept.Count);
-            foreach (var k in kept) frontier[k.Key] = k.Used;
-            return frontier;
-        }
+            var (types, total, largest) = capacity[index];
+            if (left.Total > total || !left.Typed.Remove(types).IsEmpty) return;
+            int minimum = used + 1 + (left.Total - 1) / largest;
+            if (minimum >= bestCount) return;
 
-        public bool Pays(long state)
-        {
-            var covered = Unpack(state, out var spare);
-            for (var k = 0; k < Pips; k++)
-            {
-                if (covered[k] < _need[k]) return false;
-            }
-            return spare >= _generic;
-        }
+            var key = (index, left);
+            if (memo.TryGetValue(key, out var earlier) && earlier <= used) return;
+            if (memo.Count < budget) memo[key] = used;
+            LastSearchStates++;
 
-        /// <summary>Could the sources reach the cost at all, each at its
-        /// largest output of every colour and in total? A necessary
-        /// condition only; false means no payment exists.</summary>
-        public bool Reachable(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> options)
-        {
-            var best = Counters(pool).Select(v => (long)v).ToArray();
-            long total = pool.Total;
-            foreach (var source in options)
+            var seen = new HashSet<Remainder>();
+            for (var o = 0; o < outputs[index].Length; o++)
             {
-                if (source.Count == 0) continue;
-                var counters = source.Select(m => Counters(ManaCounts.Of(m))).ToList();
-                for (var k = 0; k < Pips; k++) best[k] += counters.Max(c => c[k]);
-                total += source.Max(a => a.TotalValue);
+                var next = left.After(outputs[index][o]);
+                if ((!everySource && next == left) || !seen.Add(next)) continue;
+                path[index] = o;
+                Visit(index + 1, next, used + 1);
+                if (best != null && (everySource || bestCount == minimum)) return;
             }
-            for (var k = 0; k < Pips; k++)
+            if (!everySource)
             {
-                if (best[k] < _need[k]) return false;
+                path[index] = -1;
+                Visit(index + 1, left, used);
             }
-            return total >= _need.Sum() + _generic;
         }
     }
 
@@ -1079,17 +928,5 @@ public sealed partial class ManaPaymentResolver
         return abilities;
     }
 }
-internal enum PaymentSearchAnswer
-{
-    /// <summary>An assignment of the sources pays the cost.</summary>
-    Pays,
-
-    /// <summary>No assignment pays the cost.</summary>
-    CannotPay,
-
-    /// <summary>The search exceeded its state budget before it could tell.</summary>
-    Unknown,
-}
-
 /// <summary>Reported (contained) when the payment search could not decide whether a card is affordable.</summary>
 public sealed class PaymentSearchBudgetExceededException(string message) : Exception(message);

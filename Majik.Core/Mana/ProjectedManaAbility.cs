@@ -32,28 +32,30 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal static IReadOnlyList<ManaUnit> UnitsOf(IManaAbility ability) => ability is ProjectedManaAbility projected
         ? projected.Bundle.Units : ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
 
-    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend) =>
-        For(ability, spend, out _);
-
-    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, out bool exhausted)
+    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null)
     {
-        var bundles = TriggeredMana.Project(ability, out exhausted);
-        return Alternatives();
-
-        IEnumerable<IManaAbility> Alternatives()
+        var original = ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
+        // Nonnegative IDs in earlier recordings indexed the full product.
+        // Keep that order when reading them; new IDs index color distributions.
+        var compact = selectedOutput is not >= 0;
+        var index = 0;
+        foreach (var bundle in TriggeredMana.Project(ability, compact))
         {
-            var original = ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
-            for (var i = 0; i < bundles.Count; i++)
+            var output = compact ? ~index : index;
+            index++;
+            if (selectedOutput != null && selectedOutput != output) continue;
+            if (bundle.Choices.Count == 0 && bundle.Units.SequenceEqual(original))
             {
-                var bundle = bundles[i];
-                if (bundle.Choices.Count == 0 && bundle.Units.SequenceEqual(original))
-                {
-                    if (spend is null || spend.Value.Permits(ability.SpendRestriction)) yield return ability;
-                    continue;
-                }
-                var projected = new ProjectedManaAbility(ability, bundle, spend, i);
-                if (!projected.ManaGenerated.IsZero) yield return projected;
+                if (selectedOutput is null && (spend is null || spend.Value.Permits(ability.SpendRestriction)))
+                    yield return ability;
             }
+            else
+            {
+                var projected = new ProjectedManaAbility(ability, bundle, spend, output);
+                if (!projected.ManaGenerated.IsZero && (selectedOutput == null || projected.ChoiceIndex == selectedOutput))
+                    yield return projected;
+            }
+            if (selectedOutput != null) yield break;
         }
     }
 }

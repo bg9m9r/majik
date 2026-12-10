@@ -38,15 +38,10 @@ internal sealed class ManaAvailability
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
-        public Source? For(ManaSpendContext spend, out bool exhausted)
+        public Source? For(ManaSpendContext spend)
         {
-            exhausted = false;
-            var permitted = new List<IManaAbility>();
-            foreach (var ability in Abilities.Where(a => !spend.Withholds(a)))
-            {
-                permitted.AddRange(ProjectedManaAbility.For(ability, spend, out var truncated));
-                exhausted |= truncated;
-            }
+            var permitted = Abilities.Where(a => !spend.Withholds(a))
+                .SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
             return permitted.Count == 0 ? null : new Source(Permanent, permitted);
         }
     }
@@ -95,9 +90,6 @@ internal sealed class ManaAvailability
     /// context's excluded permanent. Coloured and {C} symbols are matched by
     /// the bounded search the payment uses, so a dual land is not spent on the
     /// wrong colour; a Phyrexian symbol is its colour or 2 life (CR 107.4f).
-    /// A search over its budget has not shown the cost unpayable (#3611): the
-    /// answer is yes, the payment prompt decides, and the miss is reported
-    /// once for <paramref name="subject"/>.
     /// </summary>
     public bool CanPayWithAnySource(ManaCost cost, ManaSpendContext spend, object? subject = null,
         IReadOnlySet<Permanent>? without = null)
@@ -107,22 +99,12 @@ internal sealed class ManaAvailability
         if (pool.CanPay(cost)) return true;
         var sources = Sources
             .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude) && without?.Contains(s.Permanent) != true)
-            .ToList();
-        var usable = new List<Source>();
-        var exhausted = false;
-        foreach (var source in sources)
-        {
-            if (source.For(spend, out var truncated) is { } projected) usable.Add(projected);
-            exhausted |= truncated;
-        }
-        var maxTotal = pool.Total + (exhausted
-            ? sources.Sum(s => s.MaxTotal(TriggeredMana.MaximumTotal))
-            : usable.Sum(s => s.MaxTotal(a => a.ManaGenerated.TotalValue)));
-        return CanPayFrom(pool, usable, cost, subject, maxTotal, exhausted);
+            .Select(s => s.For(spend)).OfType<Source>().ToList();
+        var maxTotal = pool.Total + sources.Sum(s => s.MaxTotal(a => a.ManaGenerated.TotalValue));
+        return CanPayFrom(pool, sources, cost, maxTotal);
     }
 
-    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, object? subject,
-        int maxTotal, bool exhausted)
+    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, int maxTotal)
     {
         if (pool.CanPay(cost)) return true;
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
@@ -136,20 +118,10 @@ internal sealed class ManaAvailability
         {
             return cost.PhyrexianSplits().Any(split =>
                 Rules.LifePayment.CanPay(_payer, 2 * split.Count)
-                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), subject, maxTotal, exhausted));
+                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), maxTotal));
         }
 
-        // The bounded search auto-pay uses (issue 3608): its work is fixed by
-        // the cost, not by the number of sources.
-        var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
+        return ManaPaymentResolver.CanPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
             _payer.SpendablePool(ManaSpendContext.None));
-        if (check == PaymentSearchAnswer.Pays) return true;
-        if (check == PaymentSearchAnswer.CannotPay && !exhausted) return false;
-        var name = (subject as ICard)?.Name ?? "a cost";
-        EngineDiagnostics.ReportOnce(subject ?? _payer, "ManaAvailability:payment-budget",
-            new PaymentSearchBudgetExceededException(
-                $"the payment search for {name} ({cost}) exceeded its budget of {ManaPaymentResolver.EffectiveSearchBudget} states"),
-            $"affordability of {name} unknown; it is offered and its payment is chosen at the mana prompt");
-        return true;
     }
 }

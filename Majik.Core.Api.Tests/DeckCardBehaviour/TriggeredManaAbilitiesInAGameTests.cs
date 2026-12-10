@@ -161,27 +161,128 @@ public sealed class TriggeredManaAbilitiesInAGameTests
     }
 
     [Fact]
-    [ExpectsContainedFault]
-    public async Task OverBudgetManaChoicesStillCountInPriorityAndBotXQueries()
+    public async Task RecordedOutputBeforeCompactionKeepsEachAurasColor()
     {
         using var game = new TestGame();
         var alice = game.Alice;
+        var forest = game.Place(alice, "Forest");
+        var first = game.Enter(game.Bob, "Fertile Ground");
+        var second = game.Enter(game.Bob, "Fertile Ground");
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("G")], alice, ManaSpendContext.None);
+        var request = new PaymentRequest(cost, context, null);
+
+        // Old recordings number the full product in G,W,U,B,R order.
+        // Index 10 chose U from the first Aura and G from the second.
+        var use = ManaAbilityUse.Of(forest, 0) with { Output = 10 };
+        var plan = request.PlanWith([use]);
+        (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().BeTrue();
+        alice.ManaPool.Units.Should().ContainSingle(u => u.Source == ((Card)first).Ref && u.Color == Majik.Core.ValueObjects.ManaColor.Blue);
+        alice.ManaPool.Units.Should().ContainSingle(u => u.Source == ((Card)second).Ref && u.Color == Majik.Core.ValueObjects.ManaColor.Green);
+    }
+
+    [Fact]
+    public void ColoredBonusesCannotOfferMatterReshaperOnTheBotsMainPhase()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.SetTurn(alice);
         game.Place(alice, "Forest");
         game.Enter(game.Bob, "Fertile Ground");
         game.Enter(game.Bob, "Fertile Ground");
-        var spell = game.Place(alice, "Walking Ballista", ZoneType.Hand);
+        var reshaper = game.Place(alice, "Matter Reshaper", ZoneType.Hand);
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("{2}{C}")], alice, ManaSpendContext.None);
+
+        using var budget = ManaPaymentResolver.WithSearchBudget(3);
+        OfferedPriorityActions.For(game.Context()).OfType<PriorityAction.CastSpell>()
+            .Should().NotContain(c => c.Card == reshaper);
+        Payment.IsPayable(cost, context).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TwoFertileGroundsPayTwoBlueWithOneForest(bool botPays)
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var forest = (Permanent)game.Place(alice, "Forest");
+        game.Enter(game.Bob, "Fertile Ground");
+        game.Enter(game.Bob, "Fertile Ground");
+        var ballista = game.Place(alice, "Walking Ballista", ZoneType.Hand);
         var bot = new BotPlayerAgent(alice, new BotConfig("generic", PrioritySearchEnabled: false));
         var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
         var cost = TotalCost.Of([new ManaCostCost("{U}{U}")], alice, ManaSpendContext.None);
-
+        var view = game.Context();
         using var budget = ManaPaymentResolver.WithSearchBudget(3);
         PriorityLegalActions.PotentialMana(alice, game.Services.Effects).Should().Be(3);
-        (await bot.ChooseXAsync(game.Context(), spell)).Should().Be(1);
-        Payment.IsPayable(cost, context).Should().BeTrue("an exhausted search has not ruled the cost out");
+        (await bot.ChooseXAsync(view, ballista)).Should().Be(1);
+
         var request = new PaymentRequest(cost, context, null);
-        request.Proposal.Should().BeNull();
-        request.Abilities.Should().NotBeEmpty();
-        _ = request.Options;
+        PaymentAnswer answer;
+        if (botPays)
+        {
+            answer = await bot.ChoosePaymentAsync(view, request);
+            answer.IsCancelled.Should().BeFalse();
+            request.Proposal.Should().NotBeNull();
+        }
+        else
+        {
+            var agent = new RemoteAgent(alice, id => id == forest.InstanceId ? forest : null);
+            var pending = agent.ChoosePaymentAsync(view, request);
+            var prompt = agent.PendingPayload!.ManaPayment!;
+            var blueKeys = prompt.Units!.Where(u => u.Mana == "{U}").Select(u => u.Key).ToHashSet();
+            var option = prompt.Abilities!.Should().ContainSingle(a => a.UnitKeys.Count(blueKeys.Contains) == 2).Subject;
+            var assignments = option.UnitKeys.Where(blueKeys.Contains).Select(k => new UnitAssignmentDto(k, "{U}")).ToArray();
+            agent.Submit(new ChooseManaCommand([], Plan: new PaymentPlanDto(
+                [new ManaAbilityUseDto(option.PermanentId, option.Ability)], assignments, null)) { PlayerId = alice.Id });
+            answer = await pending;
+            answer.Plan.Should().NotBeNull();
+        }
+
+        var receipt = await Payment.ExecuteAsync(cost, answer.Plan ?? request.Proposal!, context, view);
+        receipt.Paid.Should().BeTrue();
+        forest.IsTapped.Should().BeTrue();
+        alice.ManaPool.Units.Should().ContainSingle().Which.Source.Should().Be(forest.Ref);
+        alice.ManaPool.Green.Should().Be(1);
+    }
+
+    [Fact]
+    public void EveryIndividuallyPayableSignetIsListedForManualPayment()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var signets = Enumerable.Range(0, 9).Select(_ => game.Place(alice, "Azorius Signet")).ToList();
+        game.AddMana(alice, "C");
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("WU")], alice, ManaSpendContext.None);
+        var request = new PaymentRequest(cost, context, null);
+
+        request.Options.Sources.Select(o => o.Source).Should().BeEquivalentTo(signets);
+    }
+
+    [Fact]
+    public async Task FilterLandCanPayWithTheLastDistributionOfFiveBonuses()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var mire = (Permanent)game.Place(alice, "Twilight Mire");
+        for (var i = 0; i < 5; i++) game.Enter(game.Bob, "Fertile Ground");
+        game.AddMana(alice, "B");
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("GGRRRRR")], alice, ManaSpendContext.None);
+        var request = new PaymentRequest(cost, context, null);
+
+        // Each of the Mire's four abilities has 126 color distributions
+        // for five identical bonuses, with one concrete witness for each.
+        request.Abilities.Count.Should().Be(4 * 126);
+        Payment.IsPayable(cost, context).Should().BeTrue();
+        var plan = request.Proposal;
+        plan.Should().NotBeNull();
+        (await Payment.ExecuteAsync(cost, plan!, context, game.Context())).Paid.Should().BeTrue();
+        mire.IsTapped.Should().BeTrue();
+        alice.ManaPool.IsEmpty.Should().BeTrue();
     }
 
     [Fact]

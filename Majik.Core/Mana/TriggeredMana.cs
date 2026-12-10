@@ -1,6 +1,5 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Costs;
 using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -59,48 +58,66 @@ internal static class TriggeredMana
                 + Count(AfterAddition(firing, output), depth + 1)));
     }
 
-    internal static IReadOnlyList<ManaBundle> Project(IManaAbility ability, out bool exhausted)
+    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact)
     {
-        var payer = ability.Controller;
         var (mana, firings) = ReadActivation(ability);
         var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), []);
-        var budget = ManaPaymentResolver.EffectiveSearchBudget;
-        var stopped = false;
-        var bundles = Expand(firings, initial, 0).ToArray();
-        exhausted = stopped;
-        return bundles;
+        return Expand(firings, initial, 0);
 
-        IEnumerable<ManaBundle> Expand(IReadOnlyList<ManaFiring> pending, ManaBundle bundle, int depth)
+        IEnumerable<ManaBundle> Expand(IReadOnlyList<ManaFiring> pending, ManaBundle start, int depth)
         {
-            if (pending.Count == 0)
+            if (pending.Count == 0) return [start];
+            if (depth >= MaxDepth) throw new InvalidOperationException("Triggered mana abilities did not finish resolving.");
+
+            // Read each firing's children once, independently of its siblings.
+            var children = pending.Select(f => f.Options.Select(o => AfterAddition(f, o)).ToArray()).ToArray();
+            var previous = new int[pending.Count];
+            Array.Fill(previous, -1);
+            for (var i = 0; compact && i < pending.Count; i++)
             {
-                yield return bundle;
-                yield break;
-            }
-            if (depth >= MaxDepth)
-            {
-                stopped = true;
-                yield break;
+                if (pending[i].Options.Count == 1 || pending[i].Rider != null || children[i].Any(c => c.Count > 0)) continue;
+                for (var j = i - 1; j >= 0; j--)
+                {
+                    if (children[j].All(c => c.Count == 0) && Interchangeable(pending[i], pending[j]))
+                    {
+                        previous[i] = j;
+                        break;
+                    }
+                }
             }
 
-            var firing = pending[0];
-            var rest = pending.Skip(1).ToArray();
-            foreach (var output in firing.Options)
+            var selected = new int[pending.Count];
+            return Combine(0, start);
+
+            IEnumerable<ManaBundle> Combine(int index, ManaBundle bundle)
             {
-                if (stopped || (firing.Options.Count > 1 && --budget < 0))
+                if (index == pending.Count)
                 {
-                    stopped = true;
+                    yield return bundle;
                     yield break;
                 }
-                var units = ReferenceEquals(firing.Recipient, payer) ? firing.Units(output) : [];
-                var next = new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
-                    ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)]);
-                foreach (var after in Expand(AfterAddition(firing, output), next, depth + 1))
-                foreach (var result in Expand(rest, after, depth))
-                    yield return result;
+                var firing = pending[index];
+                // Two copies choosing W,U have the same payable output as
+                // U,W. Keep one concrete assignment, including each source.
+                var first = previous[index] < 0 ? 0 : selected[previous[index]];
+                for (var i = first; i < firing.Options.Count; i++)
+                {
+                    selected[index] = i;
+                    var output = firing.Options[i];
+                    var units = ReferenceEquals(firing.Recipient, ability.Controller) ? firing.Units(output) : [];
+                    var next = new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
+                        ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)]);
+                    foreach (var after in Expand(children[index][i], next, depth + 1))
+                    foreach (var result in Combine(index + 1, after))
+                        yield return result;
+                }
             }
         }
     }
+
+    private static bool Interchangeable(ManaFiring a, ManaFiring b) =>
+        b.Rider is null && a.Card?.Name == b.Card?.Name && a.Recipient == b.Recipient && a.Chooser == b.Chooser
+        && a.Restriction == b.Restriction && a.Duration == b.Duration && a.Options.SequenceEqual(b.Options);
 
     private static IReadOnlyList<ManaFiring> AfterAddition(ManaFiring firing, ManaCost output) =>
         output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));

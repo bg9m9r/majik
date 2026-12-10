@@ -34,12 +34,6 @@ internal sealed record CostedPlan(
 
 public sealed partial class ManaPaymentResolver
 {
-    /// <summary>The most combinations of mana-costing abilities one payment
-    /// check tries. Each source with such abilities multiplies them; a board
-    /// past the limit is checked with fewer of them, which can only refuse a
-    /// payable cost, never accept an unpayable one.</summary>
-    internal const int CostedPlanLimit = 256;
-
     /// <summary>Whether any of <paramref name="options"/> costs mana to activate.</summary>
     internal static bool AnyCostsMana(IReadOnlyList<IReadOnlyList<IManaAbility>> options)
     {
@@ -62,7 +56,7 @@ public sealed partial class ManaPaymentResolver
     /// <paramref name="everySource"/> plans (named sources) choose them all.
     /// </summary>
     internal static IEnumerable<CostedPlan> CostedPlans(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost, bool everySource, ManaCost? spellOnlyFloating = null)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost, bool everySource, ManaCost spellOnlyFloating, ManaCounts forCosts)
     {
         var free = new List<IReadOnlyList<IManaAbility>>(options.Count);
         var costed = new List<(int Source, IReadOnlyList<IManaAbility> Abilities)>();
@@ -72,18 +66,31 @@ public sealed partial class ManaPaymentResolver
             var withCost = options[i].Where(a => a.ExtraCost?.Mana is not null).ToList();
             if (withCost.Count > 0) costed.Add((i, withCost));
         }
-        // A Phyrexian pip's choice is the payment's (#3885): no plan with costed abilities.
-        var maxChosen = cost.PhyrexianPips.Count > 0 ? 0 : costed.Count;
-        var tried = 0;
-        for (var size = 0; size <= maxChosen; size++)
+        // Each chosen filter in a minimal plan pays at least one spell pip:
+        // their output cannot fund another filter in this planner.
+        var maxChosen = everySource ? costed.Count : Math.Min(costed.Count, cost.TotalValue);
+        if (cost.PhyrexianPips.Count > 0) maxChosen = 0;
+        // A chosen filter forgoes its free output and needs its own activation
+        // cost. Even with perfect colors, the free sources and floating pool
+        // cannot finance more than this many of the cheapest activations.
+        var freeOutput = free.Select(group => group.Count == 0 ? 0 : group.Max(a => a.ManaGenerated.TotalValue)).ToArray();
+        var funds = forCosts.Total + freeOutput.Sum();
+        var prices = costed.Select(c => freeOutput[c.Source] + c.Abilities.Min(a => a.ExtraCost!.Mana!.CheapestTotal)).Order();
+        var funded = 0;
+        foreach (var price in prices)
+        {
+            funds -= price;
+            if (funds < 0) break;
+            funded++;
+        }
+        maxChosen = Math.Min(maxChosen, funded);
+        var minChosen = everySource ? free.Count(group => group.Count == 0) : 0;
+        for (var size = minChosen; size <= maxChosen; size++)
         {
             foreach (var chosen in Choose(costed, size))
             {
                 foreach (var plan in BuildPlans(chosen))
-                {
-                    if (++tried > CostedPlanLimit) yield break;
                     yield return plan;
-                }
             }
         }
 
@@ -118,7 +125,7 @@ public sealed partial class ManaPaymentResolver
                 yield return new CostedPlan(chosen, rest, restOptions, new[] { cost }, Array.Empty<(int, IManaAbility)>());
                 yield break;
             }
-            var produced = spellOnlyFloating ?? ManaCost.Zero;
+            var produced = spellOnlyFloating;
             var paid = ManaCost.Zero;
             foreach (var (_, ability) in chosen)
             {
@@ -232,30 +239,27 @@ public sealed partial class ManaPaymentResolver
     }
 
     /// <summary>
-    /// #3949 — <see cref="CheckPayFrom"/> for sources listed as their
+    /// #3949 — <see cref="CanPayFrom"/> for sources listed as their
     /// abilities, charging the mana an ability costs (<see cref="CostedPlans"/>).
     /// The legal-action offer's check.
     /// </summary>
-    internal static PaymentSearchAnswer CheckPayFromAbilities(ManaCounts pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
+    internal static bool CanPayFromAbilities(ManaCounts pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
         ManaCounts? unrestricted = null)
     {
-        if (!AnyCostsMana(options)) return CheckPayFrom(pool, Outputs(options), cost);
+        if (!AnyCostsMana(options)) return CanPayFrom(pool, Outputs(options), cost);
         // #4094 — a chosen ability's cost is paid only from floating mana with
         // no restriction; the rest of the pool pays the spell.
         var forCosts = unrestricted ?? pool;
         var spellOnly = ManaCost.FromPool(RestrictedPart(pool, forCosts));
-        var unknown = false;
-        foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly))
+        foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly, forCosts))
         {
             var outputs = Outputs(plan.RestOptions);
             foreach (var target in plan.Targets)
             {
-                var check = CheckPayFrom(plan.Costed.Count == 0 ? pool : forCosts, outputs, target);
-                if (check == PaymentSearchAnswer.Pays) return PaymentSearchAnswer.Pays;
-                unknown |= check == PaymentSearchAnswer.Unknown;
+                if (CanPayFrom(plan.Costed.Count == 0 ? pool : forCosts, outputs, target)) return true;
             }
         }
-        return unknown ? PaymentSearchAnswer.Unknown : PaymentSearchAnswer.CannotPay;
+        return false;
     }
 
     public bool AutoPayDeclinesOnlyForLastLife(Players.Player payer, ManaCost cost)
@@ -332,7 +336,7 @@ public sealed partial class ManaPaymentResolver
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCounts pool, ManaCounts unrestricted, ManaCost cost)
     {
         var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
-        foreach (var plan in CostedPlans(options, cost, everySource: true, spellOnly))
+        foreach (var plan in CostedPlans(options, cost, everySource: true, spellOnly, unrestricted))
         {
             var planPool = plan.Costed.Count == 0 ? pool : unrestricted;
             foreach (var target in plan.Targets)

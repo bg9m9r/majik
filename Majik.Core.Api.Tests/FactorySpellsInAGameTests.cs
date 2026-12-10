@@ -826,17 +826,8 @@ public partial class FactorySpellsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    /// <summary>
-    /// Issue 3611 follow-up. With the payment search budget lowered so the
-    /// check cannot finish, a card is offered although the lands cannot pay
-    /// it ({W}{W}{U}{U} from three W/U lands and a G land). The answer naming
-    /// those lands is refused with the reason, naming the G land (CR 601.2g,
-    /// #3708, #3916); the player
-    /// cancels, no mana is spent, and they keep priority (CR 732.1).
-    /// </summary>
     [Fact]
-    [ExpectsContainedFault]
-    public async Task OfferedOnAnUnfinishedPaymentSearch_ButUnpayable_IsReversed_NoManaSpent_PriorityKept()
+    public async Task ThreeDualLandsCannotOfferFourColoredPipsWithOneMemoEntry()
     {
         var alice = new Seat();
         var bob = new Seat();
@@ -861,15 +852,11 @@ public partial class FactorySpellsInAGameTests
             done = await Play(t, alice, bob, 1, 0, cast);
         }
 
-        done.Should().Contain(cast, "the card is offered although the search did not finish (issue 3611)");
-        sphinx.Zone.Should().Be(ZoneType.Hand, "the cast is reversed");
-        lands.Should().OnlyContain(l => !l.IsTapped, "no mana is spent on a reversed cast");
+        done.Should().NotContain(cast, "at most three of the four sources can make white or blue");
+        sphinx.Zone.Should().Be(ZoneType.Hand);
+        lands.Should().OnlyContain(l => !l.IsTapped);
         t.Alice.ManaPool.IsEmpty.Should().BeTrue();
         t.Cast.Should().NotContain("Quad Pip Sphinx");
-        var refused = t.Prompts.FindIndex(p => p.StartsWith("A:refused:") && p.Contains("Land G makes no mana that {W}{W}{U}{U} still needs"));
-        refused.Should().BeGreaterThan(-1, $"the player is told why the answer cannot pay (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
-        t.Prompts.Skip(refused + 1).First(p => p.StartsWith("A:") && !p.StartsWith("A:refused:"))
-            .Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
     }
 
     // -----------------------------------------------------------------------

@@ -86,7 +86,7 @@ public sealed partial class ManaPaymentResolver
     /// <see cref="ProblemWith"/>, the same rule the payment uses. Probes only.
     /// <para>Cost: one pass over the untapped permanents, one payment check
     /// per subset of the sources whose abilities cost mana (one when there are
-    /// none; <see cref="ListedCostedSourceLimit"/>), and up to four auto-pay
+    /// none), and up to four auto-pay
     /// searches for the reason. It is
     /// built only for a seat that shows the prompt (a remote player), never in
     /// a bot's search.</para>
@@ -156,11 +156,6 @@ public sealed partial class ManaPaymentResolver
         return notes;
     }
 
-    /// <summary>Sources with an ability that costs mana that are tried in and
-    /// out of a named set; past this many, the sets with all of them and with
-    /// none are tried.</summary>
-    internal const int ListedCostedSourceLimit = 8;
-
     /// <summary>
     /// #4095 — the <paramref name="candidates"/> that are in some set of
     /// sources <see cref="ProblemWith"/> accepts. Naming more sources whose
@@ -185,19 +180,28 @@ public sealed partial class ManaPaymentResolver
             return accepted;
         }
         var others = candidates.OfType<Permanent>().Where(p => !costed.Contains(p)).ToList();
-        var masks = costed.Count <= ListedCostedSourceLimit
-            ? Enumerable.Range(0, 1 << costed.Count)
-            : new[] { 0, -1 };
-        foreach (var mask in masks)
+        var chosen = new List<Permanent>();
+        for (var size = 0; size <= costed.Count && accepted.Count < candidates.Count; size++)
+            TrySets(0, size);
+        return accepted;
+
+        void TrySets(int from, int left)
         {
-            var chosen = costed.Where((_, i) => mask == -1 || (mask & (1 << i)) != 0).ToList();
+            if (left > 0)
+            {
+                for (var i = from; i <= costed.Count - left && accepted.Count < candidates.Count; i++)
+                {
+                    chosen.Add(costed[i]);
+                    TrySets(i + 1, left - 1);
+                    chosen.RemoveAt(chosen.Count - 1);
+                }
+                return;
+            }
             var need = NeedWithFeeding(cost, chosen.Concat(others).ToList(), pool, spend);
             var named = chosen.Concat(others.Where(o => HelpingAbilities(o, need, pool, spend).Count > 0)).Cast<ICard>().ToList();
-            if (named.Count == 0 || named.All(accepted.Contains)) continue;
-            if (ProblemWith(payer, cost, named, spend, exclude, "this") is null)
-                foreach (var source in named) accepted.Add(source);
+            if (named.Count == 0 || named.All(accepted.Contains)) return;
+            if (ProblemWith(payer, cost, named, spend, exclude, "this") is null) accepted.UnionWith(named);
         }
-        return accepted;
     }
 
     /// <summary>
