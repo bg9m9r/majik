@@ -46,8 +46,6 @@ public sealed partial class GameFacade
                 new ReferenceOption(a.AbilityId.ToString(), a.Kind, Source(a.PermanentInstanceId))),
             "TargetInstanceIds" or "SelectedInstanceIds" => (p?.StackCandidates ?? []).Select(s =>
                 new ReferenceOption(s.Id.ToString(), $"{s.Kind}/{s.CardName}", Source(s.Card?.InstanceId))),
-            "StackObjectIdsInOrder" => (p?.TriggerOptions ?? []).Select(t =>
-                new ReferenceOption(t.TriggerId.ToString(), t.Text, Source(t.SourceInstanceId))),
             "Plan.Assignments" => (p?.ManaPayment?.Units ?? []).Select(u =>
                 new ReferenceOption(u.Key, $"{u.Mana}/{u.Floating}/{u.Restriction}/{u.Rider}", Source(u.SourceId))),
             _ => [],
@@ -81,11 +79,56 @@ public sealed partial class GameFacade
             ActivateLoyaltyAbilityCommand c => c with { LoyaltyAbilityId = Id(c.LoyaltyAbilityId, "AbilityId") },
             ChooseTargetsCommand c => c with { TargetInstanceIds = c.TargetInstanceIds.Select((id, i) => Id(id, "TargetInstanceIds", i)).ToArray() },
             ChoiceCommand c => c with { SelectedInstanceIds = c.SelectedInstanceIds.Select((id, i) => Id(id, "SelectedInstanceIds", i)).ToArray() },
-            OrderTriggersCommand c => c with { StackObjectIdsInOrder = c.StackObjectIdsInOrder.Select((id, i) => Id(id, "StackObjectIdsInOrder", i)).ToArray() },
             ChooseManaCommand { Plan.Assignments: { } assignments } c => c with { Plan = c.Plan with
                 { Assignments = assignments.Select((a,i) => a with { Unit = map(a.Unit, "Plan.Assignments", i) }).ToArray() } },
             _ => command,
         };
+    }
+
+    private IEnumerable<(Guid Id, ReplayTriggerEntry Entry)> ReplayTriggerOptions(RemoteAgent agent)
+    {
+        var occurrences = new Dictionary<ITriggeredAbility, int>(ReferenceEqualityComparer.Instance);
+        foreach (var (id, trigger) in agent.ReplayTriggerOptions())
+        {
+            if (trigger is TriggeredAbility { Source: Card card, ReplayTriggerSlot: int slot }
+                && _game.ReplayInstances.For(card) is { } source)
+            {
+                var occurrence = occurrences.GetValueOrDefault(trigger);
+                occurrences[trigger] = occurrence + 1;
+                yield return (id, new ReplayTriggerEntry(source, card.Ref.Incarnation, slot, occurrence));
+            }
+            else yield return (id, new ReplayTriggerEntry(null, null, null, 0, id));
+        }
+    }
+
+    // CR 603.3b — translate the saved permutation into a bijection over the rebuilt prompt.
+    private OrderTriggersCommand RebindTriggerOrder(LoggedCommand action, OrderTriggersCommand order,
+        PromptDto prompt, RemoteAgent agent)
+    {
+        var offered = (prompt.TriggerOptions ?? []).Select(option => option.TriggerId).ToHashSet();
+        var savedIds = order.StackObjectIdsInOrder;
+        var bindings = action.TriggerEntries;
+        var rebuilt = bindings is null ? null : ReplayTriggerOptions(agent)
+            .GroupBy(option => option.Entry).Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single().Id);
+        var seenSaved = new HashSet<Guid>();
+        var rebound = new Guid[savedIds.Count];
+        for (var i = 0; i < savedIds.Count; i++)
+        {
+            var savedId = savedIds[i];
+            var id = savedId;
+            if ((bindings is not null && (i >= bindings.Count || bindings[i] is not { } binding
+                    || !rebuilt!.TryGetValue(binding, out id))) || !seenSaved.Add(savedId) || !offered.Remove(id))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot match {nameof(order.StackObjectIdsInOrder)}[{i}] ({savedId}) to a unique rebuilt trigger entry.");
+            }
+            rebound[i] = id;
+        }
+
+        if (offered.Count != 0 || (bindings is not null && bindings.Count != savedIds.Count))
+            throw new InvalidOperationException($"{nameof(order.StackObjectIdsInOrder)} does not match the rebuilt prompt size.");
+        return order with { PlayerId = prompt.PlayerId, StackObjectIdsInOrder = rebound };
     }
 
     private GameCommand RebindForReplay(LoggedCommand action, PromptDto prompt,
@@ -95,6 +138,8 @@ public sealed partial class GameFacade
         var seat = _seatsById[prompt.PlayerId];
         if (seats.TryGetValue(action.Command.PlayerId, out var expected) && expected != seat.Player)
             throw new InvalidOperationException("The next prompt belongs to another seat.");
+        if (action.Command is OrderTriggersCommand order)
+            return RebindTriggerOrder(action, order, prompt, seat.Remote);
 
         Guid? abilityId = null;
         Guid? relatedCard = null;

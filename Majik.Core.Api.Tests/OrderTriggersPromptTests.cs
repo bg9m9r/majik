@@ -92,6 +92,9 @@ public class OrderTriggersPromptTests
         options.Select(o => o.TriggerId).Should().OnlyHaveUniqueItems("each trigger instance needs its own id");
         options[0].TriggerId.Should().Be(dies.Id, "the first instance keeps the ability's id");
 
+        var duplicate = () => agent.Submit(new OrderTriggersCommand([options[0].TriggerId, options[1].TriggerId, options[0].TriggerId])
+            { PlayerId = facade.Alice.Id });
+        duplicate.Should().Throw<InvalidOperationException>().WithMessage("*same option twice*");
         agent.Submit(new OrderTriggersCommand(new[] { options[2].TriggerId, options[1].TriggerId, options[0].TriggerId })
             { PlayerId = facade.Alice.Id });
         (await task).Should().Equal(dies, other, dies);
