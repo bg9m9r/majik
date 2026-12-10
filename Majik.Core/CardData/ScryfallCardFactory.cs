@@ -60,6 +60,20 @@ public sealed class ScryfallCardFactory
             return shell;
         }
 
+        return BuildRow(entity, owner, _replacements, _effects, _triggers, _eventBus, _zones);
+    }
+
+    private sealed record RowBuild(CardEntity Row, bool Replacements, bool Effects, bool Triggers, bool Events, bool Zones) : IPrintedCardBuild
+    {
+        public ICard Build(Player owner, GameServices services) => BuildRow(Row, owner,
+            Replacements ? services.Replacements : null, Effects ? services.Effects : null,
+            Triggers ? services.Triggers : null, Events ? services.EventBus : null, Zones ? services.Zones : null);
+    }
+
+    private static ICard BuildRow(CardEntity entity, Player owner, Effects.ReplacementBus? replacements,
+        Effects.ContinuousEffectsService? effects, Abilities.TriggerManager? triggers,
+        Events.IEventBus? eventBus, Services.ZoneService? zones)
+    {
         var parsed = TypeLineParser.Parse(entity.TypeLine);
         var manaCost = StripBraces(entity.ManaCost ?? "");
 
@@ -132,9 +146,9 @@ public sealed class ScryfallCardFactory
         // resolve), and the event bus so Roku's "until end of next turn" exile
         // grant cleanup schedules. Without a TriggerManager the binder falls
         // back to synchronous chapter resolution.
-        SagaBinder.Bind(card, entity, _effects, _zones, _triggers, _eventBus);
+        SagaBinder.Bind(card, entity, effects, zones, triggers, eventBus);
         foreach (var trig in OracleTriggeredAbilityBinder.Bind(
-            card, entity, owner, allPlayers: null, eventBus: _eventBus))
+            card, entity, owner, allPlayers: null, eventBus: eventBus))
         {
             card.AddAbility(trig);
         }
@@ -142,34 +156,34 @@ public sealed class ScryfallCardFactory
         KeywordActionBinder.Bind(card, entity, owner);
         // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
         OracleActivatedAbilityBinder.BindPrinted(card, entity, owner);
-        if (_replacements != null)
+        if (replacements != null)
         {
             // Chain (most specific → least): Shock → Subtype → Count → Unconditional.
             // Each binder short-circuits when its predecessors claim the card.
-            if (!ShockLandBinder.Bind(card, entity, _replacements) &&
-                !SubtypeEntersTappedBinder.Bind(card, entity, _replacements) &&
-                !ConditionalEntersTappedBinder.Bind(card, entity, _replacements))
+            if (!ShockLandBinder.Bind(card, entity, replacements) &&
+                !SubtypeEntersTappedBinder.Bind(card, entity, replacements) &&
+                !ConditionalEntersTappedBinder.Bind(card, entity, replacements))
             {
-                EntersTappedBinder.Bind(card, entity, _replacements);
+                EntersTappedBinder.Bind(card, entity, replacements);
             }
             // Independent of the tapped chain: ETB +1/+1 counters can
             // co-exist with any tapped-clause (e.g. a hypothetical Stoke the
             // Flames). Register unconditionally.
-            EntersWithCountersBinder.Bind(card, entity, _replacements);
+            EntersWithCountersBinder.Bind(card, entity, replacements);
 
             // CR 614.12 — "as this land enters, choose a color" (Sunken
             // Citadel, Temple of the Dragon Queen). Co-exists with the
             // enters-tapped chain (both lands also enter tapped). Registers the
             // agent-prompting ChooseColorReplacement when OracleManaBinder
             // created a ColorChoice for this land; no-op otherwise.
-            ChooseColorLandBinder.Bind(card, _replacements);
+            ChooseColorLandBinder.Bind(card, replacements);
 
             // ETB-as-copy (CR 706.10) — Clone family. Requires the
             // continuous-effects service since the replacement registers a
             // CopyEffects on resolve.
-            if (_effects != null)
+            if (effects != null)
             {
-                EntersAsCopyBinder.Bind(card, entity, _replacements, _effects);
+                EntersAsCopyBinder.Bind(card, entity, replacements, effects);
             }
         }
 
@@ -195,6 +209,9 @@ public sealed class ScryfallCardFactory
             (card as Card)?.MarkAsVanillaShell();
         }
 
+        if (card is Permanent built)
+            built.PrintedBuild = new RowBuild(entity, replacements is not null, effects is not null, triggers is not null,
+                eventBus is not null, zones is not null);
         return card;
     }
 

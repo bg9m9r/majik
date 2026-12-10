@@ -57,7 +57,7 @@ public sealed class MutableFieldTripwireTests
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
             "PrintedName",                          // SHARED-IMMUT (definition string)
-            "BuiltFromCardData",                // COPIED: whether a new printed build supplies the card's copiable abilities
+            "PrintedBuild",                     // SHARED: printed build inputs, independent of the game
             "DefaultChosenColor",                   // COPIED (definition: the color a "choose a color" card has until one is chosen, #4577)
             "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
@@ -68,7 +68,6 @@ public sealed class MutableFieldTripwireTests
             "_subtypes",                            // COPIED (AddRange — definition)
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
-            "Definition",                           // SHARED-IMMUT (CardDefinition, IDefinitionData: a closed immutable record tree, shared by ref in copy-ctor; L5 #4623)
             "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
             "Timestamp",                            // COPIED (Timestamp = src.Timestamp; CR 613.7, replaced on every zone change)
 
@@ -106,7 +105,6 @@ public sealed class MutableFieldTripwireTests
         {
             "_heldAsItLeaves",              // NOT COPIED: transient, held only while a simultaneous move is being made (#5293); no copy is made in the middle of one
             "_faceDownIntrinsicAbilities",  // SKIPPED-DEFER: HashSet<IAbility> — ability refs; face-down ward rarely active; deferred
-            "CopiedCardName",               // COPIED (immutable string: the card a token copy was built as, #3703)
             "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)

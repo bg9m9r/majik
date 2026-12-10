@@ -10,7 +10,7 @@ namespace Majik.Core.Tokens;
 /// and a real game proves the token once for all of those cards (#4889, #4942,
 /// <c>PredefinedTokenFamilyInAGameTests</c>).
 /// </summary>
-public sealed class PredefinedToken
+public sealed class PredefinedToken : Definitions.IDefinitionData, CardData.IPrintedCardBuild
 {
     private PredefinedToken(
         string name, string rule, CardType type, IReadOnlyList<CardSubtype> subtypes, string abilityText,
@@ -27,6 +27,9 @@ public sealed class PredefinedToken
         Colors = colors ?? [];
         BackFace = backFace;
     }
+
+    Cards.ICard CardData.IPrintedCardBuild.Build(Players.Player owner, Game.GameServices services) =>
+        TokenFactory.BuildPredefined(this, owner);
 
     /// <summary>The name the effect that creates it uses ("a Treasure token",
     /// "a Cursed Role token").</summary>

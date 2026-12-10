@@ -187,7 +187,7 @@ public static class MishrasSelfReplicatorFactory
                 // creature. The copy snapshots the source's copiable values
                 // and carries the same cast trigger (the self-replicating
                 // snowball).
-                BuildSelfCopyToken(card, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService));
+                BuildSelfCopyToken(card, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService), ctx.SourceObject);
             });
 
         var castTrigger = new TriggeredAbility(
@@ -214,7 +214,7 @@ public static class MishrasSelfReplicatorFactory
         Permanent source,
         Player controller,
         TriggerManager? triggers = null,
-        ZoneService? zoneService = null)
+        ZoneService? zoneService = null, ObjectRef? sourceObject = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
@@ -222,6 +222,6 @@ public static class MishrasSelfReplicatorFactory
         // CR 707.2 — a token with every copiable value of the source: it is built as the card is, so it
         // carries the cast-historic-spell trigger too (the printed self-replicating loop), and its
         // card types are the source's.
-        return TokenFactory.CreateCopies(source, controller, 1, zoneService).FirstOrDefault();
+        return TokenFactory.CreateCopies(source, controller, 1, zoneService, sourceObject: sourceObject).FirstOrDefault();
     }
 }

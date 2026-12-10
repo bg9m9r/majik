@@ -30,11 +30,9 @@ public partial class Card : ICard
     /// (<see cref="Majik.Core.Definitions.DefinitionBuild.Build"/>): the shared immutable
     /// instance, never a copy. Null for a card an old route built; the old routes refuse a
     /// card that has one.</summary>
-    public Majik.Core.Definitions.CardDefinition? Definition { get; internal set; }
+    public Majik.Core.Definitions.CardDefinition? Definition => PrintedBuild as Majik.Core.Definitions.CardDefinition;
 
-    /// <summary>Whether the deck builder supplied this card's printed behaviour. An
-    /// assembled object can have the same name with its own copiable abilities.</summary>
-    internal bool BuiltFromCardData { get; set; }
+    internal Majik.Core.CardData.IPrintedCardBuild? PrintedBuild { get; set; }
 
     /// <summary>CR 614.12 — what this object chose as it entered; null when it
     /// has chosen nothing.</summary>
@@ -130,11 +128,11 @@ public partial class Card : ICard
     }
 
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
-    /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
-    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
+    /// battlefield or the stack, or was exiled from a graveyard for its copiable values, under its own <see cref="ObjectRef"/>.</summary>
+    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable)
     {
-        if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller));
+        if ((from is not (ZoneType.Battlefield or ZoneType.Stack) && copiable is null) || Memory is not { } memory) return;
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller, copiable));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -577,6 +575,8 @@ public partial class Card : ICard
             ? this as Permanent
             : null;
         var asItLeaves = leaving?.TakeAsItLeaves();
+        var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
+            && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
         var body = asItLeaves?.Body ?? default;
         var granted = asItLeaves?.Granted ?? [];
         _zone = value;
@@ -601,7 +601,7 @@ public partial class Card : ICard
                 var choices = _object?.Choices;
                 BecomeNewObject(previousZone, value);
                 var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
-                Remember(departed, previousZone, value, gone, cast, choices);
+                Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
             else (this as Permanent)?.NameAgainOnItsHost();
@@ -2248,8 +2248,6 @@ public partial class Card : ICard
     ///
     /// <para>Part of how the spell was cast: the permanent it becomes keeps it
     /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
-    /// <para>The Offspring enters ability also clears it once it has made the
-    /// token (<see cref="ClearWasOffspringPaid"/>).</para>
     ///
     /// <para>Defaults to <c>false</c> so hand-built test cards without an
     /// explicit stamp are treated as casts where Offspring was declined.</para>
@@ -2268,10 +2266,7 @@ public partial class Card : ICard
         WasOffspringPaid = value;
     }
 
-    /// <summary>Clear the Offspring sentinel (CR 400.7). Called by the
-    /// Offspring ETB trigger itself after it has created (or declined to
-    /// create) the token copy, so a later blink / re-cast of this card does
-    /// not re-read the prior cast's payment.</summary>
+    /// <summary>Clear the Offspring payment on the current object.</summary>
     public void ClearWasOffspringPaid()
     {
         WasOffspringPaid = false;
@@ -2677,8 +2672,7 @@ public partial class Card : ICard
         ColorIndicator = src.ColorIndicator;           // immutable list ref
         TokenColorsOverride = src.TokenColorsOverride; // immutable list ref
         AdventureSpec = src.AdventureSpec;             // definition ref
-        BuiltFromCardData = src.BuiltFromCardData;
-        Definition = src.Definition;                   // the shared immutable definition (L5)
+        PrintedBuild = src.PrintedBuild;
         // CR 711 / 606 — back-face loyalty-ability DETACH LEDGER. _abilities is
         // shared by reference above, so the back face's LoyaltyAbility refs are
         // already present in the clone's ability list; this ledger must travel

@@ -50,7 +50,7 @@ public static class DefinitionBuild
 
         MaterializeFace(definition, face, new FrameBuildContext(card, context), owner, markers: true);
 
-        ((Card)card).Definition = definition;
+        ((Card)card).PrintedBuild = definition;
         return card;
     }
 
