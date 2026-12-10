@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
 using FluentAssertions;
@@ -5,6 +6,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
@@ -13,20 +15,40 @@ namespace Majik.Core.Api.Tests;
 
 public sealed class MaskedTargetRecoveryTests
 {
-    private static GameFacade Position()
+    private static GameFacade Position(bool manifest)
     {
-        var game = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Grizzly Bears"], Wastes: 12),
+        var alice = manifest ? new Seat(Library: ["Grizzly Bears", "Grizzly Bears", .. Enumerable.Repeat("Wastes", 12)], Wastes: 0)
+            : new Seat(Battlefield: ["Grizzly Bears", "Grizzly Bears"], Wastes: 12);
+        var game = LiveTable.Create(alice,
             new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Mountain"], Wastes: 12), new Seat(Wastes: 12)).Facade;
+        if (manifest)
+        {
+            ManifestEffect.Resolve(game.Alice, game.Zones);
+            ManifestEffect.Resolve(game.Alice, game.Zones);
+            return game;
+        }
         foreach (var creature in game.Alice.Zones.Battlefield.GetCards().Cast<Permanent>()) creature.MarkFaceDown();
         return game;
     }
 
-    [Fact]
-    public async Task TargetsTheSameSetupSlotAfterItsSubmittedMaskHasExpired()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TargetsTheSameSetupSlotAfterItsSubmittedMaskHasExpired(bool manifest)
     {
-        using var original = Position();
-        var copies = original.Alice.Zones.Battlefield.GetCards().ToArray();
+        using var original = Position(manifest);
+        var copies = original.Alice.Zones.Battlefield.GetCards()
+            .Select(c => c is ManifestedCreature wrapper ? wrapper.UnderlyingCard : c).ToArray();
         var bolt = original.Bob.Zones.Hand.GetCards().Single();
+        var seatEvents = original.Seats.ToDictionary(p => p.Id, _ => new ConcurrentQueue<string>());
+        using var events = original.SubscribeEnvelopes(envelope =>
+        {
+            foreach (var viewer in original.Seats)
+            {
+                var delivered = envelope.PerPlayer?.GetValueOrDefault(viewer.Id) ?? envelope.Public;
+                seatEvents[viewer.Id].Enqueue(JsonSerializer.Serialize(delivered, JsonSerializerOptions.Web));
+            }
+        });
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var sub = original.SubscribePrompts(p => prompts.Writer.TryWrite(p));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -59,6 +81,7 @@ public sealed class MaskedTargetRecoveryTests
                     var concealed = original.GetStateFor(viewer.Id)!.Players[0].Battlefield.Cards;
                     concealed.Should().OnlyContain(c => c.IsFaceDown && c.FaceDownCard == null);
                     JsonSerializer.Serialize(concealed).Should().NotContain(copies[1].InstanceId.ToString());
+                    string.Join('\n', seatEvents[viewer.Id]).Should().NotContain(copies[1].InstanceId.ToString());
                 }
                 answer = new ChooseTargetsCommand([oldMask.Value]);
             }
@@ -67,11 +90,16 @@ public sealed class MaskedTargetRecoveryTests
             await original.SubmitAsync(answer with { PlayerId = prompt.PlayerId }, timeout.Token);
         }
         var saved = original.SaveSnapshot();
+        foreach (var stream in seatEvents.Values)
+        {
+            stream.Should().NotBeEmpty();
+            string.Join('\n', stream).Should().NotContain("\"instanceKeys\"").And.NotContain("\"operands\"").And.NotContain("\"log\"");
+        }
         var victim = saved.InstanceKeys![copies[1].InstanceId];
         saved.InstanceKeys.Should().NotContainKey(oldMask!.Value);
         var accepted = saved.Log.Single(l => l.Command is ChooseTargetsCommand);
         accepted.Operands!.Single().Should().BeEquivalentTo(new { Field = "TargetInstanceIds", Position = 0, Key = victim });
-        using var replay = await GameFacade.FromSnapshot(saved, Position, ct: timeout.Token);
+        using var replay = await GameFacade.FromSnapshot(saved, () => Position(manifest), ct: timeout.Token);
         var restored = replay.SaveSnapshot();
         restored.Log.Should().HaveCount(saved.Log.Count);
         restored.Log.Last().Command.Should().BeOfType<PassPriorityCommand>();
@@ -82,7 +110,7 @@ public sealed class MaskedTargetRecoveryTests
         restored.InstanceKeys![killed.InstanceId].Should().Be(victim);
         var survivor = replay.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single();
         survivor.IsFaceDown.Should().BeTrue();
-        restored.InstanceKeys[survivor.InstanceId].Should().Be(saved.InstanceKeys[copies[0].InstanceId]);
+        restored.InstanceKeys[survivor.Ref.CardId].Should().Be(saved.InstanceKeys[copies[0].InstanceId]);
         foreach (var viewer in replay.Seats)
         {
             var view = replay.GetStateFor(viewer.Id)!;

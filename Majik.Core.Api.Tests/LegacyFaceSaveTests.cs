@@ -38,8 +38,10 @@ public sealed class LegacyFaceSaveTests
     [Fact]
     public async Task ReportsTheAmbiguousLegacyTargetAndCommand()
     {
-        var replay = () => GameFacade.FromSnapshot(Read(), () => Position(another: true));
+        GameFacade? partial = null;
+        var replay = () => GameFacade.FromSnapshot(Read(), () => Position(another: true), f => partial = f);
         await replay.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*ChooseTargetsCommand*TargetInstanceIds[0]*2 legal matches*");
+        partial!.FullGameTask!.IsCompleted.Should().BeTrue();
     }
 }

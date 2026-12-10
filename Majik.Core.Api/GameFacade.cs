@@ -673,6 +673,7 @@ public sealed partial class GameFacade : IDisposable
         // supplied the driver mints its own random seed (non-reproducible);
         // record 0 (unknown) in that case.
         _gameSeed = rng?.Seed;
+        _startingSeat = firstPlayerSlot;
 
         // PLAN 08 (body) — if the caller didn't pass an id source but pinned one
         // at construction (server create-under-id-scope path), forward THAT same
@@ -1027,7 +1028,7 @@ public sealed partial class GameFacade : IDisposable
         // sees a registered prompt instead of "Agent has no pending prompt".
         var settled = _nextPromptSignal.Task;
 
-        agent.Submit(command, () => _log.Append(command, BindOperands(command, agent)));
+        agent.Submit(command, selected => _log.Append(command, BindOperands(command, agent, selected)));
 
         var loop = _run?.Ended;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
@@ -1070,13 +1071,14 @@ public sealed partial class GameFacade : IDisposable
         lock (_liveReadLock)
             boundary = _engineRunning ? Volatile.Read(ref _recovery)! : CaptureBoundary(BuildState(null));
         return new(boundary.State, _log.Through(boundary.Accepted), _gameSeed ?? 0,
-            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys);
+            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat);
     }
 
     private sealed record RecoveryBoundary(GameStateDto State, int Accepted, IReadOnlyDictionary<Guid, string> Names,
         IReadOnlyDictionary<Guid, ReplayInstanceKey> Keys);
 
     private RecoveryBoundary? _recovery;
+    private int _startingSeat;
     private RecoveryBoundary CaptureBoundary(GameStateDto state) =>
         new(state, _log.Count, BuildInstanceNameMap(), _game.ReplayInstances.Snapshot());
 
@@ -1149,6 +1151,7 @@ public sealed partial class GameFacade : IDisposable
         return await ReplayInternalAsync(
             buildFreshFacade,
             seed: snapshot.Seed,
+            startingSeat: snapshot.StartingSeat ?? 0,
             originalSeatIds: snapshot.OriginalSeatIds,
             instanceNames: snapshot.InstanceNames,
             instanceKeys: snapshot.InstanceKeys,
@@ -1207,6 +1210,7 @@ public sealed partial class GameFacade : IDisposable
         return await ReplayInternalAsync(
             buildFreshFacade,
             seed: seed,
+            startingSeat: 0,
             originalSeatIds: [],
             instanceNames: null,
             instanceKeys: null,
@@ -1225,6 +1229,7 @@ public sealed partial class GameFacade : IDisposable
     private static async Task<GameFacade> ReplayInternalAsync(
         Func<GameFacade> buildFreshFacade,
         int seed,
+        int startingSeat,
         IReadOnlyList<Guid> originalSeatIds,
         IReadOnlyDictionary<Guid, string>? instanceNames,
         IReadOnlyDictionary<Guid, ReplayInstanceKey>? instanceKeys,
@@ -1255,6 +1260,7 @@ public sealed partial class GameFacade : IDisposable
         // still happens (GetState stays correct); only external broadcast is
         // gated.
         facade._suppressEventFanout = true;
+        var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
@@ -1262,9 +1268,10 @@ public sealed partial class GameFacade : IDisposable
 
             // No clock: the rebuilt game runs on its own, as the original did.
             await facade.StartFullGameAsync(
+                firstPlayerSlot: startingSeat,
                 maxTurns: 30,
                 rng: new Majik.Core.Random.GameRandom(seed),
-                ct: ct).ConfigureAwait(false);
+                ct: lifetime.Token).ConfigureAwait(false);
 
             var game = facade._fullGameTask!;
             var pending = new Queue<LoggedCommand>(log);
@@ -1313,6 +1320,18 @@ public sealed partial class GameFacade : IDisposable
             }
             if (pending.TryPeek(out var next))
                 throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
+            _ = game.ContinueWith(_ => lifetime.Dispose(), CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+        catch
+        {
+            // A failed restore owns the half-replayed game, including a driver waiting on its next prompt.
+            await lifetime.CancelAsync().ConfigureAwait(false);
+            if (facade._fullGameTask is Task run)
+                await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            lifetime.Dispose();
+            facade.Dispose();
+            throw;
         }
         finally
         {

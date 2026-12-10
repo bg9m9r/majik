@@ -21,7 +21,9 @@ public sealed class ActionLog
             return _actions.Take(count).Select(a => new LoggedCommand(a.At, a.Command, a.Operands)).ToArray();
     }
 
-    public void Append(GameCommand command, IReadOnlyList<ReplayOperand>? operands = null)
+    public void Append(GameCommand command) => Append(command, null);
+
+    internal void Append(GameCommand command, IReadOnlyList<ReplayOperand>? operands)
     {
         ArgumentNullException.ThrowIfNull(command);
         lock (_actions) _actions.Add(new LoggedAction(DateTime.UtcNow, command, operands));
