@@ -57,6 +57,9 @@ internal static class LiveDefinition
         ObjectFilter.IsAToken => obj is Permanent { IsToken: true },
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
+        ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
+        ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
+            && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,
         ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),
         ObjectFilter.NoSpellCastByYouThisTurn => scope.You is { SpellsCastThisTurn: 0 },
         ObjectFilter.OwnedByTheController => ReferenceEquals(obj.Owner, scope.You),

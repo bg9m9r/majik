@@ -212,6 +212,8 @@ public sealed class CharacteristicSetGuardTests
         { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
         { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
+        { "blocking", new ObjectFilter.Blocking(), (int)CharacteristicSet.None },
+        { "exact power and toughness", new ObjectFilter.ExactPt(2, 2), (int)(CharacteristicSet.Types | PowerAndToughness) },
         { "power at least", ObjectFilter.PowerAtLeast(3), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
         { "power at most", ObjectFilter.PowerAtMost(2), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
         { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },

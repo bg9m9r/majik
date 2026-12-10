@@ -105,7 +105,7 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
 
     public abstract IEnumerable<TNode> Mutations(TNode node);
 
-    public void Arrange(TNode node, Scene scene) => AbilityRun.Arrange(scene, Wrap(node));
+    public virtual void Arrange(TNode node, Scene scene) => AbilityRun.Arrange(scene, Wrap(node));
 
     public Task Play(TNode node, Scene scene) => AbilityRun.Of(scene).Play(Wrap(node));
 

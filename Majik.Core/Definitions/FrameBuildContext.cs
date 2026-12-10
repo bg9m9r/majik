@@ -14,6 +14,8 @@ internal interface IFrameHost
     /// <summary>An ability of the card or of the copy.</summary>
     void Add(IAbility ability);
 
+    void StaticEffect(ContinuousEffect effect);
+
     /// <summary>A replacement effect of the card or of the copy (CR 614.12: as it enters).</summary>
     void Replace(IReplacementEffect<ZoneMoveIntent> replacement);
 }
@@ -43,6 +45,13 @@ public sealed class FrameBuildContext
     {
         if (_host is null) Card.AddAbility(ability);
         else _host.Add(ability);
+    }
+
+    internal void StaticEffect(Func<Permanent, ContinuousEffect> effect)
+    {
+        var source = (Permanent)Card;
+        if (_host is not null) _host.StaticEffect(effect(source));
+        else Build.ContinuousEffectWhileOnBattlefield(source, effect);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>

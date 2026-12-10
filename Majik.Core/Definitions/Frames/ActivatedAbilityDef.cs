@@ -44,11 +44,14 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     internal override void Materialize(FrameBuildContext context)
     {
-        var card = context.Card;
-        var owner = context.Owner;
+        context.Add(Bind(context.Card, context.Owner));
+    }
+
+    internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner)
+    {
         var cost = new CostContext(card, owner);
         var effect = Effect;
-        var ability = new ActivatedAbility(
+        return new ActivatedAbility(
             source: card,
             controller: owner,
             costs: Costs.Select(part => part.Bind(cost)).ToList(),
@@ -62,6 +65,5 @@ public sealed record ActivatedAbilityDef : FrameDef
             Definition = this,
             Label = FlavorWord,
         };
-        context.Add(ability);
     }
 }

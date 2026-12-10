@@ -29,6 +29,7 @@ public static class NodeCells
         // A family none of whose frames has a target has no target to leave: the source leaving is its whole scenario.
         if (variant == Variant.TargetLeaves && frames.Count == 0) return;
         frames.Should().NotBeEmpty($"the family has frames to play under {variant}");
+        var failures = new List<string>();
         foreach (var tree in frames)
         {
             try
@@ -42,9 +43,10 @@ public static class NodeCells
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                throw new InvalidOperationException($"{variant}: {Describe(tree)}: {e.Message}", e);
+                failures.Add($"{Describe(tree)}: {e.Message}");
             }
         }
+        failures.Should().BeEmpty($"{variant} must pass every one of the {frames.Count} generated frames");
     }
 
     /// <summary>Play every reading through a real copy of the definition-built permanent (CR 707.2).</summary>

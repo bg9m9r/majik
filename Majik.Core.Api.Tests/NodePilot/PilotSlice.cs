@@ -44,7 +44,8 @@ public static partial class PilotSlice
     }
 
     /// <summary>A pool line with the card it is on.</summary>
-    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude, bool HistoricalOnly = false);
+    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude, bool HistoricalOnly = false,
+        string? Face = null, LineSection Section = default);
 
     public static bool IsSlice(string normalisedLine) =>
         Activated().Match(normalisedLine) is { Success: true } m
@@ -72,12 +73,19 @@ public static partial class PilotSlice
             var normalised = SelfReference.Normalise(printed.Text, card);
             var names = new[] { card.Name }.Concat(card.Name.Split(" // ")).Concat(card.Faces.Select(f => f.Name)).ToList();
             var crude = IsCrudeSlice(printed.Text, names);
-            if (IsSlice(normalised) || crude) lines.Add(new SliceLine(card, printed.Number, printed.Text, normalised, crude));
+            if (IsSlice(normalised) || crude) lines.Add(new SliceLine(card, printed.Number, printed.Text, normalised, crude, Face: printed.Face, Section: printed.Section));
         }
 
         // The owner's fixed part-1 cohort (PR #5427, head 2984aeadb). Each row is the
         // output of that revision's PilotSlice.CrudeLines, before changes to the pool
         // and the catalog. Union by occurrence: errata and rotated cards stay visible.
+        var archivedCards = new Lazy<Dictionary<string, CardEntity>>(() =>
+        {
+            using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-faces.json.gz"));
+            using var json = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+            return System.Text.Json.JsonSerializer.Deserialize<CardEntity[]>(json, new System.Text.Json.JsonSerializerOptions
+                { PropertyNameCaseInsensitive = true })!.ToDictionary(c => c.Name, StringComparer.Ordinal);
+        });
         var byOccurrence = lines.ToDictionary(l => (l.Card.Name, l.Number, l.Printed));
         foreach (var row in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-lines.tsv")).Skip(1))
         {
@@ -90,9 +98,10 @@ public static partial class PilotSlice
                 continue;
             }
 
-            var historical = new CardEntity { Name = fields[0], TypeLine = fields[2] };
-            byOccurrence.Add(key, new SliceLine(historical, number, fields[3],
-                fields[4], Crude: true, HistoricalOnly: true));
+            var historical = archivedCards.Value[fields[0]];
+            var printed = PrintedLines.Of(historical).Single(p => p.Number == number && p.Text == fields[3]);
+            byOccurrence.Add(key, new SliceLine(historical, number, printed.Text,
+                fields[4], Crude: true, HistoricalOnly: true, Face: printed.Face, Section: printed.Section));
         }
 
         return [.. byOccurrence.Values];

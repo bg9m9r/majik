@@ -50,6 +50,11 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         output.WriteLine($"{name} read whole and rendered back: {WholeReadings(outcomes)} distinct lines " +
             $"({WholeReadings(outcomes) * 100.0 / lines:F1}%), {back.Select(o => o.Line.Card.Name).Distinct().Count()} cards, " +
             $"{back.Count} of {outcomes.Count} occurrences");
+        var strings = outcomes.GroupBy(o => o.Line.Printed, StringComparer.Ordinal).ToList();
+        var exactStrings = strings.Count(group => group.All(o => o.Tree is not null && o.Rendered == o.Line.Printed));
+        output.WriteLine($"Exact printed strings: {exactStrings}/{strings.Count} (every occurrence must match)");
+        var targeted = back.Where(o => o.Tree!.Targets.Count != 0).ToList();
+        output.WriteLine($"Target family: {WholeReadings(targeted)} exact keys, {targeted.Count} exact occurrences");
         foreach (var o in read.Where(o => o.Rendered != o.Line.Printed).DistinctBy(o => o.Line.Normalised))
             output.WriteLine($"ROUND TRIP: {o.Line.Printed}  =>  {o.Rendered}");
         foreach (var o in outcomes.Where(o => o.Tree is null).DistinctBy(o => o.Line.Normalised).OrderBy(o => o.Line.Normalised, StringComparer.Ordinal))
@@ -67,6 +72,15 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void HistoricalSourceFaces_ComeFromTheFrozenSeed()
+    {
+        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-faces.json.gz"));
+        using var json = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(json)).Should()
+            .Be("2C906EA4EAAF1A244818175DB3BF6E2AED33CF07302ADFE487C000F06B170403", "scripts/pilot-cohort-faces.py extracts the frozen printings");
+    }
+
+    [Fact]
     public void TheCrudeSlice_IsReadWhole_AndRendersBack_AtLeastAsWellAsBefore()
     {
         var outcomes = Read(Engine).Where(o => o.Line.Crude).ToList();
@@ -77,6 +91,16 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         output.WriteLine($"criterion 1: {share:P1} read whole and rendered back; the gate is {Gate:P0}: {(share >= Gate ? "met" : "NOT met")}");
         share.Should().BeGreaterThanOrEqualTo(Gate, "L11 criterion 1: the families read at least 90% of the slice whole, and the node renders back to the line");
         share.Should().BeGreaterThanOrEqualTo(Floor, "the families read at least what they read when this floor was set");
+    }
+
+    [Fact]
+    public void EveryUnreadGroupingKey_HasAReproducibleReasonAndOwner()
+    {
+        var outcomes = Read(Engine);
+        var table = UnreadInventory.Table(outcomes);
+        var path = UnreadInventory.PathOfTable();
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_PILOT_UNREAD") == "1") File.WriteAllText(path, table);
+        File.ReadAllText(path).ReplaceLineEndings("\n").Should().Be(table, Majik.TestSupport.GeneratedTables.HowToRegenerate("pilot-unread"));
     }
 
     [Fact]
@@ -178,13 +202,15 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [Theory]
     [InlineData("Elf creature you control", "Elf creature")]
     [InlineData("Elf creature you control", "Goblin creature you control")]
+    [InlineData("red creature", "creature")]
+    [InlineData("blocking creature", "creature")]
     public void WideningOrChangingTheExecutableTarget_FailsThePrintedRoundTrip(string original, string changed)
     {
         var card = new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Artifact" };
         var line = $"{{R}}: Target {original} gains flying until end of turn.";
         var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out _)!;
-        var target = Majik.Core.Targeting.TargetSpec.Target($"target {changed}");
-        var mutant = new ActivatedAbilityDef(tree.Costs, new([target]), tree.Effect, tree.Timing);
+        var target = Engine.ReadLine<ActivatedAbilityDef>(line.Replace(original, changed, StringComparison.Ordinal), card, out _)!.Targets[0];
+        var mutant = new ActivatedAbilityDef(tree.Costs, new([target with { Description = tree.Targets[0].Description }]), tree.Effect, tree.Timing);
         Engine.Start(card).Render(NodeKind.Ability, mutant).Should().NotBe(line);
     }
 

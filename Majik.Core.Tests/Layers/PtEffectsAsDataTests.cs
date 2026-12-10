@@ -39,6 +39,8 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Token,
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
+        new ObjectFilter.Blocking(),
+        new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
         ObjectFilter.OwnedByYou,

@@ -56,6 +56,9 @@ public sealed partial class AbilityRun
 {
     private const string Key = "ability-run";
     private const string SourceName = "Pilot Probe";
+    private static readonly Lazy<string> AuraExemplar = new(() => PilotSlice.Lines.First(l =>
+        l.Card.TypeLine.Contains("Aura", StringComparison.Ordinal) &&
+        CardText.PrintedLines.Of(l.Card).Any(p => p.Text == "Enchant creature")).Card.Name);
 
     private readonly List<CostPlan> _costs = [];
     private readonly List<Permanent> _chosen = [];
@@ -140,17 +143,39 @@ public sealed partial class AbilityRun
         return run;
     }
 
+    // Give the activation to a second permanent satisfying every printed rider other than
+    // "another". Its controller can now try the bearer itself in exactly the same game (CR 115.1).
+    internal void UseMatchingTargetAsBearer()
+    {
+        var witness = Zoo.All.First(pair => ReferenceEquals(pair.Object, _chosen.Single())).Traits;
+        foreach (var (obj, traits) in Zoo.All.ToArray())
+        {
+            // CR 205.3m: a kindred artifact can carry the same creature subtype.
+            if (traits.Subtypes.Any(CreatureTypes.IsCreatureType) && !traits.Attacking && !traits.Blocking && !traits.Token)
+                Zoo.Make(traits with { Type = CardType.Artifact, Extra = new HashSet<CardType> { CardType.Kindred } });
+        }
+        var bearer = Zoo.Make(witness);
+        SourceTraits = witness with { IsSource = true };
+        _buildSource = (_, tree) =>
+        {
+            tree.Materialize(new FrameBuildContext(bearer, new CardData.CardBuildContext(You, null, Game.Services)));
+            return bearer;
+        };
+        _targetWitness = bearer;
+    }
+
+    private Permanent? _targetWitness;
     private string? _cardName;
     private int _abilityIndex;
+    internal int CandidateCount { get; private set; }
 
     private Permanent BuildCard()
     {
         var game = Game;
-        var original = (Permanent)game.Place(Owner, _cardName!);
-        // Place arranges a permanent already on the battlefield and skips entry replacements.
-        // Start the isolated activation with a surviving source (CR 122.1a, 704.5f).
-        if (original.IsEffectivelyCreature() && original.GetEffectiveToughness() <= 0)
-            original.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1 - original.GetEffectiveToughness());
+        var built = game.Game.CreateCard(Owner, _cardName!);
+        if (built is not Permanent original)
+            throw new InvalidOperationException($"{_cardName}: {built.GetType().Name} cannot provide the printed permanent face {_occurrence?.Face}");
+        PlaceOccurrence(original);
         original.ClearSummoningSickness();
         if (original.IsTapped) original.Untap();
         // An Aura or an Equipment is attached to what the proof built for it (CR 303.4, 301.5); a copy chooses its own host when required (CR 303.4f).
@@ -168,12 +193,16 @@ public sealed partial class AbilityRun
     private Permanent CopyOf(Permanent original)
     {
         var copy = TokenFactory.CreateCopies(original, You, 1, Game.Services.Zones).Single();
+        copy.IsToken.Should().BeTrue("the ability is exercised on a real token copy");
+        copy.Controller.Should().BeSameAs(You);
         if (original.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
             copy.AttachedTo.Should().NotBeNull("a token Aura with a legal host must enter attached (CR 303.4f–g)");
         copy.ClearSummoningSickness();
         if (copy.IsTapped) copy.Untap();
         _others.Add((original, TraitsOf(original) with { IsSource = false, Mine = false }));
         SourceTraits = TraitsOf(copy) with { IsSource = true, Mine = true };
+        if (copy.AttachedTo is { } attachedHost)
+            CardData.AuraEnchant.CanEnchant(copy, attachedHost).Should().BeTrue("the entering Aura must have a legal attachment");
         return copy;
     }
 
@@ -461,11 +490,16 @@ public sealed partial class AbilityRun
         var game = Game;
         game.SetTurn(Active);
         if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
-        BuildSource(tree);
+        if (_occurrence is { Face: { } face } line && face != line.Card.Faces[0].Name)
+            Source = await BuildReverseFace(line, tree);
+        else BuildSource(tree);
+        if (_occurrence?.Section.Kind == CardText.SectionKind.LevelBand) ExerciseBand();
         Ability = AbilityOf(Source);
         // A phrase that does not say "another" may name the source itself (CR 115.1): it is the target where it matches.
         for (var slot = 0; slot < _tree.Targets.Count; slot++)
-            if (Variant != Variant.TargetLeaves && !_tree.Costs.Any(c => c is CostDef.SacrificeSelf) && TargetWords.Read(_tree.Targets[slot].Description).Eval(SourceTraits)) _chosen[slot] = Source;
+            if (Variant != Variant.TargetLeaves && !_tree.Costs.Any(c => c is CostDef.SacrificeSelf) && TargetWords.Read(_tree.Targets[slot].Description).Eval(SourceTraits)
+                && !_steps.Any(s => s.Effect is EffectDef.ModifyPt { Who: Affected.Target } pump
+                    && SourceTraits.Toughness + Eval(pump.Toughness, X) <= 0)) _chosen[slot] = Source;
 
         // A copy that enters may put an ability on the stack (CR 603.6a): it is let go, with no choice made, before the ability under proof is played.
         if (Variant == Variant.Copy)
@@ -478,9 +512,18 @@ public sealed partial class AbilityRun
         // The ability is activated with another spell on the stack: it is not a sorcery's timing (CR 602.5a).
         game.PushSpell(Game.Bob, game.Game.CreateCard(game.Bob, "Shock"), Fx.Inline("a spell that does nothing", () => { }));
 
+        var activationHost = Source.AttachedTo;
         var targets = _chosen.Cast<object>().ToArray();
         await PayAndRefuse(targets);
         Zoo.Fight();
+        if (_targetWitness is not null)
+        {
+            var spec = ((ActivatedAbility)Ability).TargetRequests.Single().Spec;
+            var words = TargetWords.Read(_tree.Targets.Single().Description);
+            var actual = TargetEvaluator.Candidates(spec, Game.Context(You), new TargetChooser(You, Source));
+            actual.Should().BeEquivalentTo(Universe.Where(p => words.Eval(p.Traits)).Select(p => (object)p.Object),
+                "every permanent satisfying the printed alternatives is offered, and each one-term near miss is refused");
+        }
         _snapshot = Scene.Snapshot();
         await RefuseNearMisses();
         RecordBefore();
@@ -494,7 +537,7 @@ public sealed partial class AbilityRun
         if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) { ScenarioKit.Leave(game, Source); _left.Add(Source); }
         if (Variant == Variant.TargetLeaves)
             foreach (var target in _chosen) { ScenarioKit.Leave(game, target); _left.Add(target); }
-        FixAffected();
+        FixAffected(activationHost);
         await game.ResolveAsync();
         if (Variant == Variant.LateEntrant) EnterLate();
     }
@@ -525,7 +568,7 @@ public sealed partial class AbilityRun
         if (Attachment(_tree) is { } attachment)
         {
             var kind = attachment == Definitions.Attachment.Enchanted
-                ? CardDefinition.Enchantment(SourceName, "").WithSubtypes([CardSubtype.Aura])
+                ? CardDefinition.Enchantment(AuraExemplar.Value, "").WithSubtypes([CardSubtype.Aura])
                 : CardDefinition.Artifact(SourceName, "").WithSubtypes([CardSubtype.Equipment]);
             var attached = (Permanent)DefinitionBuild.Build(kind.WithAbility(tree).Build(), Owner);
             SourceTraits = new Traits { Type = attachment == Definitions.Attachment.Enchanted ? CardType.Enchantment : CardType.Artifact, IsSource = true };
@@ -563,11 +606,19 @@ public sealed partial class AbilityRun
     private IActivatedAbility AbilityOf(Permanent source)
     {
         var own = source.Abilities.OfType<ActivatedAbility>().Where(a => ReferenceEquals(a.Source, source)).ToList();
-        if (_cardName is null) return own.Single();
+        if (_cardName is null)
+        {
+            var fromDefinition = own.Where(a => a.Definition is ActivatedAbilityDef activated
+                && (_occurrence is null || Equals(activated, _tree))).ToList();
+            if (fromDefinition.Count != 1)
+                throw new InvalidOperationException($"{source.Name}: expected one intrinsic definition activation on the {(source.IsToken ? "token" : "permanent")}, found {fromDefinition.Count}");
+            return fromDefinition[0];
+        }
         // A card by name: the abilities with the tree's number of costs and targets, the one at the given place among them.
         var wanted = string.Concat(_tree.Costs.Select(c => c switch { CostDef.Mana => "m", CostDef.TapSelf => "t", CostDef.Discard => "d", _ => "s" }).Order());
         var fitting = own.Where(a => ((ActivatedAbility)a).TargetRequests.Count == _tree.Targets.Count
             && string.Concat(a.Costs.Select(c => KeyOf(c.Description)).Order()) == wanted).ToList();
+        CandidateCount = fitting.Count;
         if (fitting.Count == 0) throw new InvalidOperationException($"{_cardName} has no activated ability of the costs {wanted} and {_tree.Targets.Count} target(s); it has [{string.Join("; ", own.Select(a => $"{string.Join("+", a.Costs.Select(c => c.Description))} req={((ActivatedAbility)a).TargetRequests.Count}"))}]");
         if (_abilityIndex >= fitting.Count) throw new InvalidOperationException($"{_cardName} has no more than {fitting.Count} ability(ies) of the costs {wanted} and {_tree.Targets.Count} target(s).");
         return fitting[_abilityIndex];
@@ -711,10 +762,10 @@ public sealed partial class AbilityRun
     }
 
     private IEnumerable<(Permanent Object, Traits Traits)> Universe =>
-        [(Source, SourceTraits), .. Zoo.All, .. _others];
+        [(Source, SourceTraits), .. Zoo.All.Where(p => !ReferenceEquals(p.Object, _targetWitness)), .. _others];
 
     // The group each step affects is the objects that match as the ability resolves, and no others (CR 611.2c).
-    private void FixAffected()
+    private void FixAffected(Permanent? activationHost)
     {
         foreach (var step in _steps)
         {
@@ -725,9 +776,9 @@ public sealed partial class AbilityRun
                 Affected.Target target => _tree.Targets.Count > 0 && Variant != Variant.TargetLeaves
                     ? alive.Where(u => ReferenceEquals(u.Object, _chosen[target.Slot])).Select(u => u.Object)
                     : [],
-                Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits)).Select(u => u.Object),
+                Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits with { IsHost = ReferenceEquals(u.Object, activationHost), SharesHost = activationHost is not null && u.Object.GetEffectiveSubtypes().Intersect(activationHost.GetEffectiveSubtypes()).Any(CreatureTypes.IsCreatureType) })).Select(u => u.Object),
                 // What the source is attached to as the ability resolves, and when the source has left, what it was attached to (CR 608.2h).
-                Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, Variant == Variant.Copy ? Source.AttachedTo : _host)).Select(u => u.Object),
+                Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, activationHost)).Select(u => u.Object),
                 _ => throw new InvalidOperationException($"{step.Who.GetType().Name} is no subject the pilot proves."),
             };
             // A target that is illegal fizzles the whole ability (CR 608.2b): the source and the group are left alone too.

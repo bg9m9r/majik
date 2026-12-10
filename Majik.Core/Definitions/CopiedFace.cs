@@ -41,6 +41,8 @@ internal static class CopiedFace
     {
         public void Add(IAbility ability) => gifts.Add(ability);
 
+        public void StaticEffect(ContinuousEffect effect) => gifts.Add(effect);
+
         public void Replace(IReplacementEffect<ZoneMoveIntent> replacement) =>
             gifts.Add(() => bus.Register(replacement), () => bus.Unregister(replacement));
     }

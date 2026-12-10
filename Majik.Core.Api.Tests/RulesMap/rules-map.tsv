@@ -2605,14 +2605,14 @@ rule	status	mechanism	owner
 710.1a	not started		
 710.1b	not started		
 710.1c	not started		
-710.2	not started		
+710.2	cited elsewhere		
 710.3	not started		
 710.4	not started		
 710.5	not started		
 711.1	implemented	MultiFaceCard	
 711.2	proved in a game	PtEffects; ObjectFilter; OracleActivatedAbilityBinder; ...	
-711.2a	tested only		
-711.2b	not started		
+711.2a	proved in a game	LevelBandActivation	
+711.2b	implemented	LevelBandActivation	
 711.3	implemented	TriggeredAbility	
 711.4	implemented	BackFaceCharacteristics	
 711.5	not started		

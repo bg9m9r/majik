@@ -97,12 +97,18 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     public override ActivatedAbilityDef Wrap(TargetSpec node) =>
         Ability([Pay], [node], PumpOf(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
+    public override void Arrange(TargetSpec node, Majik.Core.Api.Tests.Families.Scene scene)
+    {
+        var run = AbilityRun.Arrange(scene, Wrap(node));
+        run.UseMatchingTargetAsBearer();
+    }
+
     public override IEnumerable<TargetSpec> Mutations(TargetSpec node)
     {
         var player = TargetSpec.Target("target player");
         yield return node with { Min = 0 };
         yield return node with { Max = 2 };
-        yield return node with { Filter = player.Filter };
+        yield return node with { Filter = Selector.Permanents(ObjectFilter.Is(CardType.Land)) };
         // A rules-only mutation must change what the game accepts on its own.
         yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource } };
         yield return node with { Description = player.Description };

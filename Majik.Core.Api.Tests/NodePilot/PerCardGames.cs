@@ -17,7 +17,13 @@ namespace Majik.Core.Api.Tests.NodePilot;
 [Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class PerCardGames(ITestOutputHelper output)
 {
-    public sealed record Game(string Card, int Number, string Line, ActivatedAbilityDef Tree, int Index, bool HistoricalOnly);
+    public sealed record Game(PilotSlice.SliceLine Occurrence, ActivatedAbilityDef Tree)
+    {
+        public string Card => Occurrence.Card.Name;
+        public int Number => Occurrence.Number;
+        public string Line => Occurrence.Printed;
+        public bool HistoricalOnly => Occurrence.HistoricalOnly;
+    }
 
     /// <summary>One game for each distinct (card, line) the grammar reads whole: its tree, and where the card's own ability stands among those with the same costs and targets.</summary>
     public static IReadOnlyList<Game> Games { get; } = Cut();
@@ -27,14 +33,11 @@ public sealed class PerCardGames(ITestOutputHelper output)
         var games = new List<Game>();
         foreach (var group in PilotSlice.Lines.GroupBy(l => l.Card.Name))
         {
-            var seen = new Dictionary<(int, int), int>();
             foreach (var line in group.OrderBy(l => l.Number))
             {
                 var tree = Grammar.Engine.ReadLine<ActivatedAbilityDef>(line.Printed, line.Card, out _);
                 if (tree is null) continue;
-                var key = (tree.Costs.Count, tree.Targets.Count);
-                seen[key] = seen.GetValueOrDefault(key);
-                games.Add(new Game(line.Card.Name, line.Number, line.Normalised, tree, seen[key]++, line.HistoricalOnly));
+                games.Add(new Game(line, tree));
             }
         }
 
@@ -44,35 +47,39 @@ public sealed class PerCardGames(ITestOutputHelper output)
     /// <summary>The games whose card has, on the old route, an ability that does what its line says (plain), with the place of that ability.</summary>
     public static IReadOnlyList<(Game Game, int Index)> OnTheOldRoute => _onTheOldRoute.Value;
 
+    private sealed record Attempt(string? Failure, int Candidates);
+    private sealed record OldResult(int? Index, string? Failure);
+    private static readonly Lazy<IReadOnlyDictionary<Game, OldResult>> OldResults = new(() =>
+        Games.Where(g => !g.HistoricalOnly).ToDictionary(g => g, g => TryOld(g).GetAwaiter().GetResult()));
     private static readonly Lazy<IReadOnlyList<(Game, int)>> _onTheOldRoute = new(() =>
-    {
-        var found = new List<(Game, int)>();
-        foreach (var game in Games.Where(g => !g.HistoricalOnly))
-        for (var index = 0; index < 8; index++)
-        {
-            var one = Run(game, Variant.Plain, byName: true, index).GetAwaiter().GetResult();
-            if (one is null) { found.Add((game, index)); break; }
-            if (one.Contains(" no more than ", StringComparison.Ordinal)) break;
-        }
+        [.. OldResults.Value.Where(pair => pair.Value.Index.HasValue).Select(pair => (pair.Key, pair.Value.Index!.Value))]);
 
-        return found;
-    });
-
-    internal static async Task<string?> Run(Game game, Variant variant, bool byName, int index = 0)
+    private static async Task<OldResult> TryOld(Game game)
     {
+        var first = await Play(game, Variant.Plain, true, 0);
+        if (first.Failure is null) return new(0, null);
+        for (var index = 1; index < first.Candidates; index++)
+            if ((await Play(game, Variant.Plain, true, index)).Failure is null) return new(index, null);
+        return new(null, first.Failure);
+    }
+
+    internal static async Task<string?> Run(Game game, Variant variant, bool byName, int index = 0) =>
+        (await Play(game, variant, byName, index)).Failure;
+
+    private static async Task<Attempt> Play(Game game, Variant variant, bool byName, int index)
+    {
+        using var scene = new Scene(variant == Variant.ThreeSeats ? 3 : 2);
+        AbilityRun? run = null;
         try
         {
-            using var scene = new Scene(variant == Variant.ThreeSeats ? 3 : 2);
-            var run = byName
-                ? AbilityRun.ArrangeCard(scene, game.Tree, variant, game.Card, index)
-                : AbilityRun.Arrange(scene, game.Tree, variant);
+            run = AbilityRun.ArrangeOccurrence(scene, game, variant, byName, index);
             await run.Play(game.Tree);
             run.Check();
-            return null;
+            return new(null, run.CandidateCount);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
-            return $"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}";
+            return new($"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}", run?.CandidateCount ?? 0);
         }
     }
 
@@ -90,19 +97,10 @@ public sealed class PerCardGames(ITestOutputHelper output)
                 noOldRoute.Add($"{game.Card} line {game.Number} (archived printing)");
                 continue;
             }
-            string? old = null;
-            // The card may have several abilities of the line's shape: the line is on the old route when one of them does what it says.
-            for (var index = 0; index < 8; index++)
-            {
-                var one = await Run(game, Variant.Plain, byName: true, index);
-                if (one is null) { old = null; break; }
-                if (index == 0) old = one;
-                else if (one.Contains(" no more than ", StringComparison.Ordinal)) break;
-            }
-
+            var old = OldResults.Value[game].Failure;
             var def = await Run(game, Variant.Plain, byName: false);
-            def.Should().BeNull($"{game.Card} line {game.Number}: {game.Line}");
-            if (old is null) agree++;
+            if (def is not null) disagree.Add($"{game.Card} line {game.Number}: definition: {Cut(def)}");
+            else if (old is null) agree++;
             else if (old is not null && old.Contains("; it has []", StringComparison.Ordinal) && !old.Contains("req=", StringComparison.Ordinal)) noOldRoute.Add($"{game.Card} line {game.Number}" + (def is null ? "" : $" [definition: {Cut(def)}]"));
             else disagree.Add($"{game.Card} line {game.Number} [{(old is null ? "old ok" : "old: " + Cut(old))} | {(def is null ? "definition ok" : "definition: " + Cut(def))}] {game.Line}");
         }
@@ -115,6 +113,33 @@ public sealed class PerCardGames(ITestOutputHelper output)
 
     private static string Cut(string s) => s.Length > 260 ? s[..260] : s;
 
+    public static IEnumerable<object[]> LevelBands() =>
+        Games.Where(game => game.Occurrence.Section.Kind == SectionKind.LevelBand)
+            .Select(game => new object[] { game.Card, game.Number });
+
+    [Theory]
+    [MemberData(nameof(LevelBands))]
+    public async Task PrintedLevelBand_GrantsOnlyInsideTheRange(string card, int number)
+    {
+        var game = Games.Single(g => g.Card == card && g.Number == number);
+        (await Run(game, Variant.Plain, byName: false)).Should().BeNull();
+        foreach (var mutate in new Func<LevelBandActivation, LevelBandActivation>[]
+        {
+            b => b with { Band = b.Band with { MinLevel = b.Band.MinLevel - 1 } },
+            b => b with { Band = b.Band with { MaxLevel = b.Band.MaxLevel == int.MaxValue ? b.Band.MinLevel : b.Band.MaxLevel + 1 } },
+            b => b with { Band = b.Band with { Power = b.Band.Power + 1 } },
+            b => b with { Band = b.Band with { Toughness = b.Band.Toughness + 1 } },
+            b => b with { Activations = default },
+        })
+        {
+            using var scene = new Scene();
+            var run = AbilityRun.ArrangeOccurrence(scene, game, Variant.Plain, byName: false, 0);
+            run.ChangeBand = mutate;
+            var failure = await Record.ExceptionAsync(() => run.Play(game.Tree));
+            failure.Should().BeOfType<Xunit.Sdk.XunitException>("each independent field change must break an observed band boundary or grant");
+        }
+    }
+
     public static TheoryData<string> Scenarios() => new() { "ControlChange", "ThreeSeats", "SourceLeaves", "TargetLeaves", "Replaced" };
 
     /// <summary>Every card on the definition route (built from the tree its line reads to), under each scenario.</summary>
@@ -125,9 +150,11 @@ public sealed class PerCardGames(ITestOutputHelper output)
     {
         var variant = Enum.Parse<Variant>(scenario);
         var failed = new List<string>();
-        foreach (var game in Games.Where(g => variant != Variant.TargetLeaves || g.Tree.Targets.Count > 0))
+        var cases = Games.Where(g => variant != Variant.TargetLeaves || g.Tree.Targets.Count > 0).ToArray();
+        foreach (var game in cases)
             if (await Run(game, variant, byName: false) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"{scenario}: {Games.Count} games on the definition route, {failed.Count} failed");
+        output.WriteLine($"{scenario}: {cases.Length} games on the definition route, {failed.Count} failed");
+        foreach (var failure in failed) output.WriteLine(failure);
         failed.Should().BeEmpty();
     }
 
@@ -138,9 +165,10 @@ public sealed class PerCardGames(ITestOutputHelper output)
     {
         var variant = Enum.Parse<Variant>(scenario);
         var failed = new List<string>();
-        foreach (var (game, index) in OnTheOldRoute.Where(o => variant != Variant.TargetLeaves || o.Game.Tree.Targets.Count > 0))
+        var cases = OnTheOldRoute.Where(o => variant != Variant.TargetLeaves || o.Game.Tree.Targets.Count > 0).ToArray();
+        foreach (var (game, index) in cases)
             if (await Run(game, variant, byName: true, index) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"{scenario}: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed");
+        output.WriteLine($"{scenario}: {cases.Length} games on the old route, {failed.Count} failed");
         failed.Should().BeEmpty();
     }
 
@@ -151,6 +179,7 @@ public sealed class PerCardGames(ITestOutputHelper output)
         foreach (var (game, index) in OnTheOldRoute)
             if (await Run(game, Variant.Copy, byName: true, index) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
         output.WriteLine($"Copy: {OnTheOldRoute.Count} games on the old route, {failed.Count} failed");
+        foreach (var failure in failed) output.WriteLine(failure);
         failed.Should().BeEmpty();
     }
 }
