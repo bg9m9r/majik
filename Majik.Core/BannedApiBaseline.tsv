@@ -2601,7 +2601,6 @@ CardDef.Sorcery(string, string)	CardData/Factories/SacredNectarFactory.cs	1
 non-static card lambda	CardData/Factories/SacredNectarFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SaffiEriksdotterFactory.cs	1
 non-static card lambda	CardData/Factories/SaffiEriksdotterFactory.cs	3
-Card.HasType(CardType)	CardData/Factories/SaheeliSublimeArtificerFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/SaheeliSublimeArtificerFactory.cs	1
 non-static card lambda	CardData/Factories/SaheeliSublimeArtificerFactory.cs	6
 ICard.HasType(CardType)	CardData/Factories/SaiMasterThopteristFactory.cs	1

@@ -341,10 +341,12 @@ internal sealed class SimRebinder
     /// Give <paramref name="made"/>, an object made for the copy by hand (a
     /// continuous effect's <c>CloneForSim</c>), its own of everything it still
     /// holds of the copied game: the closures, lists and arrays its maker
-    /// handed over from the live object become copies bound to the copy.
+    /// handed over from the live object become copies bound to the copy. A later reference to
+    /// <paramref name="original"/> (such as a registration’s undo) resolves to this same object.
     /// </summary>
-    internal void RebindInPlace(object made)
+    internal void RebindInPlace(object original, object made)
     {
+        _memo[original] = made;
         _memo[made] = made;
         // The same per-type plan that binds a copy Rebind makes itself.
         FixupPlans.GetOrAdd(made.GetType(), BuildFixup)(made, this);

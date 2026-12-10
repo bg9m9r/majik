@@ -160,6 +160,10 @@ public static class GameBuilder
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
         CarryLifeReplacements(players, services.Replacements, state.Rebinder);
+        // The copy effects share the game's rebinder; restore their registrations on its own services
+        // once the players are seated and their existing registrations have been carried.
+        foreach (var effect in services.Effects.RegisteredEffects.OfType<DefinedEffect>().Where(e => e.Copy is not null).ToArray())
+            effect.Copy!.RestoreInGameCopy(services.Effects);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
         return (game, state);
