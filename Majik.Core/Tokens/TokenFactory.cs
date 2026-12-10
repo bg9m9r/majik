@@ -504,6 +504,17 @@ public static class TokenFactory
         return permanent;
     }
 
+    // Rule 707.8a: build a double-faced token with the same face showing as its source.
+    internal sealed record TransformedToken(PredefinedToken Token) : CardData.IPrintedCardBuild
+    {
+        public ICard Build(Player owner, Game.GameServices services)
+        {
+            var permanent = BuildPredefined(Token, owner);
+            permanent.MdfcState!.Transform();
+            return permanent;
+        }
+    }
+
     internal static Permanent BuildPredefined(PredefinedToken token, Player controller)
     {
         if (token.IsAura) return BuildRole(token, controller);

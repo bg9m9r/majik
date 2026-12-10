@@ -239,19 +239,8 @@ public static class CopyEffects
         };
         var build = source.PrintedBuild;
         if (build is Tokens.PredefinedToken { BackFace: not null } token && source.UpBackFace is not null)
-            build = new TransformedToken(token);
+            build = new Tokens.TokenFactory.TransformedToken(token);
         return new Snapshot(printed, build, IntrinsicAbilitiesOf(source));
-    }
-
-    // Rule 707.8a: build a double-faced token with the same face showing as its source.
-    private sealed record TransformedToken(Tokens.PredefinedToken Token) : IPrintedCardBuild
-    {
-        public ICard Build(Players.Player owner, Game.GameServices services)
-        {
-            var permanent = Tokens.TokenFactory.BuildPredefined(Token, owner);
-            permanent.MdfcState!.Transform();
-            return permanent;
-        }
     }
 
     /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
