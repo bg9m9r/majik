@@ -40,6 +40,8 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
     }
 
+    internal IManaAbility Inner => _inner;
+
     public object Source => _inner.Source;
     public Player Controller => _inner.Controller;
     public ManaCost ManaGenerated => Cap(_inner.ManaGenerated);
@@ -54,11 +56,10 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
     public bool CostSacrificesOrDiscards => _inner.CostSacrificesOrDiscards;
     public bool CostSacrificesOnlyItsSource => _inner.CostSacrificesOnlyItsSource;
 
-    public ManaCost Activate()
-    {
-        var produced = _inner.Activate();
-        return Cap(produced);
-    }
+    public ManaCost Activate() => Cap(_inner.Activate());
+
+    ManaCost IManaAbility.ActivateWithPayment(IReadOnlyList<Mana.ManaUnit>? units) =>
+        Cap(_inner.ActivateWithPayment(units));
 
     internal static ManaCost ApplyReplacement(IManaAbility ability, ManaCost produced)
     {

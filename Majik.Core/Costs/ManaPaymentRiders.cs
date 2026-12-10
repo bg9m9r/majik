@@ -41,7 +41,7 @@ public sealed partial class ManaPaymentResolver
             if (riders.Count == 0) continue;
             var narrowed = options.ToList();
             narrowed[i] = riders;
-            if (AssignAndCheck(payer, cost, narrowed, spend) is not { } withRider) continue;
+            if (FindPayment(payer.ManaPool, narrowed, cost, spend, everySource: true) is not { } withRider) continue;
             options = narrowed;
             picked = withRider;
         }

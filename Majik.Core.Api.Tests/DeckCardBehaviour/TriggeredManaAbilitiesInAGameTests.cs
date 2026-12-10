@@ -182,6 +182,34 @@ public sealed class TriggeredManaAbilitiesInAGameTests
     }
 
     [Fact]
+    [Trait("Category", "Benchmark")]
+    public void MixedBoardSevenCardOffer()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.SetTurn(alice);
+        for (var i = 0; i < 4; i++)
+        {
+            var forest = (Permanent)game.Place(alice, "Forest");
+            ((Permanent)game.Enter(alice, "Fertile Ground")).AttachTo(forest);
+            if (i < 2) ((Permanent)game.Enter(alice, "Utopia Sprawl")).AttachTo(forest);
+        }
+        foreach (var source in new[] { "Twilight Mire", "Fire-Lit Thicket", "Azorius Signet", "Dimir Signet", "Rakdos Signet" })
+            game.Place(alice, source);
+        foreach (var name in new[] { "Kitchen Finks", "Porcelain Legionnaire", "Esper Charm", "Leatherback Baloth",
+                     "Matter Reshaper", "Runeclaw Bear", "Mind Stone" })
+            game.Place(alice, name, ZoneType.Hand);
+        var view = game.Context();
+        int Offers() => OfferedPriorityActions.For(view).OfType<PriorityAction.CastSpell>().Count();
+        Offers().Should().Be(7);
+        if (!Benchmark.Enabled) return;
+        Benchmark.Within(TimeSpan.FromMilliseconds(100), () =>
+        {
+            for (var i = 0; i < 50; i++) Offers().Should().Be(7);
+        });
+    }
+
+    [Fact]
     public void ColoredBonusesCannotOfferMatterReshaperOnTheBotsMainPhase()
     {
         using var game = new TestGame();
@@ -246,6 +274,194 @@ public sealed class TriggeredManaAbilitiesInAGameTests
         forest.IsTapped.Should().BeTrue();
         alice.ManaPool.Units.Should().ContainSingle().Which.Source.Should().Be(forest.Ref);
         alice.ManaPool.Green.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    public async Task EsperCharmPaysThroughSignets(bool botPays, bool chain, bool reverse)
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.SetTurn(alice);
+        var sources = new List<Card>();
+        if (chain)
+        {
+            sources.Add(game.Place(alice, reverse ? "Dimir Signet" : "Azorius Signet"));
+            sources.Add(game.Place(alice, reverse ? "Azorius Signet" : "Dimir Signet"));
+        }
+        else
+        {
+            sources.Add(game.Place(alice, "Forest"));
+            game.Enter(alice, "Fertile Ground");
+            game.Enter(alice, "Utopia Sprawl");
+            sources.Add(game.Place(alice, "Dimir Signet"));
+        }
+        var spell = game.Place(alice, "Esper Charm", ZoneType.Hand);
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("WUB")], alice, ManaSpendContext.ForProspectiveCast(spell, alice));
+        if (chain)
+        {
+            Payment.IsPayable(cost, context).Should().BeFalse("neither Signet can start the chain");
+            game.AddMana(alice, "C");
+        }
+        var view = game.Context();
+        OfferedPriorityActions.For(view).OfType<PriorityAction.CastSpell>().Should().Contain(c => c.Card == spell);
+        var request = new PaymentRequest(cost, context, spell);
+        PaymentAnswer answer;
+        if (botPays)
+        {
+            var bot = new BotPlayerAgent(alice, new BotConfig("generic", PrioritySearchEnabled: false));
+            answer = await bot.ChoosePaymentAsync(view, request);
+        }
+        else
+        {
+            var remote = new RemoteAgent(alice, id => sources.Find(c => c.InstanceId == id));
+            var pending = remote.ChoosePaymentAsync(view, request);
+            request.Options.Sources.Select(o => o.Source).Should().BeEquivalentTo(sources);
+            remote.Submit(new ChooseManaCommand(sources.Select(c => c.InstanceId).ToArray()) { PlayerId = alice.Id });
+            answer = await pending;
+        }
+        answer.IsCancelled.Should().BeFalse();
+        (await Payment.ExecuteAsync(cost, answer.Plan ?? request.Proposal!, context, view)).Paid.Should().BeTrue();
+        sources.Cast<Permanent>().Should().OnlyContain(p => p.IsTapped);
+        alice.ManaPool.Total.Should().Be(chain ? 0 : 1);
+        alice.ManaPool.Green.Should().Be(chain ? 0 : 1);
+    }
+
+    [Fact]
+    public async Task HybridFilterFeedsSignetButCreatureOnlySeedCannotStartIt()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var ziggurat = game.Place(alice, "Ancient Ziggurat");
+        var signet = game.Place(alice, "Azorius Signet");
+        var mire = game.Place(alice, "Twilight Mire");
+        var ability = ziggurat.Abilities.OfType<IManaAbility>().First(a => a.ManaGenerated.Green == 1);
+        await game.ActAsync(alice, new PriorityAction.ActivateManaAbility(ziggurat, ability));
+        var spell = game.Place(alice, "Esper Charm", ZoneType.Hand);
+        var context = new PaymentContext(alice, game.Services.Effects, game.Services.EventBus);
+        var cost = TotalCost.Of([new ManaCostCost("WUB")], alice, ManaSpendContext.ForProspectiveCast(spell, alice));
+        Payment.IsPayable(cost, context).Should().BeFalse();
+        new PaymentRequest(cost, context, spell).Options.Sources.Should().BeEmpty();
+        game.AddMana(alice, "G");
+        var request = new PaymentRequest(cost, context, spell);
+        request.Options.Sources.Select(o => o.Source).Should().BeEquivalentTo([mire, signet]);
+        (await Payment.ExecuteAsync(cost, request.Proposal!, context, game.Context())).Paid.Should().BeTrue();
+        alice.ManaPool.Units.Should().ContainSingle().Which.Source.Should().Be(ziggurat.Ref);
+    }
+
+    [Fact]
+    public async Task EveryFiringInAFiniteAddedManaChainResolves()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var forest = game.Place(alice, "Forest");
+        Card previous = forest;
+        for (var i = 0; i < 65; i++)
+        {
+            var predecessor = previous;
+            var next = game.Place(alice, "Wastes");
+            var trigger = new TriggeredManaAbility(next, alice, ManaTriggerEvent.Added,
+                (_, p) => ReferenceEquals(predecessor, p.Source), (_, _) => [ManaCost.Parse("U")]);
+            next.AddAbility(trigger);
+            game.Services.Triggers.RegisterTriggeredAbility(trigger);
+            previous = next;
+        }
+        var ability = forest.Abilities.OfType<IManaAbility>().Single();
+        TriggeredMana.MaximumTotal(ability).Should().Be(66);
+        ProjectedManaAbility.For(ability, null).Single().ManaGenerated.Blue.Should().Be(65);
+        (await game.ActAsync(alice, new PriorityAction.ActivateManaAbility(forest, ability))).Should().BeTrue();
+        alice.ManaPool.Blue.Should().Be(65);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MandatoryManaLoopIsReportedAtProjectionAndAtResolution(bool chooseColor)
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, "Forest");
+        var trigger = new TriggeredManaAbility(source, game.Alice, ManaTriggerEvent.Added,
+            (_, p) => ReferenceEquals(source, p.Source), (_, _) => chooseColor ? TriggeredManaAbility.AnyColor : [ManaCost.Parse("G")]);
+        source.AddAbility(trigger);
+        game.Services.Triggers.RegisterTriggeredAbility(trigger);
+        var ability = source.Abilities.OfType<IManaAbility>().Single();
+        Action project = () => ProjectedManaAbility.For(ability, null).ToList();
+        Action activate = () => new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(ability, game.Alice);
+        if (chooseColor)
+        {
+            game.Script(game.Alice).QueueMode(0);
+            game.Script(game.Alice).QueueMode(0);
+        }
+        project.Should().Throw<ManaTriggerLoopException>().WithMessage("*104.4b*");
+        activate.Should().Throw<ManaTriggerLoopException>().WithMessage("*104.4b*");
+    }
+
+    [Theory]
+    [InlineData(4240)]
+    [InlineData(5510)]
+    public async Task GeneratedBoardsAgreeOnOffersAndExecutablePayments(int seed)
+    {
+        var random = new System.Random(seed);
+        string[] permanents = ["Forest", "Plains", "Island", "Llanowar Elves", "Dimir Signet", "Azorius Signet",
+            "Twilight Mire", "Ancient Ziggurat"];
+        string[] spells = ["Esper Charm", "Kitchen Finks", "Porcelain Legionnaire", "Runeclaw Bear", "Mind Stone",
+            "Leatherback Baloth", "Matter Reshaper"];
+        for (var sample = 0; sample < 32; sample++)
+        {
+            var board = Enumerable.Range(0, random.Next(1, 4)).Select(_ => permanents[random.Next(permanents.Length)]).ToArray();
+            var auras = Enumerable.Range(0, random.Next(3)).Select(_ => random.Next(2) == 0 ? "Fertile Ground" : "Utopia Sprawl").ToArray();
+            var floating = random.Next(2) == 1;
+            var name = spells[random.Next(spells.Length)];
+
+            PaymentRequest Arrange(TestGame game)
+            {
+                game.SetTurn(game.Alice);
+                game.Place(game.Alice, "Forest");
+                foreach (var aura in auras) game.Enter(game.Alice, aura);
+                foreach (var card in board) game.Place(game.Alice, card);
+                if (floating) game.AddMana(game.Alice, "C");
+                var spell = game.Place(game.Alice, name, ZoneType.Hand);
+                var cost = TotalCost.Of([new ManaCostCost(spell.ManaCost)], game.Alice,
+                    ManaSpendContext.ForProspectiveCast(spell, game.Alice));
+                return new PaymentRequest(cost, new PaymentContext(game.Alice, game.Services.Effects, game.Services.EventBus), spell);
+            }
+
+            using var game = new TestGame();
+            var request = Arrange(game);
+            var offers = OfferedPriorityActions.For(game.Context()).OfType<PriorityAction.CastSpell>();
+            var offered = offers.Any(c => c.Card == request.Source);
+            var listed = request.Options.Sources.ToArray();
+            var witnessed = new HashSet<int>();
+            foreach (var split in request.Mana.PhyrexianSplits())
+            for (var mask = 1; mask < 1 << listed.Length; mask++)
+            {
+                var indices = Enumerable.Range(0, listed.Length).Where(i => (mask & (1 << i)) != 0).ToArray();
+                if (request.CheckSources(indices.Select(i => listed[i].Source).ToArray(), split) != null) continue;
+                using var manualGame = new TestGame();
+                var manual = Arrange(manualGame);
+                var selected = indices.Select(i => manual.Options.Sources[i].Source).ToArray();
+                var plan = manual.PlanFrom(selected, split);
+                (await Payment.ExecuteAsync(manual.Cost, plan, manual.Context, manualGame.Context())).Paid
+                    .Should().BeTrue($"seed {seed}, sample {sample}, {name}, mask {mask}");
+                witnessed.UnionWith(indices);
+            }
+            witnessed.Count.Should().Be(listed.Length, $"each listed source has a paying selection, seed {seed}, sample {sample}");
+            if (!offered) continue;
+            request.Proposal.Should().NotBeNull($"seed {seed}, sample {sample}, {name}");
+            listed.Select(o => ((Card)o.Source).Ref).Should().Contain(request.Proposal!.Activations.Select(a => a.Source),
+                $"each source in the proposal is also available manually, seed {seed}, sample {sample}");
+            var bot = new BotPlayerAgent(game.Alice, new BotConfig("generic", PrioritySearchEnabled: false));
+            var answer = await bot.ChoosePaymentAsync(game.Context(), request);
+            answer.IsCancelled.Should().BeFalse($"seed {seed}, sample {sample}, {name}");
+            (await Payment.ExecuteAsync(request.Cost, answer.Plan ?? request.Proposal!, request.Context, game.Context())).Paid
+                .Should().BeTrue($"seed {seed}, sample {sample}, {name}");
+        }
     }
 
     [Fact]

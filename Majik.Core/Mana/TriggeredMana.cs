@@ -18,7 +18,20 @@ internal sealed record ManaBundle(IReadOnlyList<ManaUnit> Units, IReadOnlyList<M
 /// use the same firings. Only the live path asks players or applies effects.</summary>
 internal static class TriggeredMana
 {
-    private const int MaxDepth = 64;
+    // The same addition can occur in independent sibling branches. Only a
+    // recurrence on the current chain of consequences signals a mana loop.
+    private sealed record Chain(ManaProduction Addition, Chain? Parent)
+    {
+        public static Chain? Follow(ManaFiring firing, ManaCost output, IReadOnlyList<ManaFiring> children, Chain? path)
+        {
+            if (children.Count == 0) return path;
+            var addition = Added(firing.Recipient, firing.Card, output);
+            for (var ancestor = path; ancestor != null; ancestor = ancestor.Parent)
+                if (ancestor.Addition == addition)
+                    throw new ManaTriggerLoopException($"Repeated triggered mana production by {firing.Card?.Name}: {output.ToBraceString()} (CR 104.4b).");
+            return new Chain(addition, path);
+        }
+    }
 
     internal static IReadOnlyList<ManaFiring> Match(ManaProduction production, TriggerManager? manager = null) =>
         (manager ?? production.Player.Game?.Services.Triggers)?.ManaFirings(production) ?? [];
@@ -45,72 +58,114 @@ internal static class TriggeredMana
         return (mana, firings);
     }
 
-    // Sibling firings see the same production and their totals are independent.
-    // Only a choice that adds mana can create another firing.
+    // Build the causal tree once. Siblings are independent and a child
+    // group is shared by all combinations of its preceding siblings.
+    private sealed class Group(IReadOnlyList<ManaFiring> firings)
+    {
+        public IReadOnlyList<ManaFiring> Firings { get; } = firings;
+        public Group?[][] Children { get; } = new Group?[firings.Count][];
+        public int[] Previous { get; } = new int[firings.Count];
+        public int Maximum { get; set; }
+    }
+
+    private static List<Group> Groups(IReadOnlyList<ManaFiring> firings, bool compact)
+    {
+        var root = new Group(firings);
+        var groups = new List<Group> { root };
+        var work = new Stack<(Group Group, Chain? Path)>();
+        work.Push((root, null));
+        while (work.TryPop(out var item))
+        {
+            var group = item.Group;
+            for (var i = 0; i < group.Firings.Count; i++)
+            {
+                var firing = group.Firings[i];
+                var children = group.Children[i] = new Group?[firing.Options.Count];
+                for (var j = 0; j < children.Length; j++)
+                {
+                    var output = firing.Options[j];
+                    var next = AfterAddition(firing, output);
+                    if (next.Count == 0) continue;
+                    var child = new Group(next);
+                    children[j] = child;
+                    groups.Add(child);
+                    work.Push((child, Chain.Follow(firing, output, next, item.Path)));
+                }
+                group.Previous[i] = -1;
+                if (!compact || children.Length == 1 || firing.Rider != null || children.Any(c => c != null)) continue;
+                for (var j = i - 1; j >= 0; j--)
+                {
+                    if (!Interchangeable(firing, group.Firings[j]) || group.Children[j].Any(c => c != null)) continue;
+                    group.Previous[i] = j;
+                    break;
+                }
+            }
+        }
+        return groups;
+    }
+
     internal static int MaximumTotal(IManaAbility ability)
     {
         var (mana, firings) = ReadActivation(ability);
-        return mana.TotalValue + Count(firings, 0);
+        if (firings.Count == 0) return mana.TotalValue;
+        var groups = Groups(firings, compact: false);
+        for (var g = groups.Count - 1; g >= 0; g--)
+        {
+            var group = groups[g];
+            for (var i = 0; i < group.Firings.Count; i++)
+            {
+                var firing = group.Firings[i];
+                group.Maximum += firing.Options.Select((output, j) =>
+                    (ReferenceEquals(firing.Recipient, ability.Controller) ? output.TotalValue : 0)
+                    + (group.Children[i][j]?.Maximum ?? 0)).Max();
+            }
+        }
+        return mana.TotalValue + groups[0].Maximum;
+    }
 
-        int Count(IReadOnlyList<ManaFiring> pending, int depth) => depth >= MaxDepth ? 0 :
-            pending.Sum(firing => firing.Options.Max(output =>
-                (ReferenceEquals(firing.Recipient, ability.Controller) ? output.TotalValue : 0)
-                + Count(AfterAddition(firing, output), depth + 1)));
+    private sealed record Cursor(Group Group, int Index, int[] Selected, Cursor? Next)
+    {
+        public static Cursor Start(Group group, Cursor? next = null) => new(group, 0, new int[group.Firings.Count], next);
     }
 
     internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact)
     {
         var (mana, firings) = ReadActivation(ability);
         var initial = new ManaBundle(Services.ManaAbilityActivator.UnitsOf(ability, mana), []);
-        return Expand(firings, initial, 0);
-
-        IEnumerable<ManaBundle> Expand(IReadOnlyList<ManaFiring> pending, ManaBundle start, int depth)
+        if (firings.Count == 0)
         {
-            if (pending.Count == 0) return [start];
-            if (depth >= MaxDepth) throw new InvalidOperationException("Triggered mana abilities did not finish resolving.");
-
-            // Read each firing's children once, independently of its siblings.
-            var children = pending.Select(f => f.Options.Select(o => AfterAddition(f, o)).ToArray()).ToArray();
-            var previous = new int[pending.Count];
-            Array.Fill(previous, -1);
-            for (var i = 0; compact && i < pending.Count; i++)
+            yield return initial;
+            yield break;
+        }
+        var work = new Stack<(Cursor? Cursor, ManaBundle Bundle)>();
+        work.Push((Cursor.Start(Groups(firings, compact)[0]), initial));
+        while (work.TryPop(out var entry))
+        {
+            var (cursor, bundle) = entry;
+            if (cursor is null)
             {
-                if (pending[i].Options.Count == 1 || pending[i].Rider != null || children[i].Any(c => c.Count > 0)) continue;
-                for (var j = i - 1; j >= 0; j--)
-                {
-                    if (children[j].All(c => c.Count == 0) && Interchangeable(pending[i], pending[j]))
-                    {
-                        previous[i] = j;
-                        break;
-                    }
-                }
+                yield return bundle;
+                continue;
             }
-
-            var selected = new int[pending.Count];
-            return Combine(0, start);
-
-            IEnumerable<ManaBundle> Combine(int index, ManaBundle bundle)
+            var (group, i, selected, next) = cursor;
+            var firing = group.Firings[i];
+            var previous = group.Previous[i];
+            var first = previous < 0 ? 0 : selected[previous];
+            // Stack order preserves the output numbers in recorded games.
+            for (var j = firing.Options.Count - 1; j >= first; j--)
             {
-                if (index == pending.Count)
+                var rest = next;
+                if (i + 1 < group.Firings.Count)
                 {
-                    yield return bundle;
-                    yield break;
+                    var choices = (int[])selected.Clone();
+                    choices[i] = j;
+                    rest = new Cursor(group, i + 1, choices, next);
                 }
-                var firing = pending[index];
-                // Two copies choosing W,U have the same payable output as
-                // U,W. Keep one concrete assignment, including each source.
-                var first = previous[index] < 0 ? 0 : selected[previous[index]];
-                for (var i = first; i < firing.Options.Count; i++)
-                {
-                    selected[index] = i;
-                    var output = firing.Options[i];
-                    var units = ReferenceEquals(firing.Recipient, ability.Controller) ? firing.Units(output) : [];
-                    var next = new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
-                        ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)]);
-                    foreach (var after in Expand(children[index][i], next, depth + 1))
-                    foreach (var result in Combine(index + 1, after))
-                        yield return result;
-                }
+                if (group.Children[i][j] is { } child) rest = Cursor.Start(child, rest);
+                var output = firing.Options[j];
+                var units = ReferenceEquals(firing.Recipient, ability.Controller) ? firing.Units(output) : [];
+                work.Push((rest, new ManaBundle([.. bundle.Units, .. units], firing.Options.Count == 1
+                    ? bundle.Choices : [.. bundle.Choices, new ManaSelection(firing.Source, firing.Chooser, output)])));
             }
         }
     }
@@ -123,16 +178,17 @@ internal static class TriggeredMana
         output.IsZero ? [] : Match(Added(firing.Recipient, firing.Card, output));
 
     internal static ValueTask ResolveAddedAsync(Player player, object? source, ManaCost mana,
-        Queue<ManaSelection>? choices = null, GameContext? view = null, CancellationToken ct = default, int depth = 0) =>
-        mana.IsZero ? ValueTask.CompletedTask : ResolveAsync(Match(Added(player, source, mana)), choices, view, ct, depth: depth);
+        Queue<ManaSelection>? choices = null, GameContext? view = null, CancellationToken ct = default) =>
+        mana.IsZero ? ValueTask.CompletedTask : ResolveAsync(Match(Added(player, source, mana)), choices, view, ct);
 
     internal static async ValueTask ResolveAsync(IReadOnlyList<ManaFiring> firings, Queue<ManaSelection>? choices,
-        GameContext? view, CancellationToken ct, Player? payer = null, Action? retain = null, int depth = 0)
+        GameContext? view, CancellationToken ct, Player? payer = null, Action? retain = null)
     {
         if (firings.Count == 0) return;
-        if (depth >= MaxDepth) throw new InvalidOperationException("Triggered mana abilities did not finish resolving.");
-        foreach (var firing in firings)
+        var pending = new Resolution(firings);
+        while (pending.Next(out var firing))
         {
+            ct.ThrowIfCancellationRequested();
             var output = firing.Options[0];
             if (firing.Options.Count > 1)
             {
@@ -149,20 +205,50 @@ internal static class TriggeredMana
                     output = planned;
             }
 
-            await ResolveAsync(Apply(firing, output, retain), choices, view, ct, payer, retain, depth + 1).ConfigureAwait(false);
+            pending.ApplyOutput(firing, output, retain);
         }
     }
 
-    internal static void ResolveNow(IReadOnlyList<ManaFiring> firings, int depth = 0)
+    internal static void ResolveNow(IReadOnlyList<ManaFiring> firings)
     {
         if (firings.Count == 0) return;
-        if (depth >= MaxDepth) throw new InvalidOperationException("Triggered mana abilities did not finish resolving.");
-        foreach (var firing in firings)
+        var pending = new Resolution(firings);
+        while (pending.Next(out var firing))
         {
             var output = firing.Options.Count > 1
                 ? firing.Chooser.Game?.Services.Triggers.ChooseManaForSynchronousEffect?.Invoke(firing) ?? firing.Options[0]
                 : firing.Options[0];
-            ResolveNow(Apply(firing, output, null), depth + 1);
+            pending.ApplyOutput(firing, output, null);
+        }
+    }
+
+    private sealed class Resolution
+    {
+        private readonly Stack<(ManaFiring Firing, Chain? Path)> pending = new();
+        private Chain? path;
+        internal Resolution(IReadOnlyList<ManaFiring> roots) => Push(roots, null);
+        internal bool Next(out ManaFiring firing)
+        {
+            if (pending.TryPop(out var entry))
+            {
+                (firing, path) = entry;
+                return true;
+            }
+            firing = null!;
+            return false;
+        }
+        internal void ApplyOutput(ManaFiring firing, ManaCost output, Action? retain)
+        {
+            var children = Apply(firing, output, retain);
+            // A chooser may repeat an addition and then take an exit.
+            // A mandatory choice between colours need not provide an exit.
+            bool hasExit = children.Count > 0 && firing.Options.Count > 1
+                && firing.Options.Any(option => AfterAddition(firing, option).Count == 0);
+            Push(children, hasExit ? null : Chain.Follow(firing, output, children, path));
+        }
+        private void Push(IReadOnlyList<ManaFiring> children, Chain? ancestry)
+        {
+            for (var i = children.Count - 1; i >= 0; i--) pending.Push((children[i], ancestry));
         }
     }
 
@@ -193,3 +279,5 @@ internal static class TriggeredMana
             && ReferenceEquals(choice.Chooser, firing.Chooser) && firing.Options.Contains(choice.Output)
             ? choices.Dequeue().Output : null;
 }
+
+internal sealed class ManaTriggerLoopException(string message) : Exception(message);

@@ -83,19 +83,23 @@ public class ManaAbilityActivator
     /// </summary>
     internal static async ValueTask<ManaCost> ProduceAsync(IManaAbility ability, Player player, IEventBus? eventBus,
         IReadOnlyList<ManaSelection>? selections = null, GameContext? view = null, CancellationToken ct = default,
-        Action? retain = null)
+        Action? retain = null, IReadOnlyList<ManaUnit>? activationPayment = null)
     {
-        var (mana, firings) = ProduceBase(ability, player, eventBus);
+        var (mana, firings) = ProduceBase(ability, player, eventBus, activationPayment: activationPayment);
         var choices = selections is null ? null : new Queue<ManaSelection>(selections);
         await TriggeredMana.ResolveAsync(firings, choices, view, ct, player, retain).ConfigureAwait(false);
         return mana;
     }
 
     private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) ProduceBase(
-        IManaAbility ability, Player player, IEventBus? eventBus, TriggerManager? triggers = null)
+        IManaAbility ability, Player player, IEventBus? eventBus, TriggerManager? triggers = null,
+        IReadOnlyList<ManaUnit>? activationPayment = null)
     {
-        var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.Activate());
-        player.DepositMana(mana, ManaUnit.SourceOf(ability), ManaDuration.Step, ability.SpendRestriction, ability.Rider);
+        // A sacrifice cost moves the source to a new zone object. The unit
+        // belongs to the object whose ability was activated (CR 106.3, 400.7).
+        var source = ManaUnit.SourceOf(ability);
+        var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ActivateWithPayment(activationPayment));
+        player.DepositMana(mana, source, ManaDuration.Step, ability.SpendRestriction, ability.Rider);
         var firings = TriggeredMana.ForActivation(ability, player, mana, triggers);
         if (!mana.IsZero)
             firings = [.. TriggeredMana.Match(TriggeredMana.Added(player, ability.Source, mana), triggers), .. firings];

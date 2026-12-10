@@ -38,6 +38,9 @@ public interface IManaAbility : IAbility
     /// </summary>
     ValueObjects.ManaCost Activate();
 
+    internal ValueObjects.ManaCost ActivateWithPayment(IReadOnlyList<Mana.ManaUnit>? units) =>
+        units is null ? Activate() : throw new InvalidOperationException("This ability does not declare a mana payment.");
+
     /// <summary>
     /// CR 601.2g / 605.3a — true when this ability's cost sacrifices a
     /// permanent (its own source included: a Treasure, an Eldrazi Spawn,

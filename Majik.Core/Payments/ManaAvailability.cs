@@ -32,6 +32,8 @@ internal sealed class ManaAvailability
     /// <summary>One untapped permanent's mana abilities (each source is used once).</summary>
     private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
+        private IReadOnlyList<IManaAbility>? _outputs;
+
         // #3949 — net of what an ability costs in mana (a Signet adds one).
         public int MaxTotal(Func<IManaAbility, int> output) =>
             Math.Max(0, Abilities.Max(a => output(a) - (a.ExtraCost?.Mana?.CheapestTotal ?? 0)));
@@ -40,8 +42,10 @@ internal sealed class ManaAvailability
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public Source? For(ManaSpendContext spend)
         {
-            var permitted = Abilities.Where(a => !spend.Withholds(a))
-                .SelectMany(a => ProjectedManaAbility.For(a, spend)).ToList();
+            // This snapshot prices all spells at one priority. The firings
+            // belong to the board, while spending restrictions belong to a cost.
+            _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
+            var permitted = _outputs.Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
             return permitted.Count == 0 ? null : new Source(Permanent, permitted);
         }
     }
@@ -100,11 +104,11 @@ internal sealed class ManaAvailability
         var sources = Sources
             .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude) && without?.Contains(s.Permanent) != true)
             .Select(s => s.For(spend)).OfType<Source>().ToList();
-        var maxTotal = pool.Total + sources.Sum(s => s.MaxTotal(a => a.ManaGenerated.TotalValue));
-        return CanPayFrom(pool, sources, cost, maxTotal);
+        var maxTotal = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
+        return CanPayFrom(pool, sources, cost, maxTotal, spend);
     }
 
-    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, int maxTotal)
+    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, int maxTotal, ManaSpendContext spend)
     {
         if (pool.CanPay(cost)) return true;
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
@@ -118,10 +122,9 @@ internal sealed class ManaAvailability
         {
             return cost.PhyrexianSplits().Any(split =>
                 Rules.LifePayment.CanPay(_payer, 2 * split.Count)
-                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), maxTotal));
+                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), maxTotal, spend));
         }
 
-        return ManaPaymentResolver.CanPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
-            _payer.SpendablePool(ManaSpendContext.None));
+        return ManaPaymentResolver.FindPayment(_payer.ManaPool, sources.Select(s => s.Abilities).ToList(), cost, spend, everySource: false) != null;
     }
 }

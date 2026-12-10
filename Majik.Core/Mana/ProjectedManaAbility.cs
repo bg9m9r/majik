@@ -13,8 +13,25 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal IManaAbility Ability { get; } = ability;
     internal ManaBundle Bundle { get; } = bundle;
     internal int? ChoiceIndex { get; } = bundle.Choices.Count == 0 ? null : index;
-    internal IReadOnlyList<ManaUnit> SpendableUnits =>
-        spend is { } context ? Bundle.Units.Where(u => u.CanSpendOn(context)).ToArray() : Bundle.Units;
+    private bool Restricted { get; } = bundle.Units.Any(u => u.Restriction != null);
+    internal IReadOnlyList<ManaUnit>? ActivationPayment { get; private init; }
+
+    internal static IManaAbility ForSpend(IManaAbility output, ManaSpendContext spend)
+    {
+        if (output is ProjectedManaAbility projected)
+            return projected.Restricted ? new ProjectedManaAbility(projected.Ability, projected.Bundle, spend, projected.ChoiceIndex ?? 0) : projected;
+        return spend.Permits(output.SpendRestriction) ? output
+            : new ProjectedManaAbility(output, new ManaBundle(UnitsOf(output), []), spend, 0);
+    }
+
+    internal static IManaAbility Funded(IManaAbility ability, IReadOnlyList<ManaUnit> paid)
+    {
+        var projection = ability as ProjectedManaAbility;
+        return new ProjectedManaAbility(projection?.Ability ?? ability,
+            projection?.Bundle ?? new ManaBundle(UnitsOf(ability), []), null, projection?.ChoiceIndex ?? 0)
+        { ActivationPayment = paid };
+    }
+
     public object Source => Ability.Source;
     public Players.Player Controller => Ability.Controller;
     public ManaCost ManaGenerated { get; } = bundle.Output(spend);
@@ -32,7 +49,7 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal static IReadOnlyList<ManaUnit> UnitsOf(IManaAbility ability) => ability is ProjectedManaAbility projected
         ? projected.Bundle.Units : ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
 
-    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null)
+    internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null, bool includeFeeders = false)
     {
         var original = ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
         // Nonnegative IDs in earlier recordings indexed the full product.
@@ -48,11 +65,13 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
             {
                 if (selectedOutput is null && (spend is null || spend.Value.Permits(ability.SpendRestriction)))
                     yield return ability;
+                else if (includeFeeders && selectedOutput is null)
+                    yield return new ProjectedManaAbility(ability, bundle, spend, output);
             }
             else
             {
                 var projected = new ProjectedManaAbility(ability, bundle, spend, output);
-                if (!projected.ManaGenerated.IsZero && (selectedOutput == null || projected.ChoiceIndex == selectedOutput))
+                if ((includeFeeders || !projected.ManaGenerated.IsZero) && (selectedOutput == null || projected.ChoiceIndex == selectedOutput))
                     yield return projected;
             }
             if (selectedOutput != null) yield break;

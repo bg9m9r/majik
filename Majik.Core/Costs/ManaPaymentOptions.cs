@@ -84,10 +84,7 @@ public sealed partial class ManaPaymentResolver
     /// false. The engine is the only judge: a source is listed when naming it,
     /// with the other listed sources, is accepted by
     /// <see cref="ProblemWith"/>, the same rule the payment uses. Probes only.
-    /// <para>Cost: one pass over the untapped permanents, one payment check
-    /// per subset of the sources whose abilities cost mana (one when there are
-    /// none), and up to four auto-pay
-    /// searches for the reason. It is
+    /// <para>Each listed source belongs to an executable selection. The list is
     /// built only for a seat that shows the prompt (a remote player), never in
     /// a bot's search.</para>
     /// </summary>
@@ -97,16 +94,29 @@ public sealed partial class ManaPaymentResolver
         ArgumentNullException.ThrowIfNull(cost);
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         var listed = new List<ManaSourceOption>();
-        var candidates = new List<ICard>();
-        var untapped = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Where(p => !p.IsTapped && !ReferenceEquals(p, exclude)).ToList();
-        var need = NeedWithFeeding(cost, untapped, pool, spend);
-        foreach (var perm in untapped)
+        var candidates = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(p => !p.IsTapped && !ReferenceEquals(p, exclude))
+            .Select(p => (Card: p, Abilities: ManualAbilities(p, spend))).Where(c => c.Abilities.Count != 0).ToList();
+        var options = candidates.Select(c => c.Abilities).ToList();
+        var costed = options.Any(group => group.Any(a => a.ExtraCost?.Mana != null));
+        // Free sources commute: one successful plan with every helpful source
+        // witnesses the entire list. With filters, require each source in turn.
+        var helpful = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
+            a is not ProjectedManaAbility { ManaGenerated.IsZero: true } &&
+            cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated))).ToList()).ToList();
+        var allFree = !costed && ManualPlan(payer, cost, helpful.Where(g => g.Count > 0).ToList(), spend, true) != null;
+        for (var i = 0; i < candidates.Count; i++)
         {
-            ICard card = perm;
-            var helping = HelpingAbilities(perm, need, pool, spend);
-            if (helping.Count == 0) continue;
-            candidates.Add(card);
+            var card = candidates[i].Card;
+            var helping = helpful[i].ToList();
+            if (!costed && (!allFree || helping.Count == 0)) continue;
+            if (costed)
+            {
+                var witness = ManualPlan(payer, cost, options, spend, everySource: false, required: i);
+                if (witness is null) continue;
+                var picked = witness.First(a => ReferenceEquals(a.Source, card));
+                if (helping.Count == 0) helping.Add(picked);
+            }
             // The payment uses an ability that sacrifices or discards only
             // when the source has no other that can be activated (PickAbilities).
             var spends = helping.All(a => a.CostSacrificesOrDiscards);
@@ -118,13 +128,6 @@ public sealed partial class ManaPaymentResolver
                 !spends ? ExtraCostNote(helping)
                     : onlyItself ? $"Sacrifices {card.Name}"
                     : $"{card.Name}'s mana ability sacrifices or discards something"));
-        }
-        // A source is listed only when naming it, with some of the others, is
-        // accepted (#3916, #4095).
-        if (listed.Count > 0)
-        {
-            var accepted = AcceptedSources(payer, cost, candidates, pool, spend, exclude);
-            listed.RemoveAll(o => !accepted.Contains(o.Source));
         }
         // #3885 — CR 601.2b: the player announces which Phyrexian pips to pay
         // with life. Auto-pay for a person pays them only with mana; when it
@@ -156,52 +159,20 @@ public sealed partial class ManaPaymentResolver
         return notes;
     }
 
-    /// <summary>
-    /// #4095 — the <paramref name="candidates"/> that are in some set of
-    /// sources <see cref="ProblemWith"/> accepts. Naming more sources whose
-    /// abilities cost no mana never stops a payment (each is tapped for mana
-    /// the payment may spend), but naming a source whose ability costs mana
-    /// does (a named source must pay, and its cost needs a feeder: CR 605.3a,
-    /// 601.2g). So each subset of those is tried, with every other candidate
-    /// that makes mana the set still needs.
-    /// </summary>
-    private HashSet<ICard> AcceptedSources(Player payer, ManaCost cost, IReadOnlyList<ICard> candidates, ManaCounts pool,
-        ManaSpendContext? spend, ICard? exclude)
-    {
-        var accepted = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
-        var costed = candidates.OfType<Permanent>()
-            .Where(p => EffectiveManaAbilities.For(p, _layers).Any(a => a.ExtraCost?.Mana is not null && Permitted(a, spend)))
-            .ToList();
-        // Without them, naming more sources never stops a payment: all the
-        // candidates together are accepted exactly when any set is (one check).
-        if (costed.Count == 0)
-        {
-            if (CanProduceFor(payer, cost, new SourceChoice(candidates), spend)) accepted.UnionWith(candidates);
-            return accepted;
-        }
-        var others = candidates.OfType<Permanent>().Where(p => !costed.Contains(p)).ToList();
-        var chosen = new List<Permanent>();
-        for (var size = 0; size <= costed.Count && accepted.Count < candidates.Count; size++)
-            TrySets(0, size);
-        return accepted;
+    private IReadOnlyList<IManaAbility> ManualAbilities(Permanent source, ManaSpendContext? spend) =>
+        EffectiveManaAbilities.For(source, _layers).Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
+            .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true)).ToList();
 
-        void TrySets(int from, int left)
+    private static List<IManaAbility>? ManualPlan(Player payer, ManaCost cost, IReadOnlyList<IReadOnlyList<IManaAbility>> options,
+        ManaSpendContext? spend, bool everySource, int required = -1)
+    {
+        foreach (var split in cost.PhyrexianSplits())
         {
-            if (left > 0)
-            {
-                for (var i = from; i <= costed.Count - left && accepted.Count < candidates.Count; i++)
-                {
-                    chosen.Add(costed[i]);
-                    TrySets(i + 1, left - 1);
-                    chosen.RemoveAt(chosen.Count - 1);
-                }
-                return;
-            }
-            var need = NeedWithFeeding(cost, chosen.Concat(others).ToList(), pool, spend);
-            var named = chosen.Concat(others.Where(o => HelpingAbilities(o, need, pool, spend).Count > 0)).Cast<ICard>().ToList();
-            if (named.Count == 0 || named.All(accepted.Contains)) return;
-            if (ProblemWith(payer, cost, named, spend, exclude, "this") is null) accepted.UnionWith(named);
+            if (!Rules.LifePayment.CanPay(payer, split.Count * 2)) continue;
+            if (FindPayment(payer.ManaPool, options, cost.PayPhyrexian(split), spend, everySource, required, manual: true) is { } found)
+                return found;
         }
+        return null;
     }
 
     /// <summary>
@@ -222,17 +193,19 @@ public sealed partial class ManaPaymentResolver
             return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { self },
                 $"{self.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).");
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
-        var need = NeedWithFeeding(cost,
-            named.OfType<Permanent>().Where(p => !p.IsTapped && payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, p))).ToList(),
-            pool, spend);
+        var controlled = payer.Zones.Battlefield.GetCards().OfType<Permanent>().ToHashSet();
+        if (named.Distinct().Count() == named.Count && named.All(s => s is Permanent p && !p.IsTapped && controlled.Contains(p)))
+        {
+            var options = named.Cast<Permanent>().Select(p => ManualAbilities(p, spend)).ToList();
+            if (options.All(o => o.Count > 0) && ManualPlan(payer, cost, options, spend, everySource: true) != null) return null;
+        }
         foreach (var source in named)
         {
-            if (WhyCannotHelp(source, need, pool, spend, payer) is { } why)
+            if (WhyCannotHelp(source, cost, pool, spend, payer) is { } why)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, why);
         }
-        return CanProduceFor(payer, cost, new SourceChoice(named), spend) ? null
-            : new(ManaPaymentProblemKind.SourcesDoNotPay, named,
-                $"Those sources cannot pay all of {cost.ToBraceString()} for {what}; name more of them (CR 601.2g).");
+        return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
+            $"Those sources cannot pay all of {cost.ToBraceString()} for {what}; name more of them (CR 601.2g).");
     }
 
     private string? WhyCannotHelp(ICard source, ManaCost cost, ManaCounts pool, ManaSpendContext? spend, Player payer)
@@ -250,38 +223,6 @@ public sealed partial class ManaPaymentResolver
         if (restricted.Count > 0)
             return $"{source.Name}'s {Which(restricted, activatable.Any(a => Permitted(a, spend)))}mana can be spent only on {RestrictionText(restricted)}, not on this (CR 106.4).";
         return $"{source.Name} makes no mana that {cost.ToBraceString()} still needs.";
-    }
-
-    /// <summary>
-    /// #4023 — the mana the payment still needs, with what the sources' own
-    /// mana costs need: a source whose helping ability costs mana (a Signet's
-    /// {1}, a filter land's {R/G}, Chromatic Star's {1}) is paid from the pool
-    /// during the payment (CR 605.3a, 601.2g), so a source that only feeds it
-    /// (Wastes for the Signet) makes mana the payment needs. Grown to a fixed
-    /// point over <paramref name="sources"/> (a feeder of a feeder); each
-    /// source adds the mana cost of one helping ability, since it is tapped
-    /// once. The list and the refusal both judge against it, so a feeder is
-    /// listed exactly when naming it with the others is accepted (#3916).
-    /// </summary>
-    private ManaCost NeedWithFeeding(ManaCost cost, IReadOnlyList<Permanent> sources, ManaCounts pool, ManaSpendContext? spend)
-    {
-        var need = cost;
-        var feeding = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
-        while (true)
-        {
-            var grown = false;
-            foreach (var perm in sources)
-            {
-                if (feeding.Contains(perm)) continue;
-                var costed = HelpingAbilities(perm, need, pool, spend)
-                    .FirstOrDefault(a => a.ExtraCost?.Mana is { IsZero: false });
-                if (costed is null) continue;
-                feeding.Add(perm);
-                need = need.Combine(costed.ExtraCost!.Mana!);
-                grown = true;
-            }
-            if (!grown) return need;
-        }
     }
 
     /// <summary>The abilities of <paramref name="perm"/> that can be activated

@@ -193,9 +193,12 @@ public static class Payment
     /// whose mana is made before it is paid (a mana ability's own cost,
     /// CR 605.3a) and for a cost with no mana (a sacrifice, a discard).
     /// </summary>
-    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context)
+    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context) => PayFromPool(cost, context, null);
+
+    internal static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context, IReadOnlyList<ManaUnit>? units)
     {
-        var plan = PlanWith(cost, context, []);
+        var plan = units is null ? PlanWith(cost, context, [])
+            : new PaymentPlan([], Assign(units, cost.Match) ?? [], []);
         var check = Validate(cost, plan, context);
         return check.IsValid ? PayActivated(cost, plan, context, ProducedMana.None)
             : Failed(ManaFailure(cost), check, ProducedMana.None);
@@ -311,7 +314,9 @@ public static class Payment
         return PickProjection(context.Payer, abilities, activations, cost.Spend,
             pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
                 ? Assign(units, match) : null) is { } selected
-            ? plan with { Assignments = selected.Result }
+            ? plan with { Assignments = selected.Result, Activations = selected.Abilities.Select((a, i) => activations[i] with
+                { Output = activations[i].Output ?? (a as ProjectedManaAbility)?.ChoiceIndex,
+                    ActivationPayment = (a as ProjectedManaAbility)?.ActivationPayment }).ToImmutableArray() }
             : plan;
     }
 
@@ -630,6 +635,29 @@ public static class Payment
     // Shared
     // ------------------------------------------------------------------
 
+    // Validation of an ordered manual plan and live payment use the same
+    // transition. Units of one colour can have different restrictions and riders.
+    internal static IEnumerable<(IManaAbility Step, ManaPool After)> ActivateFrom(ManaPool pool, IManaAbility ability,
+        IReadOnlyList<ManaUnit>? named = null)
+    {
+        var makes = ProjectedManaAbility.UnitsOf(ability);
+        if (ability.ExtraCost?.Mana is not { IsZero: false } price)
+        {
+            if (named is null or { Count: 0 }) yield return (ability, pool.Add(makes));
+            yield break;
+        }
+        var spend = ManaSpendContext.ForAbilityCost(ability.Source as ICard);
+        if (named != null)
+        {
+            var rest = pool.Remove(named);
+            if (rest.Total == pool.Total - named.Count && named.All(u => u.CanSpendOn(spend)) && Assign(named, price) != null)
+                yield return (ProjectedManaAbility.Funded(ability, named), rest.Add(makes));
+            yield break;
+        }
+        foreach (var paid in ManaUnitSelection.Payments(pool, price, spend))
+            yield return (ProjectedManaAbility.Funded(ability, paid), pool.Remove(paid).Add(makes));
+    }
+
     /// <summary>The pool once <paramref name="abilities"/> are activated in
     /// order, by what each says it makes: its own mana cost is paid from the
     /// mana that may pay an ability's cost (CR 106.4, 106.6), then its units
@@ -641,8 +669,8 @@ public static class Payment
         {
             if (ability.ExtraCost?.Mana is { IsZero: false } own)
             {
-                if (ManaUnitSelection.Select(pool, own, ManaSpendContext.ForAbilityCost(ability.Source as ICard)) is not { } paid)
-                    return null;
+                var paid = (ability as ProjectedManaAbility)?.ActivationPayment;
+                if (paid is null || pool.Remove(paid).Total != pool.Total - paid.Count) return null;
                 pool = pool.Remove(paid);
             }
             pool = pool.Add(ProjectedManaAbility.UnitsOf(ability));
@@ -656,22 +684,20 @@ public static class Payment
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
         ManaSpendContext? spend, Func<ManaPool, T?> accept) where T : struct
     {
-        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output).ToArray()).ToArray();
+        var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true).ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
-        var current = options.Select(o => o[0]).ToArray();
-        var varying = Enumerable.Range(0, options.Length).Where(i => options[i].Length > 1).ToArray();
-        return Pick(0);
+        var current = new IManaAbility[options.Length];
+        return Pick(0, payer.ManaPool);
 
-        (IManaAbility[], T)? Pick(int depth)
+        (IManaAbility[], T)? Pick(int depth, ManaPool pool)
         {
-            if (depth == varying.Length)
-                return PoolAfter(payer, current) is { } pool && accept(pool) is { } result
-                    ? (current, result) : null;
-            var i = varying[depth];
-            foreach (var option in options[i])
+            if (depth == options.Length)
+                return accept(pool) is { } result ? (current, result) : null;
+            foreach (var option in options[depth])
+            foreach (var (step, after) in ActivateFrom(pool, option, uses[depth].ActivationPayment))
             {
-                current[i] = option;
-                if (Pick(depth + 1) is { } found) return found;
+                current[depth] = step;
+                if (Pick(depth + 1, after) is { } found) return found;
             }
             return null;
         }
@@ -721,19 +747,22 @@ public static class Payment
         var abilities = AbilitiesOf(source, layers);
         for (var i = 0; i < abilities.Count; i++)
         {
-            if (ReferenceEquals(abilities[i], ability)) return Use(i);
+            if (ReferenceEquals(Underlying(abilities[i]), Underlying(ability))) return Use(i);
         }
         // CR 305.6 — the ability a basic land type gives is built anew on each
         // read, so it is found by what it makes. Those follow the printed ones.
         for (var i = abilities.Count - 1; i >= 0; i--)
         {
-            if (IsPlain(abilities[i]) && IsPlain(ability) && abilities[i].ManaGenerated.Equals(ability.ManaGenerated))
+            if (IsPlain(Underlying(abilities[i])) && IsPlain(Underlying(ability)) && abilities[i].ManaGenerated.Equals(ability.ManaGenerated))
                 return Use(i);
         }
         return Use(0);
 
-        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex };
+        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, ActivationPayment = projected?.ActivationPayment };
     }
+
+    private static IManaAbility Underlying(IManaAbility ability) =>
+        ability is DampingSphereCappedManaAbility capped ? capped.Inner : ability;
 
     private static bool IsPlain(IManaAbility ability) =>
         ability is ManaAbility { ExtraCost: null, SpendRestriction: null };
