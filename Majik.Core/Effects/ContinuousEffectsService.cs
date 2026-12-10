@@ -261,19 +261,8 @@ public sealed class ContinuousEffectsService
         if (_hadPoolReader) _generation++;
     }
 
-    internal Mana.ManaReadSnapshot? ManaReaders()
-    {
-        if (!_hadPoolReader) return null;
-        var active = _effects.OfType<IDefinedEffect>().Where(e =>
-            !e.Def.ManaReads.IsEmpty && ((ContinuousEffect)e).IsActive());
-        var reads = active.SelectMany(e => e.Def.ManaReads.Select(read => (read, e.You))).ToArray();
-        if (reads.Length == 0) return null;
-        return new(_boardRevision, reads.Select(r =>
-        {
-            var pool = r.You?.ManaPool.Counts ?? default;
-            return new Mana.ManaComparison(r.read.Amount.Count(pool), r.read.Relative?.Count(pool) ?? 0, r.read.Threshold);
-        }).ToArray());
-    }
+    internal long? ManaReaderRevision => _hadPoolReader && _effects.Any(e =>
+        e is IDefinedEffect { Def.ManaRead.ReadsPool: true } && e.IsActive()) ? _boardRevision : null;
 
     /// <summary>The cache generation: it moves with every invalidation, so a
     /// watcher knows whether any answer can have changed since it last asked.</summary>
@@ -349,7 +338,7 @@ public sealed class ContinuousEffectsService
     public void Register(ContinuousEffect effect)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
-        if (effect is IDefinedEffect defined && !defined.Def.ManaReads.IsEmpty) _hadPoolReader = true;
+        if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and

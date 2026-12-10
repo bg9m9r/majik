@@ -45,11 +45,11 @@ internal static class TriggeredMana
         var player = ability.Controller;
         var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
         var services = player.Game?.Services;
-        var readers = services?.Effects.ManaReaders();
+        var readerLive = services?.Effects.ManaReaderRevision != null;
         // With a live comparison even a simple activation could give a source a new type.
         // The player can float the mana, then cast using the actual pool. No projection
         // across an unverified change of characteristics can become an automatic proposal.
-        var conditional = services?.Triggers.HasManaAdded == true && readers?.Values.Any(r => r.Threshold != null) == true;
+        var conditional = services?.Triggers.HasManaAdded == true && readerLive;
         var orders = ManaEventGraph.Outcomes(player, ability.Source, raw);
         for (var i = 0; i < orders.Count; i++)
         {
@@ -69,7 +69,7 @@ internal static class TriggeredMana
             }
             // A live reader can change land types or trigger ownership during the chain. Only
             // offer floating mana and independent sources; manual activation still resolves in full.
-            if (services?.Triggers.HasManaAdded == true && readers != null) continue;
+            if (services?.Triggers.HasManaAdded == true && readerLive) continue;
             if (services != null && (services.Triggers.HasManaAdded || services.Replacements.Has<Effects.ManaAddition>()))
             {
                 // A later filter activation may need some of the same mana before the final payment.
@@ -179,7 +179,7 @@ internal static class TriggeredMana
         private readonly Stack<(ManaFiring Firing, Dictionary<ManaAddedEvent, Visit>? Ancestors, bool Repeated, object? Choices)> pending = new();
         private Dictionary<ManaAddedEvent, Visit>? ancestors;
 
-        private sealed record Visit(ManaReadSnapshot? Readers, object? LastChoice);
+        private sealed record Visit(long? ReaderRevision, object? LastChoice, long? Remaining);
         private object? lastChoice;
         private bool repeated;
 
@@ -224,10 +224,16 @@ internal static class TriggeredMana
             var addition = Added(firing.Recipient, firing.Card, output);
             Visit? prior = null;
             var seen = ancestors?.TryGetValue(addition, out prior) == true;
-            var readers = game?.Services.Effects.ManaReaders();
-            var proved = readers == null || prior?.Readers is { } old && prior.LastChoice == lastChoice
-                && readers.CyclesUntilStable(old) == 0;
-            if (seen && proved && game != null)
+            var revision = game?.Services.Effects.ManaReaderRevision;
+            long? remaining = null;
+            if (revision != null && seen && prior!.ReaderRevision == revision && prior.LastChoice == lastChoice)
+            {
+                // Start measuring only at a deterministic recurrence. A board
+                // mutation or intervening choice discards this event's window.
+                remaining = prior.Remaining is long n ? Math.Max(0, n - 1)
+                    : ManaPoolReaders.ObservationCycles(game!.Players, game.Services.Effects);
+            }
+            if (seen && (revision == null || remaining == 0) && game != null)
             {
                 var continuation = new ManaEventGraph(children);
                 if (continuation.Roots.Any(f => f.Edges.All(e => continuation.Distance(e) == null))
@@ -241,7 +247,7 @@ internal static class TriggeredMana
                 }
             }
             var path = ancestors == null ? new Dictionary<ManaAddedEvent, Visit>() : new(ancestors);
-            path[addition] = new Visit(readers, lastChoice);
+            path[addition] = new Visit(revision, lastChoice, remaining);
             Push(children, path, seen || repeated);
         }
 

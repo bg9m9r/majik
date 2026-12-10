@@ -32,7 +32,7 @@ public sealed record ContinuousEffectDef
         if (parts.IsDefaultOrEmpty)
             throw new ArgumentException("A continuous effect has at least one part.", nameof(parts));
         Parts = parts;
-        ManaReads = ManaPoolRead.Of(this).Distinct().ToImmutableArray();
+        ManaRead = ManaPoolRead.Of(this);
     }
 
     /// <summary>A definition with <paramref name="parts"/>, as a static ability
@@ -40,7 +40,7 @@ public sealed record ContinuousEffectDef
     public static ContinuousEffectDef Of(Selector affects, params LayerPart[] parts) =>
         new(affects, parts.ToImmutableArray(), DurationDef.WhileAbilityExists);
 
-    internal ImmutableArray<ManaPoolRead> ManaReads { get; }
+    internal ManaPoolRead ManaRead { get; }
 
     public Selector Affects { get; }
 

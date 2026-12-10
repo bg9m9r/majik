@@ -1,5 +1,9 @@
 using FluentAssertions;
 using Majik.Core.Events;
+using Majik.Core.Layers;
+using Majik.Core.Targeting;
+using Majik.Core.Effects;
+using Majik.Core.ValueObjects;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
@@ -52,23 +56,55 @@ public sealed class TriggeredManaBindingGuardTests
         }
         reads.Should().BeEquivalentTo(new[]
         {
-            "LegacyBoard.cs:Capture", "PtFormula.cs:Evaluate", "LiveDefinition.cs:Evaluate",
-            "ContinuousEffectsService.cs:ManaReaders"
+            "LegacyBoard.cs:Capture", "PtFormula.cs:Evaluate", "LiveDefinition.cs:Evaluate"
         });
         PoolReads("NewEffect.cs", "class Effect { bool Applies(Player p) => p.ManaPool.Green > 1; }")
             .Should().Equal("NewEffect.cs:Applies");
     }
 
     [Theory]
-    [InlineData(1, 0, 3, 0, 7, 2)]  // green grows by two; two further cycles reach seven
-    [InlineData(9, 0, 9, 2, 5, 2)]  // white gains on green; the strict comparison flips below five
-    [InlineData(3, 2, 4, 3, 5, 0)]  // both operands grow equally
-    public void DeterministicPoolComparisonsComputeTheirCrossing(int g0, int w0, int g1, int w1, int limit, long cycles)
+    [InlineData(1, 0, 3, 0, 7, 2)]
+    [InlineData(9, 0, 9, 2, 5, 2)]
+    [InlineData(3, 2, 4, 3, 5, 0)]
+    public void RelativePoolComparisonCrossingsFallWithinTheObservation(int g0, int w0, int g1, int w1, int limit, int crossing)
     {
-        var before = new Majik.Core.Mana.ManaReadSnapshot(1, [new(g0, w0, limit)]);
-        var after = new Majik.Core.Mana.ManaReadSnapshot(1, [new(g1, w1, limit)]);
-        after.CyclesUntilStable(before).Should().Be(cycles);
-        (after with { BoardRevision = 2 }).CyclesUntilStable(before).Should().BeNull();
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Forest");
+        var scope = new LiveScope(source, game.Alice, game.Services.Effects);
+        var filter = ObjectFilter.UnspentBelow(ManaColor.Green, limit, ManaColor.White);
+        game.AddMana(game.Alice, new string('G', g1) + new string('W', w1));
+        var initial = LiveDefinition.Matches(filter, scope, source);
+        var bound = Majik.Core.Mana.ManaPoolReaders.ObservationCycles(game.Game.Players, game.Services.Effects);
+        bound.Should().BeGreaterThan(crossing);
+        for (var i = 1; i <= Math.Max(crossing, 3); i++)
+        {
+            game.AddMana(game.Alice, new string('G', g1 - g0) + new string('W', w1 - w0));
+            LiveDefinition.Matches(filter, scope, source).Should().Be(crossing > 0 && i >= crossing ? !initial : initial);
+        }
+    }
+
+    [Fact]
+    public void ObservationIncludesBothOperandsAndAllLiveDefinitions()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var forest = (Permanent)game.Place(alice, "Forest");
+        var effects = game.Services.Effects;
+        var baseline = Majik.Core.Mana.ManaPoolReaders.ObservationCycles(game.Game.Players, effects);
+        baseline.Should().BeGreaterThanOrEqualTo(1000);
+        var filter = ObjectFilter.UnspentBelow(ManaColor.Green, 1700, ManaColor.White);
+        effects.Register(PtEffects.ForEach(forest, Quantity.Unspent(), 1, 1));
+        effects.Register(new DefinedStaticEffect(ContinuousEffectDef.Of(
+            Selector.SourceMatching(filter), new LayerPart.PtSet(PtFormula.Of(-300, 600))),
+            Layer.PT_SetBase, forest));
+        var revision = effects.ManaReaderRevision;
+        revision.Should().NotBeNull();
+        game.AddMana(alice, "G");
+        effects.ManaReaderRevision.Should().Be(revision);
+        Majik.Core.Mana.ManaPoolReaders.ObservationCycles(game.Game.Players, effects)
+            .Should().BeGreaterThanOrEqualTo(baseline + 1700 + 300 + 600 + 1);
+        effects.Clear();
+        effects.ManaReaderRevision.Should().NotBe(revision);
     }
 
     [Fact]

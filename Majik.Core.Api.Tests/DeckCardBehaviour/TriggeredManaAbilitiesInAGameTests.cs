@@ -556,17 +556,52 @@ public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestO
             Majik.Core.Layers.Quantity.Unspent(ManaColor.Green), 1, 1));
     }
 
-    [Fact]
-    [ExpectsContainedFault]
-    public async Task DeterministicSunWithOmnathStillDraws()
+    private sealed class LandWhilePowerHolds(Permanent sun, Creature omnath, int limit) : ContinuousEffect
+    {
+        public override Layer Layer => Layer.Type;
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+        public override bool AppliesTo(Permanent p) => p == sun && omnath.GetEffectivePower() <= limit;
+        public override void Apply(CreatureCharacteristics c) => c.Types.Add(CardType.Land);
+        public override void Apply(PermanentCharacteristics p) => p.Types.Add(CardType.Land);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(6)]
+    [InlineData(300)]
+    [InlineData(1500)]
+    public async Task OmnathPowerDurationEndsTheSunChain(int moreGreen)
     {
         var table = LiveTable.Create(new(Battlefield: ["Forest", "Caged Sun", "Omnath, Locus of Mana"]), new());
+        var sun = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Caged Sun");
+        var omnath = (Creature)table.In(table.Alice, ZoneType.Battlefield, "Omnath, Locus of Mana");
+        ColorChoice.Of(sun)!.Choose(ManaColor.Green);
+        Omnath(table);
+        int? greenAtPriority = null;
+        await table.RunAsync(table.InMain(() =>
+        {
+            table.Facade.ContinuousEffects.Register(new LandWhilePowerHolds(sun, omnath,
+                omnath.GetEffectivePower() + moreGreen));
+            return new ActivateManaAbilityCommand(table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G");
+        }, () => { greenAtPriority = table.Alice.ManaPool.Green; return null; }));
+        greenAtPriority.Should().Be(moreGreen + 1);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [ExpectsContainedFault]
+    public async Task DeterministicSunWithOmnathStillDraws(int seats)
+    {
+        var alice = new Seat(Battlefield: ["Forest", "Caged Sun", "Omnath, Locus of Mana"]);
+        var table = seats == 2 ? LiveTable.Create(alice, new()) : LiveTable.Create(alice, new(), new());
         LandSun(table);
         Omnath(table);
         await table.RunAsync(table.InMain(() => new ActivateManaAbilityCommand(
             table.In(table.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G")));
         var result = await table.Facade.FullGameTask!;
-        result.Standing.Rows.Should().OnlyContain(r => r.Left == LeaveReason.Draw);
+        table.Alice.ManaPool.Green.Should().BeGreaterThanOrEqualTo(1000);
+        result.Standing.Rows.Should().HaveCount(seats).And.OnlyContain(r => r.Left == LeaveReason.Draw);
     }
 
     [Fact]

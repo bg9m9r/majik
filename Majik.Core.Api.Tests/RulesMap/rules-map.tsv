@@ -697,7 +697,7 @@ rule	status	mechanism	owner
 306.5	implemented	Permanent	
 306.5a	proved in a game	Permanent; Planeswalker	
 306.5b	proved in a game	EntryCounters; CopyEffects; Planeswalker; ...	
-306.5c	proved in a game	Permanent; Planeswalker; StateSnapshotter	
+306.5c	proved in a game	Permanent; ManaPoolReaders; Planeswalker; ...	
 306.5d	not started		
 306.6	not started		
 306.7	proved in a game	BackFaceCharacteristics; CardDefRuntime; Fx; ...	
@@ -733,7 +733,7 @@ rule	status	mechanism	owner
 310.3	not started		
 310.4	not started		
 310.4a	not started		
-310.4b	tested only		
+310.4b	proved in a game	ManaPoolReaders	
 310.4c	not started		
 310.5	implemented	BattleState	
 310.6	not started		
