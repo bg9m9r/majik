@@ -186,7 +186,10 @@ public class CopiedDefinitionCardsGuardTests
         if (printedInstruction)
         {
             code.Should().Contain("TokenFactory.CreateCopies(").And.Contain("sourceObject:");
-            code.Should().NotMatchRegex(@"\bIsToken\s*=\s*true|\bMarkAsToken\s*\(",
+            // Scute Swarm also creates an ordinary Insect when its controller has fewer than six lands.
+            if (path.EndsWith("/ScuteSwarmFactory.cs", StringComparison.Ordinal))
+                code = code.Replace("TokenFactory.CreateOnBattlefield(VanillaInsectSpec,", "", StringComparison.Ordinal);
+            code.Should().NotMatchRegex(@"\bCreateOnBattlefield\s*\(|\bIsToken\s*=\s*true|\bMarkAsToken\s*\(",
                 $"{path} delegates donor-backed token creation to TokenFactory");
         }
     }
