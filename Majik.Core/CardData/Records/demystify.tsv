@@ -1,0 +1,4 @@
+card	line	proved by	text
+Demystify	hash	c6d19bb2afabea4d	
+Demystify	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
+Demystify	1	family:destroy-target(enchantment)	Destroy target enchantment.

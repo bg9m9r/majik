@@ -1,0 +1,4 @@
+card	line	proved by	text
+Esper Cormorants	hash	2e43a133267b2074	
+Esper Cormorants	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{U} Artifact Creature — Bird 3/3
+Esper Cormorants	1	family:combat-keyword(flying)	Flying

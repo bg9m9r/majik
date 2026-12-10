@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hussar Patrol	hash	abfbbf9b6691edca	
+Hussar Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{U} Creature — Human Knight 2/4
+Hussar Patrol	1	family:flash(this)	Flash
+Hussar Patrol	2	family:combat-keyword(vigilance)	Vigilance

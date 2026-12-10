@@ -1,0 +1,4 @@
+card	line	proved by	text
+Venerable Lammasu	hash	102393e15ddb370d	
+Venerable Lammasu	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{W} Creature — Lammasu 5/4
+Venerable Lammasu	1	family:combat-keyword(flying)	Flying

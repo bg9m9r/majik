@@ -1,0 +1,5 @@
+card	line	proved by	text
+Imperious Inkmage	hash	af47a64bdc1dbb6a	
+Imperious Inkmage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{B} Creature — Orc Warlock 3/3
+Imperious Inkmage	1	family:combat-keyword(vigilance)	Vigilance
+Imperious Inkmage	2	family:surveil(you;2;this enters)	When this creature enters, surveil 2.

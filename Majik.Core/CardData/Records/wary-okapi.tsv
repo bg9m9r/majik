@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wary Okapi	hash	6155d4aeef97f11f	
+Wary Okapi	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Antelope 3/2
+Wary Okapi	1	family:combat-keyword(vigilance)	Vigilance

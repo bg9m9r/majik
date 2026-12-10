@@ -1,0 +1,4 @@
+card	line	proved by	text
+Maned Serval	hash	5ed71559b8d420f0	
+Maned Serval	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Cat 1/4
+Maned Serval	1	family:combat-keyword(vigilance)	Vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tangle Mantis	hash	56f928d4493b0fc7	
+Tangle Mantis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Insect 3/4
+Tangle Mantis	1	family:combat-keyword(trample)	Trample

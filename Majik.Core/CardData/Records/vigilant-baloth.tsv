@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vigilant Baloth	hash	7669058bf0139258	
+Vigilant Baloth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Beast 5/5
+Vigilant Baloth	1	family:combat-keyword(vigilance)	Vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lost Leonin	hash	cdb7e948ba347288	
+Lost Leonin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Phyrexian Cat Soldier 2/1
+Lost Leonin	1	family:infect(this)	Infect

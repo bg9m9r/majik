@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moonglove Winnower	hash	c1f6d2bddb85b085	
+Moonglove Winnower	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Elf Rogue 2/3
+Moonglove Winnower	1	family:combat-keyword(deathtouch)	Deathtouch

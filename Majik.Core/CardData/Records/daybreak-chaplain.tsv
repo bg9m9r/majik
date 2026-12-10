@@ -1,0 +1,4 @@
+card	line	proved by	text
+Daybreak Chaplain	hash	55203372dd1fbe88	
+Daybreak Chaplain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Cleric 1/3
+Daybreak Chaplain	1	family:combat-keyword(lifelink)	Lifelink

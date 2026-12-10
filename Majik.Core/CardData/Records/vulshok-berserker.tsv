@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vulshok Berserker	hash	69a9110357681900	
+Vulshok Berserker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Human Berserker 3/2
+Vulshok Berserker	1	family:combat-keyword(haste)	Haste

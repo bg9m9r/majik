@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dawnstrike Paladin	hash	3bc2485ad768697a	
+Dawnstrike Paladin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Human Knight 2/4
+Dawnstrike Paladin	1	family:combat-keyword(vigilance)	Vigilance
+Dawnstrike Paladin	2	family:combat-keyword(lifelink)	Lifelink

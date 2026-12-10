@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wrecking Ball	hash	a1218ff0bc3bd2dd	
+Wrecking Ball	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{R} Instant
+Wrecking Ball	1	family:destroy-target(creature or land)	Destroy target creature or land.

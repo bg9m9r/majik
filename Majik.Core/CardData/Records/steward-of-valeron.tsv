@@ -1,0 +1,5 @@
+card	line	proved by	text
+Steward of Valeron	hash	e501bb77412f3f51	
+Steward of Valeron	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G}{W} Creature — Human Druid Knight 2/2
+Steward of Valeron	1	family:combat-keyword(vigilance)	Vigilance
+Steward of Valeron	2	family:tap-for-mana(G)	{T}: Add {G}.

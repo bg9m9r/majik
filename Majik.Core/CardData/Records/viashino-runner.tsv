@@ -1,0 +1,4 @@
+card	line	proved by	text
+Viashino Runner	hash	8c02024deb9227f8	
+Viashino Runner	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Lizard 3/2
+Viashino Runner	1	family:combat-keyword(menace)	Menace

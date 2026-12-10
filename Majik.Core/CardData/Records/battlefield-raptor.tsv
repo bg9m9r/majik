@@ -1,0 +1,4 @@
+card	line	proved by	text
+Battlefield Raptor	hash	b40fc0da66612484	
+Battlefield Raptor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Bird 1/2
+Battlefield Raptor	1	family:combat-keyword(flying;first strike)	Flying, first strike

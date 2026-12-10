@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rakdos Shred-Freak	hash	6f4da75082af2b5b	
+Rakdos Shred-Freak	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B/R}{B/R} Creature — Human Berserker 2/1
+Rakdos Shred-Freak	1	family:combat-keyword(haste)	Haste

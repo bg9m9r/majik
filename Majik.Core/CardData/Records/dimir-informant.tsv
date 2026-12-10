@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dimir Informant	hash	25021e8bbe3a8ef9	
+Dimir Informant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Human Rogue 1/4
+Dimir Informant	1	family:surveil(you;2;this enters)	When this creature enters, surveil 2.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Charging Badger	hash	7fc8acd18dbfe932	
+Charging Badger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Badger 1/1
+Charging Badger	1	family:combat-keyword(trample)	Trample

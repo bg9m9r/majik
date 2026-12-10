@@ -1,0 +1,4 @@
+card	line	proved by	text
+Oakgnarl Warrior	hash	a40302aea0d2f943	
+Oakgnarl Warrior	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Treefolk Warrior 5/7
+Oakgnarl Warrior	1	family:combat-keyword(vigilance;trample)	Vigilance, trample

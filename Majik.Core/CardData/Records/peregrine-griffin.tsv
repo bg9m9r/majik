@@ -1,0 +1,5 @@
+card	line	proved by	text
+Peregrine Griffin	hash	8920e9a62c387222	
+Peregrine Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Griffin 2/4
+Peregrine Griffin	1	family:combat-keyword(flying)	Flying
+Peregrine Griffin	2	family:combat-keyword(first strike)	First strike

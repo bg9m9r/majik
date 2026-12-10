@@ -1,0 +1,4 @@
+card	line	proved by	text
+Contagious Nim	hash	cc434b0e91120c79	
+Contagious Nim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Phyrexian Zombie 2/2
+Contagious Nim	1	family:infect(this)	Infect

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fatal Fumes	hash	fd97e4a76ebd2a77	
+Fatal Fumes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Instant
+Fatal Fumes	1	family:target-creature-gets(-4/-2)	Target creature gets -4/-2 until end of turn.

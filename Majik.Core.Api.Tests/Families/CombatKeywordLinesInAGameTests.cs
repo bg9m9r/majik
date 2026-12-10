@@ -45,26 +45,31 @@ public sealed class CombatKeywordLinesInAGameTests
     /// name, each value starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-
         ["Arcbound Stinger"] = "#4964 placed, it has no toughness: it enters with its counters only when cast",
         ["Archon of Cruelty"] = "#4964 another line of the card asks for targets",
         ["Aven Fisher"] = "#4964 another line of the card asks a yes/no",
         ["Bristlebud Farmer"] = "#4964 another line of the card asks a yes/no",
         ["Cabal Therapist"] = "#4964 another line of the card asks a yes/no",
+        ["Dragon's Eye Sentry"] = "#4964 a defender's first strike shows only when it blocks, and the game attacks with it",
         ["Drakuseth, Maw of Flames"] = "#4964 another line of the card asks for targets",
         ["Earthshaker Khenra"] = "#4964 another line of the card asks for targets",
         ["Falkenrath Noble"] = "#4964 another line of the card asks for targets",
         ["Fear of Falling"] = "#4964 another line of the card asks for targets",
         ["Felothar, Dawn of the Abzan"] = "#4964 another line of the card asks a yes/no",
+        ["Force of Savagery"] = "#4964 its toughness is 0: placed, it is put into the graveyard before the game can fight with it",
         ["Glorybringer"] = "#4964 another line of the card asks a yes/no (its exert, on the attack since #3953)",
         ["Goldvein Hydra"] = "#4964 placed, it has no toughness: it enters with its counters only when cast",
+        ["Haunted Guardian"] = "#4964 a defender's first strike shows only when it blocks, and the game attacks with it",
         ["Hydroid Krasis"] = "#4964 placed, it has no toughness: it enters with its counters only when cast",
+        ["Khenra Scrapper"] = "#4964 another line of the card asks a yes/no (its exert, on the attack)",
         ["Lumra, Bellow of the Woods"] = "#4964 its power and toughness count its controller's lands, and the games give it none",
         ["Marshal of the Lost"] = "#4964 another line of the card asks for targets (its attack trigger, since #3953)",
         ["Mossborn Hydra"] = "#4964 placed, it has no toughness: it enters with its counter only when cast",
+        ["Nef-Crop Entangler"] = "#4964 another line of the card asks a yes/no (its exert, on the attack)",
         ["Primeval Titan"] = "#4964 another line of the card asks a yes/no",
         ["Reveillark"] = "#4964 another line of the card asks for targets",
         ["Sun Titan"] = "#4964 another line of the card asks a yes/no",
+        ["Tah-Crop Elite"] = "#4964 another line of the card asks a yes/no (its exert, on the attack)",
         ["Wall of Spears"] = "#4964 a defender's first strike shows only when it blocks, and the game attacks with it",
         ["Zealous Conscripts"] = "#4964 another line of the card asks for targets",
     };

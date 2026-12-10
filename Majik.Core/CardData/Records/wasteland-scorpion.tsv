@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wasteland Scorpion	hash	c90634e9d6035b6e	
-Wasteland Scorpion	0	-	{2}{B} Creature — Scorpion 2/2
-Wasteland Scorpion	1	-	Deathtouch
+Wasteland Scorpion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Scorpion 2/2
+Wasteland Scorpion	1	family:combat-keyword(deathtouch)	Deathtouch
 Wasteland Scorpion	2	family:cycling({2})	Cycling {2}

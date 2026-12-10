@@ -1,0 +1,4 @@
+card	line	proved by	text
+Archweaver	hash	a9fe03a0971bd876	
+Archweaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Spider 5/5
+Archweaver	1	family:combat-keyword(reach;trample)	Reach, trample

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Roc Hunter	hash	c27ae16de2092b10	
+Roc Hunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Human Soldier 3/1
+Roc Hunter	1	family:combat-keyword(reach)	Reach

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bishop's Soldier	hash	f01a6bfdcab97aab	
+Bishop's Soldier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Vampire Soldier 2/2
+Bishop's Soldier	1	family:combat-keyword(lifelink)	Lifelink

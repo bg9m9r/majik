@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lantern Kami	hash	e49d008b9f36355b	
+Lantern Kami	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Spirit 1/1
+Lantern Kami	1	family:combat-keyword(flying)	Flying

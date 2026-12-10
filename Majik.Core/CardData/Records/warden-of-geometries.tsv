@@ -1,0 +1,5 @@
+card	line	proved by	text
+Warden of Geometries	hash	daf31e437ed3101c	
+Warden of Geometries	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Creature — Eldrazi Drone 2/3
+Warden of Geometries	1	family:combat-keyword(vigilance)	Vigilance
+Warden of Geometries	2	family:tap-for-mana(C)	{T}: Add {C}.

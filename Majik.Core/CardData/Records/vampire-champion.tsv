@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vampire Champion	hash	630b0f3dc31200e9	
+Vampire Champion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Vampire Soldier 3/3
+Vampire Champion	1	family:combat-keyword(deathtouch)	Deathtouch

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Deathgaze Cockatrice	hash	b1f610e26bbc121a	
+Deathgaze Cockatrice	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Creature — Cockatrice 2/2
+Deathgaze Cockatrice	1	family:combat-keyword(flying)	Flying
+Deathgaze Cockatrice	2	family:combat-keyword(deathtouch)	Deathtouch

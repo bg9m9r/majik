@@ -1,0 +1,4 @@
+card	line	proved by	text
+Prized Griffin	hash	369e4fdd31824730	
+Prized Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Griffin 3/4
+Prized Griffin	1	family:combat-keyword(flying)	Flying

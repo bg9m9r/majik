@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ripscale Predator	hash	590e7ad645127e3d	
+Ripscale Predator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Dinosaur 6/5
+Ripscale Predator	1	family:combat-keyword(menace)	Menace

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Zhalfirin Void	hash	a6461d7147aa322f	
+Zhalfirin Void	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Zhalfirin Void	1	family:scry(you;1;this enters)	When this land enters, scry 1.
+Zhalfirin Void	2	family:tap-for-mana(C)	{T}: Add {C}.

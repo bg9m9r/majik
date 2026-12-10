@@ -1,0 +1,5 @@
+card	line	proved by	text
+Silver Raven	hash	2a08e137114b795c	
+Silver Raven	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Artifact Creature — Bird 1/1
+Silver Raven	1	family:combat-keyword(flying)	Flying
+Silver Raven	2	family:scry(you;1;this enters)	When this creature enters, scry 1.

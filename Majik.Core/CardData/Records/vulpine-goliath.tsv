@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vulpine Goliath	hash	ae1206292eadb396	
+Vulpine Goliath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Fox 6/5
+Vulpine Goliath	1	family:combat-keyword(trample)	Trample

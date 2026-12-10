@@ -1,0 +1,6 @@
+card	line	proved by	text
+Winged Coatl	hash	00c576959ae6b215	
+Winged Coatl	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{U} Creature — Snake 1/1
+Winged Coatl	1	family:flash(this)	Flash
+Winged Coatl	2	family:combat-keyword(flying)	Flying
+Winged Coatl	3	family:combat-keyword(deathtouch)	Deathtouch

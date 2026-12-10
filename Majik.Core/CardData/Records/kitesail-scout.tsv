@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kitesail Scout	hash	d179e51d9c8e39f7	
+Kitesail Scout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Kor Scout 1/1
+Kitesail Scout	1	family:combat-keyword(flying)	Flying

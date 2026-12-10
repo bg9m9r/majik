@@ -73,7 +73,9 @@ public sealed class CharacteristicsInAGameTests
     /// that a <see cref="ValidatesAttribute"/> claims a line of (#4886: a
     /// card's done record needs its line 0 too), the cards whose rules text
     /// families claim in full (#4888), and the cards the engine
-    /// builds with no factory (the basic lands and the vanilla creatures).</summary>
+    /// builds with no factory (the basic lands and the vanilla creatures), and
+    /// every other pool card that no rule but its record refuses and that has no
+    /// rules text (#5374).</summary>
     public static IReadOnlyList<string> AllCards() =>
         Majik.Core.Api.Tests.DeckValidation.DeckValidation.Decks
             .SelectMany(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Cards)
@@ -81,6 +83,7 @@ public sealed class CharacteristicsInAGameTests
             .Concat(ImplementedCardNames.InlineFallbackNames)
             .Concat(OnlyLineZero)
             .Concat(Majik.Core.Api.Tests.Families.FamilyProofs.CardsMadeOfFamilies())
+            .Concat(Majik.Core.Api.Tests.Families.FamilyCards.WithoutRulesText().Select(c => c.Name))
             .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>Cards outside the validated decks with no rules text: line 0
@@ -379,7 +382,8 @@ public sealed class CharacteristicsInAGameTests
     // ── the game ────────────────────────────────────────────────────────
 
     /// <summary>Alice has the card in hand and <paramref name="lands"/>; Bob
-    /// has a creature and an artifact, so a spell with a target has one.</summary>
+    /// has two creatures, and an enchantment when the spell aims at one, so a
+    /// spell with a target has one.</summary>
     private static LiveTable Table(Printed printed, IReadOnlyList<string> lands, params string[] bobAlso)
     {
         var text = Repo.GetByName(printed.Name)?.OracleText ?? "";
@@ -395,12 +399,14 @@ public sealed class CharacteristicsInAGameTests
             ? Enumerable.Repeat("Savannah Lions", 4)
             : text.Contains("your devotion to red and green is less than seven", StringComparison.Ordinal)
                 ? Enumerable.Repeat("Burning-Tree Emissary", 3) : [];
+        // A spell that destroys or exiles "target enchantment" has one to aim at (#5374).
+        var enchantment = text.Contains("target enchantment", StringComparison.Ordinal) ? new[] { "Glorious Anthem" } : [];
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
             new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare, .. SpellItAnswers(text) is { } spell ? new[] { spell } : []],
                 Battlefield: [.. lands, .. fodder, .. devotion]),
-            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(bobAlso).ToArray()));
+            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(enchantment).Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
         // A Leyline is declined before the game (CR 103.6), to be cast from hand.
         if (text.Contains("in your opening hand, you may begin the game with", StringComparison.Ordinal))

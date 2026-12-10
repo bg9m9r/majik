@@ -1,3 +1,3 @@
 card	line	proved by	text
 Foot Soldiers	hash	e86be482d2bf3216	
-Foot Soldiers	0	-	{3}{W} Creature — Human Soldier 2/4
+Foot Soldiers	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Human Soldier 2/4

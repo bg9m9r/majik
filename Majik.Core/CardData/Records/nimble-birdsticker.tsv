@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nimble Birdsticker	hash	4dd93a9dbe3b15d9	
+Nimble Birdsticker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin 2/3
+Nimble Birdsticker	1	family:combat-keyword(reach)	Reach

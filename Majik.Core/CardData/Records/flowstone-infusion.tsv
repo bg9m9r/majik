@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flowstone Infusion	hash	4db4fc9a48664781	
+Flowstone Infusion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
+Flowstone Infusion	1	family:target-creature-gets(+2/-2)	Target creature gets +2/-2 until end of turn.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Insatiable Harpy	hash	c4c9ec5043df02a0	
+Insatiable Harpy	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Creature — Harpy 2/2
+Insatiable Harpy	1	family:combat-keyword(flying;lifelink)	Flying, lifelink

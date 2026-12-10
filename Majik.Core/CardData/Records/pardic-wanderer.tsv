@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pardic Wanderer	hash	2ab1884b2e88c42d	
+Pardic Wanderer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Golem 5/5
+Pardic Wanderer	1	family:combat-keyword(trample)	Trample

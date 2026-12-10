@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vampire of the Dire Moon	hash	e2c65afcd3b5af14	
+Vampire of the Dire Moon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Vampire 1/1
+Vampire of the Dire Moon	1	family:combat-keyword(deathtouch)	Deathtouch
+Vampire of the Dire Moon	2	family:combat-keyword(lifelink)	Lifelink

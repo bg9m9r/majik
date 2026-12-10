@@ -1,0 +1,5 @@
+card	line	proved by	text
+Consulate Skygate	hash	94c62037cffcaec5	
+Consulate Skygate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Wall 0/4
+Consulate Skygate	1	family:combat-keyword(defender)	Defender
+Consulate Skygate	2	family:combat-keyword(reach)	Reach

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Augury Owl	hash	43ac8fdf4ee8f7d0	
+Augury Owl	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Bird 1/1
+Augury Owl	1	family:combat-keyword(flying)	Flying
+Augury Owl	2	family:scry(you;3;this enters)	When this creature enters, scry 3.

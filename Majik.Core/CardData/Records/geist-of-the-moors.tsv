@@ -1,0 +1,4 @@
+card	line	proved by	text
+Geist of the Moors	hash	96aede5a39770b70	
+Geist of the Moors	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Spirit 3/1
+Geist of the Moors	1	family:combat-keyword(flying)	Flying

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Grappler Spider	hash	de3f9a02dffb73f2	
+Grappler Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Spider 2/1
+Grappler Spider	1	family:combat-keyword(reach)	Reach

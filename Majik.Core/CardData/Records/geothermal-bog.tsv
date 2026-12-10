@@ -1,0 +1,4 @@
+card	line	proved by	text
+Geothermal Bog	hash	8b5dfa4174e02eb4	
+Geothermal Bog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Mountain
+Geothermal Bog	1	family:enters-tapped(this)	This land enters tapped.

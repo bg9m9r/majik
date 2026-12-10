@@ -1,0 +1,4 @@
+card	line	proved by	text
+Knight of the Tusk	hash	adf1810db5ac27a8	
+Knight of the Tusk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W}{W} Creature — Human Knight 3/7
+Knight of the Tusk	1	family:combat-keyword(vigilance)	Vigilance

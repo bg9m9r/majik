@@ -1,0 +1,4 @@
+card	line	proved by	text
+Scion of Ugin	hash	daa97ba2e4a0aafb	
+Scion of Ugin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Creature — Dragon Spirit 4/4
+Scion of Ugin	1	family:combat-keyword(flying)	Flying

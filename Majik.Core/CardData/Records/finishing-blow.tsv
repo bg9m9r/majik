@@ -1,0 +1,4 @@
+card	line	proved by	text
+Finishing Blow	hash	c42d9da5070cdd73	
+Finishing Blow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Instant
+Finishing Blow	1	family:destroy-target(creature or planeswalker)	Destroy target creature or planeswalker.

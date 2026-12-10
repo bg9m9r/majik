@@ -1,0 +1,5 @@
+card	line	proved by	text
+Messenger Falcons	hash	e71ef6e5456652b4	
+Messenger Falcons	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G/U}{W} Creature — Bird 2/2
+Messenger Falcons	1	family:combat-keyword(flying)	Flying
+Messenger Falcons	2	family:enters-draw(1)	When this creature enters, draw a card.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mammoth Spider	hash	929a6515dfa458f3	
+Mammoth Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Spider 3/5
+Mammoth Spider	1	family:combat-keyword(reach)	Reach

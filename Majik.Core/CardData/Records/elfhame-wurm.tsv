@@ -1,0 +1,4 @@
+card	line	proved by	text
+Elfhame Wurm	hash	4fb5fb3a7684db08	
+Elfhame Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Wurm 5/4
+Elfhame Wurm	1	family:combat-keyword(vigilance;trample)	Vigilance, trample

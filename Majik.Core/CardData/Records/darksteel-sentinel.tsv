@@ -1,0 +1,6 @@
+card	line	proved by	text
+Darksteel Sentinel	hash	1452d87d39406b3d	
+Darksteel Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Golem 3/3
+Darksteel Sentinel	1	family:flash(this)	Flash
+Darksteel Sentinel	2	family:combat-keyword(vigilance)	Vigilance
+Darksteel Sentinel	3	family:indestructible(this)	Indestructible

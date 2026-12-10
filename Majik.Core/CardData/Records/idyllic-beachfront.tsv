@@ -1,0 +1,4 @@
+card	line	proved by	text
+Idyllic Beachfront	hash	d0c09aaeea8738ae	
+Idyllic Beachfront	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Plains Island
+Idyllic Beachfront	1	family:enters-tapped(this)	This land enters tapped.

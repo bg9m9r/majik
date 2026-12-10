@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stampeding Rhino	hash	943105010b062278	
+Stampeding Rhino	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Rhino 4/4
+Stampeding Rhino	1	family:combat-keyword(trample)	Trample

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sun Sentinel	hash	c27cdaef2b5e9870	
+Sun Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Soldier 2/2
+Sun Sentinel	1	family:combat-keyword(vigilance)	Vigilance

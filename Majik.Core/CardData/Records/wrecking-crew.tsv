@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wrecking Crew	hash	fbcb03f22829e43d	
+Wrecking Crew	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Human Warrior 4/5
+Wrecking Crew	1	family:combat-keyword(reach)	Reach
+Wrecking Crew	2	family:combat-keyword(trample)	Trample

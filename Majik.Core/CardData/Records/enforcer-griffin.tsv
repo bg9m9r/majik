@@ -1,0 +1,4 @@
+card	line	proved by	text
+Enforcer Griffin	hash	e484dafc0b95c6cd	
+Enforcer Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Griffin 3/4
+Enforcer Griffin	1	family:combat-keyword(flying)	Flying

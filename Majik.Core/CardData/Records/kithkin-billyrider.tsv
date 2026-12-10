@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kithkin Billyrider	hash	5bd5fc21206c7721	
+Kithkin Billyrider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Kithkin Knight 1/3
+Kithkin Billyrider	1	family:combat-keyword(double strike)	Double strike

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Benalish Knight	hash	9d7d5e9aadd83170	
+Benalish Knight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Knight 2/2
+Benalish Knight	1	family:flash(this)	Flash
+Benalish Knight	2	family:combat-keyword(first strike)	First strike

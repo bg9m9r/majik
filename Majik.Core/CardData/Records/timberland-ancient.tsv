@@ -1,5 +1,5 @@
 card	line	proved by	text
 Timberland Ancient	hash	0dfc8026755f286c	
-Timberland Ancient	0	-	{4}{G}{G} Creature — Treefolk 6/5
-Timberland Ancient	1	-	Reach, trample
+Timberland Ancient	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Treefolk 6/5
+Timberland Ancient	1	family:combat-keyword(reach;trample)	Reach, trample
 Timberland Ancient	2	family:typecycling(Forestcycling;{2})	Forestcycling {2}

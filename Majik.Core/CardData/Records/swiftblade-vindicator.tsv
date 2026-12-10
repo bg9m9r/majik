@@ -1,0 +1,6 @@
+card	line	proved by	text
+Swiftblade Vindicator	hash	1d2956da31954fcf	
+Swiftblade Vindicator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Creature — Human Soldier 1/1
+Swiftblade Vindicator	1	family:combat-keyword(double strike)	Double strike
+Swiftblade Vindicator	2	family:combat-keyword(vigilance)	Vigilance
+Swiftblade Vindicator	3	family:combat-keyword(trample)	Trample

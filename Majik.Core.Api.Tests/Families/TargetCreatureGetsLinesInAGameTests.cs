@@ -37,6 +37,10 @@ public sealed class TargetCreatureGetsLinesInAGameTests
     /// name, each value starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Agony Warp"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Bounty of Might"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Martial Glory"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
+        ["Seeds of Strength"] = "#5393 it prints the line more than once: one spell with a target for each paragraph",
     };
 
     public static readonly LineFamily Family = new("target-creature-gets", Read, NotYet);
@@ -57,6 +61,7 @@ public sealed class TargetCreatureGetsLinesInAGameTests
 
     private const string Big = "Scaled Wurm";   // 7/6
     private const string Small = "Memnite";     // 1/1
+    private static readonly (string Name, int Power, int Toughness) Huge = ("Impervious Greatwurm", 16, 16);
 
     [Theory]
     [MemberData(nameof(Cards))]
@@ -93,10 +98,19 @@ public sealed class TargetCreatureGetsLinesInAGameTests
             await game.RunTurnAsync(game.Alice);
 
             card.Zone.Should().Be(ZoneType.Graveyard, $"{name} was cast and resolved ({CardImplementation.RefusalOf(card)?.Reason})");
-            afterMain.Should().Be((7 + power, 6 + toughness), $"{name} gives the 7/6 {Big} {line.Parameters} (CR 613.4c)");
-            inEndStep.Should().Be((7 + power, 6 + toughness), "\"until end of turn\" lasts through the end step (CR 514.2)");
-            (wurm.GetEffectivePower(), wurm.GetEffectiveToughness()).Should().Be((7, 6), "the effect ends in the cleanup step (CR 514.2)");
-            wurm.Zone.Should().Be(ZoneType.Battlefield);
+            if (6 + toughness <= 0)
+            {
+                // No creature of this game outlasts it: the 7/6 is put into its owner's graveyard (CR 704.5f).
+                wurm.Zone.Should().Be(ZoneType.Graveyard, $"{name} gives the {Big} toughness {6 + toughness} (CR 704.5f)");
+            }
+            else
+            {
+                afterMain.Should().Be((7 + power, 6 + toughness), $"{name} gives the 7/6 {Big} {line.Parameters} (CR 613.4c)");
+                inEndStep.Should().Be((7 + power, 6 + toughness), "\"until end of turn\" lasts through the end step (CR 514.2)");
+                (wurm.GetEffectivePower(), wurm.GetEffectiveToughness()).Should().Be((7, 6), "the effect ends in the cleanup step (CR 514.2)");
+                wurm.Zone.Should().Be(ZoneType.Battlefield);
+            }
+            beside.Zone.Should().Be(ZoneType.Battlefield);
             (beside.GetEffectivePower(), beside.GetEffectiveToughness()).Should().Be((7, 6), "only the target changes");
             damage.Should().BeEmpty("a change of toughness is not damage");
             (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((20, 20));
@@ -120,6 +134,21 @@ public sealed class TargetCreatureGetsLinesInAGameTests
                 memnite.MarkedDamage.Should().Be(0);
             }
             damage.Should().BeEmpty("no damage is dealt");
+        }
+
+        // A change that kills the 7/6 shows its power on a creature that outlasts it (Eyes of the Beholder's -11).
+        if (6 + toughness <= 0 && Huge.Toughness + toughness > 0)
+        {
+            using var game = new TestGame();
+            var card = Castable(game, row);
+            var huge = (Permanent)game.Place(game.Bob, Huge.Name);
+            (await game.CastAsync(game.Alice, card, huge)).Should().BeTrue($"{name} is cast at {Huge.Name}");
+            await game.ResolveAsync();
+            SpellLines.HasResolved(game, card, row);
+            huge.Zone.Should().Be(ZoneType.Battlefield);
+            (huge.GetEffectivePower(), huge.GetEffectiveToughness()).Should().Be(
+                (Huge.Power + power, Huge.Toughness + toughness),
+                $"{name} gives the {Huge.Power}/{Huge.Toughness} {Huge.Name} {line.Parameters} (CR 613.4c)");
         }
 
         // "Target creature": each creature, whoever controls it, and nothing

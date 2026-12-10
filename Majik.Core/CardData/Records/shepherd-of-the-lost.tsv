@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shepherd of the Lost	hash	58bfe302aff50f61	
+Shepherd of the Lost	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Angel 3/3
+Shepherd of the Lost	1	family:combat-keyword(flying;first strike;vigilance)	Flying, first strike, vigilance

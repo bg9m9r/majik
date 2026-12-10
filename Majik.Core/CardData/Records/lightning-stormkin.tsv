@@ -1,0 +1,5 @@
+card	line	proved by	text
+Lightning Stormkin	hash	48635aa54a0ba424	
+Lightning Stormkin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{R} Creature — Elemental Wizard 2/2
+Lightning Stormkin	1	family:combat-keyword(flying)	Flying
+Lightning Stormkin	2	family:combat-keyword(haste)	Haste

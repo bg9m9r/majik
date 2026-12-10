@@ -1,0 +1,4 @@
+card	line	proved by	text
+Desecration Plague	hash	f3a70000ebda7b9c	
+Desecration Plague	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Sorcery
+Desecration Plague	1	family:destroy-target(enchantment or land)	Destroy target enchantment or land.

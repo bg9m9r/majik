@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sabretooth Tiger	hash	5b47da6e339bf447	
+Sabretooth Tiger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Cat 2/1
+Sabretooth Tiger	1	family:combat-keyword(first strike)	First strike

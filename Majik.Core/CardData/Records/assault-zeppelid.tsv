@@ -1,0 +1,4 @@
+card	line	proved by	text
+Assault Zeppelid	hash	63ddcbb6264f5ee7	
+Assault Zeppelid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{U} Creature — Beast 3/3
+Assault Zeppelid	1	family:combat-keyword(flying;trample)	Flying, trample

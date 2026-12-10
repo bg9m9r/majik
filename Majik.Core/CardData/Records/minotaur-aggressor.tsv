@@ -1,0 +1,4 @@
+card	line	proved by	text
+Minotaur Aggressor	hash	f652432c69863740	
+Minotaur Aggressor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{R} Creature — Minotaur Berserker 6/2
+Minotaur Aggressor	1	family:combat-keyword(first strike;haste)	First strike, haste

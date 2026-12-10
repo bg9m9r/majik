@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sage's Row Savant	hash	8bc3fecd1288cfe1	
+Sage's Row Savant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Vedalken Wizard 2/1
+Sage's Row Savant	1	family:scry(you;2;this enters)	When this creature enters, scry 2.

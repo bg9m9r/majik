@@ -1,0 +1,4 @@
+card	line	proved by	text
+Veteran Cavalier	hash	29fb1729a1235074	
+Veteran Cavalier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Human Knight 2/2
+Veteran Cavalier	1	family:combat-keyword(vigilance)	Vigilance

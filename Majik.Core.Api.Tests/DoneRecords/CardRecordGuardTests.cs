@@ -232,7 +232,6 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
     /// player's game, playable where it gets proved.</summary>
     [Theory]
     [InlineData("Natural Spring", "3GG")]
-    [InlineData("Pensive Minotaur", "2R")]
     [InlineData("Catalog", "2U")] // refused by name until #4937 judged the class
     public async Task InAPlayersGame_ACardWithNoDefinitionAndNoRecordIsNotCast(string name, string mana)
     {
@@ -262,10 +261,15 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
     {
         var repo = new EmbeddedCardRepository();
         var simpleCost = new System.Text.RegularExpressions.Regex(@"^(\{[0-9WUBRG]\})+$");
-        var row = CardRecords.CardsWithADefinition().OrderBy(r => r.Name, StringComparer.Ordinal).First(r =>
+        // A card with a definition (the deck check calls one without it not implemented) and a creature
+        // whose text is only keywords, so that the game asks nothing when it is cast, and that every rule
+        // but its record lets through: whichever card that is while some card is not proved.
+        var row = repo.Search(null, implementedOnly: false, limit: int.MaxValue).OrderBy(r => r.Name, StringComparer.Ordinal).First(r =>
             r.TypeLine.StartsWith("Creature", StringComparison.Ordinal) && simpleCost.IsMatch(r.ManaCost ?? "")
-            && string.IsNullOrEmpty(r.OracleText) && CardImplementation.NotProved(r.Name) is not null
-            && CardImplementation.IsImplementedInFull(r.Name, out _));
+            && r.Faces.Count == 0 && r.Layout == "normal" && EmbeddedCardRepository.HasFactory(r.Name)
+            && !string.IsNullOrEmpty(r.OracleText) && !System.Text.RegularExpressions.Regex.IsMatch(r.OracleText, @"[:(]|\b(?:When|Whenever|At|target|enters|each|choose)\b|\n")
+            && CardImplementation.NotProved(r.Name) is { } unproved
+            && CardPlayability.RefusedIn([r.Name], repo) is [{ } only] && only.Reason == unproved.Reason);
         var mana = row.ManaCost!.Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal);
         var why = CardImplementation.NotProved(row.Name)!;
         output.WriteLine($"{row.Name}: {why.Reason}");

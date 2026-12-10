@@ -1,0 +1,5 @@
+card	line	proved by	text
+Angelic Wall	hash	0290cf82e36a9989	
+Angelic Wall	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Wall 0/4
+Angelic Wall	1	family:combat-keyword(defender)	Defender
+Angelic Wall	2	family:combat-keyword(flying)	Flying

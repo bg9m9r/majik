@@ -1,0 +1,4 @@
+card	line	proved by	text
+King Cheetah	hash	233fadf9d1a7c5c2	
+King Cheetah	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Cat 3/2
+King Cheetah	1	family:flash(this)	Flash

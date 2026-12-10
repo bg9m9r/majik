@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dragon Sniper	hash	be0fc2a0f2f358db	
+Dragon Sniper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Human Archer 1/1
+Dragon Sniper	1	family:combat-keyword(reach;vigilance;deathtouch)	Reach, vigilance, deathtouch

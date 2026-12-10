@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sentinels of Glen Elendra	hash	5fae03de6e7479c5	
+Sentinels of Glen Elendra	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Faerie Soldier 2/3
+Sentinels of Glen Elendra	1	family:flash(this)	Flash
+Sentinels of Glen Elendra	2	family:combat-keyword(flying)	Flying

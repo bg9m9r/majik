@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kraul Raider	hash	f71bb9d9083ce870	
+Kraul Raider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Insect Warrior 2/3
+Kraul Raider	1	family:combat-keyword(menace)	Menace

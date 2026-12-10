@@ -1,0 +1,4 @@
+card	line	proved by	text
+Serra Sphinx	hash	56cdc434959963ed	
+Serra Sphinx	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Creature — Sphinx 4/4
+Serra Sphinx	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

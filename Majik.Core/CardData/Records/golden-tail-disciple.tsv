@@ -1,0 +1,4 @@
+card	line	proved by	text
+Golden-Tail Disciple	hash	00a59d765acfe270	
+Golden-Tail Disciple	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Enchantment Creature — Fox Monk 2/3
+Golden-Tail Disciple	1	family:combat-keyword(lifelink)	Lifelink

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Muse Drake	hash	c80b0414136dea59	
+Muse Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Drake 1/3
+Muse Drake	1	family:combat-keyword(flying)	Flying
+Muse Drake	2	family:enters-draw(1)	When this creature enters, draw a card.
