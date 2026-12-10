@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Players.Agents;
 /// graveyard among other things (Scavenging Ooze, Agatha's Soul Cauldron) is
 /// not marked.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GraveyardHateInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
