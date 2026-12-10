@@ -43,3 +43,4 @@ Majik.Core.Api.Tests/RulesMap/rules-map.tsv                  merge=majik-rows
 Majik.Core.Api.Tests/RulesMap/rule-owners.tsv                merge=majik-rows
 Majik.Core.Tests/Definitions/copied-registrations-other-kind.tsv merge=majik-rows
 Majik.Core.Tests/Definitions/copied-triggers-other-kind.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv merge=majik-rows

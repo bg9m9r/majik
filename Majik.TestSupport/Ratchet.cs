@@ -34,12 +34,18 @@ public static class Ratchet
         /// slashes), or null when the tree has no such file.</summary>
         string? Read(string path);
 
+        /// <summary>Bytes of a required binary input, such as the compressed card pool.</summary>
+        byte[] ReadBytes(string path);
+
         /// <summary>The files under a folder, as paths from the repository root.</summary>
         IReadOnlyList<string> Files(string folder);
     }
 
     /// <summary>The tree the test runs in.</summary>
     public static ITree Working => new WorkingTree(RepoRoot());
+
+    /// <summary>The merge-base tree used for set comparisons. Null only in archive mode.</summary>
+    public static ITree? Base => BaseCommit(RepoRoot()) is { } commit ? new CommittedTree(RepoRoot(), commit) : null;
 
     /// <summary>
     /// What rose: one line per key that <paramref name="count"/> finds more
@@ -161,6 +167,8 @@ public static class Ratchet
 
     private sealed class WorkingTree(string root) : ITree
     {
+        public byte[] ReadBytes(string path) => File.ReadAllBytes(Path.Combine(root, path));
+
         public string? Read(string path)
         {
             var full = Path.Combine(root, path);
@@ -181,6 +189,21 @@ public static class Ratchet
 
     private sealed class CommittedTree(string root, string commit) : ITree
     {
+        public byte[] ReadBytes(string path)
+        {
+            var start = new ProcessStartInfo("git")
+            {
+                WorkingDirectory = root, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
+                ArgumentList = { "show", $"{commit}:{path}" },
+            };
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("git did not start");
+            using var bytes = new MemoryStream();
+            process.StandardOutput.BaseStream.CopyTo(bytes);
+            process.WaitForExit();
+            if (process.ExitCode != 0) throw new IOException($"Cannot read {path} at {commit}.");
+            return bytes.ToArray();
+        }
+
         public string? Read(string path) => Git(root, "show", $"{commit}:{path}");
 
         public IReadOnlyList<string> Files(string folder) =>
