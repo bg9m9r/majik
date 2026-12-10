@@ -2,7 +2,7 @@
 
 The card pool, the loader, how a card gets its behaviour, legality, and keyword parsing. The rules an agent must follow are in `CLAUDE.md`; this file is the detail. Edit this file, not `CLAUDE.md`, when a change alters what it says.
 
-The engine reads its pool (every card Modern, Legacy, Vintage or Commander has, banned and restricted ones included, which covers Pauper; #4700, #4882) from a gzipped JSON resource embedded in `Majik.Core`:
+The engine reads its pool (every card that at least one supported format lets into a deck, legal or restricted: Commander, Modern, Vintage, Standard, Pioneer, Pauper, Legacy; a card all of them ban or lack, such as Conspiracy, ante and dexterity cards, is left out by `CardPoolRule`; #5428, #4677, #4700, #4882) from a gzipped JSON resource embedded in `Majik.Core`:
 
 - **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (its row count is `cards` in `Majik.Core/CardData/Catalog/summary.tsv`; the file keeps its old name). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
 - **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
@@ -18,7 +18,7 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
   --diff Majik.Core/CardData/Embedded/modern-cards.json.gz --report <path-outside-the-repo>/seed-diff
 ```
 
-`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards Modern, Legacy, Vintage or Commander has, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted; a sticker sheet is dropped, because it is not a card (CR 123.2). Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
+`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards `CardPoolRule` keeps (the one place the rule is written), dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. A card banned in one supported format and legal or restricted in another stays. `export-modern-cards --filter-seed <seed>` applies the rule to a seed's own stored legalities, with no download (#5428). A sticker sheet is dropped, because it is not a card (CR 123.2). Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
 
 ## Legality is per format
 
