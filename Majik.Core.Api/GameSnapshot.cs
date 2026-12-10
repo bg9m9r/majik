@@ -40,7 +40,8 @@ public sealed record GameSnapshot(
     // to translate id-bearing commands (PlayLand / Cast / DeclareAttackers /
     // target / mana picks …) onto the rebuilt facade's live cards by name +
     // position. Null/empty for legacy snapshots and id-free command logs.
-    IReadOnlyDictionary<Guid, string>? InstanceNames = null)
+    IReadOnlyDictionary<Guid, string>? InstanceNames = null,
+    IReadOnlyDictionary<Guid, Majik.Core.Game.ReplayInstanceKey>? InstanceKeys = null)
 {
     /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
     /// never written.</summary>
@@ -57,4 +58,7 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command);
+public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+
+/// <summary>Trusted binding captured for a card operand of an accepted command.</summary>
+public sealed record ReplayOperand(string Field, int Position, Majik.Core.Game.ReplayInstanceKey Key, int ZoneChangeCount);

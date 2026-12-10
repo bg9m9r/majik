@@ -251,6 +251,7 @@ public partial class ZoneService
     internal static void StandInFace(Card card, Card face)
     {
         face.BackFaceOf = card;
+        card.Owner?.Game?.ReplayInstances.Share(card, face);
         var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;
         var index = zone.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count();
         card.SetAside();
@@ -601,6 +602,7 @@ public partial class ZoneService
             if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
             return;
         }
+        controller.Game?.ReplayInstances.Created(obj);
         obj.StartAsNewObjectIn(from);
         // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
         var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with

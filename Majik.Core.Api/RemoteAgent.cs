@@ -152,7 +152,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// the engine loop — handlers must not block.</summary>
     public event Action<IReadOnlyList<Type>>? PromptRequested;
 
-    public void Submit(GameCommand command)
+    public void Submit(GameCommand command) => Submit(command, null);
+
+    internal void Submit(GameCommand command, Action? accepted)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -195,6 +197,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 _pendingSurveilPeeked, _pendingScryPeeked, _pendingRevealedEligible,
                 _pendingChoiceCandidates, _pendingChoiceKind, _pendingTargetCandidates,
                 _pendingDamageDivisionTargets);
+
+            accepted?.Invoke();
 
             // Valid: retire the prompt, then hand the engine its answer — still
             // under the lock, so a concurrent Close can't slip in between. The
@@ -774,6 +778,13 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
+    internal ICard? ReplayCard(Guid id)
+    {
+        foreach (var pool in new[] { _pendingTargetCandidates, _pendingChoiceCandidates, _pendingDamageDivisionTargets })
+            if (pool?.FirstOrDefault(c => CandidateMatchesId(c, id)) is ICard card) return card;
+        return _cardLookup?.Invoke(id);
+    }
+
     private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player) == id,

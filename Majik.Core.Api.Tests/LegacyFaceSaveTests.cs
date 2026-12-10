@@ -1,0 +1,44 @@
+using System.Text.Json;
+using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Xunit;
+
+namespace Majik.Core.Api.Tests;
+
+public sealed class LegacyFaceSaveTests
+{
+    private static GameSnapshot Read()
+    {
+        using var input = typeof(LegacyFaceSaveTests).Assembly.GetManifestResourceStream(
+            "Majik.Core.Api.Tests.Fixtures.legacy-delver-save.json")!;
+        return JsonSerializer.Deserialize<GameSnapshot>(input, JsonSerializerOptions.Web)!;
+    }
+
+    private static GameFacade Position(bool another = false) => LiveTable.Create(
+        new Seat(Hand: ["Giant Growth"], Battlefield: ["Forest", "Delver of Secrets"],
+            Library: Enumerable.Repeat("Lightning Bolt", 12).ToArray(), Wastes: 0),
+        new Seat(Battlefield: another ? ["Delver of Secrets"] : [], Wastes: 12)).Facade;
+
+    [Fact]
+    public async Task RestoresTheFrontTargetWhoseSavedNameIsTheBack()
+    {
+        var old = Read();
+        old.InstanceKeys.Should().BeNull();
+        var original = old.Log.Select(l => l.Command).OfType<ChooseTargetsCommand>().Single().TargetInstanceIds.Single();
+        old.InstanceNames![original].Should().Be("Insectile Aberration");
+        using var rebuilt = await GameFacade.FromSnapshot(old, () => Position());
+        var back = rebuilt.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Insectile Aberration");
+        back.InstanceId.Should().NotBe(original);
+        rebuilt.Log.Actions.Select(l => l.Command).OfType<ChooseTargetsCommand>().Single().TargetInstanceIds.Should().Equal(back.InstanceId);
+        rebuilt.Log.Count.Should().Be(old.Log.Count);
+    }
+
+    [Fact]
+    public async Task ReportsTheAmbiguousLegacyTargetAndCommand()
+    {
+        var replay = () => GameFacade.FromSnapshot(Read(), () => Position(another: true));
+        await replay.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*ChooseTargetsCommand*TargetInstanceIds[0]*2 legal matches*");
+    }
+}
