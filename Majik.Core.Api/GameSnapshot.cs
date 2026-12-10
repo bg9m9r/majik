@@ -53,7 +53,16 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null);
+public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null)
+{
+    /// <summary>Host-only trigger identities, in the order the player submitted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }
+}
+
+/// <summary>One firing, identified within its physical source or by exact wire ID.</summary>
+public sealed record ReplayTriggerEntry(Majik.Core.Game.ReplayInstanceKey? Source, int? Incarnation, int? CreationSlot,
+    int Occurrence, Guid? ExactId = null);
 
 /// <summary>Trusted binding captured for a card operand of an accepted command.</summary>
 public sealed record ReplayOperand(string Field, int Position, Majik.Core.Game.ReplayInstanceKey Key, int ZoneChangeCount,
