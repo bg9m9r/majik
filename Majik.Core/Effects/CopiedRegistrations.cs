@@ -62,6 +62,7 @@ internal static class CopiedRegistrations
         // way leaves that copy with the template's card in it, which a later registration would then reach.
         var notCarried = new List<string>();
         var registrations = new List<(Action Register, Action Undo)>();
+        var reboundEffects = new List<ContinuousEffect>();
         var found = 0;
         bool Rebound<T>(string what, object? made, out T again)
         {
@@ -89,12 +90,8 @@ internal static class CopiedRegistrations
         foreach (var effect in scratch.Effects.RegisteredEffects.Except(effectsBefore))
         {
             if (!Rebound($"continuous effect {effect?.GetType().Name}", effect, out ContinuousEffect again)) continue;
-            registrations.Add((() =>
-            {
-                // CR 613.7b — made now, in the copy's game.
-                again.RenewCreationTime(game.Timestamps);
-                effects.Register(again);
-            }, () => effects.Unregister(again)));
+            reboundEffects.Add(again);
+            registrations.Add((static () => { }, () => effects.Unregister(again)));
         }
 
         if (game.Services.EventBus is EventBus bus)
@@ -117,6 +114,12 @@ internal static class CopiedRegistrations
         if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
 
         foreach (var (register, _) in registrations) register();
+        foreach (var effect in reboundEffects)
+        {
+            // CR 613.7b — made now, in the copy's game.
+            effect.RenewCreationTime(game.Timestamps);
+            effects.Register(effect);
+        }
         if (registrations.Count > 0)
         {
             effects.Register(RuleEffects.WhileCopying(target, expiresAtEndOfTurn, tracking, () =>
