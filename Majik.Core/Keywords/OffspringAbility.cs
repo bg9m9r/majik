@@ -1,9 +1,8 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Players;
+using Majik.Core.Effects;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
-using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Keywords;
@@ -22,22 +21,8 @@ namespace Majik.Core.Keywords;
 /// creates a token that's a copy of it, except it's 1/1." — built here.</item>
 /// </list>
 ///
-/// <para>This helper attaches the ETB triggered ability to a creature factory.
-/// On resolution the trigger checks the cast-time <see cref="Card.WasOffspringPaid"/>
-/// sentinel; if set, it mints one token that copies the creature's copiable
-/// characteristics (name, subtypes, keyword abilities, colours — CR 707.2 /
-/// 706.2) with power and toughness OVERRIDDEN to 1/1 (CR 702.169b — the copy is
-/// 1/1 regardless of the original's printed P/T). The token enters under the
-/// creature's controller. Whether or not the cost was paid, the trigger then
-/// clears the sentinel (CR 400.7) so a later blink / re-cast of the same card
-/// does not re-read a stale payment.</para>
-///
-/// <para>The token-copy reuses the same <see cref="TokenFactory.TokenSpec"/>
-/// from-source snapshot the "create a token that's a copy of target creature"
-/// family uses (Cackling Counterpart etc.), with the P/T fields forced to 1.
-/// Like that family, only the source's printed keyword abilities are mirrored
-/// onto the token (not arbitrary triggered/activated abilities) — the v1 copy
-/// boundary shared with <see cref="Majik.Core.Effects.CopyEffects"/>.</para>
+/// <para>The paid spell's trigger copies the permanent as it exists on resolution, or as
+/// it last existed if it left. Each offspring inherits the printed abilities (Rules 608.2h, 707.2).</para>
 /// </summary>
 public static class OffspringAbility
 {
@@ -63,22 +48,9 @@ public static class OffspringAbility
             $"{creature.Name}: Offspring — create a 1/1 token copy if its cost was paid",
             rc =>
             {
-                // CR 603.6b — the ETB ability fires after the creature has
-                // entered; if it has already left, do nothing but still clear.
-                if (creature.Zone != ZoneType.Battlefield || rc.SourceHasLeft(creature))
-                {
-                    if (!rc.SourceHasLeft(creature)) creature.ClearWasOffspringPaid();
-                    return;
-                }
-
                 if (rc.SourceView(creature).Cast.WasOffspringPaid)
-                {
-                    CreateOneOneTokenCopy(creature);
-                }
-
-                // CR 400.7 — consume the cast-time payment so a later blink /
-                // re-cast of this card doesn't re-read a stale Offspring flag.
-                creature.ClearWasOffspringPaid();
+                    TokenFactory.CreateCopies(creature, rc.You(creature), except: new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)),
+                        sourceObject: rc.SourceObject);
             });
 
         var trigger = new TriggeredAbility(
@@ -91,43 +63,5 @@ public static class OffspringAbility
         creature.AddAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
         return trigger;
-    }
-
-    /// <summary>
-    /// CR 702.169b / CR 707.2 — mint a single 1/1 token that copies
-    /// <paramref name="source"/>'s copiable characteristics, except power and
-    /// toughness are 1/1. The token enters under the source's controller
-    /// (CR 707.2 — a copy token's controller is the controller of the effect
-    /// creating it; here the Offspring ability's controller == the source's
-    /// controller). Uses the live <see cref="ZoneService"/> from the registry
-    /// when available so CardMovedEvent fires (Soul Warden etc.).
-    /// </summary>
-    private static void CreateOneOneTokenCopy(Permanent source)
-    {
-        var controller = source.Controller ?? source.Owner;
-        if (controller == null) return;
-
-        var keywords = source.Abilities
-            .OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        // CR 706.2 — copy the source's colour identity alongside its other
-        // copiable values.
-        var colours = CardColors.GetColors(source).ToList();
-
-        // CR 702.169b — copy name + subtypes + keyword abilities + colour, but
-        // FORCE the power/toughness to 1/1 (the defining override of Offspring;
-        // the printed P/T is replaced, not copied).
-        var spec = new TokenFactory.TokenSpec(
-            Name: source.Name,
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: source.PrintedSubtypes.ToArray(),
-            Keywords: keywords,
-            Colors: colours);
-
-        TokenFactory.CreateOnBattlefield(spec, controller, ZoneServiceRegistry.Get(controller));
     }
 }

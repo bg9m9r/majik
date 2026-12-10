@@ -38,24 +38,21 @@ internal sealed class CopiedRegistrations(GameServices services)
     }
 
     // CR 607.5, 707.2 — every ability and registration shares one fresh binding.
-    internal static BoundBuild? Build(Permanent target, string? origin)
+    internal static BoundBuild? Build(Permanent target, CardData.IPrintedCardBuild build)
     {
         var controller = target.Controller ?? target.Owner;
-        if (origin is null || controller?.Game is not { } game || game.Services.Cards is not { } cards
-            || cards.GetByName(origin) is null) return null;
-        var (template, seat) = GameBuilder.BuildTemplate(cards, "template", game.Options);
+        if (controller?.Game is not { } game) return null;
+        var (template, seat) = GameBuilder.BuildTemplate(game.Services.Cards, "template", game.Options);
         var registrations = new CopiedRegistrations(template.Services);
         Permanent printed;
         using (DeterministicIdScope.Push(DeterministicIdSource.ForACopyOfNoSource()))
         {
-            printed = (Permanent)template.CreateCard(seat, origin);
+            using var scope = template.EnterScope();
+            printed = (Permanent)build.Build(seat, template.Services);
         }
         var binding = SimRebinder.ForCopiedAbility(printed, target, seat, controller, new SimServices(game.Services));
         return new BoundBuild(printed, binding, registrations, game);
     }
-
-    internal static Outcome Give(Permanent target, string origin, CopyGifts gifts) =>
-        Build(target, origin)?.Give(gifts) ?? new Outcome(0, 0, []);
 
     /// <summary>The registrations made by one card build. A token owns the originals. A permanent
     /// copying another card gets the same inventory rebound from the template game.</summary>
