@@ -189,7 +189,7 @@ public static class TokenFactory
         int count = 1,
         ZoneService? zones = null,
         CopyExceptions? except = null,
-        bool entersTapped = false)
+        bool entersTapped = false, AuraEntry? auraEntry = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
@@ -208,9 +208,10 @@ public static class TokenFactory
         }
 
         var minted = new List<Permanent>(intent.Count);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            minted.Add(MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped));
+            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, minted.Add);
         }
         return minted;
     }
@@ -226,8 +227,9 @@ public static class TokenFactory
             : null;
     }
 
-    private static Permanent MintCopy(
-        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
+    private static void MintCopy(
+        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped,
+        AuraEntry? auraEntry, Action<Permanent> onEntered)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
@@ -246,10 +248,9 @@ public static class TokenFactory
         build.Collect(token, game, gifts);
         gifts.OwnTokenBuild();
         // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
-        var copy = CopyEffects.RegisterValues(game.Services.Effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
-        if (token.Zone != ZoneType.Battlefield) game.Services.Effects.Unregister(copy);
-        return token;
+        CopyEffects.RegisterValues(game.Services.Effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped,
+            auraEntry: auraEntry, onEntered: onEntered);
     }
 
     /// <summary>
@@ -322,12 +323,12 @@ public static class TokenFactory
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(controller);
         if (count <= 0) return Array.Empty<Permanent>();
-        if (token.IsAura && (attachedTo is null || !CanBeEnchanted(attachedTo))) return Array.Empty<Permanent>();
 
         var intent = new TokenCreationIntent(
             controller,
             new TokenSpec(token.TokenName, token.Size?.Power ?? 0, token.Size?.Toughness ?? 0, token.Subtypes, Colors: token.Colors),
             count);
+        var proposed = intent.Spec;
         if (controller.Replacements is { } bus)
         {
             if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
@@ -335,12 +336,15 @@ public static class TokenFactory
         }
 
         var made = new List<Permanent>();
+        zones ??= ZoneServiceRegistry.Get(controller);
+        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            if (token.IsAura)
-            {
-                if (MintRole(token, intent.Controller, attachedTo!, zones) is { } role) made.Add(role);
-            }
+            if (intent.Spec != proposed)
+                ZoneService.PutNewObjectOntoBattlefield(BuildToken(intent.Spec, intent.Controller), intent.Controller,
+                    zones, entersTapped: entersTapped, onEntered: made.Add);
+            else if (token.IsAura)
+                MintRole(token, intent.Controller, attachedTo, zones, made.Add);
             else made.Add(MintPredefined(token, intent.Controller, zones, entersTapped, plusOneCounters));
         }
         return made;
@@ -348,11 +352,8 @@ public static class TokenFactory
 
     // ── Role tokens (CR 111.10j-r, 303.7) ───────────────────────────────
 
-    /// <summary>Enchant creature: a creature on the battlefield.</summary>
-    private static bool CanBeEnchanted(Permanent host) =>
-        host.Zone == ZoneType.Battlefield && host.IsEffectivelyCreature();
-
-    private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
+    private static void MintRole(PredefinedToken role, Player controller, Permanent? host, ZoneService? zones,
+        Action<Permanent> onEntered)
     {
         var aura = new Enchantment(role.TokenName, manaCost: "", subtypes: role.Subtypes)
         {
@@ -361,9 +362,6 @@ public static class TokenFactory
             IsToken = true,
         };
         aura.SetTokenColors(role.Colors);
-        // CR 303.4i, 702.16c — attached to a creature with protection from it, the token is not created.
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
-
         if (role == PredefinedToken.WickedRole) aura.AddAbility(WickedDrain(aura, controller));
         // CR 611.3a — its static abilities work while it is on the battlefield.
         if (controller.Game?.Services.Effects is { } effects)
@@ -380,9 +378,8 @@ public static class TokenFactory
         }
 
         // CR 303.4f, 701.3 — it enters attached to that creature.
-        aura.AttachTo(host);
-        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
-        return aura;
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones,
+            auraEntry: AuraEntry.AttachedTo(host), onEntered: onEntered);
     }
 
     /// <summary>The Role's "Enchanted creature …" abilities, as the continuous

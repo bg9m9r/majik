@@ -48,9 +48,8 @@ public static class Protection
                 return false;
             case Players.Player player:
                 // CR 702.16 — a player's protection from a card type (Serra's Emissary).
-                if (ProtectionQuality.Characteristics.Card(source) is not { } sourceCard) return false;
-                foreach (CardType type in Enum.GetValues<CardType>())
-                    if (CurrentTypes.HasType(sourceCard, type) && PlayerStaticAbilities.HasProtectionFromCardType(player, type))
+                foreach (var type in ProtectionQuality.Characteristics.Types(source))
+                    if (PlayerStaticAbilities.HasProtectionFromCardType(player, type))
                         return true;
                 return false;
             default:

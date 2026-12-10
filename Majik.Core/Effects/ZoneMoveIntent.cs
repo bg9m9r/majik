@@ -44,6 +44,7 @@ public sealed record ZoneMoveIntent(
     /// zone service announces it (<see cref="Events.PermanentSacrificedEvent"/>) when
     /// the move is made, so no caller has to (#5315).</summary>
     internal bool Sacrificed { get; init; }
+    public Services.AuraEntry? AuraEntry { get; init; }
 
     /// <summary>CR 607.2a — set by a replacement that exiles the card with its
     /// own object <c>As</c>. The link is made once the move is.</summary>

@@ -47,6 +47,10 @@ public static class RuleEffects
         return Static(source, ChangeFor(restriction), new RuleBinding(which));
     }
 
+    /// <summary>Rule 303.4c. A static prohibition can expressly preserve existing Auras.</summary>
+    public static DefinedStaticEffect CantBeEnchanted(Permanent source, Func<Permanent, bool> which, bool keepsExisting = false) =>
+        Static(source, new RuleChange.CantBeEnchanted(keepsExisting), new RuleBinding(which));
+
     /// <summary>CR 509.1b — "<paramref name="source"/> can't be blocked except by
     /// ...". "This turn" applies to the creature as it is now (CR 611.2);
     /// without a duration it is the creature's own ability.</summary>

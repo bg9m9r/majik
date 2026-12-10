@@ -213,7 +213,7 @@ public sealed class ExileUntilSourceLeavesTests
 
     private Enchantment AuraOn(Creature host)
     {
-        var aura = new Enchantment("Test Aura", "{W}", supertypes: null, subtypes: new[] { CardSubtype.Aura });
+        var aura = new Enchantment("Pacifism", "{W}", supertypes: null, subtypes: new[] { CardSubtype.Aura });
         aura.SetOwner(_bob);
         aura.SetController(_bob);
         Put(aura, _bob, ZoneType.Battlefield);
@@ -236,12 +236,9 @@ public sealed class ExileUntilSourceLeavesTests
         aura.AttachedTo.Should().BeSameAs(bears);
     }
 
-    /// <summary>CR 400.7 / 303.4g — the host was flickered while the Aura was
-    /// away: the permanent on the battlefield is a new object, not the one the
-    /// Aura enchanted, so the Aura stays in exile (choosing another object to
-    /// enchant, CR 303.4f, is #3577).</summary>
+    /// <summary>Rule 303.4f. The new creature is eligible even though its old object is gone.</summary>
     [Fact]
-    public void AnAura_StaysInExile_WhenItsHostCameBackAsANewObject()
+    public void AnAura_CanChooseItsFormerHostAsANewObject()
     {
         var (source, enters, until, bears) = Setup();
         var aura = AuraOn(bears);
@@ -251,7 +248,23 @@ public sealed class ExileUntilSourceLeavesTests
 
         Leave(source, ZoneType.Graveyard);
 
-        aura.Zone.Should().Be(ZoneType.Exile);
+        aura.Zone.Should().Be(ZoneType.Battlefield);
+        aura.AttachedTo.Should().BeSameAs(bears);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnExiledAuraChoosesAfreshWhenItsFormerHostIsGone(bool anotherHost)
+    {
+        var (source, enters, until, bears) = Setup();
+        var aura = AuraOn(bears);
+        until.Exile(enters, aura).Should().BeTrue();
+        _game.Services.Zones.MoveCardTo(bears, ZoneType.Graveyard);
+        var other = anotherHost ? _game.Place(_alice, "Slippery Bogle") : null;
+        Leave(source, ZoneType.Hand);
+        aura.Zone.Should().Be(anotherHost ? ZoneType.Battlefield : ZoneType.Exile);
+        aura.Enchanted.Should().BeSameAs(other);
     }
 
     /// <summary>CR 614 — a replacement sends the card somewhere other than

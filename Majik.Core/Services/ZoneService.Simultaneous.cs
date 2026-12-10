@@ -64,7 +64,9 @@ public partial class ZoneService
         ZoneType From,
         ZoneMoveIntent Intent,
         MoveLki Lki,
-        IReadOnlyCollection<Player>? FaceDownLookers);
+        IReadOnlyCollection<Player>? FaceDownLookers,
+        (Zone Zone, int? Index)? Direct,
+        Action<Permanent>? OnEntered);
 
     /// <summary>Whether a simultaneous move is open (its moves are waiting).</summary>
     internal bool IsMovingSimultaneously => _simultaneous is not null;
@@ -76,9 +78,8 @@ public partial class ZoneService
     /// event: it is offered to the replacement effects and its last known
     /// information is read at once, and it is made and announced with the others
     /// when the scope ends. A card already moving in the scope is not moved again
-    /// (the first move stands). A scope opened inside another joins it. A direct
-    /// add (<see cref="CommitDirectMove"/>, a new object put onto the
-    /// battlefield) is made at once: its caller has already taken it out of its zone.
+    /// (the first move stands). A scope opened inside another joins it. Battlefield entries by direct
+    /// add or token creation participate in the same event.
     /// </summary>
     public IDisposable Simultaneously()
     {
@@ -221,6 +222,10 @@ public partial class ZoneService
         private readonly List<PendingMove> _moves = new();
         private readonly HashSet<ICard> _moving = new(ReferenceEqualityComparer.Instance);
         private List<Action>? _after;
+        private List<(Permanent Outgoing, Permanent Incoming)>? _exchanges;
+
+        public void RequireExchange(Permanent outgoing, Permanent incoming) =>
+            (_exchanges ??= []).Add((outgoing, incoming));
         private bool _closed;
 
         public void Add(PendingMove move)
@@ -254,18 +259,29 @@ public partial class ZoneService
                        ? Majik.Core.Game.TimestampAuthority.For(_moves[0].Card).Together()
                        : null)
             {
-                foreach (var m in _moves)
+                // Rule 101.4, 303.4f. Decide every attachment in APNAP order against the
+                // same board. Preserve the caller's order of move notifications.
+                var order = _moves.FirstOrDefault().Card?.Owner?.Game;
+                var choices = order is null ? _moves : ApnapOrdering.By(_moves,
+                    m => m.Intent.Controller ?? m.Card.Owner, order.Players, order.Services.Effects.ActivePlayer);
+                var prepared = new Dictionary<ICard, PreparedMove>(ReferenceEqualityComparer.Instance);
+                foreach (var move in choices)
                 {
-                    // Moved meanwhile by something else (a replacement's own
-                    // move), or gone with a player who left the game during
-                    // the event (CR 800.4a): this move cannot happen (CR 400.7).
-                    if (m.Card.Zone != m.From || m.Card is Card { HasLeftTheGame: true })
-                    {
-                        (m.Card as Permanent)?.ReleaseAsItLeaves();
-                        continue;
-                    }
-                    made.Add(zones.Commit(m.Card, m.From, m.Intent, m.Lki, m.FaceDownLookers, direct: null));
+                    if (move.Card.Zone == move.From && move.Card is not Card { HasLeftTheGame: true }
+                        && zones.Prepare(move) is { } ready) prepared.Add(move.Card, ready);
+                    else (move.Card as Permanent)?.ReleaseAsItLeaves();
                 }
+                foreach (var (outgoing, incoming) in _exchanges ?? [])
+                {
+                    if (prepared.TryGetValue(outgoing, out var leave) && leave.Move.Intent.ToZone == ZoneType.Hand
+                        && prepared.TryGetValue(incoming, out var enter) && enter.Move.Intent.ToZone == ZoneType.Battlefield) continue;
+                    prepared.Remove(outgoing);
+                    prepared.Remove(incoming);
+                    outgoing.ReleaseAsItLeaves();
+                    CopyGifts.AbandonEntry(incoming);
+                }
+                foreach (var move in _moves)
+                    if (prepared.TryGetValue(move.Card, out var ready)) made.Add(zones.Commit(ready));
             }
 
             zones.AnnounceTogether(made);

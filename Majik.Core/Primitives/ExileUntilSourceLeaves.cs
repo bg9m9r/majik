@@ -1,6 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Cards.Types;
+using Majik.Core.Services;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -25,11 +25,8 @@ namespace Majik.Core.Primitives;
 ///   immediately after the event, not a triggered ability: it never uses the
 ///   stack (<see cref="TriggeredAbility.ResolvesAtOnce"/>). A returned card is
 ///   a new object (CR 400.7). A card that has left exile since stays where it
-///   is; a token has ceased to exist (CR 111.8, 704.5d). An Aura returns only
-///   attached to the permanent it enchanted when it was exiled, if that is
-///   still on the battlefield as the same object; otherwise it stays in exile
-///   (CR 303.4g). The owner choosing another object to enchant (CR 303.4f) is
-///   not modelled.</item>
+///   is; a token has ceased to exist (CR 111.8, 704.5d). The owner chooses a returning Aura's
+///   host as it enters (Rule 303.4f/g).</item>
 /// </list>
 /// The two-ability form ("When this enters, exile … When this leaves, return
 /// …": Oblivion Ring, Journey to Nowhere, Tidehollow Sculler) is a different
@@ -41,7 +38,7 @@ public sealed class ExileUntilSourceLeaves
     private readonly ICard _source;
     private readonly List<Held> _held = new();
 
-    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Host, TrackedObject? Exiled);
+    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Exiled);
 
     private ExileUntilSourceLeaves(ICard source) => _source = source;
 
@@ -111,9 +108,6 @@ public sealed class ExileUntilSourceLeaves
         var owner = card.Owner;
         if (owner is null) return false;
         var from = card.Zone;
-        // CR 400.7 — what an exiled Aura enchanted, as the object it is now.
-        var host = TrackedObject.Of((card as Permanent)?.AttachedTo);
-
         TakeOut(card, owner);
         // The exile zone's add commits the move through the zone funnel.
         owner.Zones.Exile.AddCard(card);
@@ -121,7 +115,7 @@ public sealed class ExileUntilSourceLeaves
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
 
-        _held.Add(new Held(card, owner, from, host, TrackedObject.Of(card)));
+        _held.Add(new Held(card, owner, from, TrackedObject.Of(card)));
         return true;
     }
 
@@ -144,6 +138,7 @@ public sealed class ExileUntilSourceLeaves
         // (a new object) returns only what it exiled itself.
         var held = _held.ToList();
         _held.Clear();
+        using var together = ZoneService.SimultaneouslyIn(_source.Owner);
         foreach (var h in held) Return(h);
     }
 
@@ -166,18 +161,6 @@ public sealed class ExileUntilSourceLeaves
             return;
         }
 
-        Permanent? host = null;
-        if (CurrentTypes.HasSubtype(card, CardSubtype.Aura))
-        {
-            // CR 303.4g — an Aura with nothing to enchant stays in exile.
-            if (h.Host?.Current is not Permanent { Zone: ZoneType.Battlefield } stillThere) return;
-            host = stillThere;
-        }
-
-        h.Owner.Zones.Exile.RemoveCard(card);
-        h.Owner.Zones.Battlefield.AddCard(card);
-        // CR 610.3 — "under its owner's control".
-        if (card is Card returned) returned.ChangeController(h.Owner);
-        if (host != null && card is Permanent aura) aura.AttachTo(host);
+        (ZoneServiceRegistry.Get(h.Owner) ?? Game.GameBuilder.BuildDetached().Services.Zones).MoveCardTo(card, ZoneType.Battlefield, h.Owner);
     }
 }

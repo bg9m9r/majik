@@ -81,7 +81,7 @@ public static class TrespassersCurseFactory
     public static Player? GetEnchantedPlayer(Enchantment curse)
     {
         ArgumentNullException.ThrowIfNull(curse);
-        return curse.ChoicesMade?.Player;
+        return curse.Enchanted as Player;
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public static class TrespassersCurseFactory
     {
         ArgumentNullException.ThrowIfNull(curse);
         ArgumentNullException.ThrowIfNull(player);
-        curse.ChoicesToWrite.Player = player;
+        curse.AttachAura(player);
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public static class TrespassersCurseFactory
             rc =>
             {
                 // CR 608.2h — the player it enchanted, if it has left since.
-                var enchanted = rc.SourceView(card).Choices.Player;
+                var enchanted = rc.SourceView(card).Status.Enchanted as Player;
                 if (enchanted == null) return;
                 if (card.Controller == null) return;
 

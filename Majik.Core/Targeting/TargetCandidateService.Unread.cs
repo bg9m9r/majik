@@ -15,6 +15,7 @@ public static partial class TargetCandidateService
     {
         // A parenthetical is a prompt label ("(destination)"), not a rider.
         new Regex(@"\([^)]*\)", RegexOptions.CultureInvariant),
+        new Regex(@"\bwith another aura attached to it\b", RegexOptions.CultureInvariant),
         PowerToughnessWith,
         PowerSlashToughness,
         CardManaValue,
@@ -46,7 +47,7 @@ public static partial class TargetCandidateService
         "legendary", "basic", "monocolored", "multicolored", "colorless", "white", "blue", "black", "red", "green",
         "graveyard", "graveyards", "token", "tokens",
         // State and grouping riders (MeetsStateRiders).
-        "tapped", "untapped", "attacking", "blocking", "face-down", "historic", "outlaw", "non-outlaw", "nonoutlaw",
+        "modified", "noncommander", "snow", "tapped", "untapped", "attacking", "blocking", "face-down", "historic", "outlaw", "non-outlaw", "nonoutlaw",
     };
 
     /// <summary>

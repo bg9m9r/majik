@@ -276,6 +276,7 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
+    public string? Enchant { get; init; }
     /// <summary>The printed name of the card these values were taken from (CR 707.2), the one whose
     /// abilities the copy has; it outlives the exceptions that rename or restat the copy (CR 707.9b).</summary>
     internal string? Origin { get; init; }
@@ -535,6 +536,8 @@ public abstract record RuleChange
 
     /// <summary>CR 509.1b.</summary>
     internal sealed record CantBlock : RuleChange;
+
+    internal sealed record CantBeEnchanted(bool KeepsExisting) : RuleChange;
 
     /// <summary>CR 509.1b.</summary>
     internal sealed record CantBeBlocked : RuleChange;

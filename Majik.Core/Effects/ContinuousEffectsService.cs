@@ -1429,6 +1429,10 @@ public sealed class ContinuousEffectsService
     /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
     internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) =>
         card is not Permanent { IsFaceDown: true } && card.Subtypes.Contains(subtype);
+    internal bool ForbidsEnchanting(Permanent host, bool entering) =>
+        _effects.Any(effect => DefinedEffects.RuleOf(effect) is Majik.Core.Layers.RuleChange.CantBeEnchanted rule
+            && (entering || !rule.KeepsExisting) && effect.IsLive() && effect.AppliesTo(host));
+
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="RuleEffects.CantActivate"/> effect reaches

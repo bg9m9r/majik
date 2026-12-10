@@ -369,6 +369,23 @@ public class Permanent : Card
     /// not attached.
     /// </summary>
     public Permanent? AttachedTo => State.AttachedTo;
+    public object? Enchanted => State.Enchanted;
+
+    internal void AttachAura(object host)
+    {
+        if (host is Permanent { Zone: ZoneType.Battlefield } bearer)
+        {
+            AttachTo(bearer);
+            return;
+        }
+        if (ReferenceEquals(Enchanted, host)) return;
+        Unattach();
+        if (host is Player player) State.PlayerHost = player;
+        else if (host is Card card) State.Host = TrackedObject.Of(card);
+        else throw new ArgumentException("An Aura enchants a card or player.", nameof(host));
+        StampAgain(TimestampAuthority.For(this).ForAnAttachment());
+        ActiveEffects?.BumpGeneration();
+    }
 
     /// <summary>Permanents currently attached TO this one (auras, equipment,
     /// fortifications). Mirror of <see cref="AttachedTo"/>.</summary>
@@ -405,7 +422,8 @@ public class Permanent : Card
     /// Used when bearer leaves the battlefield, attach is illegal, etc.</summary>
     public void Unattach()
     {
-        if (State.Host is null) return;
+        if (State.Host is null && State.PlayerHost is null) return;
+        State.PlayerHost = null;
         // The object it was attached to may be gone already (CR 400.7): then
         // only the link itself is left to drop.
         var formerHost = AttachedTo;
@@ -493,7 +511,9 @@ public class Permanent : Card
 
         // Re-link AttachedTo: if the source permanent was attached to something,
         // point this clone at the cloned host.
-        if (sp.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
+        State.EnchantOnly = sp.State.EnchantOnly?.CopyFor(c => (Card)cards[c.InstanceId]);
+        State.PlayerHost = sp.State.PlayerHost is { } seat ? players[seat] : null;
+        if (sp.State.Host?.Current is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
         {
             State.Host = TrackedObject.Of(clonedHost);
         }

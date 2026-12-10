@@ -86,7 +86,7 @@ public sealed class ObjectSnapshot : IObjectView
     {
         var card = copyOf(_card);
         var status = Status.CopyFor(card as Permanent);
-        status.RelinkFrom(Status, copyOf);
+        status.RelinkFrom(Status, copyOf, players);
         var choices = _choices.Copy();
         if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
         return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices,

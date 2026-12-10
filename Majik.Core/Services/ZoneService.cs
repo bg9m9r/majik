@@ -57,8 +57,8 @@ public partial class ZoneService
     /// <param name="entersTapped">CR 110.5b — "put onto the battlefield tapped":
     /// the status it enters with, which replacements may change (CR 614.1d). It
     /// never becomes tapped (CR 603.2e).</param>
-    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false) =>
-        MoveCard(card, fromZone, toZone, controller, entersTapped, sacrificed: false);
+    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false, AuraEntry? auraEntry = null) =>
+        MoveCard(card, fromZone, toZone, controller, entersTapped, sacrificed: false, auraEntry);
 
     /// <summary>
     /// CR 701.21a — sacrifice <paramref name="card"/>: it moves from the battlefield
@@ -76,17 +76,21 @@ public partial class ZoneService
         MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
     }
 
-    private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed)
+    private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed, AuraEntry? auraEntry = null)
     {
         card = Revealed(card);
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed };
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed, AuraEntry = auraEntry };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
-            if (replaced == null) return; // cancelled
+            if (replaced is null)
+            {
+                if (intent.ToZone == ZoneType.Battlefield && card is Permanent refused) CopyGifts.AbandonEntry(refused);
+                return;
+            }
             intent = replaced;
         }
 
@@ -125,7 +129,7 @@ public partial class ZoneService
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
-            if (replaced == null) return; // cancelled
+            if (replaced is null) return;
             intent = replaced;
         }
 
@@ -142,20 +146,24 @@ public partial class ZoneService
     /// </summary>
     public async ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, AuraEntry = auraEntry };
         // CR 122.6 — "to the battlefield with a counter on it".
         if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
-            if (replaced == null) return; // cancelled
+            if (replaced is null)
+            {
+                if (intent.ToZone == ZoneType.Battlefield && card is Permanent refused) CopyGifts.AbandonEntry(refused);
+                return;
+            }
             intent = replaced;
         }
 
@@ -541,6 +549,11 @@ public partial class ZoneService
     internal void CommitDirectMove(Card card, ZoneType fromZone, Zone destination, int? index)
     {
         var controller = destination.Type == ZoneType.Battlefield ? destination.Player : null;
+        // Restore a caller's provisional removal before replacements or simultaneous
+        // choices inspect the old game. The commit removes it if entry succeeds.
+        if (destination.Type == ZoneType.Battlefield && card.HeldBy is null
+            && card.RemovedFrom is { } removed && removed.Zone.Type == fromZone)
+            removed.Zone.Place(card, removed.Index);
         if (RefusedForALeaver(card, destination.Type, controller))
         {
             // CR 800.4b — it stays in the zone it is in. The caller has
@@ -557,8 +570,14 @@ public partial class ZoneService
         var intent = new ZoneMoveIntent(card, fromZone, destination.Type, controller, WasCast: card.WasCast);
         if (_replacements != null)
         {
-            intent = _replacements.ApplyWithoutChoices(intent,
-                skipped => ChoiceReplacementSkipped?.Invoke(card, skipped)) ?? intent;
+            var replaced = _replacements.ApplyWithoutChoices(intent,
+                skipped => ChoiceReplacementSkipped?.Invoke(card, skipped));
+            if (replaced is null && destination.Type == ZoneType.Battlefield)
+            {
+                if (card is Permanent permanent) CopyGifts.AbandonEntry(permanent);
+                return;
+            }
+            intent = replaced ?? intent;
         }
 
         CommitMove(card, fromZone, intent, direct: (destination, index));
@@ -580,28 +599,38 @@ public partial class ZoneService
     /// it enters with (CR 110.5b), not a tap.
     /// </summary>
     public void PutNewObjectOntoBattlefield(
-        Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false, int plusOneCounters = 0)
+        Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false, int plusOneCounters = 0,
+        AuraEntry? auraEntry = null, Action<Permanent>? onEntered = null)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
         // CR 800.4b — no token is created under the control of a player who
         // has left the game, and no object is put onto the battlefield there.
-        if (controller.HasLost) return;
+        if (controller.HasLost)
+        {
+            if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
+            return;
+        }
         obj.StartAsNewObjectIn(from);
         // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
         var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with
         {
             EntersTapped = entersTapped,
             PlusOneCountersOnEnter = Math.Max(0, plusOneCounters),
+            AuraEntry = auraEntry,
         };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
-            if (replaced == null) return; // cancelled
+            if (replaced is null)
+            {
+                if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
+                return;
+            }
             intent = replaced;
         }
 
-        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null));
+        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered);
     }
 
     /// <summary>
@@ -609,28 +638,19 @@ public partial class ZoneService
     /// for a caller that may hold no zone service: with
     /// <paramref name="zones"/> the move is that one; without it the object is
     /// added to the battlefield, which in a live game is the zone service's
-    /// direct move (<see cref="CommitDirectMove"/>) and anywhere else a plain
-    /// placement.
+    /// direct move. A detached game supplies the same entry rules when the player has no game.
     /// </summary>
     public static void PutNewObjectOntoBattlefield(
         Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None, bool entersTapped = false,
-        int plusOneCounters = 0)
+        int plusOneCounters = 0, AuraEntry? auraEntry = null, Action<Permanent>? onEntered = null)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
         // CR 122.6 — counters it enters with are part of the move, which only the zone service makes.
-        if (plusOneCounters > 0) zones ??= ZoneServiceRegistry.Get(controller);
-        if (zones != null)
-        {
-            zones.PutNewObjectOntoBattlefield(obj, controller, from, entersTapped, plusOneCounters);
-            return;
-        }
-        if (plusOneCounters > 0) throw new InvalidOperationException("An object enters with counters only in a game.");
-        if (controller.HasLost) return; // CR 800.4b
-        obj.StartAsNewObjectIn(from);
-        obj.SetController(controller);
-        if (entersTapped && obj is Permanent permanent) permanent.EnterTapped();
-        controller.Zones.Battlefield.AddCard(obj);
+        zones ??= ZoneServiceRegistry.Get(controller);
+        if (zones is null && plusOneCounters > 0) throw new InvalidOperationException("An object enters with counters only in a game.");
+        (zones ?? Game.GameBuilder.BuildDetached().Services.Zones).PutNewObjectOntoBattlefield(obj, controller, from, entersTapped,
+            plusOneCounters, auraEntry, onEntered);
     }
 
     /// <summary>CR 614.1c / 110.5b — run <paramref name="move"/>, which puts
@@ -726,7 +746,7 @@ public partial class ZoneService
         ZoneChangedOutsideCommit?.Invoke(card, from, to);
 
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null)
+        IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
     {
         // #4425 — CR 614.12: entry counters are checked against the
         // counter-placement replacements before the permanent is on the
@@ -735,27 +755,28 @@ public partial class ZoneService
         intent = EntryCounters.Resolve(intent, _replacements);
         // CR 603.10a — what it was immediately before the move.
         var lki = CaptureLki(card, fromZone);
-        // #5293 — inside a simultaneous move it waits for the others (a direct
-        // add has already been taken out of its zone by its caller: it is made now).
-        if (direct is null && _simultaneous is { } together)
+        var move = new PendingMove(card, fromZone, intent, lki, faceDownLookers, direct, onEntered);
+        if (_simultaneous is { } together && (direct is null || intent.ToZone == ZoneType.Battlefield || direct.Value.Zone.Type == ZoneType.Battlefield))
         {
-            together.Add(new PendingMove(card, fromZone, intent, lki, faceDownLookers));
+            together.Add(move);
             return;
         }
 
-        // A sacrifice is announced with the move it is part of (AnnounceTogether).
-        AnnounceTogether([Commit(card, fromZone, intent, lki, faceDownLookers, direct)]);
+        if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
     }
 
-    /// <summary>Make one move: the zone change and its bookkeeping, not yet
-    /// announced.</summary>
-    private Announcement Commit(ICard card, ZoneType fromZone, ZoneMoveIntent intent, MoveLki lki,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct)
+    // Only a prepared move can enter or announce. Rule 303.4f/g/i.
+    private Announcement Commit(PreparedMove prepared)
     {
-        var commit = new CommitScope(card);
+        var move = prepared.Move;
+        var commit = new CommitScope(move.Card);
         try
         {
-            return CommitMoveCore(card, fromZone, intent, faceDownLookers, direct, commit, lki);
+            var made = CommitMoveCore(move.Card, move.From, move.Intent, move.FaceDownLookers,
+                move.Direct, commit, move.Lki, prepared.Host?.Current);
+            if (move.Intent.ToZone == ZoneType.Battlefield && move.Card is Permanent entrant)
+                move.OnEntered?.Invoke(entrant);
+            return made;
         }
         finally
         {
@@ -791,7 +812,7 @@ public partial class ZoneService
     }
 
     private Announcement CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki, object? enchant)
     {
         if (card is ManifestedCreature { IsFaceDown: true } faceDown
             && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
@@ -817,13 +838,15 @@ public partial class ZoneService
 
         // CR 400.7 — the object the move ends.
         var departing = (card as Card)?.Ref;
-        card.SetZone(finalToZone);
+        if (finalToZone == ZoneType.Battlefield) TakeController(card, finalToZone, finalController ?? card.Owner);
+        if (card is Card moving) moving.ChangeZone(finalToZone, enchant);
+        else card.SetZone(finalToZone);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
         {
             exiledFaceDown.MarkExiledFaceDown(faceDownLookers);
         }
 
-        TakeController(card, finalToZone, finalController);
+        if (finalToZone != ZoneType.Battlefield) TakeController(card, finalToZone, finalController);
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
@@ -856,7 +879,9 @@ public partial class ZoneService
         if (direct is { } d)
         {
             // The caller takes the card out of its source zone itself.
-            if (finalToZone == d.Zone.Type) d.Zone.Place(card, d.Index);
+            if (card is Card { HeldBy: { } held } && held.Type == fromZone) held.RemoveCard(card);
+            if (finalToZone == d.Zone.Type && (finalToZone != ZoneType.Battlefield || finalController == d.Zone.Player))
+                d.Zone.Place(card, d.Index);
             else ((finalToZone == ZoneType.Battlefield ? finalController ?? card.Owner : card.Owner)
                     ?.Zones.GetZone(finalToZone) as Zone)?.Place(card, index: null);
         }
