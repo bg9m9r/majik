@@ -129,10 +129,10 @@ public partial class Card : ICard
 
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
     /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
-    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
+    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable)
     {
         if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller));
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller, copiable));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -596,7 +596,7 @@ public partial class Card : ICard
                     var choices = _object?.Choices;
                     BecomeNewObject(previousZone, value);
                     var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
-                    Remember(departed, previousZone, value, gone, cast, choices);
+                    Remember(departed, previousZone, value, gone, cast, choices, asItLeaves?.Copiable);
                 }
                 // A new object's first zone (a token): it may have been created attached.
                 else (this as Permanent)?.NameAgainOnItsHost();

@@ -189,14 +189,15 @@ public static class TokenFactory
         int count = 1,
         ZoneService? zones = null,
         CopyExceptions? except = null,
-        bool entersTapped = false)
+        bool entersTapped = false,
+        ObjectRef? sourceObject = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
         if (count <= 0) return Array.Empty<Permanent>();
         zones ??= controller.Game?.Services.Zones;
 
-        var copied = CopyEffects.CopiableValuesOf(source, except);
+        var copied = CopyEffects.CopiableValuesOf(source, except, sourceObject);
 
         // What a doubler sees; the tokens themselves are made below.
         var asSpec = AsTokenSpec(copied);
@@ -231,6 +232,17 @@ public static class TokenFactory
         var token = donor ?? BuildToken(spec.Name.Length == 0 ? spec with { Name = "Token" } : spec, controller);
         token.IsToken = true;
         token.HasSummoningSickness = true;
+        // Rule 111.3: the creation instruction supplies the token's own printed characteristics.
+        // These are also read directly for mana value, colours and printed P/T.
+        if (copied is { Spec.Values: var values })
+        {
+            token.SetPrintedManaCost(values.ManaCost);
+            token.SetTokenColors(values.Colors.ToArray());
+            foreach (var type in values.Types) token.AddCardType(type);
+            foreach (var subtype in values.Subtypes) token.AddSubtype(subtype);
+            if (values.Power is { } power && values.Toughness is { } toughness)
+                token.SetPrintedPowerToughness(power, toughness);
+        }
         copied ??= CopyEffects.CopiableValuesOf(token);
 
         var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);

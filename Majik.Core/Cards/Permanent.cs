@@ -671,26 +671,24 @@ public class Permanent : Card
 
     /// <summary>CR 603.10a — the power and toughness to record as it leaves;
     /// read while it is still on the battlefield.</summary>
-    // #5293 — read before a simultaneous move made any of its moves.
-    private ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted)? _heldAsItLeaves;
+    internal readonly record struct Departure(
+        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable);
 
-    /// <summary>CR 603.10a — read now what it is as it leaves (its body and the
-    /// triggers granted to it), for a move made later in the same event: a
-    /// lord leaving with it must not change it first (#5293).</summary>
-    internal void HoldAsItLeaves() => _heldAsItLeaves = (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
+    private Departure? _heldAsItLeaves;
 
-    /// <summary>Forget a <see cref="HoldAsItLeaves"/> whose move was not made.</summary>
+    private Departure ReadDeparture() =>
+        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this));
+
+    // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
+    internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();
+
     internal void ReleaseAsItLeaves() => _heldAsItLeaves = null;
 
-    /// <summary>What it is as it leaves: the held reading, else now.</summary>
-    internal ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted) TakeAsItLeaves()
+    internal Departure TakeAsItLeaves()
     {
-        if (_heldAsItLeaves is { } held)
-        {
-            _heldAsItLeaves = null;
-            return held;
-        }
-        return (CurrentCreatureBody(), GrantedTriggersAsItLeaves());
+        var departure = _heldAsItLeaves ?? ReadDeparture();
+        _heldAsItLeaves = null;
+        return departure;
     }
 
     internal (int? Power, int? Toughness) CurrentCreatureBody() =>

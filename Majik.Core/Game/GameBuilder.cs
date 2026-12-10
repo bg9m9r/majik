@@ -155,7 +155,7 @@ public static class GameBuilder
         if (source is not null) game.TurnNumber = source.TurnNumber;
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
-            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
+            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap, state.Rebinder);
         // CR 607.2a — and what each object has exiled.
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);

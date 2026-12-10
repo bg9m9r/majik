@@ -32,7 +32,9 @@ public sealed record CopyExceptions(
     CardType[]? AddTypes = null,
     CardSubtype[]? AddSubtypes = null,
     CardSupertype[]? RemoveSupertypes = null,
-    string[]? AddKeywords = null)
+    string[]? AddKeywords = null,
+    ValueObjects.ManaColor[]? Colors = null,
+    string? ManaCost = null)
 {
     internal CopyTypeLine? SetTypeLine { get; init; }
 
@@ -44,6 +46,8 @@ public sealed record CopyExceptions(
             Values = values with
             {
                 Name = Name ?? values.Name,
+                ManaCost = ManaCost ?? values.ManaCost,
+                Colors = Colors?.ToImmutableHashSet() ?? values.Colors,
                 Power = PowerToughness?.Power ?? values.Power,
                 Toughness = PowerToughness?.Toughness ?? values.Toughness,
                 Types = (SetTypeLine?.Types ?? values.Types).Union(AddTypes ?? []),
@@ -176,9 +180,11 @@ public static class CopyEffects
     /// copy of, else what its card prints on the face that is up (CR 712.8e).
     /// Never what another effect, a counter or damage did to it.
     /// </summary>
-    internal static Snapshot CopiableValuesOf(Permanent source, CopyExceptions? except = null)
+    internal static Snapshot CopiableValuesOf(Permanent source, CopyExceptions? except = null, ObjectRef? sourceObject = null)
     {
-        var snapshot = ReadSnapshot(source);
+        // Rule 608.2h: a trigger still refers to the particular object that left, even after a return.
+        var departed = sourceObject is { } reference && reference != source.Ref ? source.Memory?.Of(reference) : null;
+        var snapshot = departed?.Copiable ?? ReadSnapshot(source);
         return except is null ? snapshot : snapshot with { Spec = except.ApplyTo(snapshot.Spec) };
     }
 

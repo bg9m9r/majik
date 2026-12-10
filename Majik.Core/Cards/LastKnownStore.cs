@@ -78,12 +78,12 @@ internal sealed class LastKnownStore
     public void CopyFrom(
         LastKnownStore source,
         Func<Card, Card> copyOf,
-        IReadOnlyDictionary<Players.Player, Players.Player> players)
+        IReadOnlyDictionary<Players.Player, Players.Player> players, Simulation.SimRebinder rebinder)
     {
         var copies = new Dictionary<ObjectSnapshot, ObjectSnapshot>(ReferenceEqualityComparer.Instance);
         foreach (var snapshot in source._snapshots.Values)
         {
-            var copy = snapshot.CopyFor(copyOf, players);
+            var copy = snapshot.CopyFor(copyOf, players, rebinder);
             copies[snapshot] = copy;
             _snapshots[copy.Ref] = copy;
         }
