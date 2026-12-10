@@ -227,6 +227,8 @@ public static class ExportModernCardsCommand
         // ---------- verification ----------
         log.WriteLine("verifying round-trip via EmbeddedCardRepository...");
         var written = CardSeed.ToEntities(CardSeed.ReadFile(outputPath));
+        foreach (var row in written.Where(row => row.FaceImportDiagnostic is not null))
+            log.WriteLine($"unmapped printing: {row.FaceImportDiagnostic}");
         var repo = new EmbeddedCardRepository(() => written);
 
         if (repo.Count != rows.Count)

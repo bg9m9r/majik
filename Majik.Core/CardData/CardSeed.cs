@@ -88,11 +88,17 @@ internal static class CardSeed
         {
             var candidates = ordinary[alias.OracleId].ToList();
             if (candidates.Count != 1)
-                throw new InvalidDataException($"{alias.Name}: expected one canonical Oracle row, found {candidates.Count}.");
+            {
+                alias.FaceImportDiagnostic = $"{alias.Name}: expected one canonical Oracle row, found {candidates.Count}.";
+                continue;
+            }
             var canonical = candidates[0];
             IEnumerable<string> names = canonical.Faces.Count == 0 ? [canonical.Name, canonical.Name] : canonical.Faces.Select(f => f.Name);
             if (!alias.Faces.Select(f => f.Name).SequenceEqual(names, StringComparer.Ordinal))
-                throw new InvalidDataException($"{alias.Name}: source face ordinals do not match {canonical.Name}.");
+            {
+                alias.FaceImportDiagnostic = $"{alias.Name}: source face ordinals do not match {canonical.Name}.";
+                continue;
+            }
             alias.CanonicalRow = canonical;
         }
         return entities;

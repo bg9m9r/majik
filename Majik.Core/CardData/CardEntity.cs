@@ -150,9 +150,11 @@ public sealed class CardEntity
 
     // Assigned when the seed is indexed. Reversible printings share the ordinary Oracle record.
     internal CardEntity? CanonicalRow { get; set; }
+    internal string? FaceImportDiagnostic { get; set; }
 
     private Majik.Core.Definitions.CardDefinition? _printedDefinition;
-    internal Majik.Core.Definitions.CardDefinition Print => CanonicalRow?.Print ??
+    internal Majik.Core.Definitions.CardDefinition Print => FaceImportDiagnostic is { } error
+        ? throw new InvalidDataException(error) : CanonicalRow?.Print ??
         LazyInitializer.EnsureInitialized(ref _printedDefinition, () => SeedFaces.Read(this));
 
     /// <summary>The card's faces; empty for a single-faced card.</summary>

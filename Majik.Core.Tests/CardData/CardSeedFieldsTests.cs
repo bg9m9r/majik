@@ -166,6 +166,11 @@ public class CardSeedFieldsTests
 
         rows.Select(r => r.Name).Should().Equal("Only Bear // Only Bear", "Test Bear");
 
+        var unmapped = CardSeed.ToEntities(rows).Single(r => r.Layout == "reversible_card");
+        unmapped.FaceImportDiagnostic.Should().Contain("found 0");
+        var buildPrint = () => unmapped.Print;
+        buildPrint.Should().Throw<InvalidDataException>().WithMessage("*Only Bear*canonical Oracle row*");
+
         // One the previous seed has stays (#4642).
         var previous = tmp.Path("previous.json.gz");
         CardSeed.WriteFile(previous, [.. rows, rows[1] with { Name = "Test Bear // Test Bear" }]);
