@@ -3,13 +3,14 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace Majik.Core.Api.Tests.DeckValidation;
 
 /// <summary>
-/// #5378 — line 0, the structural comparison (section 7.5 of the line-shape
+/// #5378 â€” line 0, the structural comparison (section 7.5 of the line-shape
 /// proof design): every pool card, built the way a player's game builds it,
 /// has the printed characteristics of the card data on each face, with no game
 /// played. The cast-and-pass game of <see cref="CharacteristicsInAGameTests"/>
@@ -18,10 +19,6 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 [Trait("Category", "Guard")]
 public sealed class PrintedStructureTests(ITestOutputHelper output)
 {
-    /// <summary>How many pool cards have a face in the card data that the built card does not carry (#5418).
-    /// A ratchet: it only falls, and ends at 0. Lower it in the change that builds more faces.</summary>
-    public const int FacesNotBuiltCards = 833;
-
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;
 
     [Fact]
@@ -55,10 +52,70 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     [Fact]
     public void TheCardsWithAFaceNotBuilt_AreWithinTheRatchet()
     {
-        var notBuilt = PrintedStructure.FacesNotBuilt();
+        var live = PrintedStructure.FacesNotBuilt().Select(name =>
+        {
+            var row = Repo.GetByName(name)!;
+            return $"{name}\t{row.Layout}\t{row.OracleId}";
+        }).ToList();
+        var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
+            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), string.Concat(live.Select(row => row + "\n")));
 
-        notBuilt.Count.Should().Be(FacesNotBuiltCards,
-            $"{PrintedStructure.FacesNotBuiltItem}: it only falls; when it does, lower PrintedStructureTests.FacesNotBuiltCards to the new count");
+        var committed = Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path);
+        Ratchet.Rows(committed).Select(row => string.Join('\t', row)).Should().Equal(live,
+            "the table records the sorted live production result, including each layout and Oracle ID");
+        var baseline = Ratchet.Base;
+        if (baseline is null) return;
+        if (baseline.Read(path) is not { } previous)
+        {
+            // The first PR compares against the independent survey of the pre-migration player build.
+            // A later missing table is an error even if its contents would have been empty.
+            baseline.Read("Majik.Core.Api.Tests/DeckValidation/PrintedStructureTests.cs").Should()
+                .MatchRegex(@"(?m)^    public const int FacesNotBuiltCards = 833;\r?$");
+            var digest = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+                string.Concat(live.Select(row => row + "\n"))));
+            Convert.ToHexStringLower(digest).Should().Be("2f9ddb998ff78c4a7c2192898940ada9ef3523eba18d9a6aaeacb436178d5138",
+                "all identities must match the reviewed inventory of #5418 on bootstrap");
+            return;
+        }
+        var before = Identities(previous);
+        var now = Identities(committed);
+        NewMissing(now, before).Should().BeEmpty("no new printing may lose a face");
+        foreach (var fixedRow in before.Keys.Except(now.Keys, StringComparer.Ordinal))
+            output.WriteLine($"Built missing face: {fixedRow} ({before[fixedRow]})");
+    }
+
+    private static Dictionary<string, string> Identities(string text) =>
+        Ratchet.Rows(text).ToDictionary(row => row[0], row => string.Join('\t', row.Skip(1)), StringComparer.Ordinal);
+
+    private static IEnumerable<string> NewMissing(Dictionary<string, string> now, Dictionary<string, string> before) =>
+        now.Keys.Except(before.Keys, StringComparer.Ordinal).Select(key => $"{key} ({now[key]})");
+
+    [Fact]
+    public void OneRepairCannotPayForAnotherPrintingLosingAFace()
+    {
+        var previous = Identities("Wear // Tear\tsplit\tid");
+        var now = Identities("Fire // Ice\tsplit\tid");
+        NewMissing(now, previous).Should().ContainSingle().Which.Should().Contain("Fire // Ice");
+        Action duplicate = () => Identities("Fire // Ice\tsplit\tid\nFire // Ice\tsplit\tid");
+        duplicate.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void RemovingAPoolRowRequiresARoundTrippableImportAlias()
+    {
+        const string seed = "Majik.Core/CardData/Embedded/modern-cards.json.gz";
+        var rows = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .ToDictionary(row => row.Name, row => row.OracleId, StringComparer.Ordinal);
+        if (Ratchet.Base is not { } baseline) return;
+        var previous = baseline.ReadBytes(seed);
+        if (previous.AsSpan().SequenceEqual(Ratchet.Working.ReadBytes(seed))) return;
+        using var bytes = new MemoryStream(previous);
+        // Until the reversible-printing migration supplies and exercises explicit source-position
+        // mappings, every previous source identity must still be present under its original name.
+        foreach (var row in CardSeed.Read(bytes))
+            if (!rows.TryGetValue(row.Name, out var oracle) || oracle != row.OracleId)
+                Assert.Fail($"Removed or replaced seed row '{row.Name}' ({row.OracleId}); prove its import alias before retiring it.");
     }
 
     [Fact]
@@ -89,7 +146,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
             PrintedStructure.Results()[name].IsProved.Should().BeTrue($"{name} is built as the card data prints it");
     }
 
-    // ── mutation: each field the comparison reads is read ──────────────────
+    // â”€â”€ mutation: each field the comparison reads is read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public static TheoryData<string, string> Mutants() => new()
     {
@@ -139,7 +196,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         PrintedStructure.Compare(row, other, owner: null).FacesNotBuilt.Should().Equal("Vindicate");
     }
 
-    // ── the claim of line 0 ─────────────────────────────────────────────
+    // â”€â”€ the claim of line 0 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     [Fact]
     public void ACardWhoseStructureIsNotProved_ClaimsNoLineZero()
